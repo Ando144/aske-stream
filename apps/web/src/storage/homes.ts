@@ -44,8 +44,8 @@ async function orOutdated<T>(call: Promise<T>): Promise<T> {
   }
 }
 
-/** An old Worker rejects the unknown `pinned` field with 400 validation_error, not 404. */
-async function orOutdatedPin<T>(call: Promise<T>): Promise<T> {
+/** An old Worker rejects an unknown PATCH field (`pinned`, `hiddenFromLibrary`) with 400 validation_error, not 404. */
+async function orOutdatedField<T>(call: Promise<T>): Promise<T> {
   try {
     return await orOutdated(call);
   } catch (err) {
@@ -93,8 +93,10 @@ export const cloudflareHome: LibraryHome = {
   deleteFolder: (id) => orOutdated(api.deleteFolder(id)),
   reorderFolders: (ids) => orOutdated(api.reorderFolders(ids)),
   movePlaylist: moveOnCloudflare,
-  setPlaylistPinned: (id, pinned) => orOutdatedPin(api.updatePlaylist(id, { pinned })),
-  setFolderPinned: (id, pinned) => orOutdatedPin(api.updateFolder(id, { pinned })),
+  setPlaylistPinned: (id, pinned) => orOutdatedField(api.updatePlaylist(id, { pinned })),
+  setPlaylistHidden: (id, hiddenFromLibrary) =>
+    orOutdatedField(api.updatePlaylist(id, { hiddenFromLibrary })),
+  setFolderPinned: (id, pinned) => orOutdatedField(api.updateFolder(id, { pinned })),
   orderPlaylists: async (folderId, ids) =>
     (await orOutdated(api.orderPlaylists(folderId, ids))).playlists,
   setPlaylistCover: (id, jpeg) =>
@@ -191,6 +193,10 @@ export const deviceHome: LibraryHome & {
   async setPlaylistPinned(id, pinned) {
     const pl = await getPlaylist(id);
     return putPlaylist({ ...pl, pinnedAt: pinned ? Date.now() : null });
+  },
+
+  async setPlaylistHidden(id, hidden) {
+    return putPlaylist({ ...(await getPlaylist(id)), hiddenFromLibrary: hidden });
   },
 
   async setFolderPinned(id, pinned) {

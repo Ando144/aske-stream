@@ -300,6 +300,7 @@ export function PlaylistRow({ playlist }: { playlist: Playlist }) {
       <div className="grow">
         <div className="card-title ellipsis">{playlist.name}</div>
         <div className="muted small">{songCount(t, playlist.trackIds.length)}</div>
+        {playlist.hiddenFromLibrary && <div className="faint small">{t('scope.badge')}</div>}
       </div>
     </>
   );

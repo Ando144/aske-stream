@@ -470,6 +470,10 @@ export const driveHome: LibraryHome & {
     return editPlaylist(id, (pl, _all, now) => ({ ...pl, pinnedAt: pinned ? now : null }));
   },
 
+  async setPlaylistHidden(id, hidden) {
+    return editPlaylist(id, (pl) => ({ ...pl, hiddenFromLibrary: hidden }));
+  },
+
   async setFolderPinned(id, pinned) {
     let updated: Folder | undefined;
     await change((doc, now) => {

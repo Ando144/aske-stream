@@ -3,6 +3,8 @@ import { useLocation } from 'wouter';
 import {
   Folder as FolderIcon,
   FolderMinus,
+  Library,
+  LibraryBig,
   Merge,
   Pencil,
   Pin,
@@ -13,9 +15,10 @@ import {
 } from 'lucide-react';
 import type { Playlist } from '@aske/shared';
 import { hubAvailable } from '../hub/client';
-import { useT } from '../i18n';
+import { useT, type Translate } from '../i18n';
 import { useLibrary } from '../stores/library';
 import { useParcel } from '../stores/parcel';
+import { toast } from '../stores/ui';
 import { SharePlaylistSheet } from './SharePlaylistSheet';
 import { MergeSheet } from './MergeSheet';
 import {
@@ -27,6 +30,39 @@ import {
 } from './PlaylistMenuParts';
 import { PlaylistArt } from './PlaylistArt';
 import { Sheet } from './Sheet';
+
+async function toggleHidden(playlist: Playlist, t: Translate): Promise<void> {
+  const hide = !playlist.hiddenFromLibrary;
+  await useLibrary.getState().setPlaylistHidden(playlist.id, hide);
+  // The action reverts and reports failures itself without rethrowing, so ask the store.
+  const now = useLibrary.getState().playlists.find((p) => p.id === playlist.id);
+  if (!now || !!now.hiddenFromLibrary !== hide) return;
+  toast(t(hide ? 'scope.hiddenToast' : 'scope.shownToast', { name: playlist.name }));
+}
+
+function HideItem({ playlist, onClose }: { playlist: Playlist; onClose: () => void }) {
+  const t = useT();
+  const hidden = !!playlist.hiddenFromLibrary;
+  return (
+    <button
+      className="menu-item"
+      onClick={() => {
+        onClose();
+        void toggleHidden(playlist, t);
+      }}
+    >
+      {hidden ? <LibraryBig size={20} /> : <Library size={20} />}
+      <span>
+        {t(hidden ? 'scope.show' : 'scope.hide')}
+        {!hidden && (
+          <span className="faint small" style={{ display: 'block' }}>
+            {t('scope.hideHint')}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
 
 type Step = 'main' | 'folders' | 'merge' | 'share';
 
@@ -95,6 +131,7 @@ function PlaylistMainSheet({
       <button className="menu-item" onClick={togglePin}>
         {pinned ? <PinOff size={20} /> : <Pin size={20} />} {t(pinned ? 'pin.unpin' : 'pin.pin')}
       </button>
+      <HideItem playlist={playlist} onClose={onClose} />
       <button className="menu-item" onClick={() => onStep('folders')}>
         <FolderIcon size={20} /> {t('playlists.moveToFolder')}
       </button>

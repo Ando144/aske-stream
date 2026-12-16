@@ -58,6 +58,7 @@ export interface PlaylistRow {
   cover_at: number | null;
   position?: number | null;
   pinned_at?: number | null;
+  hidden_from_library?: number | null;
 }
 
 export const toPlaylist = (r: PlaylistRow, trackIds: string[]): Playlist => ({
@@ -71,6 +72,7 @@ export const toPlaylist = (r: PlaylistRow, trackIds: string[]): Playlist => ({
   coverAt: r.cover_at ?? null,
   position: r.position ?? null,
   pinnedAt: r.pinned_at ?? null,
+  hiddenFromLibrary: !!r.hidden_from_library,
 });
 
 export interface FolderRow {

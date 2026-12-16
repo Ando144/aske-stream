@@ -61,6 +61,7 @@ export interface LibraryHome {
   /** folderId null = top level. Throws Error('folder_not_found') if the folder does not exist. */
   movePlaylist(id: string, folderId: string | null): Promise<Playlist>;
   setPlaylistPinned(id: string, pinned: boolean): Promise<Playlist>;
+  setPlaylistHidden(id: string, hidden: boolean): Promise<Playlist>;
   setFolderPinned(id: string, pinned: boolean): Promise<Folder>;
   /** Saves the order of one container. Returns ALL playlists in sortPlaylists order. */
   orderPlaylists(folderId: string | null, ids: string[]): Promise<Playlist[]>;

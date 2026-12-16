@@ -88,6 +88,9 @@ export function PlaylistView({ id, liked = false }: { id?: string; liked?: boole
           <div className="muted small">
             {songCount(t, tracks.length)} · {formatLongDuration(totalMs)}
           </div>
+          {playlist?.hiddenFromLibrary && !liked && (
+            <div className="faint small">{t('scope.badge')}</div>
+          )}
         </div>
       </header>
 

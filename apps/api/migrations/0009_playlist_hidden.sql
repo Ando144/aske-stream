@@ -1,0 +1,1 @@
+ALTER TABLE playlists ADD COLUMN hidden_from_library INTEGER NOT NULL DEFAULT 0;

@@ -181,7 +181,13 @@ function createApi(
       json<Playlist>('/api/playlists', { method: 'POST', json: { name, trackIds } }),
     updatePlaylist: (
       id: string,
-      patch: { name?: string; description?: string; folderId?: string | null; pinned?: boolean },
+      patch: {
+        name?: string;
+        description?: string;
+        folderId?: string | null;
+        pinned?: boolean;
+        hiddenFromLibrary?: boolean;
+      },
     ) => json<Playlist>(`/api/playlists/${id}`, { method: 'PATCH', json: patch }),
     ...folderMethods(json, call),
     deletePlaylist: (id: string) => json<void>(`/api/playlists/${id}`, { method: 'DELETE' }),

@@ -101,7 +101,10 @@ function createContentActions(
 
 function createArrangeActions(
   ctx: LibraryCtx,
-): Pick<LibraryState, 'setPlaylistPinned' | 'orderPlaylists' | 'setPlaylistCover'> {
+): Pick<
+  LibraryState,
+  'setPlaylistPinned' | 'setPlaylistHidden' | 'orderPlaylists' | 'setPlaylistCover'
+> {
   const { get, set, mutate, replacePlaylist, reload } = ctx;
   return {
     async setPlaylistPinned(id, pinned) {
@@ -110,6 +113,18 @@ function createArrangeActions(
         (s) => ({ playlists: s.playlists.map((p) => (p.id === id ? { ...p, pinnedAt } : p)) }),
         async () => replacePlaylist(await getHome().setPlaylistPinned(id, pinned)),
       ).catch(reportPinError);
+    },
+
+    async setPlaylistHidden(id, hidden) {
+      await mutate(
+        (s) => ({
+          playlists: s.playlists.map((p) =>
+            p.id === id ? { ...p, hiddenFromLibrary: hidden } : p,
+          ),
+        }),
+        async () => replacePlaylist(await getHome().setPlaylistHidden(id, hidden)),
+        // `mutate` has already reverted and reported the error.
+      ).catch(() => undefined);
     },
 
     async orderPlaylists(folderId, ids) {

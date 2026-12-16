@@ -50,6 +50,8 @@ export interface Playlist {
   position?: number | null;
   /** When it was pinned; null/undefined = not pinned. */
   pinnedAt?: EpochMs | null;
+  /** Its songs stay out of the main library (unless another normal playlist has them). Absent = false. */
+  hiddenFromLibrary?: boolean;
 }
 
 /** A single-level folder that only holds playlists. */

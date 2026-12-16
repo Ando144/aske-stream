@@ -58,6 +58,7 @@ interface FakeOpts {
   folders?: Folder[];
   covers?: Record<string, Blob>;
   coverError?: unknown;
+  hiddenError?: unknown;
   stations?: Station[];
   writeError?: (t: LocalTrack, call: number) => unknown;
   existed?: (t: LocalTrack) => boolean;
@@ -103,6 +104,9 @@ function fake(kind: Destination, o: FakeOpts = {}) {
     readPlaylistCover: vi.fn(async (pl: Playlist) => o.covers?.[pl.id] ?? null),
     setPlaylistCover: vi.fn(async () => {
       if (o.coverError) throw o.coverError;
+    }),
+    setPlaylistHidden: vi.fn(async () => {
+      if (o.hiddenError) throw o.hiddenError;
     }),
     saveStation: vi.fn(async () => undefined),
     freeBytes: async () => null,
@@ -341,6 +345,62 @@ describe('runCopy folders and covers', () => {
     expect(res.stopped).toBeNull();
     expect(to.saveStation).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe('runCopy playlists out of the library', () => {
+  const pl = (hiddenFromLibrary: boolean): Playlist => ({
+    id: 'p1',
+    name: 'Mix',
+    description: '',
+    trackIds: ['s1'],
+    createdAt: 1,
+    updatedAt: 1,
+    hiddenFromLibrary,
+  });
+
+  it('marks the new playlist as hidden', async () => {
+    const from = fake('device', { tracks: [track(1)], playlists: [pl(true)] });
+    const to = fake('drive');
+    await runCopy(deps(from, to).d);
+    expect(to.setPlaylistHidden).toHaveBeenCalledWith('new-Mix', true);
+  });
+
+  it('leaves a normal playlist alone', async () => {
+    const from = fake('device', { tracks: [track(1)], playlists: [pl(false)] });
+    const to = fake('drive');
+    await runCopy(deps(from, to).d);
+    expect(to.createPlaylist).toHaveBeenCalled();
+    expect(to.setPlaylistHidden).not.toHaveBeenCalled();
+  });
+
+  it('respects the flag of the playlist it merges into', async () => {
+    const from = fake('device', { tracks: [track(1)], playlists: [pl(true)] });
+    const to = fake('drive', { playlists: [{ ...pl(false), id: 'dest', trackIds: [] }] });
+    await runCopy(deps(from, to).d);
+    expect(to.addToPlaylist).toHaveBeenCalledWith('dest', ['d-s1']);
+    expect(to.setPlaylistHidden).not.toHaveBeenCalled();
+  });
+
+  it('finishes the copy when the flag cannot be written', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const from = fake('device', {
+      tracks: [track(1)],
+      playlists: [pl(true)],
+      stations: [station(1)],
+    });
+    const to = fake('cloudflare', {
+      hiddenError: new ApiError(400, 'validation_error', 'unknown field'),
+    });
+    const res = await runCopy(deps(from, to).d);
+    expect(res.stopped).toBeNull();
+    expect(to.saveStation).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'Copy: could not keep playlist out of the library',
+      'Mix',
+      expect.any(ApiError),
+    );
     warn.mockRestore();
   });
 });

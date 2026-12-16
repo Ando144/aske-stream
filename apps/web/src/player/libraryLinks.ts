@@ -1,5 +1,6 @@
 import type { usePlayer } from '../stores/player';
 import { useLibrary } from '../stores/library';
+import { hiddenTrackIds, mainLibraryIds } from '../lib/mainLibrary';
 import { setProtectedProvider } from '../stores/offline';
 import { insertShuffled } from './shuffleCycle';
 
@@ -23,24 +24,55 @@ function watchRemovals({ store, forgetTracks }: LibraryLinkDeps): void {
   });
 }
 
-/** A live library list (shuffle or not) picks up songs added while it plays. */
-function watchAdditions({ store, persist }: LibraryLinkDeps): void {
+type LibraryState = ReturnType<typeof useLibrary.getState>;
+
+function addNewSongs(
+  { store, persist }: LibraryLinkDeps,
+  state: LibraryState,
+  prev: LibraryState,
+): void {
+  const p = store.getState();
+  if (p.contextInfo?.live !== 'library' || !p.context.length) return;
+  const known = new Set(p.original);
+  // The library arriving at startup is not an addition: the restored list stays as it was left.
+  if (!prev.order.length && state.order.some((id) => known.has(id))) return;
+  // Only songs that are new to the library, or the ones taken out of "up next" would come back.
+  const before = new Set(prev.order);
+  const fresh = state.order.filter((id) => !known.has(id) && !before.has(id));
+  const added = mainLibraryIds(fresh, state.tracks, state.playlists ?? []);
+  if (!added.length) return;
+  store.setState({
+    original: [...p.original, ...added],
+    context: p.contextShuffled
+      ? insertShuffled(p.context, p.index, added)
+      : [...p.context, ...added],
+  });
+  persist();
+}
+
+/** Only songs after `index` leave, so `index` keeps pointing at the same position. */
+function dropUpcomingHidden({ store, persist }: LibraryLinkDeps, state: LibraryState): void {
+  const p = store.getState();
+  if (p.contextInfo?.live !== 'library' || !p.context.length) return;
+  const hidden = hiddenTrackIds(state.playlists ?? [], (id) => state.tracks[id]?.likedAt != null);
+  for (const id of [...p.context.slice(0, p.index + 1), p.currentId]) {
+    if (id !== null) hidden.delete(id);
+  }
+  const original = p.original.filter((id) => !hidden.has(id));
+  const context = p.context.filter((id) => !hidden.has(id));
+  if (original.length === p.original.length && context.length === p.context.length) return;
+  store.setState({ original, context });
+  persist();
+}
+
+/**
+ * A live library list (shuffle or not) picks up songs added while it plays, and drops the upcoming
+ * ones that become hidden: a download enters the library seconds before its hidden playlist.
+ */
+function watchAdditions(deps: LibraryLinkDeps): void {
   useLibrary.subscribe((state, prev) => {
-    if (state.order === prev.order) return;
-    const p = store.getState();
-    if (p.contextInfo?.live !== 'library' || !p.context.length) return;
-    const known = new Set(p.original);
-    const added = state.order.filter(
-      (id) => !known.has(id) && state.tracks[id] && state.tracks[id]!.kind !== 'podcast',
-    );
-    if (!added.length) return;
-    store.setState({
-      original: [...p.original, ...added],
-      context: p.contextShuffled
-        ? insertShuffled(p.context, p.index, added)
-        : [...p.context, ...added],
-    });
-    persist();
+    if (state.order !== prev.order) addNewSongs(deps, state, prev);
+    if (state.playlists !== prev.playlists) dropUpcomingHidden(deps, state);
   });
 }
 

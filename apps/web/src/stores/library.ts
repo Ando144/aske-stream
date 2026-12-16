@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { t } from '../i18n';
+import { hiddenTrackIds, mainLibraryIds } from '../lib/mainLibrary';
 import { isTimeout, withTimeout } from '../lib/timeout';
 import { kvGet, kvSet, type CachedLibrary } from '../offline/db';
 import { isOnlyOnDevice } from '../storage/localExtras';
@@ -115,5 +116,26 @@ export function useAllTracks(): LocalTrack[] {
   return useMemo(
     () => order.map((id) => tracks[id]).filter((tr): tr is LocalTrack => !!tr),
     [order, tracks],
+  );
+}
+
+/** Songs that only live in playlists taken out of the main library. */
+export function useHiddenTrackIds(): Set<string> {
+  const playlists = useLibrary((s) => s.playlists);
+  const tracks = useLibrary((s) => s.tracks);
+  return useMemo(
+    () => hiddenTrackIds(playlists, (id) => tracks[id]?.likedAt != null),
+    [playlists, tracks],
+  );
+}
+
+/** Like {@link useAllTracks}, without podcasts or hidden songs. */
+export function useMainLibraryTracks(): LocalTrack[] {
+  const order = useLibrary((s) => s.order);
+  const tracks = useLibrary((s) => s.tracks);
+  const playlists = useLibrary((s) => s.playlists);
+  return useMemo(
+    () => mainLibraryIds(order, tracks, playlists).map((id) => tracks[id]!),
+    [order, tracks, playlists],
   );
 }

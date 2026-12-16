@@ -5,7 +5,10 @@ import { ID_PATTERN } from '../src/lib/http';
 import { playlistCoverKey, toFolder, toPlaylist } from '../src/lib/db';
 import { isJpeg } from '../src/lib/image';
 import { FolderOrderBody, FolderPatchBody } from '../src/routes/folders';
-import { PatchPlaylist, PlaylistOrderBody } from '../src/routes/playlists';
+import { PatchPlaylist, PlaylistOrderBody, playlistRoutes } from '../src/routes/playlists';
+import { HttpError } from '../src/lib/http';
+import { Hono } from 'hono';
+import type { AppEnv } from '../src/env';
 import { mapStation } from '../src/lib/radioBrowser';
 import { resolveRange } from '../src/routes/media';
 
@@ -78,6 +81,73 @@ describe('folders and covers', () => {
     expect(PatchPlaylist.safeParse({ pinned: 'yes' }).success).toBe(false);
     expect(FolderPatchBody.safeParse({ pinned: false }).success).toBe(true);
     expect(FolderPatchBody.safeParse({}).success).toBe(false);
+  });
+
+  it('maps hidden_from_library, false for rows from before the migration', () => {
+    const row = {
+      id: 'p',
+      name: 'A',
+      description: '',
+      created_at: 1,
+      updated_at: 2,
+      folder_id: null,
+      cover_at: null,
+    };
+    expect(toPlaylist(row, []).hiddenFromLibrary).toBe(false);
+    expect(toPlaylist({ ...row, hidden_from_library: 0 }, []).hiddenFromLibrary).toBe(false);
+    expect(toPlaylist({ ...row, hidden_from_library: 1 }, []).hiddenFromLibrary).toBe(true);
+  });
+
+  describe('PATCH hiddenFromLibrary', () => {
+    function patch(body: unknown) {
+      const row = {
+        id: 'abcdefgh',
+        name: 'A',
+        description: '',
+        created_at: 1,
+        updated_at: 2,
+        folder_id: null,
+        cover_at: null,
+        hidden_from_library: 0,
+      };
+      const DB = {
+        prepare: (sql: string) => {
+          const stmt = {
+            sql,
+            args: [] as unknown[],
+            bind: (...args: unknown[]) => ({ ...stmt, args }),
+          };
+          return stmt;
+        },
+        batch: async (stmts: { sql: string; args: unknown[] }[]) =>
+          stmts.map(({ sql, args }) => {
+            if (sql.includes('hidden_from_library = ?')) row.hidden_from_library = Number(args[1]);
+            return {
+              results: sql.startsWith('SELECT * FROM playlists') ? [{ ...row }] : [],
+              meta: { changes: 1 },
+            };
+          }),
+      };
+      const app = new Hono<AppEnv>()
+        .route('/', playlistRoutes)
+        .onError((err, c) =>
+          err instanceof HttpError ? c.json({ error: err.code }, err.status) : c.json({}, 500),
+        );
+      const init = { method: 'PATCH', body: JSON.stringify(body) };
+      return app.request('/abcdefgh', init, { DB } as unknown as AppEnv['Bindings']);
+    }
+
+    it('saves the flag and returns it', async () => {
+      const res = await patch({ hiddenFromLibrary: true });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ hiddenFromLibrary: true });
+    });
+
+    it('still answers 400 to a body with only an unknown field', async () => {
+      const res = await patch({ somethingElse: true });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'validation_error' });
+    });
   });
 
   it('derives the playlist cover key from the id', () => {

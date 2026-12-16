@@ -35,6 +35,7 @@ export interface CopyEndpoint {
   /** null when the playlist has no custom cover (or it cannot be read). */
   readPlaylistCover(pl: Playlist): Promise<Blob | null>;
   setPlaylistCover(id: string, jpeg: Blob): Promise<unknown>;
+  setPlaylistHidden(id: string, hidden: boolean): Promise<unknown>;
   saveStation(s: Station): Promise<unknown>;
   /** null = unknown / unlimited. */
   freeBytes(): Promise<number | null>;
@@ -155,6 +156,15 @@ async function copyCover(run: Run, source: Playlist | undefined, destId: string)
   }
 }
 
+async function copyHiddenFlag(run: Run, source: Playlist | undefined, destId: string) {
+  if (!source?.hiddenFromLibrary) return;
+  try {
+    await run.deps.to.setPlaylistHidden(destId, true);
+  } catch (err) {
+    console.warn('Copy: could not keep playlist out of the library', source.name, err);
+  }
+}
+
 async function applyAction(
   run: Run,
   action: PlaylistAction,
@@ -162,16 +172,14 @@ async function applyAction(
   folderIds: Map<string, string>,
 ): Promise<void> {
   const { to } = run.deps;
+  const source = src.find((p) => p.id === action.sourceId);
   let destId = action.kind === 'add' ? action.playlistId : '';
-  if (action.kind === 'create') destId = (await to.createPlaylist(action.name, action.trackIds)).id;
-  else if (action.trackIds.length) await to.addToPlaylist(destId, action.trackIds);
+  if (action.kind === 'create') {
+    destId = (await to.createPlaylist(action.name, action.trackIds)).id;
+    await copyHiddenFlag(run, source, destId);
+  } else if (action.trackIds.length) await to.addToPlaylist(destId, action.trackIds);
   await putInFolder(run, destId, action.folderName, folderIds);
-  if (action.copyCover)
-    await copyCover(
-      run,
-      src.find((p) => p.id === action.sourceId),
-      destId,
-    );
+  if (action.copyCover) await copyCover(run, source, destId);
 }
 
 async function copyPlaylists(

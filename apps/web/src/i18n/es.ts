@@ -10,6 +10,7 @@ import { studyEs } from './study';
 import { groupsEs } from './groups';
 import { podcastsEs } from './podcasts';
 import { playbackEs } from './playback';
+import { libraryScopeEs } from './libraryScope';
 import { downloadsEs } from './downloads';
 import { jamRemoteEs } from './jamRemote';
 import { groupListEs } from './groupList';
@@ -730,6 +731,7 @@ export const es: Messages = {
   ...groupsEs,
   ...podcastsEs,
   ...playbackEs,
+  ...libraryScopeEs,
   ...downloadsEs,
   ...jamRemoteEs,
   ...groupListEs,

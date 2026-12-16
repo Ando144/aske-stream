@@ -347,6 +347,38 @@ Fitxategi bera bi aldiz inportatuz gero, ez da bikoizten.`,
     },
   },
   {
+    id: 'playlist-out-of-library',
+    section: 'music',
+    title: {
+      es: 'Sacar una playlist de la biblioteca principal',
+      en: 'Taking a playlist out of the main library',
+      eu: 'Zerrenda bat liburutegi nagusitik atera',
+    },
+    body: {
+      es: `Sirve para la música que no quieres que se mezcle con la tuya de cada día: canciones de Navidad, de los niños, de una fiesta…
+
+Abre la playlist, pulsa **…** y elige **Sacar de la biblioteca principal**. Sus canciones dejan de salir en **Canciones** y en el aleatorio de toda la biblioteca, pero siguen en la playlist y en el buscador.
+
+**No se borra nada.** Si una canción está también en otra playlist normal o tiene «Me gusta», seguirá saliendo en la biblioteca.
+
+Para deshacerlo, pulsa **…** en la playlist y elige **Volver a la biblioteca principal**.`,
+      en: `It is for music you do not want mixed in with your everyday songs: Christmas songs, songs for the kids, a party…
+
+Open the playlist, tap **…** and choose **Take out of the main library**. Its songs stop showing up in **Songs** and in the shuffle of the whole library, but they are still in the playlist and in search.
+
+**Nothing is deleted.** If a song is also in another normal playlist or you liked it, it keeps showing up in the library.
+
+To undo it, tap **…** on the playlist and choose **Put back in the main library**.`,
+      eu: `Zure eguneroko musikarekin nahastu nahi ez duzun musikarako balio du: Gabonetako abestiak, haurrenak, festa batekoak…
+
+Ireki zerrenda, sakatu **…** eta aukeratu **Atera liburutegi nagusitik**. Bere abestiak ez dira gehiago agertuko **Abestiak** atalean ezta liburutegi osoaren ausazkoan ere, baina zerrendan eta bilatzailean jarraitzen dute.
+
+**Ez da ezer ezabatzen.** Abesti bat beste zerrenda arrunt batean ere badago edo atsegin baduzu, liburutegian agertzen jarraituko du.
+
+Desegiteko, sakatu **…** zerrendan eta aukeratu **Itzuli liburutegi nagusira**.`,
+    },
+  },
+  {
     id: 'downloader-update',
     section: 'music',
     title: {

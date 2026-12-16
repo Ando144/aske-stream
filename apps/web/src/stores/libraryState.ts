@@ -22,7 +22,8 @@ export interface LibraryState {
   /** Moves episodes to a show (the show is stored in `album`). */
   setAlbumMany: (trackIds: string[], album: string) => Promise<void>;
   reorderPlaylist: (id: string, trackIds: string[]) => Promise<void>;
-  deleteTrack: (trackId: string) => Promise<void>;
+  /** `silent`: no toast. `store` replaces the default store of the song. False if it failed. */
+  deleteTrack: (trackId: string, opts?: DeleteTrackOptions) => Promise<boolean>;
   createPlaylist: (name: string, trackIds?: string[]) => Promise<Playlist | null>;
   renamePlaylist: (id: string, name: string) => Promise<void>;
   deletePlaylist: (id: string) => Promise<void>;
@@ -36,12 +37,18 @@ export interface LibraryState {
   /** Optimistic: reorders at once and rolls back (with the usual toast) if saving fails. */
   reorderFolders: (folderIds: string[]) => Promise<void>;
   setPlaylistPinned: (id: string, pinned: boolean) => Promise<void>;
+  setPlaylistHidden: (id: string, hidden: boolean) => Promise<void>;
   setFolderPinned: (id: string, pinned: boolean) => Promise<void>;
   orderPlaylists: (folderId: string | null, ids: string[]) => Promise<void>;
   /** Returns true when merged. Toast with the reason when not. */
   mergePlaylists: (targetId: string, sourceId: string, deleteSource: boolean) => Promise<boolean>;
   /** file: any image chosen by the user (null = back to the mosaic). Resized to a square. */
   setPlaylistCover: (id: string, file: Blob | null) => Promise<void>;
+}
+
+export interface DeleteTrackOptions {
+  silent?: boolean;
+  store?: Pick<LibraryHome, 'deleteTrack'>;
 }
 
 /** What the action factories need from the store. */

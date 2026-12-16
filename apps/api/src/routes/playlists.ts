@@ -25,6 +25,7 @@ export const PatchPlaylist = z
     description: z.string().trim().max(LIMITS.descriptionMax),
     folderId: z.string().regex(ID_PATTERN).nullable(),
     pinned: z.boolean(),
+    hiddenFromLibrary: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
@@ -64,6 +65,32 @@ async function savePlaylistOrder(
     ]);
   }
   return playlists;
+}
+
+function patchStatementParts(body: z.infer<typeof PatchPlaylist>) {
+  const sets = ['updated_at = ?'];
+  const args: unknown[] = [Date.now()];
+  if (body.name !== undefined) {
+    sets.push('name = ?');
+    args.push(body.name);
+  }
+  if (body.description !== undefined) {
+    sets.push('description = ?');
+    args.push(body.description);
+  }
+  if (body.folderId !== undefined) {
+    sets.push('folder_id = ?', `position = ${END_OF_CONTAINER}`);
+    args.push(body.folderId, body.folderId);
+  }
+  if (body.pinned !== undefined) {
+    sets.push('pinned_at = ?');
+    args.push(body.pinned ? Date.now() : null);
+  }
+  if (body.hiddenFromLibrary !== undefined) {
+    sets.push('hidden_from_library = ?');
+    args.push(body.hiddenFromLibrary ? 1 : 0);
+  }
+  return { sets, args };
 }
 
 const TrackIdsBody = z.object({ trackIds: TrackIds });
@@ -173,25 +200,8 @@ export const playlistRoutes = new Hono<AppEnv>()
     const id = assertId(c.req.param('id'), 'Playlist');
     const body = await readJson(c, PatchPlaylist);
     const db = c.env.DB;
-    const sets = ['updated_at = ?'];
-    const args: unknown[] = [Date.now()];
-    if (body.name !== undefined) {
-      sets.push('name = ?');
-      args.push(body.name);
-    }
-    if (body.description !== undefined) {
-      sets.push('description = ?');
-      args.push(body.description);
-    }
-    if (body.folderId !== undefined) {
-      await assertFolderExists(db, body.folderId);
-      sets.push('folder_id = ?', `position = ${END_OF_CONTAINER}`);
-      args.push(body.folderId, body.folderId);
-    }
-    if (body.pinned !== undefined) {
-      sets.push('pinned_at = ?');
-      args.push(body.pinned ? Date.now() : null);
-    }
+    if (body.folderId !== undefined) await assertFolderExists(db, body.folderId);
+    const { sets, args } = patchStatementParts(body);
     const [res] = await db.batch([
       db.prepare(`UPDATE playlists SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id),
       bumpVersion(db),

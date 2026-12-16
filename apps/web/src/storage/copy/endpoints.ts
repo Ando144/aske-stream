@@ -43,6 +43,7 @@ function homeParts(home: LibraryHome) {
     createFolder: (name: string) => home.createFolder(name),
     movePlaylist: (id: string, folderId: string | null) => home.movePlaylist(id, folderId),
     setPlaylistCover: (id: string, jpeg: Blob) => home.setPlaylistCover(id, jpeg),
+    setPlaylistHidden: (id: string, hidden: boolean) => home.setPlaylistHidden(id, hidden),
     saveStation: (s: Station) => home.saveStation(stationInput(s)),
   };
 }
@@ -192,6 +193,7 @@ function cloudflareEndpoint(conn: ApiTarget): CopyEndpoint {
     createFolder: (name) => api.createFolder(name),
     movePlaylist: (id, folderId) => api.updatePlaylist(id, { folderId }),
     setPlaylistCover: (id, jpeg) => api.setPlaylistCover(id, jpeg),
+    setPlaylistHidden: (id, hidden) => api.updatePlaylist(id, { hiddenFromLibrary: hidden }),
     saveStation: (s) => api.saveStation(stationInput(s)),
     async freeBytes() {
       const stats = await api.storage();

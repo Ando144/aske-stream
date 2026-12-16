@@ -10,6 +10,7 @@ import { studyEu } from './study';
 import { groupsEu } from './groups';
 import { podcastsEu } from './podcasts';
 import { playbackEu } from './playback';
+import { libraryScopeEu } from './libraryScope';
 import { downloadsEu } from './downloads';
 import { jamRemoteEu } from './jamRemote';
 import { groupListEu } from './groupList';
@@ -729,6 +730,7 @@ export const eu: Messages = {
   ...groupsEu,
   ...podcastsEu,
   ...playbackEu,
+  ...libraryScopeEu,
   ...downloadsEu,
   ...jamRemoteEu,
   ...groupListEu,

@@ -6,7 +6,7 @@ import { songCount, useT } from '../i18n';
 import { formatBytes, formatLongDuration, normalizeText } from '../lib/format';
 import { loadValue, savePref } from '../lib/storage';
 import { LIBRARY_CYCLE_KEY } from '../player/shuffleCycle';
-import { useAllTracks, useLibrary } from '../stores/library';
+import { useAllTracks, useLibrary, useMainLibraryTracks } from '../stores/library';
 import { useOffline } from '../stores/offline';
 import { usePlayer } from '../stores/player';
 import { useUi } from '../stores/ui';
@@ -26,6 +26,7 @@ type Sort = 'recent' | 'title' | 'artist';
 export function LibraryView() {
   const t = useT();
   const all = useAllTracks();
+  const main = useMainLibraryTracks();
   const loaded = useLibrary((s) => s.loaded);
   const error = useLibrary((s) => s.error);
   const entries = useOffline((s) => s.entries);
@@ -48,7 +49,8 @@ export function LibraryView() {
 
   const tracks = useMemo(() => {
     const q = normalizeText(deferredQuery.trim());
-    let list = all.filter((tr) => tr.kind !== 'podcast');
+    // Searching looks everywhere, including playlists taken out of the main library.
+    let list = q ? all.filter((tr) => tr.kind !== 'podcast') : main;
     if (filter === 'liked') list = list.filter((tr) => tr.likedAt !== null);
     if (filter === 'downloaded') list = list.filter((tr) => entries[tr.id]);
     if (q) {
@@ -61,7 +63,7 @@ export function LibraryView() {
       );
     }
     return list;
-  }, [all, filter, entries, deferredQuery, sort]);
+  }, [all, main, filter, entries, deferredQuery, sort]);
 
   const totalMs = useMemo(() => tracks.reduce((sum, tr) => sum + tr.durationMs, 0), [tracks]);
   const totalBytes = useMemo(

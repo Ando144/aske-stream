@@ -9,6 +9,7 @@ import { studyEn } from './study';
 import { groupsEn } from './groups';
 import { podcastsEn } from './podcasts';
 import { playbackEn } from './playback';
+import { libraryScopeEn } from './libraryScope';
 import { downloadsEn } from './downloads';
 import { jamRemoteEn } from './jamRemote';
 import { groupListEn } from './groupList';
@@ -715,6 +716,7 @@ export const en = {
   ...groupsEn,
   ...podcastsEn,
   ...playbackEn,
+  ...libraryScopeEn,
   ...downloadsEn,
   ...jamRemoteEn,
   ...groupListEn,
