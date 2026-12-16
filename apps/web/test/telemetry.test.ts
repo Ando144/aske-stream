@@ -32,6 +32,7 @@ import {
 } from '../src/telemetry/installKey';
 import { maybeReport, startTelemetry, waitForTelemetry } from '../src/telemetry/report';
 
+const MINUTE = 60_000;
 const HOUR = 3600_000;
 const NOW = new Date(2026, 11, 16, 12).getTime();
 let repo: StatsRepo;
@@ -127,6 +128,47 @@ describe('maybeReport', () => {
     vi.setSystemTime(NOW + 20 * HOUR);
     await maybeReport();
     expect(calls('POST')).toHaveLength(2);
+  });
+
+  it('sends after 15 minutes if there are new listens', async () => {
+    await maybeReport();
+    await addListen('b', NOW + 60_000);
+    vi.setSystemTime(NOW + 14 * MINUTE);
+    await maybeReport();
+    expect(calls('POST')).toHaveLength(1);
+    vi.setSystemTime(NOW + 15 * MINUTE);
+    await maybeReport();
+    expect(calls('POST')).toHaveLength(2);
+  });
+
+  it('notices a listen that was already sent and has grown since', async () => {
+    await maybeReport();
+    const [record] = await repo.listBetween(0, NOW);
+    await repo.put({ ...record!, listenedSec: record!.listenedSec + 60 });
+    vi.setSystemTime(NOW + 15 * MINUTE);
+    await maybeReport();
+    expect(calls('POST')).toHaveLength(2);
+  });
+
+  it('does not repeat the same listens every 15 minutes', async () => {
+    await maybeReport();
+    await addListen('b', NOW + 60_000);
+    vi.setSystemTime(NOW + 15 * MINUTE);
+    await maybeReport();
+    vi.setSystemTime(NOW + 30 * MINUTE);
+    await maybeReport();
+    expect(calls('POST')).toHaveLength(2);
+  });
+
+  it('retries new listens if the early report fails', async () => {
+    await maybeReport();
+    await addListen('b', NOW + 60_000);
+    h.hubFetch.mockRejectedValueOnce(new Error('offline'));
+    vi.setSystemTime(NOW + 15 * MINUTE);
+    await maybeReport();
+    vi.setSystemTime(NOW + 16 * MINUTE);
+    await maybeReport();
+    expect(calls('POST')).toHaveLength(3);
   });
 
   it('adds the previous month as soon as the month changes', async () => {
@@ -314,5 +356,20 @@ describe('withdrawing consent', () => {
     h.hubFetch.mockClear();
     await setConsent('off');
     expect(h.hubFetch).not.toHaveBeenCalled();
+  });
+});
+
+// Last: it leaves the telemetry listeners running.
+describe('periodic check', () => {
+  it('checks on a timer while the app stays open', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(NOW);
+    startTelemetry();
+    await waitForTelemetry();
+    await addListen('b', NOW + 60_000);
+    await vi.advanceTimersByTimeAsync(20 * MINUTE);
+    await waitForTelemetry();
+    expect(calls('POST')).toHaveLength(2);
   });
 });

@@ -23,6 +23,8 @@ const LAST_KEY = 'telemetry-last';
 const PENDING_KEY = 'telemetry-erase-pending';
 const SINCE_KEY = 'telemetry-since';
 const EXTRA_SINCE_KEY = 'telemetry-extra-since';
+const SENT_LISTENS_KEY = 'telemetry-sent-listens';
+const CHECK_EVERY_MS = 5 * 60 * 1000;
 
 /** When the current 'on' was given. If unknown it starts now, so no older listen can leak. */
 function consentedSince(key: string): number {
@@ -78,6 +80,25 @@ async function recordsFor(periods: RecapPeriod[]): Promise<PlayRecord[]> {
   return stored.filter((r) => r.startedAt >= since);
 }
 
+/** Changes when a listen is added and also when an ongoing one gets longer. */
+function fingerprintOf(records: PlayRecord[], period: RecapPeriod): string {
+  const { from, to } = uploadRange([period]);
+  const inPeriod = records.filter((r) => r.startedAt >= from && r.startedAt < to);
+  const seconds = inPeriod.reduce((total, r) => total + r.listenedSec, 0);
+  return `${inPeriod.length}:${Math.round(seconds)}`;
+}
+
+async function periodsToSend(now: number): Promise<RecapPeriod[] | null> {
+  const due = duePeriods(now);
+  if (due) return due;
+  const last = loadValue<number | null>(LAST_KEY, null) ?? now;
+  if (now - last < TELEMETRY_LIMITS.reportNewListensEveryMs) return null;
+  const current = currentPeriod('month', now);
+  const fingerprint = fingerprintOf(await recordsFor([current]), current);
+  const sent = loadValue<string>(SENT_LISTENS_KEY, '0:0');
+  return fingerprint === '0:0' || fingerprint === sent ? null : [current];
+}
+
 function monthsFor(records: PlayRecord[], periods: RecapPeriod[]): MonthStats[] {
   return periods.map((p) => buildMonthStats(records, p)).filter((s) => s.plays > 0);
 }
@@ -115,7 +136,8 @@ async function collect(periods: RecapPeriod[]) {
     profile && maySendExtraNow()
       ? { profile, habits: habitsFor(records, periods), errors: [] }
       : null;
-  return { months: monthsFor(records, periods), extra };
+  const listens = fingerprintOf(records, periods[0]!);
+  return { months: monthsFor(records, periods), extra, listens };
 }
 
 function restoreAfterFailure(sent: TelemetryReport, extraSince: number | null): void {
@@ -158,6 +180,7 @@ async function erase(): Promise<void> {
   forgetInstallKey();
   takeErrorCounts();
   savePref(LAST_KEY, null);
+  savePref(SENT_LISTENS_KEY, null);
   savePref(PENDING_KEY, false);
 }
 
@@ -165,13 +188,15 @@ async function report(): Promise<void> {
   if (isErasePending()) await erase();
   if (!maySendNow() || !hubAvailable()) return;
   const now = Date.now();
-  const periods = duePeriods(now);
+  const periods = await periodsToSend(now);
   if (!periods) return;
-  const { months, extra } = await collect(periods);
+  const { months, extra, listens } = await collect(periods);
   // The permission may have been withdrawn while the history or the profile was being read.
   if (!maySendNow()) return;
   await post(months, extra);
-  if (maySendNow()) savePref(LAST_KEY, now);
+  if (!maySendNow()) return;
+  savePref(LAST_KEY, now);
+  savePref(SENT_LISTENS_KEY, listens);
 }
 
 /** Sends the anonymous report if it is allowed and due. */
@@ -217,7 +242,7 @@ function eraseLeftovers(): void {
 
 let stop: (() => void) | null = null;
 
-/** Wires the anonymous report to app start, foreground, connectivity and the permission. */
+/** Wires the anonymous report to app start, foreground, connectivity, a timer and the permission. */
 export function startTelemetry(): void {
   stop?.();
   const onVisible = () => {
@@ -228,10 +253,13 @@ export function startTelemetry(): void {
   };
   const unsubscribe = useStats.subscribe(onPermissionChange);
   const stopUsageWatch = startUsageWatch();
+  // Someone can listen for hours without leaving the app, so no other event would fire.
+  const timer = setInterval(() => void maybeReport(), CHECK_EVERY_MS);
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onOnline);
   stop = () => {
     unsubscribe();
+    clearInterval(timer);
     stopUsageWatch();
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('online', onOnline);

@@ -21,6 +21,8 @@ export const TELEMETRY_LIMITS = {
   maxMonths: 2,
   maxErrorCount: 10_000,
   reportEveryMs: 20 * 3600 * 1000,
+  /** Shorter wait when there are listens the last report did not include. */
+  reportNewListensEveryMs: 15 * 60 * 1000,
   keepMonths: 13,
   errorsKeepDays: 90,
   maxInstalls: 5000,
