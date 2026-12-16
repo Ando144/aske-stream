@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createCfApi } from '../../src/cloudflare/api';
-import { CfError, TOKEN_CREATE_URL, type CfErrorCode } from '../../src/cloudflare/types';
+import {
+  CF_LOGIN_URL,
+  CfError,
+  TOKEN_CREATE_URL,
+  TOKEN_MANUAL_PERMISSIONS,
+  TOKEN_PERMISSIONS,
+  type CfErrorCode,
+} from '../../src/cloudflare/types';
 import { FakeCloudflare, fail, ok } from './fakeCloudflare';
 
 const TOKEN = 'secret-token-1234567890-abcdefghijkl';
@@ -57,6 +64,20 @@ describe('createCfApi', () => {
       .catch((e) => e)) as CfError;
     expect(err.code).toBe('unknown');
     expect(err.message).not.toContain(TOKEN);
+  });
+});
+
+describe('CF_LOGIN_URL', () => {
+  it('opens the dashboard login without bouncing to the profile', () => {
+    expect(CF_LOGIN_URL.startsWith('https://dash.cloudflare.com/')).toBe(true);
+    expect(CF_LOGIN_URL).not.toContain('/profile');
+    expect(CF_LOGIN_URL).not.toContain('redirect');
+  });
+});
+
+describe('TOKEN_MANUAL_PERMISSIONS', () => {
+  it('lists one label per preloaded permission', () => {
+    expect(TOKEN_MANUAL_PERMISSIONS.length).toBe(TOKEN_PERMISSIONS.length);
   });
 });
 

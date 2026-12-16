@@ -2275,6 +2275,38 @@ h2,
   gap: 6px;
 }
 
+.cfsetup-stuck summary {
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cfsetup-stuck[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cfsetup-stuck[open] summary {
+  margin-bottom: 12px;
+}
+
+.cfsetup-stuck > :not(summary) {
+  margin-top: 12px;
+}
+
+.cfsetup-stuck h3 {
+  margin-bottom: 0;
+  font-size: 1rem;
+}
+
+.cfsetup-stuck code {
+  display: block;
+  word-break: break-all;
+  user-select: all;
+}
+
 .cfsetup-progress {
   list-style: none;
   margin: 0;

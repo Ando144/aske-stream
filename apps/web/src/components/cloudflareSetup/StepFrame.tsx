@@ -32,9 +32,22 @@ export function StepFrame({ title, children, onBack, helpId }: StepFrameProps) {
 }
 
 /** Opens an outside page (Cloudflare) in the browser. */
-export function ExternalButton({ href, label }: { href: string; label: string }) {
+export function ExternalButton({
+  href,
+  label,
+  variant = 'primary',
+}: {
+  href: string;
+  label: string;
+  variant?: 'primary' | 'secondary';
+}) {
   return (
-    <a className="btn primary" href={href} target="_blank" rel="noreferrer">
+    <a
+      className={variant === 'primary' ? 'btn primary' : 'btn'}
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+    >
       {label}
     </a>
   );

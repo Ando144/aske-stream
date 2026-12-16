@@ -47,7 +47,9 @@ export function CloudflareSetupView({ mode, onExit }: CloudflareSetupViewProps) 
     case 'r2':
       return <R2Step onNext={s.next} onBack={s.back} />;
     case 'token':
-      return <TokenStep onSubmit={(token) => void s.submitToken(token)} onBack={s.back} />;
+      return (
+        <TokenStep mode={mode} onSubmit={(token) => void s.submitToken(token)} onBack={s.back} />
+      );
     case 'chooseAccount':
       return (
         <ChooseAccountStep

@@ -15,7 +15,7 @@ export const cloudflareSetupArticles: HelpArticle[] = [
 1. **Empieza el asistente.** En la pantalla de vincular tu dispositivo, pulsa el enlace **¿Aún no tienes tu Cloudflare? Móntalo ahora** y luego **Empezar**.
 2. **Crea tu cuenta gratis.** Pulsa **Abrir Cloudflare**, crea la cuenta y confirma el correo que te mandan. Al volver a la app, pulsa **Ya tengo cuenta**.
 3. **Activa el almacenamiento (R2).** Pulsa **Abrir almacenamiento de Cloudflare** y activa R2 en la página que se abre. Pide una tarjeta, pero no cobra nada dentro del plan gratuito. Al volver, pulsa **Hecho, continuar**.
-4. **Crea la llave temporal (el token).** Pulsa **Abrir la página de la llave**. Se abre Cloudflare con los permisos ya marcados. Pulsa **Continuar al resumen**, después **Crear token** y **Copiar**.
+4. **Crea la llave temporal (el token).** Primero pulsa **Entrar en Cloudflare**, inicia sesión y, cuando veas tu panel, vuelve a la app (si acabas de crear la cuenta, seguramente ya has entrado). Después pulsa **Abrir la página de la llave**: se abre Cloudflare con los permisos ya marcados. Pulsa **Continuar al resumen**, después **Crear token** y **Copiar**. Si la página no termina de cargar, mira [[cloudflare-stuck|Cloudflare se queda cargando]].
 5. Vuelve a la app, **pega la llave** y pulsa **Comprobar y continuar**. Mira [[cloudflare-token|El token de Cloudflare: qué es y cómo borrarlo]]. Si tu llave sirve para varias cuentas, la app te pregunta cuál usar.
 6. **Elige el nombre** de tu servidor. La app propone uno como **aske-xxxx**; puedes cambiarlo. Pulsa **Crear mi servidor**.
 7. Espera mientras la app lo monta todo y no la cierres. Cuando salga **Todo listo**, ya estás dentro; pulsa **Terminar**.
@@ -30,7 +30,7 @@ Si el servidor tarda en responder tras crearlo, es normal (puede tardar unos min
 1. **Start the assistant.** On the screen for linking your device, tap the link **Do not have your Cloudflare yet? Set it up now** and then **Start**.
 2. **Create your free account.** Tap **Open Cloudflare**, create the account and confirm the email they send you. When you are back in the app, tap **I already have an account**.
 3. **Turn on storage (R2).** Tap **Open Cloudflare storage** and turn on R2 on the page that opens. It asks for a card but charges nothing within the free plan. When you are back, tap **Done, continue**.
-4. **Create the temporary key (the token).** Tap **Open the key page**. Cloudflare opens with the permissions already ticked. Tap **Continue to summary**, then **Create token** and **Copy**.
+4. **Create the temporary key (the token).** First tap **Sign in to Cloudflare**, sign in and, when you see your dashboard, come back to the app (if you have just created the account, you are probably signed in already). Then tap **Open the key page**: Cloudflare opens with the permissions already ticked. Tap **Continue to summary**, then **Create token** and **Copy**. If the page never finishes loading, see [[cloudflare-stuck|Cloudflare keeps loading]].
 5. Go back to the app, **paste the key** and tap **Check and continue**. See [[cloudflare-token|The Cloudflare token: what it is and how to delete it]]. If your key works for several accounts, the app asks which one to use.
 6. **Choose the name** of your server. The app suggests one like **aske-xxxx**; you can change it. Tap **Create my server**.
 7. Wait while the app sets everything up and do not close it. When **All ready** appears, you are in; tap **Finish**.
@@ -45,7 +45,7 @@ If the server is slow to answer after creation, that is normal (it can take a fe
 1. **Hasi laguntzailea.** Zure gailua lotzeko pantailan, sakatu **Oraindik ez duzu zure Cloudflare? Ezarri orain** esteka eta gero **Hasi**.
 2. **Sortu doako kontua.** Sakatu **Ireki Cloudflare**, sortu kontua eta berretsi bidaltzen dizuten posta. Aplikaziora itzultzean, sakatu **Badut kontua**.
 3. **Aktibatu biltegiratzea (R2).** Sakatu **Ireki Cloudflare-ren biltegiratzea** eta aktibatu R2 irekitzen den orrian. Txartel bat eskatzen du, baina ez du ezer kobratzen doako planaren barruan. Itzultzean, sakatu **Eginda, jarraitu**.
-4. **Sortu aldi baterako gakoa (tokena).** Sakatu **Ireki gakoaren orria**. Cloudflare irekitzen da baimenak dagoeneko markatuta dituela. Sakatu **Continue to summary**, gero **Create token** eta **Copy**.
+4. **Sortu aldi baterako gakoa (tokena).** Lehenik sakatu **Sartu Cloudflaren**, hasi saioa eta, zure panela ikustean, itzuli aplikaziora (kontua sortu berri baduzu, ziurrenik barruan zaude jada). Gero sakatu **Ireki gakoaren orria**: Cloudflare irekitzen da baimenak dagoeneko markatuta dituela. Sakatu **Continue to summary**, gero **Create token** eta **Copy**. Orria kargatzen amaitzen ez bada, ikusi [[cloudflare-stuck|Cloudflare kargatzen geratzen da]].
 5. Itzuli aplikaziora, **itsatsi gakoa** eta sakatu **Egiaztatu eta jarraitu**. Ikusi [[cloudflare-token|Cloudflareren tokena: zer den eta nola ezabatu]]. Zure gakoak kontu bat baino gehiagorekin balio badu, aplikazioak galdetuko dizu zein erabili.
 6. **Aukeratu izena** zure zerbitzariarentzat. Aplikazioak **aske-xxxx** bezalako bat proposatzen du; alda dezakezu. Sakatu **Sortu nire zerbitzaria**.
 7. Itxaron aplikazioak dena ezartzen duen bitartean eta ez itxi. **Dena prest** agertzen denean, barruan zaude; sakatu **Amaitu**.
@@ -82,7 +82,9 @@ Zerbitzariak sortu ondoren erantzuteko denbora hartzen badu, normala da (minutu 
 
 Borrarlo es seguro: tu música y tu Aske Stream siguen funcionando. Solo hará falta uno nuevo para la próxima actualización. Mira [[cloudflare-update|Actualizar tu Cloudflare]].
 
-Si crees que alguien lo ha visto, bórralo ya.`,
+Si crees que alguien lo ha visto, bórralo ya.
+
+Si la página de Cloudflare no termina de cargar, mira [[cloudflare-stuck|Cloudflare se queda cargando]].`,
       en: `The token is a special password that lets the app prepare things in your Cloudflare account without giving it your real password.
 
 **What permissions it has** (the app’s link ticks them for you):
@@ -99,7 +101,9 @@ Si crees que alguien lo ha visto, bórralo ya.`,
 
 Deleting it is safe: your music and your Aske Stream keep working. You will just need a new one for the next update. See [[cloudflare-update|Updating your Cloudflare]].
 
-If you think someone has seen it, delete it right away.`,
+If you think someone has seen it, delete it right away.
+
+If the Cloudflare page never finishes loading, see [[cloudflare-stuck|Cloudflare keeps loading]].`,
       eu: `Tokena pasahitz berezi bat da: aplikazioari uzten dio zure Cloudflare kontuan gauzak prestatzen, zure benetako pasahitza eman gabe.
 
 **Zer baimen dituen** (aplikazioaren estekak berak markatzen ditu):
@@ -116,7 +120,9 @@ If you think someone has seen it, delete it right away.`,
 
 Ezabatzea segurua da: zure musikak eta Aske Streamek funtzionatzen jarraitzen dute. Hurrengo eguneraketarako berri bat behar duzu bakarrik. Ikusi [[cloudflare-update|Zure Cloudflare eguneratu]].
 
-Norbaitek ikusi duela uste baduzu, ezabatu berehala.`,
+Norbaitek ikusi duela uste baduzu, ezabatu berehala.
+
+Cloudflareren orria kargatzen amaitzen ez bada, ikusi [[cloudflare-stuck|Cloudflare kargatzen geratzen da]].`,
     },
   },
   {
@@ -134,7 +140,7 @@ Norbaitek ikusi duela uste baduzu, ezabatu berehala.`,
 
 **Cómo se hace:**
 1. Pulsa **Abrir Ajustes** en el cartel y, en **Tu servidor**, pulsa **Actualizar**.
-2. Crea y pega una llave temporal de Cloudflare (mira [[cloudflare-token|El token de Cloudflare: qué es y cómo borrarlo]]).
+2. Pulsa **Entrar en Cloudflare**, inicia sesión y, cuando veas tu panel, vuelve a la app. Después pulsa **Abrir la página de la llave**, crea la llave temporal, cópiala y pégala en la app (mira [[cloudflare-token|El token de Cloudflare: qué es y cómo borrarlo]]). Si la página no termina de cargar, mira [[cloudflare-stuck|Cloudflare se queda cargando]].
 3. Espera a que termine. Tu música, playlists y claves no se tocan, y los demás dispositivos siguen conectados.
 
 Si prefieres hacerlo desde un ordenador, sigue la [guía de instalación](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md): el apartado **Updating** sigue valiendo.
@@ -146,7 +152,7 @@ Si algo falla, no pierdes nada: pulsa **Intentarlo de nuevo** (o **Crear la llav
 
 **How to do it:**
 1. Tap **Open Settings** on the banner and, under **Your server**, tap **Update**.
-2. Create and paste a temporary Cloudflare key (see [[cloudflare-token|The Cloudflare token: what it is and how to delete it]]).
+2. Tap **Sign in to Cloudflare**, sign in and, when you see your dashboard, come back to the app. Then tap **Open the key page**, create the temporary key, copy it and paste it in the app (see [[cloudflare-token|The Cloudflare token: what it is and how to delete it]]). If the page never finishes loading, see [[cloudflare-stuck|Cloudflare keeps loading]].
 3. Wait until it finishes. Your music, playlists and keys are untouched, and your other devices stay connected.
 
 If you prefer to do it from a computer, follow the [installation guide](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md): its **Updating** section still works.
@@ -158,12 +164,89 @@ If something fails you lose nothing: tap **Try again** (or **Create the key agai
 
 **Nola egiten den:**
 1. Sakatu **Ireki Ezarpenak** kartelean eta, **Zure zerbitzaria** atalean, sakatu **Eguneratu**.
-2. Sortu eta itsatsi Cloudflareren aldi baterako gako bat (ikusi [[cloudflare-token|Cloudflareren tokena: zer den eta nola ezabatu]]).
+2. Sakatu **Sartu Cloudflaren**, hasi saioa eta, zure panela ikustean, itzuli aplikaziora. Gero sakatu **Ireki gakoaren orria**, sortu aldi baterako gakoa, kopiatu eta itsatsi aplikazioan (ikusi [[cloudflare-token|Cloudflareren tokena: zer den eta nola ezabatu]]). Orria kargatzen amaitzen ez bada, ikusi [[cloudflare-stuck|Cloudflare kargatzen geratzen da]].
 3. Itxaron amaitu arte. Zure musika, zerrendak eta gakoak ez dira ukitzen, eta gainerako gailuak konektatuta jarraitzen dute.
 
 Ordenagailu batetik egitea nahiago baduzu, jarraitu [instalazio-gida](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md): **Updating** atalak balio du oraindik.
 
 Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo **Sortu gakoa berriro**, arazoa gakoa bada).`,
+    },
+  },
+  {
+    id: 'cloudflare-stuck',
+    section: 'cloudflare',
+    title: {
+      es: 'Cloudflare se queda cargando o dice "Rate limit exceeded"',
+      en: 'Cloudflare keeps loading or says "Rate limit exceeded"',
+      eu: 'Cloudflare kargatzen geratzen da edo "Rate limit exceeded" dio',
+    },
+    body: {
+      es: `A veces la página de Cloudflare se recarga sola una y otra vez, y puede acabar diciendo «Rate limit exceeded» (que ha recibido demasiados intentos seguidos). No has hecho nada mal, y tu cuenta y tu música están bien.
+
+**Qué hacer:**
+1. Cierra esa página para que deje de recargarse.
+2. Si salió «Rate limit exceeded», inténtalo más tarde y no insistas mientras tanto.
+3. Vuelve a la app, pulsa **Entrar en Cloudflare** e inicia sesión. Cuando veas tu panel de Cloudflare, vuelve a la app.
+4. Pulsa **Abrir la página de la llave**.
+
+**Si sigue pasando,** abre **¿Se queda cargando o sale «Rate limit exceeded»?**, pulsa **Copiar el enlace** y ábrelo en otro navegador o en un ordenador donde ya hayas entrado en Cloudflare.
+
+**Crear la llave a mano** (la llave es lo que Cloudflare llama «token»):
+1. En Cloudflare, abre tu perfil (el icono de persona, arriba a la derecha) y entra en «API Tokens».
+2. Pulsa «Create Token» y, abajo del todo, en «Create Custom Token», pulsa «Get started».
+3. Ponle de nombre «Aske Stream». En «Permissions», añade estas cuatro líneas (con «+ Add more»):
+   - Account · Workers Scripts · Edit
+   - Account · D1 · Edit
+   - Account · Workers R2 Storage · Edit
+   - Account · Account Settings · Read
+4. En «Account Resources» elige «Include» y «All accounts». Pulsa «Continue to summary», luego «Create Token» y «Copy».
+5. Vuelve a la app y pega la llave.
+
+**Borrar la llave a mano:** en tu perfil de Cloudflare, entra en «API Tokens», busca «Aske Stream» y pulsa «Delete». Mira [[cloudflare-token|El token de Cloudflare: qué es y cómo borrarlo]].`,
+      en: `Sometimes the Cloudflare page reloads by itself over and over, and it may end up saying “Rate limit exceeded” (it has received too many attempts in a row). You have done nothing wrong, and your account and your music are fine.
+
+**What to do:**
+1. Close that page so it stops reloading.
+2. If it said “Rate limit exceeded”, try again later and don’t keep retrying in the meantime.
+3. Go back to the app, tap **Sign in to Cloudflare** and sign in. When you see your Cloudflare dashboard, come back to the app.
+4. Tap **Open the key page**.
+
+**If it keeps happening,** open **Does it keep loading or say “Rate limit exceeded”?**, tap **Copy the link** and open it in another browser or on a computer where you are already signed in to Cloudflare.
+
+**Create the key by hand** (the key is what Cloudflare calls a “token”):
+1. In Cloudflare, open your profile (the person icon, top right) and go to “API Tokens”.
+2. Tap “Create Token” and, at the very bottom, under “Create Custom Token”, tap “Get started”.
+3. Name it “Aske Stream”. Under “Permissions”, add these four lines (with “+ Add more”):
+   - Account · Workers Scripts · Edit
+   - Account · D1 · Edit
+   - Account · Workers R2 Storage · Edit
+   - Account · Account Settings · Read
+4. Under “Account Resources” choose “Include” and “All accounts”. Tap “Continue to summary”, then “Create Token” and “Copy”.
+5. Come back to the app and paste the key.
+
+**Delete the key by hand:** in your Cloudflare profile, go to “API Tokens”, find “Aske Stream” and tap “Delete”. See [[cloudflare-token|The Cloudflare token: what it is and how to delete it]].`,
+      eu: `Batzuetan Cloudflareren orria bere kabuz kargatzen da behin eta berriz, eta «Rate limit exceeded» esanez amai dezake (saiakera gehiegi jaso ditu jarraian). Ez duzu ezer gaizki egin, eta zure kontua eta musika ondo daude.
+
+**Zer egin:**
+1. Itxi orri hori, berriz kargatzeari utz diezaion.
+2. «Rate limit exceeded» atera bada, saiatu beranduago eta ez tematu bitartean.
+3. Itzuli aplikaziora, sakatu **Sartu Cloudflaren** eta hasi saioa. Zure Cloudflare panela ikustean, itzuli aplikaziora.
+4. Sakatu **Ireki gakoaren orria**.
+
+**Gertatzen jarraitzen badu,** ireki **Kargatzen geratzen da edo «Rate limit exceeded» ateratzen da?**, sakatu **Kopiatu esteka** eta ireki beste nabigatzaile batean edo Cloudflaren dagoeneko sartuta zauden ordenagailu batean.
+
+**Sortu gakoa eskuz** (gakoa da Cloudflarek «token» deitzen duena):
+1. Cloudflaren, ireki zure profila (pertsonaren ikonoa, goian eskuinean) eta sartu «API Tokens» atalean.
+2. Sakatu «Create Token» eta, behe-behean, «Create Custom Token» atalean, sakatu «Get started».
+3. Jarri izena: «Aske Stream». «Permissions» atalean, gehitu lau lerro hauek («+ Add more» erabiliz):
+   - Account · Workers Scripts · Edit
+   - Account · D1 · Edit
+   - Account · Workers R2 Storage · Edit
+   - Account · Account Settings · Read
+4. «Account Resources» atalean, aukeratu «Include» eta «All accounts». Sakatu «Continue to summary», gero «Create Token» eta «Copy».
+5. Itzuli aplikaziora eta itsatsi gakoa.
+
+**Ezabatu gakoa eskuz:** zure Cloudflare profilean, sartu «API Tokens» atalean, bilatu «Aske Stream» eta sakatu «Delete». Ikusi [[cloudflare-token|Cloudflareren tokena: zer den eta nola ezabatu]].`,
     },
   },
 ];

@@ -39,6 +39,43 @@ export const cloudflareSetupEn = {
   'cfsetup.token.step3': 'Press "Copy" and come back here.',
   'cfsetup.token.label': 'Paste the key here',
   'cfsetup.token.submit': 'Check and continue',
+  'cfsetup.token.loginStep': '1. Sign in to Cloudflare',
+  'cfsetup.token.loginText':
+    'Open Cloudflare and sign in with your account. When you see your Cloudflare dashboard, come back here.',
+  'cfsetup.token.loginTextSetup':
+    'If you have just created the account, you are probably signed in already: you can go on to step 2.',
+  'cfsetup.token.loginOpen': 'Sign in to Cloudflare',
+  'cfsetup.token.createStep': '2. Create the key',
+  'cfsetup.done.loginStep': '1. Sign in to Cloudflare (if you are not already)',
+  'cfsetup.done.deleteStep': '2. Delete the temporary key',
+  'cfsetup.stuck.summary': 'Does it keep loading or say “Rate limit exceeded”?',
+  'cfsetup.stuck.why':
+    'Sometimes the Cloudflare page reloads over and over. You have done nothing wrong and your account is fine.',
+  'cfsetup.stuck.do1': 'Close that browser tab so it stops reloading.',
+  'cfsetup.stuck.do2':
+    'If it said "Rate limit exceeded", close the page and try again later, without insisting: it is a block that goes away on its own.',
+  'cfsetup.stuck.do3':
+    'Then press "Sign in to Cloudflare", sign in and, when you see your dashboard, come back here and continue with step 2.',
+  'cfsetup.stuck.do3NoSteps':
+    'Then sign in to Cloudflare and, when you see your dashboard, come back here and press "Open Cloudflare storage".',
+  'cfsetup.stuck.do4':
+    'If it happens again, copy the link and open it in another browser or on a computer where you are already signed in to Cloudflare.',
+  'cfsetup.stuck.copy': 'Copy the link',
+  'cfsetup.stuck.copied': 'Link copied',
+  'cfsetup.stuck.copyFailed': 'It could not be copied. Press and hold the link below to copy it.',
+  'cfsetup.stuck.manualTitle': 'Or create the key by hand',
+  'cfsetup.stuck.manual1':
+    'In Cloudflare, open your profile (the person icon, top right) and go to "API Tokens".',
+  'cfsetup.stuck.manual2':
+    'Press "Create Token" and, at the very bottom, under "Create Custom Token", press "Get started".',
+  'cfsetup.stuck.manual3':
+    'Name it "Aske Stream". Under "Permissions", add these four lines (with "+ Add more"):',
+  'cfsetup.stuck.manual4':
+    'Under "Account Resources" choose "Include" and "All accounts". Press "Continue to summary", then "Create Token" and "Copy".',
+  'cfsetup.stuck.manual5': 'Come back here and paste the key.',
+  'cfsetup.stuck.deleteManual':
+    'To delete it by hand: in your Cloudflare profile, go to "API Tokens", find "Aske Stream" and press "Delete".',
+  'cfsetup.stuck.help': 'More help if it is stuck loading',
   'cfsetup.chooseAccount.title': 'Which account?',
   'cfsetup.chooseAccount.text':
     'Your key can use several Cloudflare accounts. Choose where to set up your server.',
@@ -149,6 +186,44 @@ export const cloudflareSetupEs: Record<keyof typeof cloudflareSetupEn, string> =
   'cfsetup.token.step3': 'Pulsa "Copiar" y vuelve aquí.',
   'cfsetup.token.label': 'Pega aquí la llave',
   'cfsetup.token.submit': 'Comprobar y continuar',
+  'cfsetup.token.loginStep': '1. Entra en Cloudflare',
+  'cfsetup.token.loginText':
+    'Abre Cloudflare e inicia sesión con tu cuenta. Cuando veas tu panel de Cloudflare, vuelve aquí.',
+  'cfsetup.token.loginTextSetup':
+    'Si acabas de crear la cuenta, seguramente ya has entrado: puedes pasar al paso 2.',
+  'cfsetup.token.loginOpen': 'Entrar en Cloudflare',
+  'cfsetup.token.createStep': '2. Crea la llave',
+  'cfsetup.done.loginStep': '1. Entra en Cloudflare (si no lo estás ya)',
+  'cfsetup.done.deleteStep': '2. Borra la llave temporal',
+  'cfsetup.stuck.summary': '¿Se queda cargando o sale «Rate limit exceeded»?',
+  'cfsetup.stuck.why':
+    'A veces la página de Cloudflare se recarga una y otra vez. No has hecho nada mal y tu cuenta está bien.',
+  'cfsetup.stuck.do1': 'Cierra esa pestaña del navegador para que deje de recargarse.',
+  'cfsetup.stuck.do2':
+    'Si salió «Rate limit exceeded», cierra la página e inténtalo más tarde, sin insistir: es un bloqueo que se quita solo.',
+  'cfsetup.stuck.do3':
+    'Después pulsa «Entrar en Cloudflare», inicia sesión y, cuando veas tu panel, vuelve aquí y sigue con el paso 2.',
+  'cfsetup.stuck.do3NoSteps':
+    'Después inicia sesión en Cloudflare y, cuando veas tu panel, vuelve aquí y pulsa «Abrir almacenamiento de Cloudflare».',
+  'cfsetup.stuck.do4':
+    'Si vuelve a pasar, copia el enlace y ábrelo en otro navegador o en un ordenador donde ya hayas entrado en Cloudflare.',
+  'cfsetup.stuck.copy': 'Copiar el enlace',
+  'cfsetup.stuck.copied': 'Enlace copiado',
+  'cfsetup.stuck.copyFailed':
+    'No se ha podido copiar. Mantén pulsado el enlace de abajo para copiarlo.',
+  'cfsetup.stuck.manualTitle': 'O crea la llave a mano',
+  'cfsetup.stuck.manual1':
+    'En Cloudflare, abre tu perfil (el icono de persona, arriba a la derecha) y entra en «API Tokens».',
+  'cfsetup.stuck.manual2':
+    'Pulsa «Create Token» y, abajo del todo, en «Create Custom Token», pulsa «Get started».',
+  'cfsetup.stuck.manual3':
+    'Ponle de nombre «Aske Stream». En «Permissions», añade estas cuatro líneas (con «+ Add more»):',
+  'cfsetup.stuck.manual4':
+    'En «Account Resources» elige «Include» y «All accounts». Pulsa «Continue to summary», luego «Create Token» y «Copy».',
+  'cfsetup.stuck.manual5': 'Vuelve aquí y pega la llave.',
+  'cfsetup.stuck.deleteManual':
+    'Para borrarla a mano: en tu perfil de Cloudflare, entra en «API Tokens», busca «Aske Stream» y pulsa «Delete».',
+  'cfsetup.stuck.help': 'Más ayuda si se queda cargando',
   'cfsetup.chooseAccount.title': '¿Qué cuenta?',
   'cfsetup.chooseAccount.text':
     'Tu llave puede usar varias cuentas de Cloudflare. Elige dónde montar tu servidor.',
@@ -260,6 +335,43 @@ export const cloudflareSetupEu: Record<keyof typeof cloudflareSetupEn, string> =
   'cfsetup.token.step3': 'Sakatu "Copy" eta itzuli hona.',
   'cfsetup.token.label': 'Itsatsi gakoa hemen',
   'cfsetup.token.submit': 'Egiaztatu eta jarraitu',
+  'cfsetup.token.loginStep': '1. Sartu Cloudflaren',
+  'cfsetup.token.loginText':
+    'Ireki Cloudflare eta hasi saioa zure kontuarekin. Zure Cloudflare-ren panela ikusten duzunean, itzuli hona.',
+  'cfsetup.token.loginTextSetup':
+    'Kontua sortu berri baduzu, ziurrenik sartuta zaude jada: 2. urratsera pasa zaitezke.',
+  'cfsetup.token.loginOpen': 'Sartu Cloudflaren',
+  'cfsetup.token.createStep': '2. Sortu gakoa',
+  'cfsetup.done.loginStep': '1. Sartu Cloudflaren (oraindik ez bazaude)',
+  'cfsetup.done.deleteStep': '2. Ezabatu aldi baterako gakoa',
+  'cfsetup.stuck.summary': 'Kargatzen geratzen da edo «Rate limit exceeded» ateratzen da?',
+  'cfsetup.stuck.why':
+    'Batzuetan Cloudflare-ren orria behin eta berriz birkargatzen da. Ez duzu ezer gaizki egin eta zure kontua ondo dago.',
+  'cfsetup.stuck.do1': 'Itxi nabigatzailearen fitxa hori, birkargatzeari utz diezaion.',
+  'cfsetup.stuck.do2':
+    '"Rate limit exceeded" agertu bazaizu, itxi orria eta saiatu geroago, behin eta berriz saiatu gabe: berez kentzen den blokeo bat da.',
+  'cfsetup.stuck.do3':
+    'Gero sakatu «Sartu Cloudflaren», hasi saioa eta, zure panela ikusten duzunean, itzuli hona eta jarraitu 2. urratsarekin.',
+  'cfsetup.stuck.do3NoSteps':
+    'Gero hasi saioa Cloudflaren eta, zure panela ikusten duzunean, itzuli hona eta sakatu «Ireki Cloudflare-ren biltegiratzea».',
+  'cfsetup.stuck.do4':
+    'Berriro gertatzen bada, kopiatu esteka eta ireki beste nabigatzaile batean edo Cloudflare-n sartuta zauden ordenagailu batean.',
+  'cfsetup.stuck.copy': 'Kopiatu esteka',
+  'cfsetup.stuck.copied': 'Esteka kopiatuta',
+  'cfsetup.stuck.copyFailed': 'Ezin izan da kopiatu. Eduki sakatuta beheko esteka kopiatzeko.',
+  'cfsetup.stuck.manualTitle': 'Edo sortu gakoa eskuz',
+  'cfsetup.stuck.manual1':
+    'Cloudflare-n, ireki zure profila (pertsonaren ikonoa, goian eskuinean) eta sartu "API Tokens" atalean.',
+  'cfsetup.stuck.manual2':
+    'Sakatu "Create Token" eta, behe-behean, "Create Custom Token" atalean, sakatu "Get started".',
+  'cfsetup.stuck.manual3':
+    'Jarri "Aske Stream" izena. "Permissions" atalean, gehitu lau lerro hauek ("+ Add more" erabilita):',
+  'cfsetup.stuck.manual4':
+    '"Account Resources" atalean aukeratu "Include" eta "All accounts". Sakatu "Continue to summary", gero "Create Token" eta "Copy".',
+  'cfsetup.stuck.manual5': 'Itzuli hona eta itsatsi gakoa.',
+  'cfsetup.stuck.deleteManual':
+    'Eskuz ezabatzeko: zure Cloudflare profilean, sartu "API Tokens" atalean, bilatu "Aske Stream" eta sakatu "Delete".',
+  'cfsetup.stuck.help': 'Laguntza gehiago kargatzen geratzen bada',
   'cfsetup.chooseAccount.title': 'Zein kontu?',
   'cfsetup.chooseAccount.text':
     'Zure gakoak Cloudflare kontu bat baino gehiago erabil ditzake. Aukeratu non ezarri zure zerbitzaria.',

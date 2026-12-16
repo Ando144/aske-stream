@@ -40,12 +40,23 @@ export const SCRIPT_NAME = 'aske-stream';
 export const D1_NAME = 'aske-stream';
 export const BUCKET_NAME = 'aske-stream-media';
 
-const TOKEN_PERMISSIONS = [
+export const TOKEN_PERMISSIONS = [
   { key: 'workers_scripts', type: 'edit' },
   { key: 'd1', type: 'edit' },
   { key: 'workers_r2', type: 'edit' },
   { key: 'account_settings', type: 'read' },
 ];
+
+export const CF_LOGIN_URL = 'https://dash.cloudflare.com/login';
+export const CF_TOKENS_URL = 'https://dash.cloudflare.com/profile/api-tokens';
+
+/** Labels as Cloudflare shows them in "Create Custom Token", same order as TOKEN_PERMISSIONS. */
+export const TOKEN_MANUAL_PERMISSIONS = [
+  'Account · Workers Scripts · Edit',
+  'Account · D1 · Edit',
+  'Account · Workers R2 Storage · Edit',
+  'Account · Account Settings · Read',
+] as const;
 
 export const TOKEN_CREATE_URL =
   'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=' +
