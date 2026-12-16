@@ -15,7 +15,7 @@ Actualizado: 2026-12-16
 - **0.14.0, Andoni por probar:** si TuneMyMusic acepta el CSV, si guarda en Descargas en el móvil y si Aske lee la playlist que TuneMyMusic crea en YT Music.
 - **0.13.0, pendiente:** «No traer ninguna» sin probar en pantalla; `v5`, `v7` y `v9_095` se bloquean si nadie contesta el aviso de estadísticas.
 - **Bucle login/profile al crear la llave de Cloudflare:** rodeo publicado en la 0.13.0, causa sin confirmar. Falta que Andoni compruebe en el móvil que ya no pasa.
-- **Desplegar Hub y web (0.14.0)**, cuando Andoni lo pida, en este orden: `hub:migrate:remote` (0008), `deploy:hub`, `deploy`. Hasta entonces no funcionan leer el enlace desde la web, el envío web → móvil ni que las canciones desmarcadas en la web no vuelvan.
+- **Hub y web 0.14.0 desplegados** (migración 0008 aplicada). Andoni por probar en producción: pegar un enlace de Spotify en la web y enviarlo al móvil, con alguna canción desmarcada.
 - **Andoni, probar v0.12.0 en el móvil:** enlace público y privado, «Me gusta» con Exportify, escuchar una dudosa, cerrar la app a mitad, «Traer las nuevas» y si baja las canciones correctas.
 - **Sugerencias MEDIO del importador:** `maybeTruncated` se calcula tras sanear; «Traer las nuevas» pierde sin avisar lo que pasa de 1000; el aviso de partición suma mal si se quita una parte; «Atrás» cambia de sitio entre pantallas.
 - **Seguridad, BAJO:** validar destinos de redirección de `spotify.link`, sanear en cliente lo que llega del Hub, tope al HTML del embed en el móvil y entradas de zip que repiten offset.
