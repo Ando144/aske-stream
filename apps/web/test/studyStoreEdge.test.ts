@@ -42,6 +42,7 @@ vi.mock('../src/stores/sleepTimer', () => ({
 }));
 vi.mock('../src/stores/stats', () => ({
   useStats: { getState: () => ({ consent: mocks.consent }) },
+  recapVisible: (c: string) => c === 'on' || c === 'legacy',
 }));
 vi.mock('../src/stores/ui', () => ({ toast: mocks.toast }));
 vi.mock('../src/i18n', () => ({ t: (key: string) => key }));

@@ -50,6 +50,7 @@ import { SelectionBar } from './components/SelectionBar';
 import { PlaylistSelectionBar } from './components/PlaylistSelectionBar';
 import { ParcelSheet } from './components/send/ParcelSheet';
 import { ShareInSheet } from './components/share/ShareInSheet';
+import { StatsPromptCard } from './components/stats/StatsPromptCard';
 import { startShareIn } from './stores/shareIn';
 import { useParcel } from './stores/parcel';
 import { isNative } from './native/platform';
@@ -392,6 +393,7 @@ function Shell() {
       <PlaylistSelectionBar />
       <ParcelSheet />
       <ShareInSheet />
+      <StatsPromptCard />
       <Toasts />
     </div>
   );

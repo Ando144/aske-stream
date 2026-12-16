@@ -14,7 +14,6 @@ export const groupsEn = {
   'groups.toast.wiped': 'All your group data was deleted',
   'groups.toast.left': 'You left the group',
   'groups.toast.kicked': 'The person was removed from the group',
-  'groups.toast.recapOn': 'We also turned on your Recap, because your listening comes from there.',
   'groups.err.wipe':
     'We could not delete your listening from the groups right now. We will try again as soon as there is a connection.',
 
@@ -55,12 +54,12 @@ export const groupsEn = {
     'Off by default. Groups, playlists and Jams work without it; this only shares your monthly stats.',
   'groups.consent.title': 'Share your listening with your groups?',
   'groups.consent.body':
-    'We will send the Aske Stream Hub your name in each group and, for every month, your minutes listened and your top songs and artists. Only the people in your groups can see them. No music, no email and no real name is sent. They are kept for up to 12 months. This also turns on your Recap on this device, because your listening comes from there. You can turn it off at any time: your listening is then deleted from the Hub, you stay in your groups and your Recap stays as it is.',
+    'We will send the Aske Stream Hub your name in each group and, for every month, your minutes listened and your top songs and artists. Only the people in your groups can see them. No music, no email and no real name is sent. They are kept for up to 12 months. To be able to share it, your listening is saved on this device. This is separate from Statistics: it does not turn on your Recap or the anonymous sending. You can turn it off at any time: your listening is then deleted from the Hub and you stay in your groups.',
   'groups.consent.accept': 'Yes, turn on',
   'groups.consent.decline': 'No, thanks',
   'groups.consent.offTitle': 'Stop sharing your listening?',
   'groups.consent.offBody':
-    'Your listening will be deleted from the Hub. You will stay in your groups and your Recap will stay as it is.',
+    'Your listening will be deleted from the Hub and you will stay in your groups. If Statistics is off, the history saved on this device is deleted too.',
   'groups.consent.offConfirm': 'Yes, turn off',
   'groups.wipe.title': 'Your data',
   'groups.wipe.text':
@@ -87,8 +86,6 @@ export const groupsEn = {
   'groups.notSharing':
     'You are not sharing your listening, so your friends do not see your stats here.',
   'groups.notSharing.enable': 'Share my listening',
-  'groups.recapOff':
-    'Your listening is not shared because the Recap is off. You can turn it on in Settings → Recap.',
   'groups.stats.loading': 'Loading the stats…',
   'groups.stats.err': 'We could not load the stats. Check your connection and try again.',
   'groups.ranking.tracks': 'Most played songs',
@@ -139,7 +136,6 @@ export const groupsEs: Record<keyof typeof groupsEn, string> = {
   'groups.toast.wiped': 'Se han borrado todos tus datos de grupos',
   'groups.toast.left': 'Has salido del grupo',
   'groups.toast.kicked': 'La persona ya no está en el grupo',
-  'groups.toast.recapOn': 'También hemos activado tu Recap, porque tus escuchas salen de ahí.',
   'groups.err.wipe':
     'No hemos podido borrar tus escuchas de los grupos ahora. Lo intentaremos solo en cuanto haya conexión.',
 
@@ -181,12 +177,12 @@ export const groupsEs: Record<keyof typeof groupsEn, string> = {
     'Apagado por defecto. Los grupos, las playlists y las Jams funcionan sin esto; solo comparte tus estadísticas del mes.',
   'groups.consent.title': '¿Compartir tus escuchas con tus grupos?',
   'groups.consent.body':
-    'Enviaremos al Hub de Aske Stream tu nombre en cada grupo y, por cada mes, tus minutos escuchados y tus canciones y artistas más escuchados. Solo lo verá la gente de tus grupos. No se envía música, ni tu email, ni tu nombre real. Se guardan hasta 12 meses. Esto también activa tu Recap en este dispositivo, porque tus escuchas salen de ahí. Puedes apagarlo cuando quieras: tus escuchas se borran del Hub, sigues en tus grupos y tu Recap queda como esté.',
+    'Enviaremos al Hub de Aske Stream tu nombre en cada grupo y, por cada mes, tus minutos escuchados y tus canciones y artistas más escuchados. Solo lo verá la gente de tus grupos. No se envía música, ni tu email, ni tu nombre real. Se guardan hasta 12 meses. Para poder compartirlas, tus escuchas se guardan en este dispositivo. Es algo aparte de Estadísticas: no activa tu Recap ni el envío anónimo. Puedes apagarlo cuando quieras: tus escuchas se borran del Hub y sigues en tus grupos.',
   'groups.consent.accept': 'Sí, activar',
   'groups.consent.decline': 'No, gracias',
   'groups.consent.offTitle': '¿Dejar de compartir tus escuchas?',
   'groups.consent.offBody':
-    'Tus escuchas se borrarán del Hub. Seguirás en tus grupos y tu Recap quedará como esté.',
+    'Tus escuchas se borrarán del Hub y seguirás en tus grupos. Si tienes Estadísticas apagado, también se borrará el historial guardado en este dispositivo.',
   'groups.consent.offConfirm': 'Sí, apagar',
   'groups.wipe.title': 'Tus datos',
   'groups.wipe.text':
@@ -215,8 +211,6 @@ export const groupsEs: Record<keyof typeof groupsEn, string> = {
   'groups.notSharing':
     'No compartes tus escuchas, así que tus amigos no ven aquí tus estadísticas.',
   'groups.notSharing.enable': 'Compartir mis escuchas',
-  'groups.recapOff':
-    'No se comparten tus escuchas porque el Recap está apagado. Puedes activarlo en Ajustes → Recap.',
   'groups.stats.loading': 'Cargando las estadísticas…',
   'groups.stats.err':
     'No hemos podido cargar las estadísticas. Revisa tu conexión y prueba otra vez.',
@@ -268,8 +262,6 @@ export const groupsEu: Record<keyof typeof groupsEn, string> = {
   'groups.toast.wiped': 'Zure taldeen datu guztiak ezabatu dira',
   'groups.toast.left': 'Taldea utzi duzu',
   'groups.toast.kicked': 'Pertsona taldetik kendu da',
-  'groups.toast.recapOn':
-    'Zure Recap-a ere aktibatu dugu, zure entzunaldiak hortik ateratzen direlako.',
   'groups.err.wipe':
     'Ezin izan ditugu zure entzunaldiak taldeetatik ezabatu orain. Konexioa izan bezain laster berriro saiatuko gara.',
 
@@ -311,12 +303,12 @@ export const groupsEu: Record<keyof typeof groupsEn, string> = {
     'Lehenespenez itzalita. Taldeek, zerrendek eta Jam-ek hori gabe ere funtzionatzen dute; hilabeteko estatistikak partekatzen ditu soilik.',
   'groups.consent.title': 'Zure entzunaldiak zure taldeekin partekatu?',
   'groups.consent.body':
-    'Aske Stream-en Hub-era bidaliko dugu zure izena talde bakoitzean eta, hilabete bakoitzeko, entzundako minutuak eta zure abesti eta artista entzunenak. Zure taldeetako jendeak soilik ikusiko ditu. Ez da musikarik, ez zure emailik, ez zure benetako izenik bidaltzen. 12 hilabetez gordetzen dira gehienez. Honek zure Recap-a ere aktibatzen du gailu honetan, zure entzunaldiak hortik ateratzen direlako. Noiznahi itzali dezakezu: zure entzunaldiak Hub-etik ezabatzen dira, zure taldeetan jarraitzen duzu eta zure Recap-a dagoen bezala geratzen da.',
+    'Aske Stream-en Hub-era bidaliko dugu zure izena talde bakoitzean eta, hilabete bakoitzeko, entzundako minutuak eta zure abesti eta artista entzunenak. Zure taldeetako jendeak soilik ikusiko ditu. Ez da musikarik, ez zure emailik, ez zure benetako izenik bidaltzen. 12 hilabetez gordetzen dira gehienez. Partekatu ahal izateko, zure entzunaldiak gailu honetan gordetzen dira. Estatistiketatik aparte doa: ez du zure Recap-a ez bidalketa anonimoa aktibatzen. Noiznahi itzali dezakezu: zure entzunaldiak Hub-etik ezabatzen dira eta zure taldeetan jarraitzen duzu.',
   'groups.consent.accept': 'Bai, aktibatu',
   'groups.consent.decline': 'Ez, eskerrik asko',
   'groups.consent.offTitle': 'Zure entzunaldiak partekatzeari utzi?',
   'groups.consent.offBody':
-    'Zure entzunaldiak Hub-etik ezabatuko dira. Zure taldeetan jarraituko duzu eta zure Recap-a dagoen bezala geratuko da.',
+    'Zure entzunaldiak Hub-etik ezabatuko dira eta zure taldeetan jarraituko duzu. Estatistikak itzalita badituzu, gailu honetan gordetako historiala ere ezabatuko da.',
   'groups.consent.offConfirm': 'Bai, itzali',
   'groups.wipe.title': 'Zure datuak',
   'groups.wipe.text':
@@ -344,8 +336,6 @@ export const groupsEu: Record<keyof typeof groupsEn, string> = {
   'groups.notSharing':
     'Ez duzu zure entzunaldirik partekatzen, beraz zure lagunek ez dituzte hemen zure estatistikak ikusten.',
   'groups.notSharing.enable': 'Partekatu nire entzunaldiak',
-  'groups.recapOff':
-    'Zure entzunaldiak ez dira partekatzen Recap-a itzalita dagoelako. Ezarpenak → Recap atalean aktibatu dezakezu.',
   'groups.stats.loading': 'Estatistikak kargatzen…',
   'groups.stats.err':
     'Ezin izan ditugu estatistikak kargatu. Egiaztatu konexioa eta saiatu berriro.',

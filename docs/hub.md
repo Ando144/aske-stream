@@ -31,8 +31,9 @@ Every endpoint, parameter and error is detailed in the [Hub API reference](api/h
 | Plays per month (only with the switch on)        | The last 12 months                                     |
 | Playlists and Jams shared in a group             | Until their link or Jam expires (50 per group at most) |
 
-No app usage statistics are collected. The only exception is the listening data you choose to share
-with your groups (switch off by default, see [Groups](#groups)). The details are in
+No app usage statistics are collected without consent. The only exceptions are off by default: the
+listening data you choose to share with your groups (see [Groups](#groups)) and the anonymous
+statistics of people who turn them on (see [Admin panel](#admin-panel)). The details are in
 [PRIVACY.md](PRIVACY.md).
 
 To stay within the free plan there are limits per IP: 20 playlists per hour, 10 Jams per hour, 60
@@ -145,6 +146,28 @@ The migration `apps/hub/migrations/0004_groups.sql` creates the tables `groups`,
 The migration `apps/hub/migrations/0005_group_photos.sql` creates `group_photos` and adds the
 `photo_at` column to `groups`. Apply it the same way, **before** deploying the Hub and the web app.
 
+## Admin panel
+
+`/admin` shows the anonymous statistics that the apps send to `/hub/v1/telemetry`: installs, listening
+per month and failures. Installs appear as «Usuario N»; the number of an erased install can be given
+to a new one, so the panel shows the sign-up date next to it.
+
+The data comes from `GET /hub/v1/admin/stats?month=YYYY-MM` with `Authorization: Bearer <ADMIN_KEY>`.
+A missing or wrong key gives 401; after 10 failures in an hour from the same IP, 429. Without the
+`ADMIN_KEY` secret, or if it has fewer than 32 characters, the endpoint responds 503
+`admin_disabled`.
+
+To open it in production:
+
+1. Apply the migration `apps/hub/migrations/0006_telemetry.sql` with `npm run hub:migrate:remote`.
+2. Generate a key with `openssl rand -hex 32` and keep it in your password manager.
+3. Save it as a secret: `npx wrangler secret put ADMIN_KEY --config apps/hub/wrangler.jsonc`.
+4. Deploy with `npm run deploy:hub`, open `https://<your-hub>/admin` and type the key. The browser
+   keeps it only for that tab (`sessionStorage`).
+
+Locally, copy `apps/hub/.dev.vars.example` to `apps/hub/.dev.vars`, set `ADMIN_KEY`, run
+`npm run dev:hub` and open <http://localhost:8788/admin>.
+
 ## Skipping songs in a Jam
 
 Anyone in the Jam can ask to skip the song that is playing. The Hub neither plays nor skips anything:
@@ -187,6 +210,8 @@ You need a Cloudflare account and to be logged in with `npx wrangler login`.
 - `apps/hub/src/routes/search.ts`: YouTube search for people without Cloudflare (computer).
 - `apps/hub/src/groups/`: friend groups (routes, D1 access, ranking and cleanup); `lookRoutes.ts`
   has the name, the photo and the preview.
+- `apps/hub/src/telemetry/`: anonymous statistics (reception and deletion).
+- `apps/hub/src/admin/`: the admin panel (API and page).
 - `apps/hub/src/jam/`: the Jam (one Durable Object per Jam).
 - `apps/hub/src/cleanup.ts`: hourly cleanup (cron `17 * * * *`), so that nothing lives longer than
   about 25 hours.

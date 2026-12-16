@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
-import { useStats } from '../../stores/stats';
+import { recapVisible, useStats } from '../../stores/stats';
 import { summarizeStudy, type StudySummary } from '../../study/records';
 import { getStudyRepo } from '../../study/repo';
 import { ConsentSheet } from '../stats/ConsentSheet';
@@ -29,24 +29,17 @@ export function StudyStats() {
   const t = useT();
   const consent = useStats((s) => s.consent);
   const [asking, setAsking] = useState(false);
-  const summary = useStudySummary(consent === 'on');
+  const visible = recapVisible(consent);
+  const summary = useStudySummary(visible);
 
-  if (consent !== 'on') {
+  if (!visible) {
     return (
       <div className="panel study-section">
         <p className="muted">{t('study.stats.off')}</p>
         <button className="btn" onClick={() => setAsking(true)}>
           {t('study.stats.enable')}
         </button>
-        {asking && (
-          <ConsentSheet
-            onAccept={() => {
-              setAsking(false);
-              void useStats.getState().setEnabled(true);
-            }}
-            onDecline={() => setAsking(false)}
-          />
-        )}
+        {asking && <ConsentSheet onClose={() => setAsking(false)} />}
       </div>
     );
   }

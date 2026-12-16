@@ -15,7 +15,6 @@ import { getGroup } from '../hub/groupsClient';
 import { hubErrorText } from '../hub/errors';
 import { useT } from '../i18n';
 import { useGroups } from '../stores/groups';
-import { useStats } from '../stores/stats';
 import { confirmDialog, toast } from '../stores/ui';
 import '../groups.css';
 import '../groupDetail.css';
@@ -61,7 +60,6 @@ async function refreshLook(id: string, apply: (detail: GroupDetail) => void): Pr
 function SharingNotice() {
   const t = useT();
   const consent = useGroups((s) => s.consent);
-  const recap = useStats((s) => s.consent);
   const [asking, setAsking] = useState(false);
   if (consent === 'off') {
     return (
@@ -82,7 +80,6 @@ function SharingNotice() {
       </div>
     );
   }
-  if (recap !== 'on') return <p className="error-text small">{t('groups.recapOff')}</p>;
   return null;
 }
 

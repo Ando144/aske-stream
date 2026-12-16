@@ -40,7 +40,7 @@ describe('stats store', () => {
   it('persists the consent when enabling', async () => {
     expect(await useStats.getState().setEnabled(true)).toBe(true);
     expect(useStats.getState().consent).toBe('on');
-    expect(h.prefs.get('stats-consent')).toBe('on');
+    expect(h.prefs.get('stats-consent-v2')).toBe('on');
     expect(await repo.listBetween(0, Infinity)).toHaveLength(1);
   });
 
@@ -48,7 +48,7 @@ describe('stats store', () => {
     await useStats.getState().setEnabled(true);
     expect(await useStats.getState().setEnabled(false)).toBe(true);
     expect(useStats.getState().consent).toBe('off');
-    expect(h.prefs.get('stats-consent')).toBe('off');
+    expect(h.prefs.get('stats-consent-v2')).toBe('off');
     expect(await repo.listBetween(0, Infinity)).toHaveLength(0);
   });
 

@@ -8,7 +8,7 @@ import * as api from '../hub/groupsClient';
 import { t } from '../i18n';
 import { loadValue, savePref } from '../lib/storage';
 import { currentPeriod } from '../stats/recap';
-import { useStats } from './stats';
+import { clearHistoryIfUnused } from './stats';
 import { toast } from './ui';
 
 export type GroupsConsent = 'off' | 'on';
@@ -31,12 +31,6 @@ interface GroupsState {
 }
 
 const showError = (err: unknown) => toast(hubErrorText(err), 'error');
-
-async function enableRecapIfOff(): Promise<void> {
-  if (useStats.getState().consent === 'on') return;
-  await useStats.getState().setEnabled(true);
-  toast(t('groups.toast.recapOn'));
-}
 
 export const useGroups = create<GroupsState>((set, get) => {
   const setConsent = (consent: GroupsConsent) => {
@@ -72,7 +66,6 @@ export const useGroups = create<GroupsState>((set, get) => {
 
     async setSharing(on) {
       if (on) {
-        await enableRecapIfOff();
         setConsent('on');
         savePref('groups-last-sync', null);
         void syncGroupStats({ force: true });
@@ -81,6 +74,7 @@ export const useGroups = create<GroupsState>((set, get) => {
       setConsent('off');
       try {
         await waitForGroupSync();
+        await clearHistoryIfUnused();
         await api.deleteMyStats();
         savePref('groups-stats-wipe-pending', false);
         toast(t('groups.toast.statsDeleted'));
@@ -113,7 +107,9 @@ export const useGroups = create<GroupsState>((set, get) => {
       resetDeviceKey();
       savePref('groups-last-sync', null);
       savePref('groups-stats-wipe-pending', false);
+      const wasSharing = get().consent === 'on';
       setConsent('off');
+      if (wasSharing) await clearHistoryIfUnused();
       set({ groups: [] });
       toast(t('groups.toast.wiped'));
       return true;

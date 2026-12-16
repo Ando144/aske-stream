@@ -2,7 +2,7 @@ import { GROUP_LIMITS } from '@aske/shared/groups';
 import { uploadStats } from '../hub/groupsClient';
 import { loadValue, savePref } from '../lib/storage';
 import { useGroups } from '../stores/groups';
-import { getStatsRepo, useStats } from '../stores/stats';
+import { getStatsRepo, isRecording } from '../stores/stats';
 import { buildUploads, monthsToUpload, uploadRange } from './snapshot';
 
 const FORCE_MIN_GAP_MS = 15 * 60 * 1000;
@@ -22,7 +22,7 @@ function isDue(last: number | null, now: number, force: boolean): boolean {
 /** Sends this device's monthly stats to its groups, at most every 6 hours. */
 export async function syncGroupStats(opts: { force?: boolean } = {}): Promise<void> {
   const { consent, groups } = useGroups.getState();
-  if (consent !== 'on' || groups.length === 0 || useStats.getState().consent !== 'on') return;
+  if (consent !== 'on' || groups.length === 0 || !isRecording()) return;
   const now = Date.now();
   const last = loadValue<number | null>('groups-last-sync', null);
   if (running || !isDue(last, now, opts.force === true)) return;

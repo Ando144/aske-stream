@@ -1,14 +1,15 @@
 # Aske Stream: Privacy Policy / Política de privacidad
 
-Last updated / Última actualización: 2026-11-27
+Last updated / Última actualización: 2026-12-16
 
 Aske Stream is a free, open-source (MIT) music app. Source code:
 <https://github.com/Ando144/aske-stream>
 
 ## English
 
-**In short: your music and your data stay with you. Aske Stream has no servers of its own that
-receive your information, no ads, no tracking, and it sells nothing.**
+**In short: your music stays with you. Aske Stream has no ads and sells nothing. Its small server
+(the Hub) only receives information for the optional features you use and, if you accept, anonymous
+usage statistics.**
 
 ### Where your music is stored
 
@@ -70,7 +71,8 @@ Only if you use these optional features, the app talks to the Aske Hub, a small 
 - **Abuse limits:** your IP address is used only as a hash with a daily salt, to limit abuse, and
   is never stored in the clear.
 - **Friend groups:** see the next section.
-- No usage statistics are collected, except the listening you choose to share with your groups.
+- No usage statistics are collected unless you accept them (see **Usage statistics**), apart from
+  the listening you choose to share with your groups.
 
 ### Friend groups (optional)
 
@@ -93,8 +95,9 @@ Do not upload photos of other people without their permission.
 
 If you also turn on **Share my listening with my groups** (off by default), the app sends, for each
 month, your minutes, plays and your top songs and artists. Only the people in your groups can see
-them. Skipped songs, radio and podcasts are never sent. Turning this on also turns on your Recap on
-that device.
+them. Skipped songs, radio and podcasts are never sent. This is a separate permission: it does not turn on
+your Recap or the anonymous statistics. While it is on, your listening history is saved on your
+device so it can be shared (including any history you kept from an older Recap).
 
 The list of groups shows, for each group, its minutes this month and its top listener. Both are
 worked out only from the people who share their listening; people who do not share add nothing and
@@ -111,17 +114,29 @@ are never named as top listener. (The initials of some members are shown whether
 
 ### Usage statistics
 
-Aske Stream does not send usage statistics to anyone, apart from the listening you choose to share
-with your groups (above). If that ever changes, it will happen only with your explicit permission
-and will be off by default.
+Off until you accept. A single permission, **Statistics**, turns on two things: the listening Recap
+on your device and an anonymous report sent to the Aske Stream Hub.
 
-The app has an optional listening Recap, off by default. If you turn it on, it saves which songs
-you listen to, for how long and which ones you skip (not radio or podcasts). This history is
-stored on your device and is not sent to anyone (not to us, nor to Google or Cloudflare), unless
-you turn on sharing with friend groups (above). Turning the Recap off deletes the whole history, and you can also delete it from Settings.
-
-Study mode saves, only if the Recap is on, which study sessions you finished and for how long. They
-stay on your device, are deleted with the history and are never sent to anyone, not even to your groups.
+- **On your device:** which songs you listen to, for how long and which ones you skip (not radio or
+  podcasts), and the study sessions you finish. Study sessions are never sent.
+- **What is sent and stored on the Hub:** the app version, whether it is Android or web, your
+  minutes and plays per month, your top songs and artists (titles and names), and how many times
+  playing, downloading or saving failed (without song names). Never your name, your email or your
+  location.
+- **Only listening after you say yes:** only what you listen to after accepting is sent. Any
+  history saved before that (from an older Recap or for your friend groups) is not included.
+- **Pseudonymous:** the app creates a random key on your device and the Hub stores only a hash of
+  it, together with the date of the first and last report.
+- **Retention:** monthly figures for 13 months; failure counts for 90 days.
+- **Legal basis:** your consent (GDPR art. 6.1.a).
+- **How to withdraw it and delete what was sent:** turn off Settings → Statistics. The app asks the
+  Hub to delete what that device sent (if you are offline, as soon as you are back online). The
+  history on your device is deleted too, unless you share your listening with your groups. You can
+  also delete the history from Settings at any time.
+- **Sharing with friend groups is a separate permission** (above) and does not turn on this sending.
+- **If you had the older Recap on:** it keeps working on your device and nothing is sent until you
+  answer the new question. If you answer no, your history stays only on your device (it is not sent
+  as statistics) until you delete it or turn Statistics on again.
 
 ### Your control
 
@@ -134,8 +149,9 @@ Open an issue at <https://github.com/Ando144/aske-stream/issues>.
 
 ## Español
 
-**En resumen: tu música y tus datos se quedan contigo. Aske Stream no tiene servidores propios
-que reciban tu información, no tiene anuncios ni rastreo, y no vende nada.**
+**En resumen: tu música se queda contigo. Aske Stream no tiene anuncios y no vende nada. Su
+servidor pequeño (el Hub) solo recibe información de las funciones opcionales que uses y, si lo
+aceptas, estadísticas de uso anónimas.**
 
 - **Dónde se guarda tu música:** tú eliges. En este dispositivo, en tu propio Google Drive (en una
   carpeta privada que no se comparte) o en tu propia cuenta de Cloudflare.
@@ -161,15 +177,16 @@ que reciban tu información, no tiene anuncios ni rastreo, y no vende nada.**
   playlist entera, su nombre se guarda el mismo tiempo; luego se borra, y no lleva nombre de
   persona, IP ni datos del dispositivo. Al pegar el enlace de una playlist pública, el Hub se la
   pide a YouTube para enseñarte sus canciones y no guarda nada de eso. Tu IP se usa únicamente como hash con sal diaria para limitar
-  abusos, nunca en claro. No hay estadísticas, salvo las escuchas que tú decidas compartir con tus
-  grupos (ver abajo).
+  abusos, nunca en claro. No se recogen estadísticas de uso salvo que las aceptes (ver abajo), aparte
+  de las escuchas que tú decidas compartir con tus grupos.
 - **Grupos de amigos (opcional):** si creas un grupo o entras en uno, el Hub guarda el nombre del
   grupo, tu apodo y un hash de una clave aleatoria de tu dispositivo (no tu email, ni tu nombre, ni
   tu IP en claro, ni música); los demás miembros ven tu apodo. Si además activas «Compartir mis
   escuchas con mis grupos» (apagado por defecto), se envían, por cada mes, tus minutos, tus
   reproducciones y tus tops de canciones y artistas, y solo los ve la gente de tus grupos. Nunca se
-  envían canciones saltadas, radio ni podcasts. Activarlo también enciende tu Recap en ese
-  dispositivo. **Base legal:** tu consentimiento explícito, que puedes retirar cuando quieras.
+  envían canciones saltadas, radio ni podcasts. Es un permiso aparte: no activa tu Recap ni las
+  estadísticas anónimas. Mientras está activo, tu historial se guarda en tu dispositivo para poder
+  compartirlo (incluido el que conserves de un Recap antiguo). **Base legal:** tu consentimiento explícito, que puedes retirar cuando quieras.
   **Plazos:** escuchas de los últimos 12 meses (lo anterior se borra solo); un grupo sin actividad
   durante unos 180 días se borra con sus miembros y lo compartido. **Cómo borrarlo:** apaga el
   interruptor (borra tus escuchas del Hub y sigues en tus grupos), sal del grupo, o pulsa «Borrar
@@ -188,15 +205,26 @@ que reciban tu información, no tiene anuncios ni rastreo, y no vende nada.**
 - **Resumen en la lista de grupos:** los minutos del mes y «quién más escucha» salen solo de quienes
   comparten sus escuchas; quien no comparte no suma nada ni aparece como quien más escucha. (Las
   iniciales de algunos miembros se ven compartan o no.)
-- **Estadísticas:** no se envían estadísticas de uso a nadie, salvo las escuchas que decidas
-  compartir con tus grupos. Si algún día se envían otras, será solo con tu permiso explícito y
-  estarán desactivadas por defecto.
-- **Recap de escuchas (opcional, apagado por defecto):** si lo activas, se guarda qué canciones
-  escuchas, cuánto tiempo y cuáles saltas (no radio ni podcasts). Se guarda solo en tu dispositivo
-  y no se envía a nadie (ni a nosotros ni a Google ni a Cloudflare), salvo que actives compartirlo
-  con tus grupos. Desactivarlo borra todo el
-  historial, y también puedes borrarlo desde Ajustes.
-- **Modo estudio:** solo si el Recap está activado, se guardan las sesiones de estudio que
-  terminas y cuánto duraron. Se quedan en tu dispositivo, se borran con el historial y nunca se
-  envían a nadie, tampoco a tus grupos.
+- **Estadísticas de uso (apagadas hasta que aceptes):** un solo permiso activa dos cosas, el Recap
+  en tu dispositivo y un envío anónimo al Hub de Aske Stream.
+  - **En tu dispositivo:** qué canciones escuchas, cuánto tiempo y cuáles saltas (no radio ni
+    podcasts), y las sesiones de estudio que terminas. Las sesiones de estudio nunca se envían.
+  - **Qué se envía y se guarda en el Hub:** la versión de la app, si es Android o web, tus minutos y
+    reproducciones por mes, lo que más escuchas (títulos y artistas) y cuántas veces ha fallado
+    reproducir, descargar o guardar (sin nombres de canciones). Nunca tu nombre, tu correo ni tu
+    ubicación.
+  - **Solo escuchas posteriores al sí:** solo se envía lo que escuches después de aceptar. El
+    historial guardado antes (de un Recap antiguo o para tus grupos de amigos) no se incluye.
+  - **Con seudónimo:** la app crea una clave aleatoria en tu dispositivo y el Hub guarda solo un
+    hash de esa clave, con la fecha del primer y del último envío.
+  - **Plazos:** las cifras mensuales, 13 meses; los contadores de fallos, 90 días.
+  - **Base legal:** tu consentimiento (RGPD art. 6.1.a).
+  - **Cómo retirarlo y borrar lo enviado:** apaga Ajustes → Estadísticas. La app le pide al Hub que
+    borre lo que envió ese dispositivo (sin conexión, en cuanto vuelva). También se borra el
+    historial de tu dispositivo, salvo que compartas tus escuchas con tus grupos. Puedes borrar el
+    historial desde Ajustes cuando quieras.
+  - **Compartir con grupos es un permiso aparte** y no activa este envío.
+  - **Si tenías el Recap antiguo encendido:** sigue funcionando en tu dispositivo y no se envía nada
+    hasta que respondas a la pregunta nueva. Si dices que no, tu historial se queda solo en tu móvil
+    (no se envía como estadísticas) hasta que lo borres o vuelvas a activar el permiso.
 - **Contacto:** abre una incidencia en <https://github.com/Ando144/aske-stream/issues>.

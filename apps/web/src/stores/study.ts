@@ -19,7 +19,7 @@ import {
 import { useLibrary } from './library';
 import { usePlayer } from './player';
 import { useSleepTimer } from './sleepTimer';
-import { useStats } from './stats';
+import { recapVisible, useStats } from './stats';
 import { toast } from './ui';
 
 export type StudyPhase = 'idle' | 'running' | 'done';
@@ -107,7 +107,7 @@ function playQueue(ids: string[], source: StudySource) {
 }
 
 async function saveRecord(session: StudySession, now: number, completed: boolean) {
-  if (useStats.getState().consent !== 'on') return;
+  if (!recapVisible(useStats.getState().consent)) return;
   const record: StudyRecord = {
     id: session.id,
     startedAt: session.startedAt,

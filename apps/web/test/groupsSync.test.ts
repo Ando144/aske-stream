@@ -51,11 +51,16 @@ describe('syncGroupStats', () => {
   it.each([
     ['sharing off', () => useGroups.setState({ consent: 'off' })],
     ['no groups', () => useGroups.setState({ groups: [] })],
-    ['Recap off', () => useStats.setState({ consent: 'off' })],
   ])('uploads nothing with %s', async (_name, change) => {
     change();
     await syncGroupStats();
     expect(h.uploadStats).not.toHaveBeenCalled();
+  });
+
+  it('uploads with the Recap off: sharing is its own permission', async () => {
+    useStats.setState({ consent: 'off' });
+    await syncGroupStats();
+    expect(h.uploadStats).toHaveBeenCalledTimes(1);
   });
 
   it('respects the 6 hour throttle', async () => {

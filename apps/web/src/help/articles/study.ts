@@ -30,7 +30,7 @@ export const studyArticles: HelpArticle[] = [
 
 **Sonidos de fondo**: ruido blanco, gris o marrón (y lluvia u olas, si están disponibles). Cada uno tiene su propio volumen y se pueden mezclar.
 
-**Historial**: tu tiempo de estudio solo se guarda si activas el Recap, y solo en este móvil. Nunca se envía a nadie. Si borras el historial o apagas el Recap, también se borra. Mira [[listening-stats|Recap: tus estadísticas de escucha]] y [[privacy|Privacidad]].`,
+**Historial**: tu tiempo de estudio solo se guarda si activas las Estadísticas, y solo en este móvil. Nunca se envía a nadie. Si borras el historial, también se borra. Y si apagas las Estadísticas se borra con él, salvo que compartas tus escuchas con tus grupos. Mira [[listening-stats|Recap: tus estadísticas de escucha]] y [[privacy|Privacidad]].`,
       en: `**Study mode** is a session of X minutes in which the app stays pinned on screen so you can focus. It only works in the Android app.
 
 **How to start**: open **Study**, choose how many minutes, the music and, if you want, a background sound. Tap **Start**. Android will ask “Pin this app?”: tap “Pin” or “OK”.
@@ -51,7 +51,7 @@ export const studyArticles: HelpArticle[] = [
 
 **Background sounds**: white, gray or brown noise (and rain or waves, if available). Each has its own volume and you can mix them.
 
-**History**: your study time is only saved if you turn on the Recap, and only on this phone. It is never sent to anyone. If you delete the history or turn the Recap off, it is deleted too. See [[listening-stats|Recap: your listening stats]] and [[privacy|Privacy]].`,
+**History**: your study time is only saved if you turn on Statistics, and only on this phone. It is never sent to anyone. If you delete the history, it is deleted too. And if you turn Statistics off it is deleted with the history, unless you share your listening with your groups. See [[listening-stats|Recap: your listening stats]] and [[privacy|Privacy]].`,
       eu: `**Ikasketa modua** X minutuko saio bat da, non aplikazioa pantailan finkatuta geratzen den kontzentratzeko. Android aplikazioan bakarrik dabil.
 
 **Nola hasi**: ireki **Ikasketa**, aukeratu zenbat minutu, musika eta, nahi baduzu, hondoko soinu bat. Sakatu **Hasi**. Androidek «Aplikazio hau finkatu?» galdetuko dizu: sakatu «Finkatu» edo «Onartu».
@@ -72,7 +72,7 @@ export const studyArticles: HelpArticle[] = [
 
 **Hondoko soinuak**: zarata zuria, grisa edo marroia (eta euria edo olatuak, eskuragarri badaude). Bakoitzak bere bolumena du eta nahastu ditzakezu.
 
-**Historiala**: zure ikasketa denbora Recap-a aktibatzen baduzu bakarrik gordetzen da, eta mugikor honetan bakarrik. Ez zaio inori bidaltzen. Historiala ezabatzen baduzu edo Recap-a desaktibatzen baduzu, hau ere ezabatzen da. Ikusi [[listening-stats|Recap: zure entzuteen estatistikak]] eta [[privacy|Pribatutasuna]].`,
+**Historiala**: zure ikasketa denbora Estatistikak aktibatzen badituzu bakarrik gordetzen da, eta mugikor honetan bakarrik. Ez zaio inori bidaltzen. Historiala ezabatzen baduzu, hau ere ezabatzen da. Eta Estatistikak desaktibatzen badituzu historialarekin batera ezabatzen da, zure entzunaldiak zure taldeekin partekatzen dituzunean izan ezik. Ikusi [[listening-stats|Recap: zure entzuteen estatistikak]] eta [[privacy|Pribatutasuna]].`,
     },
   },
 ];

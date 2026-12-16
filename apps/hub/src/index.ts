@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import type { HubAppEnv, HubEnv } from './env';
+import { adminPage } from './admin/page';
+import { adminRoutes } from './admin/routes';
 import { cleanup } from './cleanup';
 import { cleanupGroups } from './groups/cleanup';
 import { D1GroupRepo } from './groups/repo';
@@ -12,6 +14,7 @@ import { listRoutes } from './routes/lists';
 import { parcelRoutes } from './routes/parcels';
 import { playlistRoutes } from './routes/playlists';
 import { searchRoutes } from './routes/search';
+import { telemetryRoutes } from './telemetry/routes';
 import { HUB_VERSION } from './version';
 
 const app = new Hono<HubAppEnv>();
@@ -33,6 +36,7 @@ app.use('/hub/*', async (c, next) => {
 
 app.get('/hub/v1/health', (c) => c.json({ ok: true, hub: true, version: HUB_VERSION }));
 app.route('/hub/v1/lists', listRoutes);
+app.route('/hub/v1/admin', adminRoutes);
 app.route(
   '/hub/v1/groups',
   createGroupRoutes((env) => new D1GroupRepo(env.DB)),
@@ -41,9 +45,12 @@ app.route('/hub/v1/jams', jamRoutes);
 app.route('/hub/v1/parcels', parcelRoutes);
 app.route('/hub/v1/playlists', playlistRoutes);
 app.route('/hub/v1/search', searchRoutes);
+app.route('/hub/v1/telemetry', telemetryRoutes);
 app.all('/hub/*', (c) => c.json({ error: 'not_found', message: 'Unknown endpoint' }, 404));
 
-// Anything outside /hub is the web app (so a Jam QR also opens in a browser).
+app.route('/admin', adminPage);
+
+// Anything outside /hub and /admin is the web app (so a Jam QR also opens in a browser).
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 
 app.onError((err, c) => {

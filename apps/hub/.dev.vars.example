@@ -1,0 +1,3 @@
+# Copy to apps/hub/.dev.vars (ignored by git) to open the admin panel locally.
+# At least 32 characters; generate one with: openssl rand -hex 32
+ADMIN_KEY=

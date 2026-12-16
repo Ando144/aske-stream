@@ -6,6 +6,7 @@ import { createListenTracker, type TrackInfo } from '../src/stats/tracker';
 
 vi.mock('../src/stores/library', () => ({ useLibrary: {} }));
 vi.mock('../src/stores/player', () => ({ usePlayer: {} }));
+vi.mock('../src/stores/groups', () => ({ useGroups: {} }));
 vi.mock('../src/stores/stats', () => ({ useStats: {}, getStatsRepo: () => ({}) }));
 
 const SONG: TrackInfo = { title: 'Song', artist: 'Band', album: 'LP', durationSec: 180 };

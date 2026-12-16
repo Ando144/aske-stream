@@ -43,8 +43,8 @@ export const groupsArticles: HelpArticle[] = [
 
 **El interruptor «Compartir mis escuchas con mis grupos»:** está en **Ajustes → Grupos**. Está apagado hasta que tú lo enciendas.
 - Solo controla tus escuchas. Puedes crear grupos, entrar y compartir playlists sin encenderlo.
-- Al encenderlo se activa también tu [[listening-stats|Recap]] en este móvil, porque las escuchas salen de ahí.
-- Al apagarlo se borran tus escuchas del Hub. Sigues dentro de tus grupos y el Recap sigue como estaba.
+- Es un permiso aparte de [[listening-stats|Estadísticas]]: no enciende tu Recap ni el envío anónimo. Mientras está encendido, tus escuchas se guardan en este móvil para poder compartirlas.
+- Al apagarlo se borran tus escuchas del Hub. Sigues dentro de tus grupos y tus estadísticas siguen como estaban.
 - Para **dejar de compartir**, ve a **Ajustes → Grupos** y apágalo. Dejas de sumar minutos y de poder salir como quien más escucha. Tu apodo sigue a la vista en el grupo.
 - En **Personas**, el aviso «No comparte lo que escucha» solo aparece debajo de tu propio nombre y solo lo ves tú (si creaste el grupo, ahí pone «Creaste el grupo»).
 
@@ -91,8 +91,8 @@ Más sobre tus datos en [[privacy|Privacidad]].`,
 
 **The “Share my listening with my groups” switch:** it is in **Settings → Groups**. It is off until you turn it on.
 - It only controls your listening. You can create groups, join and share playlists without turning it on.
-- Turning it on also turns on your [[listening-stats|Recap]] on this phone, because the listening comes from there.
-- Turning it off deletes your listening from the Hub. You stay in your groups and the Recap stays as it was.
+- It is a separate permission from [[listening-stats|Statistics]]: it does not turn on your Recap or the anonymous sending. While it is on, your listening is saved on this phone so it can be shared.
+- Turning it off deletes your listening from the Hub. You stay in your groups and your Statistics stay as they were.
 - To **stop sharing**, go to **Settings → Groups** and turn it off. You stop adding minutes and can no longer appear as the top listener. Your nickname stays visible in the group.
 - In **People**, the note “Not sharing what they listen to” only appears under your own name and only you see it (if you created the group, it says “You created the group” there).
 
@@ -139,8 +139,8 @@ More about your data in [[privacy|Privacy]].`,
 
 **«Partekatu nire entzunaldiak nire taldeekin» etengailua:** **Ezarpenak → Taldeak** atalean dago. Zuk aktibatu arte itzalita dago.
 - Zure entzunaldiak bakarrik kontrolatzen ditu. Taldeak sor ditzakezu, sartu eta zerrendak partekatu aktibatu gabe.
-- Aktibatzean, mugikor honetako [[listening-stats|Recap]]-a ere aktibatzen da, entzunaldiak hortik ateratzen direlako.
-- Itzaltzean, zure entzunaldiak Hub-etik ezabatzen dira. Zure taldeetan jarraitzen duzu eta Recap-a lehen bezala geratzen da.
+- [[listening-stats|Estatistikak]] baimenetik aparteko baimena da: ez du zure Recap-a ez bidalketa anonimoa aktibatzen. Aktibatuta dagoen bitartean, zure entzunaldiak mugikor honetan gordetzen dira partekatu ahal izateko.
+- Itzaltzean, zure entzunaldiak Hub-etik ezabatzen dira. Zure taldeetan jarraitzen duzu eta zure estatistikak lehen bezala geratzen dira.
 - **Partekatzeari uzteko**, joan **Ezarpenak → Taldeak** atalera eta itzali. Ez duzu minutu gehiago gehitzen eta ezin zara gehien entzuten duen gisa agertu. Zure ezizena taldean ikusgai geratzen da.
 - **Pertsonak** atalean, «Ez du entzuten duena partekatzen» oharra zure izenaren azpian bakarrik agertzen da eta zuk bakarrik ikusten duzu (taldea zuk sortu baduzu, hor «Zuk sortu duzu taldea» jartzen du).
 

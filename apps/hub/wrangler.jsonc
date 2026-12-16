@@ -9,12 +9,12 @@
   "workers_dev": true,
   "preview_urls": false,
 
-  // The web app, so a friend can open a Jam QR from the browser. Only /hub/* runs the Worker.
+  // The web app, so a friend can open a Jam QR from the browser. Only /hub/* and the admin panel run the Worker.
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/hub/*"],
+    "run_worker_first": ["/hub/*", "/admin", "/admin/*"],
   },
 
   "d1_databases": [

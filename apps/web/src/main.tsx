@@ -8,11 +8,13 @@ import './styles.css';
 import { initNativeShell } from './native/shell';
 import { useUpdater } from './stores/updater';
 import { startListeningTracker } from './stats/tracker';
+import { startTelemetry } from './telemetry/report';
 
 document.documentElement.lang = useI18n.getState().language;
 initNativeShell();
-// It only records while the person has accepted the Recap (consent === 'on').
+// It only records while isRecording(): Statistics on (or an older Recap) or sharing with groups.
 startListeningTracker();
+startTelemetry();
 void useUpdater.getState().init();
 
 createRoot(document.getElementById('root')!).render(

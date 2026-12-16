@@ -57,23 +57,14 @@ beforeEach(() => {
 });
 
 describe('setSharing(true)', () => {
-  it('turns the Recap on when it was off and forces the first upload', async () => {
+  it('leaves the stats consent alone and forces the first upload', async () => {
     h.prefs.set('groups-last-sync', 123);
     expect(await useGroups.getState().setSharing(true)).toBe(true);
-    expect(useStats.getState().consent).toBe('on');
+    expect(useStats.getState().consent).toBe('unset');
     expect(useGroups.getState().consent).toBe('on');
     expect(h.prefs.get('groups-last-sync')).toBeNull();
     expect(h.sync).toHaveBeenCalledWith({ force: true });
-    expect(h.toast).toHaveBeenCalledWith('groups.toast.recapOn');
-  });
-
-  it('leaves the Recap alone when it was already on', async () => {
-    useStats.setState({ consent: 'on' });
-    const setEnabled = vi.fn(async () => true);
-    useStats.setState({ setEnabled });
-    await useGroups.getState().setSharing(true);
-    expect(setEnabled).not.toHaveBeenCalled();
-    expect(h.toast).not.toHaveBeenCalledWith('groups.toast.recapOn');
+    expect(h.toast).not.toHaveBeenCalled();
   });
 });
 

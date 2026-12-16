@@ -1,6 +1,7 @@
 import { useLibrary } from '../stores/library';
 import { usePlayer } from '../stores/player';
-import { getStatsRepo, useStats } from '../stores/stats';
+import { useGroups } from '../stores/groups';
+import { getStatsRepo, isRecording, useStats } from '../stores/stats';
 import {
   advanceSession,
   isRestart,
@@ -135,19 +136,21 @@ function lookupTrack(id: string): TrackInfo | null {
 export function startListeningTracker(): () => void {
   const tracker = createListenTracker({
     repo: getStatsRepo(),
-    isEnabled: () => useStats.getState().consent === 'on',
+    isEnabled: isRecording,
     lookupTrack,
     newId: () => crypto.randomUUID(),
   });
   const feed = () => tracker.onSample(currentSample());
   const onPageHide = () => tracker.flush();
   const stopPlayer = usePlayer.subscribe(feed);
-  // Turning the consent off drops the open session right away.
+  // Turning the last permission off drops the open session right away.
   const stopConsent = useStats.subscribe(feed);
+  const stopSharing = useGroups.subscribe(feed);
   window.addEventListener('pagehide', onPageHide);
   return () => {
     stopPlayer();
     stopConsent();
+    stopSharing();
     window.removeEventListener('pagehide', onPageHide);
   };
 }
