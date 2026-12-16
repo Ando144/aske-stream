@@ -4,8 +4,8 @@ import { t } from '../i18n';
 import { Downloader } from '../native/downloader';
 import { isOnlyOnDevice } from '../storage/localExtras';
 import { useLibrary } from '../stores/library';
-import { extrasStore, persist } from '../stores/libraryCache';
-import { reportError } from '../stores/libraryErrors';
+import { extrasStore } from '../stores/libraryCache';
+import { createDeleteTrack } from '../stores/libraryTrackActions';
 import { getHome, useSetup } from '../stores/setup';
 import { toast } from '../stores/ui';
 import { registerDriveCleanup } from './driveCleanups';
@@ -37,19 +37,6 @@ function undoUpload(job: DownloadJob) {
   void cancelCloudUpload(uploadId, { ref: job.videoId, since });
 }
 
-function dropFromLibrary(trackId: string) {
-  const { tracks, order, playlists } = useLibrary.getState();
-  const { [trackId]: _removed, ...rest } = tracks;
-  useLibrary.setState({
-    tracks: rest,
-    order: order.filter((id) => id !== trackId),
-    playlists: playlists.map((p) => ({
-      ...p,
-      trackIds: p.trackIds.filter((id) => id !== trackId),
-    })),
-  });
-}
-
 /**
  * A save that ended although it had been stopped: its song must not stay in the library. Deleted
  * without the "deleted" notice, since the user canceled it.
@@ -58,15 +45,14 @@ export async function discardSaved(outcome: SaveOutcome): Promise<void> {
   if (outcome.kind !== 'saved') return;
   const { track } = outcome;
   const onlyHere = isOnlyOnDevice(track, useSetup.getState().config?.home);
-  try {
-    await (onlyHere ? extrasStore : getHome()).deleteTrack(track.id);
-  } catch (err) {
-    console.error('Could not delete the song of a canceled save', track.id, err);
-    reportError(err, () => useLibrary.getState().load());
-    return;
-  }
-  dropFromLibrary(track.id);
-  await persist(useLibrary.getState());
+  const store = onlyHere ? extrasStore : getHome();
+  const deleteTrack = createDeleteTrack({
+    get: useLibrary.getState,
+    set: useLibrary.setState,
+    storeFor: () => store,
+    reload: () => useLibrary.getState().load(),
+  });
+  await deleteTrack(track.id, { silent: true, store });
 }
 
 /** Which jobs are being saved right now, each with the handle that can stop it. */

@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import type { LocalTrack, TrackPatch } from '../storage/types';
+import type { LibraryHome, LocalTrack, TrackPatch } from '../storage/types';
 import { persist } from './libraryCache';
 import { reportError } from './libraryErrors';
 import type { LibraryCtx, LibraryState } from './libraryState';
@@ -94,10 +94,42 @@ function createGroupingActions(
   };
 }
 
+/** Built apart from the store so a canceled save can delete its song with the same steps. */
+export function createDeleteTrack({
+  get,
+  set,
+  storeFor,
+  reload,
+}: Pick<LibraryCtx, 'get' | 'set' | 'reload'> & {
+  storeFor: (trackId: string) => Pick<LibraryHome, 'deleteTrack'>;
+}): LibraryState['deleteTrack'] {
+  return async (trackId, { silent = false, store = storeFor(trackId) } = {}) => {
+    try {
+      await store.deleteTrack(trackId);
+    } catch (err) {
+      console.error('Could not delete the song', trackId, err);
+      reportError(err, reload);
+      return false;
+    }
+    const { [trackId]: _removed, ...tracks } = get().tracks;
+    set({
+      tracks,
+      order: get().order.filter((id) => id !== trackId),
+      playlists: get().playlists.map((p) => ({
+        ...p,
+        trackIds: p.trackIds.filter((id) => id !== trackId),
+      })),
+    });
+    await persist(get());
+    if (!silent) toast(t('toast.deleted'));
+    return true;
+  };
+}
+
 function createListActions(
   ctx: LibraryCtx,
 ): Pick<LibraryState, 'upsertTracks' | 'reorderPlaylist' | 'deleteTrack'> {
-  const { get, set, mutate, storeFor, forPlaylist, reload } = ctx;
+  const { get, set, mutate, forPlaylist } = ctx;
   return {
     upsertTracks(tracks) {
       const map = { ...get().tracks };
@@ -119,25 +151,7 @@ function createListActions(
       ).catch(() => undefined);
     },
 
-    async deleteTrack(trackId) {
-      try {
-        await storeFor(trackId).deleteTrack(trackId);
-      } catch (err) {
-        reportError(err, reload);
-        return;
-      }
-      const { [trackId]: _removed, ...tracks } = get().tracks;
-      set({
-        tracks,
-        order: get().order.filter((id) => id !== trackId),
-        playlists: get().playlists.map((p) => ({
-          ...p,
-          trackIds: p.trackIds.filter((id) => id !== trackId),
-        })),
-      });
-      await persist(get());
-      toast(t('toast.deleted'));
-    },
+    deleteTrack: createDeleteTrack(ctx),
   };
 }
 

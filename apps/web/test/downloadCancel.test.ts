@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DownloadJob } from '../src/downloads/types';
 
 const h = vi.hoisted(() => {
@@ -68,6 +68,7 @@ const { createJobControls, discardSaved } = await import('../src/downloads/cance
 const { requeuePatch } = await import('../src/downloads/jobsStore');
 const { cloudflareHome } = await import('../src/storage/homes');
 const { t } = await import('../src/i18n');
+const { createDeleteTrack } = await import('../src/stores/libraryTrackActions');
 const { useDownloads } = await import('../src/stores/downloads');
 h.cloud = cloudflareHome;
 
@@ -95,6 +96,10 @@ beforeEach(() => {
     playlists: [{ id: 'p', trackIds: ['own', 'old'] }],
   };
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('canceling a save', () => {
@@ -213,5 +218,40 @@ describe('a save that ended after being stopped', () => {
     await discardSaved({ kind: 'duplicate', trackId: 'old' });
     expect(deleteRemote).not.toHaveBeenCalled();
     expect(h.library.order).toEqual(['own', 'old']);
+  });
+});
+
+describe('deleting a song from the library', () => {
+  const homeDelete = vi.fn(async (_id: string) => undefined);
+  const deleteTrack = () =>
+    createDeleteTrack({
+      get: () => h.library as never,
+      set: (patch) => void Object.assign(h.library, patch),
+      storeFor: () => ({ deleteTrack: homeDelete }),
+      reload: load,
+    });
+
+  it('tells the user it was deleted', async () => {
+    await expect(deleteTrack()('own')).resolves.toBe(true);
+    expect(homeDelete).toHaveBeenCalledExactlyOnceWith('own');
+    expect(toast).toHaveBeenCalledExactlyOnceWith(t('toast.deleted'));
+  });
+
+  it('shows no notice when silent, and deletes from the given store', async () => {
+    const store = { deleteTrack: deleteExtra };
+    await expect(deleteTrack()('own', { silent: true, store })).resolves.toBe(true);
+    expect(deleteExtra).toHaveBeenCalledExactlyOnceWith('own');
+    expect(homeDelete).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(h.library.order).toEqual(['old']);
+  });
+
+  it('returns false, keeps the song and reports the error when it fails', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+    homeDelete.mockRejectedValueOnce(new h.ApiError(0, 'network_error', 'No connection'));
+    await expect(deleteTrack()('own', { silent: true })).resolves.toBe(false);
+    expect(h.library.order).toEqual(['own', 'old']);
+    expect(persist).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledExactlyOnceWith(t('toast.offline'), 'error');
   });
 });
