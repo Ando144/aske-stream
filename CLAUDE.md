@@ -19,8 +19,10 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   - `StudyLock`: modo estudio (fijar pantalla y campanilla con alarma exacta). Los `.ogg` están en
     `.gitignore` salvo `apps/web/src/study/sounds/`.
   - `ShareTarget`: recibe «Compartir → Aske Stream» (`ACTION_SEND` de texto).
-- `apps/hub`: Worker aparte (Hono, D1 y Durable Object) para playlists compartidas y Jams. Nunca
-  guarda música. API en `/hub/v1/*`; se despliega con `npm run deploy:hub`; ver `docs/hub.md`.
+- `apps/hub`: Worker aparte (Hono, D1 y Durable Object) para playlists compartidas, Jams, estadísticas
+  anónimas (`/hub/v1/telemetry`) y el panel `/admin` (secreto `ADMIN_KEY`; copia local en
+  `.secrets/admin-key`). Nunca guarda música. API en `/hub/v1/*`; se despliega con
+  `npm run deploy:hub`; ver `docs/hub.md`.
 - `packages/shared`: tipos, límites (`LIMITS`) y parser de YouTube InnerTube.
 - `tools/ingest`: CLI para subir música a Cloudflare.
 
@@ -44,6 +46,8 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   La versión se cambia con `node`, no con `sed`.
 - Release Android: subir la versión en los 7 `package.json` y en `package-lock.json`, añadir
   `docs/releases/vX.Y.Z.md`, hacer `git push` y después el tag `vX.Y.Z`. CI construye y publica los APK.
+  En Linux git no tiene credenciales para el remoto HTTPS; se usa la sesión de `gh` solo para ese comando:
+  `git -c credential.helper= -c credential.helper='!gh auth git-credential' push …`.
 
 ## Estructura
 
