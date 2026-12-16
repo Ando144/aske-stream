@@ -20,6 +20,7 @@ import { spotifyStartEn } from './spotifyStart';
 import { spotifyRunEn } from './spotifyRun';
 import { spotifySendEn } from './spotifySend';
 import { importHubEn } from './importHub';
+import { exportOutEn } from './exportOut';
 import { spotifyAccessEn } from './spotifyAccess';
 import { spotifyViewEn } from './spotifyView';
 /** English is the source of truth: the other languages must define every key. */
@@ -736,6 +737,7 @@ export const en = {
   ...spotifySendEn,
   ...spotifyAccessEn,
   ...importHubEn,
+  ...exportOutEn,
   ...spotifyViewEn,
 } as const;
 

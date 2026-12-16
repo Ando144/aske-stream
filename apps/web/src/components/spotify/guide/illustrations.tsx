@@ -11,7 +11,10 @@ export type IllustrationId =
   | 'login'
   | 'exportList'
   | 'savedFile'
-  | 'pickFile';
+  | 'pickFile'
+  | 'tmmWebsite'
+  | 'tmmLogin'
+  | 'transfer';
 
 /** Pointing ring over the thing to tap. */
 function Tap({ x, y }: { x: number; y: number }) {
@@ -33,13 +36,13 @@ function Phone({ children }: { children: ReactNode }) {
   );
 }
 
-function Browser({ children }: { children: ReactNode }) {
+function Browser({ site = 'exportify.app', children }: { site?: string; children: ReactNode }) {
   return (
     <>
       <rect className="sp-ill-frame" x={14} y={14} width={212} height={172} rx={14} />
       <rect className="sp-ill-soft" x={28} y={26} width={184} height={22} rx={11} />
       <text className="sp-ill-text" x={120} y={41}>
-        exportify.app
+        {site}
       </text>
       {children}
     </>
@@ -129,9 +132,9 @@ function Public() {
   );
 }
 
-function Website() {
+function Website({ site }: { site?: string }) {
   return (
-    <Browser>
+    <Browser site={site}>
       <rect className="sp-ill-line" x={70} y={74} width={100} height={9} rx={4.5} />
       <rect className="sp-ill-line" x={88} y={94} width={64} height={7} rx={3.5} />
       <rect className="sp-ill-accent" x={66} y={122} width={108} height={36} rx={18} />
@@ -141,9 +144,9 @@ function Website() {
   );
 }
 
-function Login() {
+function Login({ site }: { site?: string }) {
   return (
-    <Browser>
+    <Browser site={site}>
       <circle className="sp-ill-soft" cx={120} cy={82} r={24} />
       <path
         className="sp-ill-icon"
@@ -204,17 +207,34 @@ function PickFile({ label }: { label?: string }) {
   );
 }
 
+function Transfer() {
+  return (
+    <Browser site={TUNEMYMUSIC_SITE}>
+      <circle className="sp-ill-soft" cx={66} cy={117} r={32} />
+      <path className="sp-ill-icon" d="M62 131v-28l18-5v26M62 131h-8M80 124h-8" />
+      <path className="sp-ill-icon" d="M108 117h25M123 107l10 10-10 10" />
+      <circle className="sp-ill-accent" cx={175} cy={117} r={32} />
+      <path className="sp-ill-icon on" d="M165 100v34l27-17z" />
+    </Browser>
+  );
+}
+
+const TUNEMYMUSIC_SITE = 'tunemymusic.com';
+
 const SCENES: Record<IllustrationId, (props: { label?: string }) => ReactNode> = {
   more: More,
   menu: Menu,
   shareSheet: ShareSheet,
   paste: Paste,
   public: Public,
-  website: Website,
-  login: Login,
+  website: () => <Website />,
+  login: () => <Login />,
   exportList: ExportList,
   savedFile: SavedFile,
   pickFile: PickFile,
+  tmmWebsite: () => <Website site={TUNEMYMUSIC_SITE} />,
+  tmmLogin: () => <Login site={TUNEMYMUSIC_SITE} />,
+  transfer: Transfer,
 };
 
 /** Decorative: the sentence under each drawing already says the same thing. */

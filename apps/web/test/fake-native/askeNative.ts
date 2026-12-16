@@ -1,5 +1,11 @@
 import type { AskeNativePlugin } from '../../src/native/askeNative';
 
+declare global {
+  interface Window {
+    __savedFiles?: { fileName: string; mimeType: string; text: string }[];
+  }
+}
+
 /** No-op stand-in for the native helper plugin. */
 export const AskeNative: AskeNativePlugin = {
   appInfo: async () => ({
@@ -15,5 +21,9 @@ export const AskeNative: AskeNativePlugin = {
   downloadUpdate: async () => ({ path: '/fake.apk', bytes: 1 }),
   installUpdate: async () => undefined,
   openInstallSettings: async () => undefined,
+  saveTextFile: async ({ fileName, mimeType, text }) => {
+    (window.__savedFiles ??= []).push({ fileName, mimeType, text });
+    return { where: 'downloads', fileName };
+  },
   addListener: async () => ({ remove: async () => undefined }),
 };

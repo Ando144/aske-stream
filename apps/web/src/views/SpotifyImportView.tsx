@@ -13,7 +13,7 @@ import { toast } from '../stores/ui';
 
 const TOTAL_STEPS = isNative ? 2 : 3;
 const STEP_NUMBER = { file: 1, check: 2, send: 3 };
-const GUIDE_TOPICS = ['makePublic', 'exportify', 'liked'] as const;
+const GUIDE_TOPICS = ['makePublic', 'exportify', 'liked', 'viaYtMusic'] as const;
 
 interface Entry {
   step: keyof typeof STEP_NUMBER;

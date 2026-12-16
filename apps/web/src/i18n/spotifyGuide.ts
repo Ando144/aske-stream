@@ -6,6 +6,20 @@ export const spotifyGuideEn = {
   'spGuide.done': 'Got it',
   'spGuide.skip': 'Skip, I know how',
   'spGuide.openExportify': 'Open Exportify',
+  'spGuide.openTuneMyMusic': 'Open TuneMyMusic',
+  'spGuide.viaYtMusic.title': 'How to bring a playlist with more than 100 songs',
+  'spGuide.viaYtMusic.open':
+    'TuneMyMusic is a free website, not made by us, that moves playlists from one music app to another. Open it.',
+  'spGuide.viaYtMusic.from':
+    'Choose Spotify as the place your playlist is now. Sign in with your usual account and pick the playlist.',
+  'spGuide.viaYtMusic.to':
+    'Choose YouTube Music as the place it goes to. Sign in and start. If it’s very long, they may ask you to pay: in that case, bring it with an Exportify file.',
+  'spGuide.viaYtMusic.share':
+    'Open the new playlist in YouTube Music, tap “Share” and choose Aske Stream.',
+  'spGuide.viaYtMusic.shareWeb':
+    'Open the new playlist in YouTube Music, tap “Share” and then “Copy link”. Come back to Aske Stream and paste it in “Bring your music”.',
+  'spGuide.viaYtMusic.public':
+    'If Aske Stream can’t read it, open the playlist in YouTube Music, change it to “Public” or “Unlisted” and try again.',
 
   'spGuide.label.share': 'Share',
   'spGuide.label.copyLink': 'Copy link',
@@ -55,6 +69,20 @@ export const spotifyGuideEs: Record<keyof typeof spotifyGuideEn, string> = {
   'spGuide.done': 'Entendido',
   'spGuide.skip': 'Saltar, ya lo sé',
   'spGuide.openExportify': 'Abrir Exportify',
+  'spGuide.openTuneMyMusic': 'Abrir TuneMyMusic',
+  'spGuide.viaYtMusic.title': 'Cómo traer una playlist de más de 100 canciones',
+  'spGuide.viaYtMusic.open':
+    'TuneMyMusic es una web gratis, que no es nuestra, y pasa playlists de una app de música a otra. Ábrela.',
+  'spGuide.viaYtMusic.from':
+    'Elige Spotify como el sitio donde está ahora tu playlist. Entra con tu cuenta de siempre y escoge la playlist.',
+  'spGuide.viaYtMusic.to':
+    'Elige YouTube Music como el sitio al que va. Entra y empieza. Si es muy larga, puede que te pidan pagar: en ese caso, tráela con un archivo de Exportify.',
+  'spGuide.viaYtMusic.share':
+    'Abre la playlist nueva en YouTube Music, toca «Compartir» y elige Aske Stream.',
+  'spGuide.viaYtMusic.shareWeb':
+    'Abre la playlist nueva en YouTube Music, toca «Compartir» y luego «Copiar enlace». Vuelve a Aske Stream y pégalo en «Traer tu música».',
+  'spGuide.viaYtMusic.public':
+    'Si Aske Stream no puede leerla, abre la playlist en YouTube Music, cámbiala a «Pública» o «No listada» y prueba otra vez.',
 
   'spGuide.label.share': 'Compartir',
   'spGuide.label.copyLink': 'Copiar enlace',
@@ -104,6 +132,20 @@ export const spotifyGuideEu: Record<keyof typeof spotifyGuideEn, string> = {
   'spGuide.done': 'Ulertuta',
   'spGuide.skip': 'Saltatu, badakit',
   'spGuide.openExportify': 'Ireki Exportify',
+  'spGuide.openTuneMyMusic': 'Ireki TuneMyMusic',
+  'spGuide.viaYtMusic.title': 'Nola ekarri 100 abesti baino gehiagoko zerrenda bat',
+  'spGuide.viaYtMusic.open':
+    'TuneMyMusic doako webgune bat da, ez da gurea, eta zerrendak musika-aplikazio batetik bestera pasatzen ditu. Ireki.',
+  'spGuide.viaYtMusic.from':
+    'Aukeratu Spotify, zure zerrenda orain dagoen lekua. Sartu zure betiko kontuarekin eta hautatu zerrenda.',
+  'spGuide.viaYtMusic.to':
+    'Aukeratu YouTube Music, zerrenda joango den lekua. Sartu eta hasi. Oso luzea bada, baliteke ordaintzeko eskatzea: kasu horretan, ekarri Exportify fitxategi batekin.',
+  'spGuide.viaYtMusic.share':
+    'Ireki zerrenda berria YouTube Music-en, sakatu «Partekatu» eta aukeratu Aske Stream.',
+  'spGuide.viaYtMusic.shareWeb':
+    'Ireki zerrenda berria YouTube Music-en, sakatu «Partekatu» eta gero «Kopiatu esteka». Itzuli Aske Stream-era eta itsatsi «Ekarri zure musika» atalean.',
+  'spGuide.viaYtMusic.public':
+    'Aske Stream-ek ezin badu irakurri, ireki zerrenda YouTube Music-en, jarri «Publikoa» edo «Zerrendatu gabea» eta saiatu berriro.',
 
   'spGuide.label.share': 'Partekatu',
   'spGuide.label.copyLink': 'Kopiatu esteka',

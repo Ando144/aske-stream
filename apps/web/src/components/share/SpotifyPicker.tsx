@@ -23,6 +23,7 @@ import { useParcel } from '../../stores/parcel';
 import { useSpotifyImport } from '../../stores/spotifyImport';
 import { toast } from '../../stores/ui';
 import { GeneratedArt } from '../art/GeneratedArt';
+import { TruncatedHelp } from '../spotify/TruncatedHelp';
 import { SpotifyPickList } from './SpotifyPickList';
 
 type ReadState =
@@ -223,12 +224,7 @@ function AlreadyImported({
 
 function SelectionHeader({ items, onClose }: { items: ReadPlaylist[]; onClose: () => void }) {
   const t = useT();
-  const [, navigate] = useLocation();
   const name = displayName(items);
-  const openFile = () => {
-    onClose();
-    navigate('/spotify');
-  };
   return (
     <>
       <div className="row">
@@ -240,14 +236,7 @@ function SelectionHeader({ items, onClose }: { items: ReadPlaylist[]; onClose: (
           </div>
         </div>
       </div>
-      {items.some((i) => i.maybeTruncated) && (
-        <div className="row small share-pick-bar">
-          <span>{t('imp.pick.truncated')}</span>
-          <button type="button" className="btn small" onClick={openFile}>
-            {t('imp.pick.truncatedAction')}
-          </button>
-        </div>
-      )}
+      {items.some((i) => i.maybeTruncated) && <TruncatedHelp onLeave={onClose} />}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Download, Share2 } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, Check, ChevronRight, Download, Share2 } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { useT, type MessageKey } from '../../i18n';
 import { isNative } from '../../native/platform';
@@ -57,6 +57,12 @@ export function MoreOptions({ onBack }: { onBack(): void }) {
         />
       )}
       {isNative && pasting && <PasteLink />}
+      <OptionRow
+        Icon={ArrowRightLeft}
+        title="imp.more.long"
+        hint="imp.more.longHint"
+        onClick={() => go('/spotify?guide=viaYtMusic')}
+      />
       <OptionRow
         Icon={Download}
         title="imp.more.file"

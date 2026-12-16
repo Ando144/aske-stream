@@ -2,6 +2,7 @@ import type { HelpArticle, HelpSection } from './articles/types';
 import { startArticles } from './articles/start';
 import { musicArticles } from './articles/music';
 import { spotifyArticles } from './articles/spotify';
+import { exportArticles } from './articles/export';
 import { listenArticles } from './articles/listen';
 import { statsArticles } from './articles/stats';
 import { studyArticles } from './articles/study';
@@ -66,6 +67,7 @@ export const ARTICLES: HelpArticle[] = [
   ...startArticles,
   ...musicArticles,
   ...spotifyArticles,
+  ...exportArticles,
   ...listenArticles,
   ...statsArticles,
   ...studyArticles,

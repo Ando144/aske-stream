@@ -176,6 +176,23 @@ public class AskeNativePlugin extends Plugin {
         executor.shutdownNow();
     }
 
+    /* ----------------------------- text files ----------------------------- */
+
+    /** Saves a text file made by the web app (Downloads, or the share sheet before Android 10). */
+    @PluginMethod
+    public void saveTextFile(PluginCall call) {
+        String fileName = call.getString("fileName");
+        String mimeType = call.getString("mimeType");
+        String text = call.getString("text");
+        String invalid = TextFileSaver.invalidReason(fileName, mimeType, text);
+        if (invalid != null) {
+            call.reject(invalid, invalid);
+            return;
+        }
+        TextFileSaver saver = new TextFileSaver(getContext());
+        executor.execute(() -> saver.save(call, fileName, mimeType, text));
+    }
+
     /* ------------------------------ updates ------------------------------- */
 
     private boolean canInstall() {

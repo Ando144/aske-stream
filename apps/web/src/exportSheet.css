@@ -1,0 +1,62 @@
+.exp-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exp-count,
+.exp-where,
+.exp-warning {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.exp-warning {
+  color: var(--accent);
+}
+
+.exp-excluded h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.exp-excluded ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.exp-excluded-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.exp-excluded-text {
+  min-width: 0;
+}
+
+.exp-destination:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.exp-sheet .imp-step > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.exp-open {
+  justify-content: center;
+  text-decoration: none;
+}
+
+.exp-center {
+  text-align: center;
+}

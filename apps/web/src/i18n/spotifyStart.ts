@@ -5,8 +5,6 @@ export const spotifyStartEn = {
   'spStart.link.continueWith': 'Continue with the {count} that worked',
   'spStart.link.continueWith.one': 'Continue with the one that worked',
 
-  'spStart.truncated.note': 'Some songs may be missing: a link brings 100 at most.',
-
   'spStart.action.copyLink': 'Show me how to copy the link',
   'spStart.action.makePublic': 'Show me how to make it public',
   'spStart.action.file': 'Bring it with the file',
@@ -66,8 +64,6 @@ export const spotifyStartEs: Record<keyof typeof spotifyStartEn, string> = {
   'spStart.link.continueWith': 'Seguir con las {count} que sí',
   'spStart.link.continueWith.one': 'Seguir con la que sí',
 
-  'spStart.truncated.note': 'Puede que falten canciones: con el enlace llegan 100 como mucho.',
-
   'spStart.action.copyLink': 'Enséñame a copiar el enlace',
   'spStart.action.makePublic': 'Enséñame a hacerla pública',
   'spStart.action.file': 'Traerla con el archivo',
@@ -126,8 +122,6 @@ export const spotifyStartEu: Record<keyof typeof spotifyStartEn, string> = {
 
   'spStart.link.continueWith': 'Jarraitu ondo joan diren {count}ekin',
   'spStart.link.continueWith.one': 'Jarraitu ondo joan denarekin',
-
-  'spStart.truncated.note': 'Baliteke abestiak falta izatea: estekarekin 100 datoz gehienez.',
 
   'spStart.action.copyLink': 'Erakutsi nola kopiatu esteka',
   'spStart.action.makePublic': 'Erakutsi nola egin publiko',

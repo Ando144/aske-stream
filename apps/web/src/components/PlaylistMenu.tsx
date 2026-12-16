@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import {
+  ArrowRightLeft,
   Folder as FolderIcon,
   FolderMinus,
   Library,
@@ -21,6 +22,7 @@ import { useLibrary } from '../stores/library';
 import { useParcel } from '../stores/parcel';
 import { useSpotifyImport } from '../stores/spotifyImport';
 import { toast } from '../stores/ui';
+import { ExportSheet } from './export/ExportSheet';
 import { SharePlaylistSheet } from './SharePlaylistSheet';
 import { MergeSheet } from './MergeSheet';
 import {
@@ -102,7 +104,7 @@ function RefreshItem({ playlist, onClose }: { playlist: Playlist; onClose: () =>
   );
 }
 
-type Step = 'main' | 'folders' | 'merge' | 'share';
+type Step = 'main' | 'folders' | 'merge' | 'share' | 'export';
 
 /** The «…» sheet of a playlist. */
 export function PlaylistMenu({ playlist, onClose }: { playlist: Playlist; onClose: () => void }) {
@@ -121,6 +123,7 @@ export function PlaylistMenu({ playlist, onClose }: { playlist: Playlist; onClos
     return <FolderPickSheet playlist={playlist} onMove={moveTo} onClose={onClose} />;
   }
   if (step === 'share') return <SharePlaylistSheet playlist={playlist} onClose={onClose} />;
+  if (step === 'export') return <ExportSheet playlist={playlist} onClose={onClose} />;
   if (step === 'merge') {
     return <MergePickSheet playlist={playlist} onPick={setMergeWith} onClose={onClose} />;
   }
@@ -199,6 +202,11 @@ function PlaylistMainSheet({
             <Share2 size={20} /> {t('share.button')}
           </button>
         </>
+      )}
+      {playlist.trackIds.length > 0 && (
+        <button className="menu-item" onClick={() => onStep('export')}>
+          <ArrowRightLeft size={20} /> {t('exp.menu')}
+        </button>
       )}
       <CoverItems playlist={playlist} onClose={onClose} />
       <button

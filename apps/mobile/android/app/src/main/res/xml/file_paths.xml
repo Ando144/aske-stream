@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the folder where in-app updates are downloaded is shared (with Android's installer). -->
+<!-- Only two cache folders are shared: in-app updates (with Android's installer) and
+     exported files (with the app the user picks in the share sheet, before Android 10). -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="updates" path="updates/" />
+    <cache-path name="exports" path="exports/" />
 </paths>

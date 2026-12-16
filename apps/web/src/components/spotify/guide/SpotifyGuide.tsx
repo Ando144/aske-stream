@@ -1,18 +1,27 @@
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useT, type MessageKey } from '../../../i18n';
+import { isNative } from '../../../native/platform';
 import { Illustration, type IllustrationId } from './illustrations';
 import '../../../spotifyGuide.css';
 
-export type GuideTopic = 'copyLink' | 'makePublic' | 'exportify' | 'liked';
+export type GuideTopic = 'copyLink' | 'makePublic' | 'exportify' | 'liked' | 'viaYtMusic';
 
 export const EXPORTIFY_URL = 'https://exportify.app/';
+export const TUNEMYMUSIC_URL = 'https://www.tunemymusic.com/';
+
+const LINKS = {
+  exportify: { href: EXPORTIFY_URL, label: 'spGuide.openExportify' },
+  tunemymusic: { href: TUNEMYMUSIC_URL, label: 'spGuide.openTuneMyMusic' },
+} as const satisfies Record<string, { href: string; label: MessageKey }>;
 
 interface Slide {
   art: IllustrationId;
   text: MessageKey;
+  /** Replaces `text` in the browser, where there is no share target. */
+  textWeb?: MessageKey;
   label?: MessageKey;
-  exportifyLink?: boolean;
+  link?: keyof typeof LINKS;
 }
 
 const LOGIN: Slide = { art: 'login', text: 'spGuide.exportify.login' };
@@ -49,7 +58,7 @@ const GUIDES: Record<GuideTopic, { title: MessageKey; slides: Slide[] }> = {
   exportify: {
     title: 'spGuide.exportify.title',
     slides: [
-      { art: 'website', text: 'spGuide.exportify.open', exportifyLink: true },
+      { art: 'website', text: 'spGuide.exportify.open', link: 'exportify' },
       LOGIN,
       { art: 'exportList', text: 'spGuide.exportify.export' },
       SAVED,
@@ -59,11 +68,26 @@ const GUIDES: Record<GuideTopic, { title: MessageKey; slides: Slide[] }> = {
   liked: {
     title: 'spGuide.liked.title',
     slides: [
-      { art: 'website', text: 'spGuide.liked.open', exportifyLink: true },
+      { art: 'website', text: 'spGuide.liked.open', link: 'exportify' },
       LOGIN,
       { art: 'exportList', text: 'spGuide.liked.export', label: 'spGuide.label.likedSongs' },
       SAVED,
       PICK,
+    ],
+  },
+  viaYtMusic: {
+    title: 'spGuide.viaYtMusic.title',
+    slides: [
+      { art: 'tmmWebsite', text: 'spGuide.viaYtMusic.open', link: 'tunemymusic' },
+      { art: 'tmmLogin', text: 'spGuide.viaYtMusic.from' },
+      { art: 'transfer', text: 'spGuide.viaYtMusic.to' },
+      {
+        art: 'shareSheet',
+        text: 'spGuide.viaYtMusic.share',
+        textWeb: 'spGuide.viaYtMusic.shareWeb',
+        label: isNative ? 'spGuide.label.share' : 'spGuide.label.copyLink',
+      },
+      { art: 'public', text: 'spGuide.viaYtMusic.public' },
     ],
   },
 };
@@ -115,13 +139,14 @@ function GuideSlides({ topic, onDone, onBack }: GuideProps) {
 
 function SlideBody({ slide }: { slide: Slide }) {
   const t = useT();
+  const link = slide.link && LINKS[slide.link];
   return (
     <div className="sp-guide-slide" aria-live="polite">
       <Illustration id={slide.art} label={slide.label && t(slide.label)} />
-      <p>{t(slide.text)}</p>
-      {slide.exportifyLink && (
-        <a className="btn" href={EXPORTIFY_URL} target="_blank" rel="noreferrer">
-          <ExternalLink size={16} aria-hidden /> {t('spGuide.openExportify')}
+      <p>{t((!isNative && slide.textWeb) || slide.text)}</p>
+      {link && (
+        <a className="btn" href={link.href} target="_blank" rel="noreferrer">
+          <ExternalLink size={16} aria-hidden /> {t(link.label)}
         </a>
       )}
     </div>

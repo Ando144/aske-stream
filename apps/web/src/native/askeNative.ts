@@ -21,6 +21,12 @@ export interface AskeNativePlugin {
   }): Promise<{ path: string; bytes: number }>;
   installUpdate(options: { path: string }): Promise<void>;
   openInstallSettings(): Promise<void>;
+  /** Saves to Downloads (Android 10+) or opens the share sheet (older). `fileName` is the final name. */
+  saveTextFile(options: {
+    fileName: string;
+    mimeType: string;
+    text: string;
+  }): Promise<{ where: 'downloads' | 'shared'; fileName: string }>;
   addListener(
     event: 'updateProgress',
     listener: (p: { received: number; total: number }) => void,

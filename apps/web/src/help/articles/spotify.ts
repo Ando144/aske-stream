@@ -21,7 +21,7 @@ export const spotifyArticles: HelpArticle[] = [
 
 Si no te sale Aske Stream al compartir, copia el enlace de la playlist y usa **Descargar → Traer una playlist de otra app → Más opciones → Pegar el enlace de una playlist**.
 
-Con el enlace llegan **100 canciones como mucho**. Si tu playlist es más larga, pulsa **Traerlas todas** cuando salga el aviso. Para eso, y para tus «Me gusta», también tienes **Más opciones** y [[spotify-exportify|el archivo de tus playlists]]. Si una playlist pasa de 1.000 canciones, se reparte en varias y la app te dice con qué nombres.
+Con el enlace llegan **100 canciones como mucho**. Si tu playlist es más larga, pulsa **Cómo traerlas todas** cuando salga el aviso: tienes los pasos en [[spotify-long|playlists de más de 100 canciones]]. Para tus «Me gusta» tienes **Más opciones** y [[spotify-exportify|el archivo de tus playlists]]. Si una playlist pasa de 1.000 canciones, se reparte en varias y la app te dice con qué nombres.
 
 **Desde el ordenador**
 En Aske Stream, ve a **Descargar → Traer una playlist de otra app**, pega el enlace de la playlist y pulsa **Enviar al móvil**. La app te enseña un código y los pasos para recibirla. Las canciones se buscan y se descargan en el móvil.
@@ -49,7 +49,7 @@ Depende de cuántas canciones sean: una playlist corta son unos minutos y una mu
 
 If Aske Stream does not show up when you share, copy the link to the playlist and use **Download → Bring a playlist from another app → More options → Paste the link of a playlist**.
 
-A link brings **100 songs at most**. If your playlist is longer, tap **Bring them all** when the notice appears. For that, and for your Liked Songs, you also have **More options** and [[spotify-exportify|the file with your playlists]]. If a playlist has more than 1,000 songs, it is split into several and the app tells you their names.
+A link brings **100 songs at most**. If your playlist is longer, tap **How to bring them all** when the notice appears: the steps are in [[spotify-long|playlists with more than 100 songs]]. For your Liked Songs you have **More options** and [[spotify-exportify|the file with your playlists]]. If a playlist has more than 1,000 songs, it is split into several and the app tells you their names.
 
 **From the computer**
 In Aske Stream, go to **Download → Bring a playlist from another app**, paste the link to the playlist and click **Send to phone**. The app shows you a code and the steps to receive it. The songs are found and downloaded on the phone.
@@ -77,7 +77,7 @@ It depends on how many songs there are: a short playlist takes a few minutes and
 
 Partekatzean Aske Stream agertzen ez bazaizu, kopiatu zerrendaren esteka eta erabili **Deskargatu → Ekarri playlist bat beste aplikazio batetik → Aukera gehiago → Itsatsi playlist baten esteka**.
 
-Estekarekin **100 abesti gehienez** datoz. Zure zerrenda luzeagoa bada, sakatu **Ekarri denak** abisua agertzean. Horretarako, eta gogoko abestietarako, **Aukera gehiago** eta [[spotify-exportify|zure zerrenden fitxategia]] ere badituzu. Zerrenda batek 1.000 abesti baino gehiago baditu, hainbatetan banatzen da eta aplikazioak haien izenak esaten dizkizu.
+Estekarekin **100 abesti gehienez** datoz. Zure zerrenda luzeagoa bada, sakatu **Nola ekarri denak** abisua agertzean: urratsak hemen dituzu, [[spotify-long|100 abesti baino gehiagoko zerrendak]]. Gogoko abestietarako, **Aukera gehiago** eta [[spotify-exportify|zure zerrenden fitxategia]] dituzu. Zerrenda batek 1.000 abesti baino gehiago baditu, hainbatetan banatzen da eta aplikazioak haien izenak esaten dizkizu.
 
 **Ordenagailutik**
 Aske Streamen, joan **Deskargatu → Ekarri playlist bat beste aplikazio batetik** atalera, itsatsi zerrendaren esteka eta sakatu **Bidali mugikorrera**. Aplikazioak kode bat eta jasotzeko urratsak erakusten dizkizu. Abestiak mugikorrean bilatu eta deskargatzen dira.
@@ -236,6 +236,62 @@ Joan **Deskargatu → Ekarri playlist bat beste aplikazio batetik → Aukera geh
     },
   },
   {
+    id: 'spotify-long',
+    section: 'music',
+    title: {
+      es: 'Playlists de más de 100 canciones',
+      en: 'Playlists with more than 100 songs',
+      eu: '100 abesti baino gehiagoko zerrendak',
+    },
+    body: {
+      es: `Cuando traes una playlist de Spotify con su enlace, Spotify solo nos enseña **las primeras 100 canciones como mucho**. No es que se haya roto nada ni que hayas hecho algo mal. Si puede que falten, la app te saca un aviso: pulsa **Cómo traerlas todas** y elige uno de estos dos caminos.
+
+**Por YouTube Music (el recomendado)**
+Para playlists públicas. Aske Stream sí puede traerlas desde YouTube Music.
+
+1. Abre TuneMyMusic, una web que no es nuestra y que pasa playlists de una app de música a otra.
+2. Elige Spotify como el sitio donde está ahora tu playlist, entra con tu cuenta y escoge la playlist.
+3. Elige YouTube Music como el sitio al que va, entra y empieza. Si es muy larga, puede que te pidan pagar: en ese caso, usa el archivo de Exportify.
+4. Abre la playlist nueva en YouTube Music, pulsa **Compartir** y elige **Aske Stream**. En el ordenador, copia su enlace y pégalo en **Traer tu música**.
+5. Si Aske Stream no puede leerla, ponla como **Pública** o **No listada** en YouTube Music y prueba otra vez.
+
+**Con un archivo de Exportify**
+Para tus **«Me gusta»**, para playlists **privadas** y para las **muy largas**. Sacas la lista de canciones en un archivo y se lo das a Aske Stream. Los pasos están en [[spotify-exportify|el archivo de tus playlists]].
+
+Si ya la trajiste y se quedó en 100, puedes usar cualquiera de los dos caminos para traerla entera. Lo demás está en [[spotify-import|traer tus playlists de Spotify]].`,
+      en: `When you bring a Spotify playlist with its link, Spotify only shows us **the first 100 songs at most**. Nothing is broken and you have not done anything wrong. If songs may be missing, the app shows you a notice: tap **How to bring them all** and choose one of these two ways.
+
+**Through YouTube Music (recommended)**
+For public playlists. Aske Stream can bring them over from YouTube Music.
+
+1. Open TuneMyMusic, a website that is not ours and that moves playlists from one music app to another.
+2. Choose Spotify as the place your playlist is now, sign in with your account and pick the playlist.
+3. Choose YouTube Music as the place it goes to, sign in and start. If it is very long, they may ask you to pay: in that case, use the Exportify file.
+4. Open the new playlist in YouTube Music, tap **Share** and choose **Aske Stream**. On a computer, copy its link and paste it in **Bring your music**.
+5. If Aske Stream cannot read it, make it **Public** or **Unlisted** in YouTube Music and try again.
+
+**With an Exportify file**
+For your **Liked Songs**, for **private** playlists and for **very long** ones. You get the list of songs as a file and give it to Aske Stream. The steps are in [[spotify-exportify|the file with your playlists]].
+
+If you already brought it and it stopped at 100, you can use either way to bring the whole playlist. Everything else is in [[spotify-import|bringing your playlists from Spotify]].`,
+      eu: `Spotifyko zerrenda bat bere estekarekin ekartzen duzunean, Spotifyk **lehen 100 abestiak gehienez** erakusten dizkigu. Ez da ezer hondatu eta ez duzu ezer gaizki egin. Abestiak falta badaitezke, aplikazioak abisu bat erakusten dizu: sakatu **Nola ekarri denak** eta aukeratu bi bide hauetako bat.
+
+**YouTube Music bidez (gomendatua)**
+Zerrenda publikoetarako. Aske Streamek YouTube Music-etik ekar ditzake.
+
+1. Ireki TuneMyMusic, gurea ez den webgune bat, zerrendak musika-aplikazio batetik bestera pasatzen dituena.
+2. Aukeratu Spotify, zure zerrenda orain dagoen lekua, sartu zure kontuarekin eta hautatu zerrenda.
+3. Aukeratu YouTube Music, zerrenda joango den lekua, sartu eta hasi. Oso luzea bada, baliteke ordaintzeko eskatzea: kasu horretan, erabili Exportify fitxategia.
+4. Ireki zerrenda berria YouTube Music-en, sakatu **Partekatu** eta aukeratu **Aske Stream**. Ordenagailuan, kopiatu bere esteka eta itsatsi **Ekarri zure musika** atalean.
+5. Aske Streamek ezin badu irakurri, jarri **Publikoa** edo **Zerrendatu gabea** YouTube Music-en eta saiatu berriro.
+
+**Exportify fitxategi batekin**
+Zure **gogoko abestietarako**, zerrenda **pribatuetarako** eta **oso luzeetarako**. Abestien zerrenda fitxategi batean ateratzen duzu eta Aske Streami ematen diozu. Urratsak hemen daude: [[spotify-exportify|zure zerrenden fitxategia]].
+
+Lehendik ekarri bazenuen eta 100ean geratu bazen, bietako edozein bide erabil dezakezu osorik ekartzeko. Gainerakoa hemen dago: [[spotify-import|Spotifyko zure zerrendak ekarri]].`,
+    },
+  },
+  {
     id: 'spotify-missing',
     section: 'music',
     title: {
@@ -249,7 +305,7 @@ Joan **Deskargatu → Ekarri playlist bat beste aplikazio batetik → Aukera geh
 - **No está en YouTube**, o está con otro título u otro artista.
 - **La saltaste** cuando te preguntamos cuál era.
 - **Falló la búsqueda**, por ejemplo porque se fue internet un momento.
-- **La playlist es larga** y la trajiste con el enlace, que da 100 canciones como mucho. Tráela con [[spotify-exportify|el archivo de tus playlists]].
+- **La playlist es larga** y la trajiste con el enlace, que da 100 canciones como mucho. Pulsa **Cómo traerlas todas** en el aviso o mira [[spotify-long|cómo traer una playlist de más de 100 canciones]].
 - **No cabía**: una playlist de Aske Stream admite hasta 1.000 canciones.
 - **Se encontró pero no se descargó**. Míralo en **Descargar** y pulsa **Reintentar**. Si sigue fallando, mira [[downloader-update|cómo actualizar el descargador]].
 
@@ -265,7 +321,7 @@ Con **Traer las nuevas**, la app vuelve a buscar las que no encontró la otra ve
 - **It is not on YouTube**, or it is there under another title or artist.
 - **You skipped it** when we asked you which one it was.
 - **The search failed**, for example because the internet dropped for a moment.
-- **The playlist is long** and you brought it with the link, which gives 100 songs at most. Bring it with [[spotify-exportify|the file with your playlists]].
+- **The playlist is long** and you brought it with the link, which gives 100 songs at most. Tap **How to bring them all** on the notice or see [[spotify-long|how to bring a playlist with more than 100 songs]].
 - **It did not fit**: an Aske Stream playlist holds up to 1,000 songs.
 - **It was found but not downloaded**. Check in **Download** and tap **Retry**. If it keeps failing, see [[downloader-update|how to update the downloader]].
 
@@ -281,7 +337,7 @@ When you bring the new songs of that playlist, the app looks again for the ones 
 - **Ez dago YouTuben**, edo beste izenburu edo artista batekin dago.
 - **Saltatu egin zenuen** zein zen galdetu genizunean.
 - **Bilaketak huts egin du**, adibidez Internet une batez joan delako.
-- **Zerrenda luzea da** eta estekarekin ekarri zenuen, eta estekak 100 abesti ematen ditu gehienez. Ekarri [[spotify-exportify|zure zerrenden fitxategiarekin]].
+- **Zerrenda luzea da** eta estekarekin ekarri zenuen, eta estekak 100 abesti ematen ditu gehienez. Sakatu **Nola ekarri denak** abisuan edo ikusi [[spotify-long|nola ekarri 100 abesti baino gehiagoko zerrenda bat]].
 - **Ez zen sartzen**: Aske Streameko zerrenda batek 1.000 abesti arte onartzen ditu.
 - **Aurkitu da baina ez da deskargatu**. Begiratu **Deskargatu** atalean eta sakatu **Saiatu berriro**. Huts egiten jarraitzen badu, ikusi [[downloader-update|nola eguneratu deskargatzailea]].
 

@@ -76,7 +76,6 @@ function PlaylistRow({ item, onRemove }: { item: ReadPlaylist; onRemove(): void 
       <div className="sp-step-info">
         <span className="card-title">{name}</span>
         <span className="faint small">{songCount(t, tracks.length)}</span>
-        {item.maybeTruncated && <span className="faint small">{t('spStart.truncated.note')}</span>}
       </div>
       <button
         type="button"

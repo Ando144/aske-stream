@@ -21,6 +21,7 @@ import { spotifyStartEu } from './spotifyStart';
 import { spotifyRunEu } from './spotifyRun';
 import { spotifySendEu } from './spotifySend';
 import { importHubEu } from './importHub';
+import { exportOutEu } from './exportOut';
 import { spotifyAccessEu } from './spotifyAccess';
 import { spotifyViewEu } from './spotifyView';
 
@@ -750,5 +751,6 @@ export const eu: Messages = {
   ...spotifySendEu,
   ...spotifyAccessEu,
   ...importHubEu,
+  ...exportOutEu,
   ...spotifyViewEu,
 };
