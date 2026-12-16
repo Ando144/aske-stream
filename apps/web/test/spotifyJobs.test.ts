@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TrackOutcome } from '@aske/shared/spotify/types';
-import { activeJob, jobProgress, pendingReview, summarize } from '../src/spotify/jobs';
+import {
+  activeJob,
+  importCardState,
+  jobProgress,
+  pendingReview,
+  summarize,
+} from '../src/spotify/jobs';
 import type { ImportJob, ImportStatus } from '../src/stores/spotifyImport';
 
 const pick = { videoId: 'v', title: 'v', author: 'a', thumbnail: '', score: 1 };
@@ -68,5 +74,38 @@ describe('spotify jobs', () => {
     const jobs = [job([], 'done'), job([], 'failed'), job([], 'review'), job([], 'waiting')];
     expect(activeJob(jobs)?.status).toBe('review');
     expect(activeJob(jobs.slice(0, 2))).toBeNull();
+  });
+});
+
+describe('importCardState', () => {
+  const outcomes = [doubtful(), doubtful('v'), { kind: 'sure', pick } as const, null];
+
+  it.each([
+    ['waiting', { kind: 'waiting' }],
+    ['searching', { kind: 'searching', done: 3, total: 4 }],
+    ['review', { kind: 'review', count: 2 }],
+    ['saving', { kind: 'saving' }],
+    ['failed', { kind: 'failed' }],
+    ['done', { kind: 'failed' }],
+  ] as const)('%s without summary', (status, expected) => {
+    expect(importCardState(job(outcomes, status))).toEqual(expected);
+  });
+
+  it('counts brought songs and keeps failed searches apart from the missing ones', () => {
+    const track = { title: 't', artists: ['a'], durationMs: 0 };
+    const summary = {
+      fromLibrary: 2,
+      queued: 5,
+      skipped: 1,
+      overflow: 0,
+      missing: [track, track, track],
+      failed: [1],
+    };
+    expect(importCardState({ ...job([], 'done'), summary })).toEqual({
+      kind: 'done',
+      brought: 7,
+      missing: 2,
+      failedSearches: 1,
+    });
   });
 });

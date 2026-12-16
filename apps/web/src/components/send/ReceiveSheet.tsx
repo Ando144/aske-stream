@@ -29,7 +29,7 @@ export function ReceiveSheet({
     setBusy(false);
     setInvalid(outcome === 'invalid');
     if (outcome === 'ok' || outcome === 'spotify') onClose();
-    if (outcome === 'spotify') navigate('/spotify');
+    if (outcome === 'spotify') navigate('/download');
   };
 
   const scan = async () => {

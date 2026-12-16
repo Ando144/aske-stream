@@ -2,31 +2,9 @@
 export const spotifyStartEn = {
   'spStart.back': 'Back',
 
-  'spStart.start.title': 'How do you want to bring it?',
-  'spStart.start.text': 'We read which songs are in your playlist and get them for you.',
-  'spStart.start.link': 'I have the link to the playlist',
-  'spStart.start.file': 'I want my Liked Songs or a playlist with more than 100 songs',
-  'spStart.start.howToCopy': 'How do I copy the link?',
-
-  'spStart.link.title': 'Paste the link to your playlist',
-  'spStart.link.text': 'If you want to bring several, put one link on each line.',
-  'spStart.link.field': 'Links to your playlists',
-  'spStart.link.placeholder': 'https://open.spotify.com/playlist/…',
-  'spStart.link.paste': 'Paste',
-  'spStart.link.pasteFailed':
-    'We couldn’t paste it for you. Press and hold inside the box and tap “Paste”.',
-  'spStart.link.read': 'Continue',
-  'spStart.link.reading': 'Reading playlist {n} of {total}…',
-  'spStart.link.readingWait': 'It takes a few seconds. Don’t leave this screen.',
-  'spStart.link.failedTitle': 'We couldn’t read this',
   'spStart.link.continueWith': 'Continue with the {count} that worked',
   'spStart.link.continueWith.one': 'Continue with the one that worked',
 
-  'spStart.truncated.title': 'Exactly 100 songs: some may be missing',
-  'spStart.truncated.text':
-    'A link only shows us the first 100 songs of “{name}”. If yours has more, bring it with the file and you’ll get all of them.',
-  'spStart.truncated.useFile': 'Use the file',
-  'spStart.truncated.keep': 'Continue with these 100',
   'spStart.truncated.note': 'Some songs may be missing: a link brings 100 at most.',
 
   'spStart.action.copyLink': 'Show me how to copy the link',
@@ -85,31 +63,9 @@ export const spotifyStartEn = {
 export const spotifyStartEs: Record<keyof typeof spotifyStartEn, string> = {
   'spStart.back': 'Atrás',
 
-  'spStart.start.title': '¿Cómo quieres traerla?',
-  'spStart.start.text': 'Leemos qué canciones tiene tu playlist y te las conseguimos.',
-  'spStart.start.link': 'Tengo el enlace de la playlist',
-  'spStart.start.file': 'Quiero mis Me gusta o una playlist de más de 100 canciones',
-  'spStart.start.howToCopy': '¿Cómo copio el enlace?',
-
-  'spStart.link.title': 'Pega el enlace de tu playlist',
-  'spStart.link.text': 'Si quieres traer varias, pon un enlace en cada línea.',
-  'spStart.link.field': 'Enlaces de tus playlists',
-  'spStart.link.placeholder': 'https://open.spotify.com/playlist/…',
-  'spStart.link.paste': 'Pegar',
-  'spStart.link.pasteFailed':
-    'No hemos podido pegarlo por ti. Mantén pulsado dentro del recuadro y toca «Pegar».',
-  'spStart.link.read': 'Continuar',
-  'spStart.link.reading': 'Leyendo la playlist {n} de {total}…',
-  'spStart.link.readingWait': 'Tarda unos segundos. No salgas de esta pantalla.',
-  'spStart.link.failedTitle': 'Esto no hemos podido leerlo',
   'spStart.link.continueWith': 'Seguir con las {count} que sí',
   'spStart.link.continueWith.one': 'Seguir con la que sí',
 
-  'spStart.truncated.title': 'Tiene 100 canciones justas: puede que falten',
-  'spStart.truncated.text':
-    'El enlace solo nos enseña las 100 primeras canciones de «{name}». Si la tuya tiene más, tráela con el archivo y te llegarán todas.',
-  'spStart.truncated.useFile': 'Usar el archivo',
-  'spStart.truncated.keep': 'Seguir con estas 100',
   'spStart.truncated.note': 'Puede que falten canciones: con el enlace llegan 100 como mucho.',
 
   'spStart.action.copyLink': 'Enséñame a copiar el enlace',
@@ -168,31 +124,9 @@ export const spotifyStartEs: Record<keyof typeof spotifyStartEn, string> = {
 export const spotifyStartEu: Record<keyof typeof spotifyStartEn, string> = {
   'spStart.back': 'Atzera',
 
-  'spStart.start.title': 'Nola ekarri nahi duzu?',
-  'spStart.start.text': 'Zure zerrendak zein abesti dituen irakurri eta lortu egiten dizkizugu.',
-  'spStart.start.link': 'Zerrendaren esteka daukat',
-  'spStart.start.file': 'Nire gustukoak edo 100 abesti baino gehiagoko zerrenda bat nahi dut',
-  'spStart.start.howToCopy': 'Nola kopiatzen dut esteka?',
-
-  'spStart.link.title': 'Itsatsi zure zerrendaren esteka',
-  'spStart.link.text': 'Hainbat ekarri nahi badituzu, jarri esteka bat lerro bakoitzean.',
-  'spStart.link.field': 'Zure zerrenden estekak',
-  'spStart.link.placeholder': 'https://open.spotify.com/playlist/…',
-  'spStart.link.paste': 'Itsatsi',
-  'spStart.link.pasteFailed':
-    'Ezin izan dugu zure ordez itsatsi. Eduki sakatuta laukiaren barruan eta sakatu «Itsatsi».',
-  'spStart.link.read': 'Jarraitu',
-  'spStart.link.reading': '{total} zerrendatik {n}.a irakurtzen…',
-  'spStart.link.readingWait': 'Segundo batzuk behar ditu. Ez irten pantaila honetatik.',
-  'spStart.link.failedTitle': 'Hau ezin izan dugu irakurri',
   'spStart.link.continueWith': 'Jarraitu ondo joan diren {count}ekin',
   'spStart.link.continueWith.one': 'Jarraitu ondo joan denarekin',
 
-  'spStart.truncated.title': '100 abesti justu ditu: baliteke batzuk falta izatea',
-  'spStart.truncated.text':
-    'Estekak «{name}» zerrendaren lehen 100 abestiak bakarrik erakusten dizkigu. Zureak gehiago baditu, ekarri fitxategiarekin eta denak iritsiko zaizkizu.',
-  'spStart.truncated.useFile': 'Erabili fitxategia',
-  'spStart.truncated.keep': 'Jarraitu 100 hauekin',
   'spStart.truncated.note': 'Baliteke abestiak falta izatea: estekarekin 100 datoz gehienez.',
 
   'spStart.action.copyLink': 'Erakutsi nola kopiatu esteka',

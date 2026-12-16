@@ -442,6 +442,59 @@ describe('Spotify parcels', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  describe('unchecked songs', () => {
+    const skippedKeys = ['tx:left out|band', 'tx:other|band'];
+    const second = { name: 'Verano · 2', tracks: playlists[0]!.tracks };
+    const receive = async (spotify: unknown[]) => {
+      hub.claimParcel.mockResolvedValue({ songs: [], spotify });
+      addImport.mockResolvedValue(undefined);
+      expect(await useParcel.getState().receive('ABCDEF')).toBe('spotify');
+    };
+
+    it('sends their keys once, with the first playlist', async () => {
+      hub.createSpotifyParcel.mockResolvedValue(created);
+      const both = [...playlists, second];
+      expect(await useParcel.getState().sendSpotify(both, skippedKeys)).toBe(true);
+      expect(hub.createSpotifyParcel).toHaveBeenCalledWith([
+        { ...playlists[0], skippedKeys },
+        second,
+      ]);
+      expect(useParcel.getState().current?.playlists).toEqual(both);
+    });
+
+    it('sends no field when every song is checked', async () => {
+      hub.createSpotifyParcel.mockResolvedValue(created);
+      await useParcel.getState().sendSpotify(playlists, []);
+      expect(hub.createSpotifyParcel.mock.calls[0]![0]).toStrictEqual(playlists);
+    });
+
+    it('gives them to the importer and keeps them out of the job source', async () => {
+      await receive([{ ...playlists[0], skippedKeys }, second]);
+      expect(addImport).toHaveBeenCalledWith(
+        [
+          { playlist: playlists[0], maybeTruncated: false },
+          { playlist: second, maybeTruncated: false },
+        ],
+        { skippedKeys },
+      );
+      expect(addImport.mock.calls[0]![0][0].playlist).not.toHaveProperty('skippedKeys');
+    });
+
+    it('imports a parcel without the field as before', async () => {
+      await receive(playlists);
+      expect(addImport.mock.calls[0]).toEqual([
+        [{ playlist: playlists[0], maybeTruncated: false }],
+      ]);
+    });
+
+    it.each([null, 'tx:a|b', 42, [7, 'nope']])('ignores an invalid field (%j)', async (bad) => {
+      await receive([{ ...playlists[0], skippedKeys: bad }]);
+      expect(addImport.mock.calls[0]).toEqual([
+        [{ playlist: playlists[0], maybeTruncated: false }],
+      ]);
+    });
+  });
+
   it('receive asks for a new code when the import cannot start', async () => {
     hub.claimParcel.mockResolvedValue({ songs: [], spotify: playlists });
     addImport.mockRejectedValue(new Error('no storage'));

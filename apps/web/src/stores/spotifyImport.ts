@@ -35,17 +35,17 @@ export interface ImportJob {
   outcomes: (TrackOutcome | null)[];
   playlistId: string | null;
   summary: ImportSummary | null;
+  /** Songs the user unchecked before importing; jobs saved by older versions have none. */
+  skippedKeys?: string[];
 }
 
 interface SpotifyImportState {
   jobs: ImportJob[];
   /** Playlists with a saved origin (for the menu). */
   originIds: string[];
-  /** Text from Share or from the welcome. */
-  pendingLink: string | null;
   /** playlistId waiting for a new file. */
   refreshTarget: string | null;
-  add(items: ReadPlaylist[], opts?: { refreshOf?: string }): Promise<void>;
+  add(items: ReadPlaylist[], opts?: { refreshOf?: string; skippedKeys?: string[] }): Promise<void>;
   resume(): Promise<void>;
   choose(jobId: string, index: number, videoId: string | null): void;
   confirmReview(jobId: string): Promise<void>;
@@ -56,7 +56,6 @@ interface SpotifyImportState {
   refreshPlaylist(
     playlistId: string,
   ): Promise<'started' | 'needs_file' | 'unknown' | 'nothing_new'>;
-  setPendingLink(text: string | null): void;
   setRefreshTarget(playlistId: string | null): void;
 }
 
@@ -66,8 +65,13 @@ type Get = StoreApi<SpotifyImportState>['getState'];
 const KEY = 'spotify-import-v1';
 const SEARCH_PERSIST_MS = 2000;
 
-function newJob(item: ReadPlaylist, refreshOf: string | null): ImportJob {
+function newJob(
+  item: ReadPlaylist,
+  refreshOf: string | null,
+  skippedKeys: string[] = [],
+): ImportJob {
   return {
+    ...(skippedKeys.length ? { skippedKeys } : {}),
     id: crypto.randomUUID(),
     source: item.playlist,
     maybeTruncated: item.maybeTruncated,
@@ -227,18 +231,22 @@ function itemFor(items: ReadPlaylist[], origin: PlaylistOrigin | undefined): Rea
   return match ? [match] : [];
 }
 
-async function jobsFor(items: ReadPlaylist[], refreshOf: string | null): Promise<ImportJob[]> {
-  if (!refreshOf) return items.map((item) => newJob(item, null));
+async function jobsFor(
+  items: ReadPlaylist[],
+  refreshOf: string | null,
+  skippedKeys?: string[],
+): Promise<ImportJob[]> {
+  if (!refreshOf) return items.map((item) => newJob(item, null, skippedKeys));
   await ensureLibrary();
   if (!playlistExists(refreshOf)) {
     await forgetOriginSafely(refreshOf);
-    return items.map((item) => newJob(item, null));
+    return items.map((item) => newJob(item, null, skippedKeys));
   }
   const origin = (await loadOrigins())[refreshOf];
   return itemFor(items, origin)
     .map((item) => (origin ? { ...item, playlist: onlyNewTracks(item.playlist, origin) } : item))
     .filter((item) => item.playlist.tracks.length > 0)
-    .map((item) => newJob(item, refreshOf));
+    .map((item) => newJob(item, refreshOf, skippedKeys));
 }
 
 function createJobActions(
@@ -301,10 +309,14 @@ export const useSpotifyImport: UseBoundStore<StoreApi<SpotifyImportState>> =
     const load = createLoader(set, get, queue);
 
     /** Returns how many jobs were created. */
-    const start = async (items: ReadPlaylist[], refreshOf: string | null): Promise<number> => {
+    const start = async (
+      items: ReadPlaylist[],
+      refreshOf: string | null,
+      skippedKeys?: string[],
+    ): Promise<number> => {
       // Stored jobs first: persisting before they are read would overwrite them.
       await load();
-      const jobs = await jobsFor(items, refreshOf);
+      const jobs = await jobsFor(items, refreshOf, skippedKeys);
       if (refreshOf) {
         set({ refreshTarget: null });
         await queue.refreshOriginIds();
@@ -319,12 +331,11 @@ export const useSpotifyImport: UseBoundStore<StoreApi<SpotifyImportState>> =
     return {
       jobs: [],
       originIds: [],
-      pendingLink: null,
       refreshTarget: null,
 
       async add(items, opts) {
         if (!isNative) return;
-        await start(items, opts?.refreshOf ?? null);
+        await start(items, opts?.refreshOf ?? null, opts?.skippedKeys);
       },
 
       async resume() {
@@ -347,7 +358,6 @@ export const useSpotifyImport: UseBoundStore<StoreApi<SpotifyImportState>> =
         return (await start(read.playlists, playlistId)) > 0 ? 'started' : 'nothing_new';
       },
 
-      setPendingLink: (pendingLink) => set({ pendingLink }),
       setRefreshTarget: (refreshTarget) => set({ refreshTarget }),
     };
   });

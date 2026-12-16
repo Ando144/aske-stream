@@ -12,12 +12,18 @@ export interface SourcePlaylist {
   sourceUrl?: string; // only https://open.spotify.com/playlist/{id}
   tracks: SourceTrack[];
 }
+/** A playlist as it travels in a parcel. Older apps and Hubs do not know `skippedKeys`. */
+export interface ParcelPlaylist extends SourcePlaylist {
+  /** sourceTrackKey() of the songs the sender unchecked, so they are not offered again. */
+  skippedKeys?: string[];
+}
 export const SPOTIFY_LIMITS = {
   playlistMaxTracks: LIMITS.playlistMaxTracks, // 1000
   embedMaxTracks: 100, // the embed page never lists more
   artistsMax: 10,
   parcelMaxPlaylists: 20,
   parcelMaxTracks: 5000,
+  skippedKeyMaxLength: 1000, // a full title and artist, with room for Unicode decomposition
   searchConcurrency: 3,
 } as const;
 

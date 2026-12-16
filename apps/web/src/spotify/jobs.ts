@@ -43,3 +43,36 @@ export function summarize(j: ImportJob, overflow: number): ImportSummary {
 export function activeJob(jobs: readonly ImportJob[]): ImportJob | null {
   return jobs.find((j) => j.status !== 'done' && j.status !== 'failed') ?? null;
 }
+
+export type ImportCardState =
+  | { kind: 'waiting' }
+  | { kind: 'searching'; done: number; total: number }
+  | { kind: 'review'; count: number }
+  | { kind: 'saving' }
+  | { kind: 'done'; brought: number; missing: number; failedSearches: number }
+  | { kind: 'failed' };
+
+export function importCardState(job: ImportJob): ImportCardState {
+  switch (job.status) {
+    case 'waiting':
+    case 'saving':
+    case 'failed':
+      return { kind: job.status };
+    case 'searching': {
+      const { done, total } = jobProgress(job);
+      return { kind: 'searching', done, total };
+    }
+    case 'review':
+      return { kind: 'review', count: jobProgress(job).doubtful };
+    case 'done': {
+      const { summary } = job;
+      if (!summary) return { kind: 'failed' };
+      return {
+        kind: 'done',
+        brought: summary.fromLibrary + summary.queued,
+        missing: summary.missing.length - summary.failed.length,
+        failedSearches: summary.failed.length,
+      };
+    }
+  }
+}

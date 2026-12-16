@@ -29,3 +29,17 @@
   align-self: stretch;
   gap: 10px;
 }
+
+.share-pick-bar {
+  justify-content: space-between;
+}
+
+.share-pick-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.share-pick-hint {
+  margin: 0;
+  text-align: center;
+}

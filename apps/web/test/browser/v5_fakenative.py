@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     shot(p,"02-results")
     p.locator(".dl-result").nth(0).locator("button").click()
     time.sleep(0.15); shot(p,"03-downloading")
-    order=p.evaluate("() => { const r=document.querySelector('.dl-result'), q=document.querySelector('.dl-job'); return r && q ? !!(r.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING) : null }")
+    order=p.evaluate("() => { const r=document.querySelector('.dl-result'), q=document.querySelector('.dlh-card'); return r && q ? !!(r.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING) : null }")
     print("results before queue:", order)
     print("notif during:", p.evaluate("() => window.__fakeNative.notification"))
     st=wait_jobs_idle(p); print("after 1:", st)
@@ -85,8 +85,12 @@ with sync_playwright() as pw:
     assert all(x['status']=='done' and not x.get('error') for x in after), summary(after)
     shot(p,"06b-queue-top")
     # engine update
+    p.locator(".dlh-footer-line").get_by_role("button", name="Ajustes del descargador").click()
     p.locator(".dl-engine .btn").click(); time.sleep(0.5); print("engine:", p.locator(".dl-engine").inner_text().split("\n")[0])
+    p.locator(".dlh-sheet-head .icon-btn").click(); p.wait_for_selector(".dlh-sheet", state="detached")
+    p.get_by_role("button", name="Ver todas").click()
     p.locator("text=Terminadas").first.click(); time.sleep(0.2); shot(p,"07-queue")
+    p.locator(".dlh-sheet-head .icon-btn").click(); p.wait_for_selector(".dlh-sheet", state="detached")
     print("notification:", p.evaluate("() => window.__fakeNative.notification"))
     # library
     p.locator(".tabbar .tab", has_text="Biblioteca").click(); p.wait_for_selector(".track")
@@ -114,7 +118,7 @@ with sync_playwright() as pw:
       for (const pl of lib.playlists) await fetch('/api/playlists/'+pl.id,{method:'DELETE'});
       for (const i of await (await fetch('/api/send')).json()) await fetch('/api/send/'+i.id,{method:'DELETE'}); }""")
     p.reload(); p.wait_for_selector(".tabbar")
-    p.goto(BASE+"/download"); p.wait_for_selector(".dl-where"); print("where:", p.locator(".dl-where").inner_text())
+    p.goto(BASE+"/download"); p.locator(".dlh-footer-line", has_text="Se guardan en tu Cloudflare").wait_for(); print("where:", p.locator(".dlh-footer-line span").first.inner_text())
     p.fill(".dl-search input","x"); p.press(".dl-search input","Enter"); p.wait_for_selector(".dl-result")
     p.locator(".dl-result").nth(1).locator("button").click(); st=wait_jobs_idle(p); print("cloud job:", st)
     lib=p.evaluate("async () => (await (await fetch('/api/library')).json()).tracks.filter(t=>t.source==='youtube').map(t=>[t.title,t.artist,t.hasCover,t.sourceRef])")

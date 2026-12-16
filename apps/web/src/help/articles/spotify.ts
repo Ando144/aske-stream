@@ -13,20 +13,25 @@ export const spotifyArticles: HelpArticle[] = [
       es: `Aske Stream lee qué canciones tiene tu playlist de Spotify, las busca en YouTube y te las descarga en una playlist con el mismo nombre. No tienes que darle tu contraseña de Spotify ni se cambia nada en Spotify.
 
 **En el móvil**
-1. En Spotify, copia el enlace de la playlist. Tiene que ser pública: mira [[spotify-public-playlist|cómo hacerla pública]].
-2. En Aske Stream, ve a **Descargar**, entra en la opción de Spotify y pega el enlace. También puedes pulsar **Compartir** en Spotify y elegir **Aske Stream**.
-3. La app busca cada canción. Si de alguna no está segura, te enseña hasta tres opciones: escúchalas y elige, o sáltala.
-4. Al final ves qué se ha traído y qué falta. Si falta algo, mira [[spotify-missing|por qué faltan canciones]].
+1. Abre la playlist en Spotify. Tiene que ser pública: mira [[spotify-public-playlist|cómo hacerla pública]].
+2. Pulsa **Compartir** y elige **Aske Stream**.
+3. Verás sus canciones. Quita las que no quieras y pulsa **Descargar**.
+4. La app busca cada canción. Si de alguna no está segura, te lo dice en la tarjeta de **Descargar**: pulsa **Elegir**, escucha las opciones y quédate con la buena, o sáltala.
+5. Al final ves qué se ha traído y qué falta. Si falta algo, mira [[spotify-missing|por qué faltan canciones]].
 
-Con el enlace llegan **100 canciones como mucho**. Si tu playlist es más larga, o quieres tus «Me gusta», usa [[spotify-exportify|el archivo de tus playlists]]. Si una playlist pasa de 1.000 canciones, se reparte en varias y la app te dice con qué nombres.
+Si no te sale Aske Stream al compartir, copia el enlace de la playlist y usa **Descargar → Traer una playlist de otra app → Más opciones → Pegar el enlace de una playlist**.
+
+Con el enlace llegan **100 canciones como mucho**. Si tu playlist es más larga, pulsa **Traerlas todas** cuando salga el aviso. Para eso, y para tus «Me gusta», también tienes **Más opciones** y [[spotify-exportify|el archivo de tus playlists]]. Si una playlist pasa de 1.000 canciones, se reparte en varias y la app te dice con qué nombres.
 
 **Desde el ordenador**
-Abre Aske Stream en el ordenador, prepara ahí la playlist y envíala al móvil. La app te enseña un código y los pasos para recibirla. Las canciones se buscan y se descargan en el móvil.
+En Aske Stream, ve a **Descargar → Traer una playlist de otra app**, pega el enlace de la playlist y pulsa **Enviar al móvil**. La app te enseña un código y los pasos para recibirla. Las canciones se buscan y se descargan en el móvil.
 
 **Cuánto tarda y si puedes salir**
 Depende de cuántas canciones sean: una playlist corta son unos minutos y una muy larga puede llevar horas. Mientras **busca**, es mejor dejar la app abierta; si la cierras, seguirá por donde iba cuando la vuelvas a abrir. Mientras **descarga**, puedes cerrarla.
 
-**Si has añadido canciones en Spotify después**, abre la playlist en Aske Stream y elige **Traer las nuevas**. Solo baja lo que falta y nunca borra nada. Sale en el mismo móvil con el que la trajiste.
+**Si has añadido canciones en Spotify después**, abre la playlist en Aske Stream y elige **Traer las nuevas**. Solo baja lo que falta y nunca borra nada; las canciones que quitaste al traerla no vuelven. Sale en el mismo móvil con el que la trajiste.
+
+**Si compartes una playlist que ya trajiste**, la app te pregunta si quieres **Traer solo las nuevas**, que se añaden a la que ya tienes, o **Crear otra**, con todas las canciones.
 
 **Si algo falla**
 - **«No hemos encontrado esa playlist. Puede que sea privada, o que el enlace esté incompleto o ya no funcione.»**: comprueba el enlace. Si la playlist es tuya, hazla pública y prueba otra vez.
@@ -36,20 +41,25 @@ Depende de cuántas canciones sean: una playlist corta son unos minutos y una mu
       en: `Aske Stream reads which songs are in your Spotify playlist, finds them on YouTube and downloads them into a playlist with the same name. You do not give it your Spotify password and nothing changes in Spotify.
 
 **On the phone**
-1. In Spotify, copy the link to the playlist. It has to be public: see [[spotify-public-playlist|how to make it public]].
-2. In Aske Stream, go to **Download**, open the Spotify option and paste the link. You can also tap **Share** in Spotify and choose **Aske Stream**.
-3. The app looks for each song. If it is not sure about one, it shows you up to three options: listen to them and pick one, or skip it.
-4. At the end you see what came across and what is missing. If something is missing, see [[spotify-missing|why songs are missing]].
+1. Open the playlist in Spotify. It has to be public: see [[spotify-public-playlist|how to make it public]].
+2. Tap **Share** and choose **Aske Stream**.
+3. You will see its songs. Untick the ones you do not want and tap **Download**.
+4. The app looks for each song. If it is not sure about one, it tells you on the card in **Download**: tap **Choose**, listen to the options and keep the right one, or skip it.
+5. At the end you see what came across and what is missing. If something is missing, see [[spotify-missing|why songs are missing]].
 
-A link brings **100 songs at most**. If your playlist is longer, or you want your Liked Songs, use [[spotify-exportify|the file with your playlists]]. If a playlist has more than 1,000 songs, it is split into several and the app tells you their names.
+If Aske Stream does not show up when you share, copy the link to the playlist and use **Download → Bring a playlist from another app → More options → Paste the link of a playlist**.
+
+A link brings **100 songs at most**. If your playlist is longer, tap **Bring them all** when the notice appears. For that, and for your Liked Songs, you also have **More options** and [[spotify-exportify|the file with your playlists]]. If a playlist has more than 1,000 songs, it is split into several and the app tells you their names.
 
 **From the computer**
-Open Aske Stream on the computer, get the playlist ready there and send it to the phone. The app shows you a code and the steps to receive it. The songs are found and downloaded on the phone.
+In Aske Stream, go to **Download → Bring a playlist from another app**, paste the link to the playlist and click **Send to phone**. The app shows you a code and the steps to receive it. The songs are found and downloaded on the phone.
 
 **How long it takes, and whether you can leave**
 It depends on how many songs there are: a short playlist takes a few minutes and a very long one can take hours. While it is **searching**, it is best to keep the app open; if you close it, it carries on from where it was when you open it again. While it is **downloading**, you can close it.
 
-**If you have added songs in Spotify since**, open the playlist in Aske Stream and choose the option to bring the new ones. It only downloads what is missing and never deletes anything. It shows up on the same phone you brought the playlist in with.
+**If you have added songs in Spotify since**, open the playlist in Aske Stream and choose the option to bring the new ones. It only downloads what is missing and never deletes anything; the songs you unticked when you brought it do not come back. It shows up on the same phone you brought the playlist in with.
+
+**If you share a playlist you already brought**, the app asks whether you want to **Bring only the new ones**, which are added to the one you have, or **Create another**, with all the songs.
 
 **If something goes wrong**
 - **“We couldn’t find that playlist. It may be private, or the link may be incomplete or no longer work.”**: check the link. If the playlist is yours, make it public and try again.
@@ -59,20 +69,25 @@ It depends on how many songs there are: a short playlist takes a few minutes and
       eu: `Aske Streamek zure Spotifyko zerrendak zein abesti dituen irakurtzen du, YouTuben bilatzen ditu eta izen bereko zerrenda batean deskargatzen dizkizu. Ez diozu Spotifyko pasahitza eman behar, eta Spotifyn ez da ezer aldatzen.
 
 **Mugikorrean**
-1. Spotifyn, kopiatu zerrendaren esteka. Publikoa izan behar du: ikusi [[spotify-public-playlist|nola egin publiko]].
-2. Aske Streamen, joan **Deskargatu** atalera, sartu Spotifyko aukeran eta itsatsi esteka. Spotifyn **Partekatu** sakatu eta **Aske Stream** aukeratu ere egin dezakezu.
-3. Aplikazioak abesti bakoitza bilatzen du. Baten batekin ziur ez badago, hiru aukera arte erakusten dizkizu: entzun eta aukeratu, edo saltatu.
-4. Amaieran zer ekarri den eta zer falta den ikusiko duzu. Zerbait falta bada, ikusi [[spotify-missing|zergatik falta diren abestiak]].
+1. Ireki zerrenda Spotifyn. Publikoa izan behar du: ikusi [[spotify-public-playlist|nola egin publiko]].
+2. Sakatu **Partekatu** eta aukeratu **Aske Stream**.
+3. Bere abestiak ikusiko dituzu. Kendu nahi ez dituzunak eta sakatu **Deskargatu**.
+4. Aplikazioak abesti bakoitza bilatzen du. Baten batekin ziur ez badago, **Deskargatu** ataleko txartelean esaten dizu: sakatu **Aukeratu**, entzun aukerak eta hartu egokia, edo saltatu.
+5. Amaieran zer ekarri den eta zer falta den ikusiko duzu. Zerbait falta bada, ikusi [[spotify-missing|zergatik falta diren abestiak]].
 
-Estekarekin **100 abesti gehienez** datoz. Zure zerrenda luzeagoa bada, edo gogoko abestiak nahi badituzu, erabili [[spotify-exportify|zure zerrenden fitxategia]]. Zerrenda batek 1.000 abesti baino gehiago baditu, hainbatetan banatzen da eta aplikazioak haien izenak esaten dizkizu.
+Partekatzean Aske Stream agertzen ez bazaizu, kopiatu zerrendaren esteka eta erabili **Deskargatu → Ekarri playlist bat beste aplikazio batetik → Aukera gehiago → Itsatsi playlist baten esteka**.
+
+Estekarekin **100 abesti gehienez** datoz. Zure zerrenda luzeagoa bada, sakatu **Ekarri denak** abisua agertzean. Horretarako, eta gogoko abestietarako, **Aukera gehiago** eta [[spotify-exportify|zure zerrenden fitxategia]] ere badituzu. Zerrenda batek 1.000 abesti baino gehiago baditu, hainbatetan banatzen da eta aplikazioak haien izenak esaten dizkizu.
 
 **Ordenagailutik**
-Ireki Aske Stream ordenagailuan, prestatu zerrenda bertan eta bidali mugikorrera. Aplikazioak kode bat eta jasotzeko urratsak erakusten dizkizu. Abestiak mugikorrean bilatu eta deskargatzen dira.
+Aske Streamen, joan **Deskargatu → Ekarri playlist bat beste aplikazio batetik** atalera, itsatsi zerrendaren esteka eta sakatu **Bidali mugikorrera**. Aplikazioak kode bat eta jasotzeko urratsak erakusten dizkizu. Abestiak mugikorrean bilatu eta deskargatzen dira.
 
 **Zenbat behar duen eta atera zaitezkeen**
 Abesti kopuruaren araberakoa da: zerrenda labur batek minutu batzuk behar ditu eta oso luze batek orduak behar ditzake. **Bilatzen** ari den bitartean, hobe da aplikazioa irekita uztea; ixten baduzu, berriro irekitzean utzitako tokitik jarraituko du. **Deskargatzen** ari den bitartean, itxi dezakezu.
 
-**Geroztik Spotifyn abestiak gehitu badituzu**, ireki zerrenda Aske Streamen eta aukeratu berriak ekartzeko aukera. Falta dena bakarrik deskargatzen du eta ez du inoiz ezer ezabatzen. Zerrenda ekarri zenuen mugikor berean agertzen da.
+**Geroztik Spotifyn abestiak gehitu badituzu**, ireki zerrenda Aske Streamen eta aukeratu berriak ekartzeko aukera. Falta dena bakarrik deskargatzen du eta ez du inoiz ezer ezabatzen; ekartzean kendu zenituen abestiak ez dira itzultzen. Zerrenda ekarri zenuen mugikor berean agertzen da.
+
+**Lehendik ekarritako zerrenda bat partekatzen baduzu**, aplikazioak galdetuko dizu **Ekarri berriak bakarrik** nahi duzun, lehendik duzunari gehitzen zaizkionak, edo **Sortu beste bat**, abesti guztiekin.
 
 **Zerbaitek huts egiten badu**
 - **«Ez dugu zerrenda hori aurkitu. Baliteke pribatua izatea, edo esteka osatu gabe egotea edo jada ez ibiltzea.»**: begiratu esteka. Zerrenda zurea bada, egin publiko eta saiatu berriro.
@@ -103,6 +118,8 @@ Abesti kopuruaren araberakoa da: zerrenda labur batek minutu batzuk behar ditu e
 2. Pulsa los tres puntos (**⋯**) y elige **Hacer pública** o **Añadir al perfil**.
 3. En los mismos tres puntos, elige **Compartir** y luego **Copiar enlace a la playlist**.
 
+Con la playlist ya pública, compártela con **Aske Stream** o pega el enlace en **Descargar → Traer una playlist de otra app → Más opciones**.
+
 Cuando termines de traerla, puedes volver a ponerla privada. Las canciones se quedan en Aske Stream, pero **Traer las nuevas** necesitará que sea pública otra vez.
 
 Tus **«Me gusta» no se pueden hacer públicos**, y tampoco podrás cambiar una playlist que no sea tuya. Para eso, usa [[spotify-exportify|el archivo de tus playlists]].`,
@@ -119,6 +136,8 @@ Tus **«Me gusta» no se pueden hacer públicos**, y tampoco podrás cambiar una
 2. Click the three dots (**⋯**) and choose **Make public** or **Add to profile**.
 3. In the same three dots, choose **Share** and then **Copy link to playlist**.
 
+Once the playlist is public, share it with **Aske Stream** or paste the link in **Download → Bring a playlist from another app → More options**.
+
 When you have finished bringing it over, you can make it private again. The songs stay in Aske Stream, but bringing the new ones later will need it to be public again.
 
 Your **Liked Songs cannot be made public**, and you cannot change a playlist that is not yours. For those, use [[spotify-exportify|the file with your playlists]].`,
@@ -134,6 +153,8 @@ Your **Liked Songs cannot be made public**, and you cannot change a playlist tha
 1. Ireki Spotify eta sartu zerrendan.
 2. Sakatu hiru puntuak (**⋯**) eta aukeratu **Egin publiko** edo **Gehitu profilera**.
 3. Hiru puntu horietan bertan, aukeratu **Partekatu** eta gero **Kopiatu zerrendaren esteka**.
+
+Zerrenda publikoa denean, partekatu **Aske Stream**ekin edo itsatsi esteka **Deskargatu → Ekarri playlist bat beste aplikazio batetik → Aukera gehiago** atalean.
 
 Ekartzen amaitzean, berriro pribatu jar dezakezu. Abestiak Aske Streamen geratzen dira, baina gero berriak ekartzeko berriro publikoa izan beharko du.
 
@@ -167,7 +188,7 @@ Se saca con **Exportify**, una web gratuita que no es nuestra ni de Spotify. Es 
 - Si lo has sacado en el ordenador, mándatelo por correo o por WhatsApp a ti, súbelo a Google Drive o pásalo con un cable. También puedes abrir Aske Stream en el ordenador, elegir ahí el archivo y enviar la playlist al móvil.
 
 **Cómo dárselo a Aske Stream**
-Ve a **Descargar**, entra en la opción de Spotify, elige la del archivo y selecciona lo que has descargado. Puedes escoger varios a la vez. Los demás pasos están en [[spotify-import|traer tus playlists de Spotify]].
+Ve a **Descargar → Traer una playlist de otra app → Más opciones**, elige **Mis «Me gusta» o más de 100 canciones** y selecciona lo que has descargado. Puedes escoger varios a la vez. Los demás pasos están en [[spotify-import|traer tus playlists de Spotify]].
 
 **Si dice que el archivo no vale**, comprueba que es el que te dio Exportify, sin abrirlo ni guardarlo con otro programa. Si hace falta, sácalo otra vez.`,
       en: `It is a small file with the **list of names** of your Spotify songs (a CSV file). It has no music and no password in it, and you do not need to open it: you just give it to Aske Stream.
@@ -188,7 +209,7 @@ You get it with **Exportify**, a free website that is neither ours nor Spotify�
 - If you got it on the computer, send it to yourself by email or WhatsApp, upload it to Google Drive or copy it over with a cable. You can also open Aske Stream on the computer, pick the file there and send the playlist to the phone.
 
 **How to give it to Aske Stream**
-Go to **Download**, open the Spotify option, choose the file option and pick what you downloaded. You can pick several at once. The rest of the steps are in [[spotify-import|bringing your playlists from Spotify]].
+Go to **Download → Bring a playlist from another app → More options**, choose **My Liked Songs or more than 100 songs** and pick what you downloaded. You can pick several at once. The rest of the steps are in [[spotify-import|bringing your playlists from Spotify]].
 
 **If it says the file is not right**, check that it is the one Exportify gave you, without opening or saving it in another program. If needed, get it again.`,
       eu: `Zure Spotifyko abestien **izenen zerrenda** duen fitxategi txiki bat da (CSV fitxategi bat). Ez darama musikarik ez zure pasahitzik, eta ez duzu ireki behar: Aske Streami eman besterik ez.
@@ -209,7 +230,7 @@ Behar duzu zure zerrendak 100 abesti baino gehiago baditu, **gogoko abestiak** n
 - Ordenagailuan atera baduzu, bidali zeure buruari posta edo WhatsApp bidez, igo Google Drivera edo pasatu kable batekin. Aske Stream ordenagailuan ireki, fitxategia bertan aukeratu eta zerrenda mugikorrera bidali ere egin dezakezu.
 
 **Nola eman Aske Streami**
-Joan **Deskargatu** atalera, sartu Spotifyko aukeran, aukeratu fitxategiarena eta hautatu deskargatu duzuna. Hainbat aldi berean har ditzakezu. Gainerako urratsak hemen daude: [[spotify-import|Spotifyko zure zerrendak ekarri]].
+Joan **Deskargatu → Ekarri playlist bat beste aplikazio batetik → Aukera gehiago** atalera, aukeratu **Nire gogoko abestiak edo 100 abesti baino gehiago** eta hautatu deskargatu duzuna. Hainbat aldi berean har ditzakezu. Gainerako urratsak hemen daude: [[spotify-import|Spotifyko zure zerrendak ekarri]].
 
 **Fitxategiak ez duela balio esaten badu**, egiaztatu Exportifyk eman zizuna dela, beste programa batekin ireki edo gorde gabe. Behar bada, atera berriro.`,
     },

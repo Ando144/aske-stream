@@ -20,6 +20,7 @@ import { spotifyGuideEu } from './spotifyGuide';
 import { spotifyStartEu } from './spotifyStart';
 import { spotifyRunEu } from './spotifyRun';
 import { spotifySendEu } from './spotifySend';
+import { importHubEu } from './importHub';
 import { spotifyAccessEu } from './spotifyAccess';
 import { spotifyViewEu } from './spotifyView';
 
@@ -748,5 +749,6 @@ export const eu: Messages = {
   ...spotifyRunEu,
   ...spotifySendEu,
   ...spotifyAccessEu,
+  ...importHubEu,
   ...spotifyViewEu,
 };

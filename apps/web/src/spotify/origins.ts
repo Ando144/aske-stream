@@ -1,3 +1,4 @@
+import { findSpotifyPlaylistId, spotifyPlaylistUrl } from '@aske/shared/spotify/link';
 import { sourceTrackKey } from '@aske/shared/spotify/text';
 import type { SourcePlaylist, SourceTrack, TrackOutcome } from '@aske/shared/spotify/types';
 import { kvGet, kvSet } from '../offline/db';
@@ -60,4 +61,23 @@ export function handledKeysOf(
 ): string[] {
   const keys = tracks.filter((_, i) => isHandled(outcomes[i])).map(sourceTrackKey);
   return [...new Set(keys)];
+}
+
+function normalizedUrl(url: string | null | undefined): string | null {
+  const id = url ? findSpotifyPlaylistId(url) : null;
+  return id && spotifyPlaylistUrl(id);
+}
+
+/** Most recent origin of this Spotify playlist whose library playlist still exists. */
+export function findImportedOrigin(
+  origins: Record<string, PlaylistOrigin>,
+  sourceUrl: string | undefined,
+  existingPlaylistIds: ReadonlySet<string>,
+): PlaylistOrigin | null {
+  const url = normalizedUrl(sourceUrl);
+  if (!url) return null;
+  const matches = Object.values(origins)
+    .filter((o) => existingPlaylistIds.has(o.playlistId) && normalizedUrl(o.sourceUrl) === url)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  return matches[0] ?? null;
 }

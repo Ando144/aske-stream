@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { CloudDownload, Headphones, Music2, ShieldCheck } from 'lucide-react';
+import { AppLogos } from '../components/art/AppLogos';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { AUTHOR } from '../config';
 import { useT, type MessageKey } from '../i18n';
 import { savePref } from '../lib/storage';
+import '../importHelp.css';
 
 const SLIDES: { Icon: typeof Music2; title: MessageKey; text: MessageKey }[] = [
   { Icon: Music2, title: 'welcome.1.title', text: 'welcome.1.text' },
@@ -80,11 +82,9 @@ function SpotifyEntry({ onDone }: { onDone: () => void }) {
     onDone();
   };
   return (
-    <>
-      <button className="btn" style={{ width: '100%' }} onClick={start}>
-        {t('spAccess.welcome.action')}
-      </button>
-      <span className="faint small">{t('spAccess.welcome.hint')}</span>
-    </>
+    <button type="button" className="help-link imp-welcome-link" onClick={start}>
+      <AppLogos size={20} />
+      {t('imp.welcome.link')}
+    </button>
   );
 }

@@ -14,11 +14,14 @@ npm run db:migrate:local
 | `v5_fakenative.py`, `v7_drive.py`       | `npm run build -w @aske/web -- --mode fakenative` (Android app with fake plugins)           |
 | `v8_drive_web.py`                       | `VITE_GOOGLE_CLIENT_ID=test npm run build -w @aske/web`                                     |
 | `v9_095.py`, `v10_096.py`, `v11_097.py` | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy: the test serves it)    |
+| `v13_import.py`                         | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy: the test serves it)    |
+| `v13_import.py --web`                   | `npm run build -w @aske/web` (no `media/` copy)                                             |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
 its helpers. `v11_097.py` checks the opening animation and saves videos and screenshots to
-`shots/shots97/`.
+`shots/shots97/`. `v13_import.py` also reuses them: it checks the Download screen and bringing
+playlists from Spotify (with `--web`, the paste field), and saves screenshots to `shots/shots13/`.
 Rebuild the normal `dist` afterwards.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request

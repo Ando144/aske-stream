@@ -1,6 +1,6 @@
 import { LIMITS } from './index';
 import { PAIRING_CODE_ALPHABET } from './pairing';
-import type { SourcePlaylist } from './spotify/types';
+import type { ParcelPlaylist } from './spotify/types';
 
 export const HUB_LIMITS = {
   listMaxSongs: 1000, // = LIMITS.playlistMaxTracks
@@ -64,7 +64,7 @@ export interface ParcelStatus {
 }
 export interface SpotifyParcelRequest {
   kind: 'spotify';
-  playlists: SourcePlaylist[];
+  playlists: ParcelPlaylist[];
 }
 export interface SpotifyShortLink {
   id: string;
@@ -80,7 +80,7 @@ export interface ClaimedParcel {
   name: string;
   unavailable: number;
   /** Present = Spotify parcel; songs is empty. */
-  spotify?: SourcePlaylist[];
+  spotify?: ParcelPlaylist[];
 }
 export interface JamInfo {
   code: string;

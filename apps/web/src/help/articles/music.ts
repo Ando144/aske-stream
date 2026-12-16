@@ -79,9 +79,9 @@ Mugikorrean zerrenda baten esteka itsatsiz gero, abesti batzuk kendu ditzakezu d
     id: 'share-to-aske',
     section: 'music',
     title: {
-      es: 'Compartir → Aske Stream desde YouTube',
-      en: 'Share → Aske Stream from YouTube',
-      eu: 'Partekatu → Aske Stream YouTubetik',
+      es: 'Compartir → Aske Stream desde YouTube o Spotify',
+      en: 'Share → Aske Stream from YouTube or Spotify',
+      eu: 'Partekatu → Aske Stream YouTubetik edo Spotifytik',
     },
     body: {
       es: `En la **app de Android** puedes mandar una canción a Aske Stream sin copiar ningún enlace.
@@ -92,6 +92,8 @@ Mugikorrean zerrenda baten esteka itsatsiz gero, abesti batzuk kendu ditzakezu d
 
 Qué enlaces valen: vídeos, canciones, Shorts y playlists de YouTube y YouTube Music. Si el enlace es una canción dentro de una lista, solo se descarga esa canción. Los Mix de YouTube, «Me gusta» y «Ver más tarde» no se pueden descargar como lista. Los enlaces de otras webs no sirven.
 
+De **Spotify** valen las playlists, pero no las canciones sueltas, los álbumes ni los artistas: mira [[spotify-import|traer tus playlists de Spotify]].
+
 Si aparece «No hemos podido ver el título», puedes descargarla igual. Si la descarga falla, mira [[downloader-update|cómo actualizar el descargador]]. Para listas largas, mira [[download-playlist|descargar una playlist entera]].`,
       en: `In the **Android app** you can send a song to Aske Stream without copying any link.
 
@@ -101,6 +103,8 @@ Si aparece «No hemos podido ver el título», puedes descargarla igual. Si la d
 
 Which links work: videos, songs, Shorts and playlists from YouTube and YouTube Music. If the link is a song inside a list, only that song is downloaded. YouTube Mixes, “Liked videos” and “Watch later” cannot be downloaded as a list. Links from other websites do not work.
 
+From **Spotify**, playlists work, but single songs, albums and artists do not: see [[spotify-import|bringing your playlists from Spotify]].
+
 If you see “We could not see the title”, you can still download it. If the download fails, see [[downloader-update|how to update the downloader]]. For long lists, see [[download-playlist|downloading a whole playlist]].`,
       eu: `**Android aplikazioan** abesti bat Aske Streamera bidal dezakezu estekarik kopiatu gabe.
 
@@ -109,6 +113,8 @@ If you see “We could not see the title”, you can still download it. If the d
 3. Abesti edo bideo batekin, sakatu **Deskargatu**. Zerrenda batekin, kendu nahi ez dituzun abestiak eta deskargatu.
 
 Zein estekak balio duten: YouTube eta YouTube Musiceko bideoak, abestiak, Shorts-ak eta zerrendak. Esteka zerrenda baten barruko abesti bat bada, abesti hori bakarrik deskargatzen da. YouTubeko Mixak, «Gustuko bideoak» eta «Ikusteko geroago» ezin dira zerrenda gisa deskargatu. Beste webgune batzuetako estekek ez dute balio.
+
+**Spotify**tik zerrendek balio dute, baina abesti solteek, albumek eta artistek ez: ikusi [[spotify-import|Spotifyko zure zerrendak ekarri]].
 
 «Ezin izan dugu izenburua ikusi» agertzen bada, hala ere deskarga dezakezu. Deskargak huts egiten badu, ikusi [[downloader-update|nola eguneratu deskargatzailea]]. Zerrenda luzeetarako, ikusi [[download-playlist|zerrenda oso bat deskargatzea]].`,
     },

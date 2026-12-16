@@ -1,0 +1,161 @@
+.dlh-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.dlh-col {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.dlh-failed {
+  flex-wrap: wrap;
+}
+
+.dlh-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dlh-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dlh-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.dlh-art {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  flex: none;
+  object-fit: cover;
+}
+
+.dlh-bar {
+  height: 5px;
+  border-radius: 9px;
+  background: var(--bg-active);
+  overflow: hidden;
+}
+
+.dlh-bar div {
+  height: 100%;
+  background: var(--accent);
+}
+
+.dlh-sec {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dlh-sec h2 {
+  margin: 0;
+  font: inherit;
+}
+
+.dlh-recent {
+  margin-top: 22px;
+}
+
+.dlh-action,
+.dlh-small-link,
+.dlh-other-apps {
+  background: none;
+  border: none;
+  padding: 8px 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dlh-action,
+.dlh-other-apps {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.dlh-small-link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.dlh-check {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.dlh-engine {
+  margin-top: 14px;
+}
+
+.dlh-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 36px;
+  text-align: center;
+}
+
+.dlh-footer-web {
+  margin-top: 24px;
+}
+
+.dlh-other-apps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.dlh-footer-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  font-size: 12.5px;
+}
+
+.dlh-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 10px;
+}
+
+.dlh-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dlh-sheet-head h2 {
+  margin: 0;
+  font-size: 18px;
+}

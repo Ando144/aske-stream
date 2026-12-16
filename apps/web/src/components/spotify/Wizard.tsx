@@ -4,8 +4,9 @@ import { useT } from '../../i18n';
 import { HelpButton } from '../HelpSheet';
 
 interface WizardProps {
-  step: number;
-  total: number;
+  /** Without step and total no counter is shown. */
+  step?: number;
+  total?: number;
   /** Only for screens without a back button of their own, so there is never more than one. */
   onBack?: () => void;
   children: ReactNode;
@@ -25,7 +26,9 @@ export function Wizard({ step, total, onBack, children }: WizardProps) {
             <ArrowLeft size={18} aria-hidden /> {t('spView.back')}
           </button>
         )}
-        <span className="muted small">{t('spView.step', { n: step, total })}</span>
+        {step !== undefined && total !== undefined && (
+          <span className="muted small">{t('spView.step', { n: step, total })}</span>
+        )}
       </div>
       {children}
     </div>

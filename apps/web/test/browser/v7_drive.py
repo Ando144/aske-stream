@@ -104,7 +104,8 @@ with sync_playwright() as pw:
 
     # download straight into Drive
     A.locator(".tabbar .tab", has_text="Descargar").click(); A.wait_for_selector(".dl-search")
-    print("where:", A.locator(".dl-where").inner_text().split("\n")[0])
+    A.locator(".dlh-footer-line", has_text="Se guardan en tu Google Drive").wait_for()
+    print("where:", A.locator(".dlh-footer-line span").first.inner_text())
     before = len(drive.library()["tracks"])
     A.fill(".dl-search input","https://www.youtube.com/watch?v=newsong0001"); A.wait_for_selector(".dl-link")
     A.locator(".dl-link .btn.primary").click(); st=wait_jobs_idle(A); print("download into drive:", st[-1] if st else st)

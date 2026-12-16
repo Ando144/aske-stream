@@ -11,7 +11,7 @@ import type {
   SpotifyParcelRequest,
   SpotifyShortLink,
 } from '@aske/shared/hub';
-import type { SourcePlaylist } from '@aske/shared/spotify/types';
+import type { ParcelPlaylist, SourcePlaylist } from '@aske/shared/spotify/types';
 import type { PlaylistPage, SearchPage, SearchResult } from '@aske/shared/youtube';
 import { HUB_URL } from '../config';
 import type { Language } from '../i18n';
@@ -130,7 +130,7 @@ export function createParcel(
   return hubFetch('/parcels', { method: 'POST', json: meta ? { songs, ...meta } : { songs } });
 }
 
-export function createSpotifyParcel(playlists: SourcePlaylist[]): Promise<CreatedParcel> {
+export function createSpotifyParcel(playlists: ParcelPlaylist[]): Promise<CreatedParcel> {
   const json: SpotifyParcelRequest = { kind: 'spotify', playlists };
   return hubFetch('/parcels', { method: 'POST', json });
 }

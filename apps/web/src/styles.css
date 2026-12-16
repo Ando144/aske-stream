@@ -1828,10 +1828,6 @@ h2,
   margin: 6px 0 0;
 }
 
-.receive-btn {
-  margin-bottom: 12px;
-}
-
 .dl-search {
   display: flex;
   flex-direction: column;
@@ -1873,10 +1869,6 @@ h2,
 .dl-explain {
   flex-direction: column;
   align-items: flex-start;
-}
-
-.dl-where {
-  margin-top: 20px;
 }
 
 .dl-engine {

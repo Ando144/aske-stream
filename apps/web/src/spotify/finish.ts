@@ -136,7 +136,7 @@ async function rememberOrigin(job: ImportJob, playlistId: string, plan: SavePlan
       playlistId,
       sourceUrl: job.source.sourceUrl ?? previous?.sourceUrl ?? null,
       sourceName: job.source.name,
-      handledKeys: handledKeysOf(plan.tracks, plan.outcomes),
+      handledKeys: [...handledKeysOf(plan.tracks, plan.outcomes), ...(job.skippedKeys ?? [])],
       updatedAt: Date.now(),
     });
   } catch (err) {

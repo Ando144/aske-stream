@@ -356,11 +356,15 @@ def check_share_video(page):
     wait_for(page, queued, "the shared video in the queue")
     wait_downloads(page, [SHARED_ID])
     open_tab(page, "Descargar")
-    page.locator("button", has_text="Terminadas").click()
-    job = page.locator(".dl-job", has_text=SHARED_ID)
+    page.get_by_role("button", name="Ver todas").click()
+    queue = page.locator(".dlh-sheet")
+    queue.locator("button", has_text="Terminadas").click()
+    job = queue.locator(".dl-job", has_text=SHARED_ID)
     expect(job).to_have_count(1)
     job.scroll_into_view_if_needed()
     shot(page, "14-share-in-queue")
+    queue.locator(".dlh-sheet-head .icon-btn").click()
+    expect(queue).to_have_count(0)
     print("ok share: video sheet, download in the queue")
 
 

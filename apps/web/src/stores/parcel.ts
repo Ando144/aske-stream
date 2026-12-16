@@ -7,7 +7,8 @@ import {
   type ClaimedParcel,
   type HubSong,
 } from '@aske/shared/hub';
-import type { SourcePlaylist } from '@aske/shared/spotify/types';
+import { sanitizeSkippedKeys } from '@aske/shared/spotify/text';
+import type { ParcelPlaylist, SourcePlaylist } from '@aske/shared/spotify/types';
 import type { Playlist } from '@aske/shared';
 import type { SearchResult } from '@aske/shared/youtube';
 import {
@@ -66,7 +67,7 @@ interface ParcelState {
     unavailable: number;
   }) => Promise<boolean>;
   sendPlaylists: (playlistIds: readonly string[]) => Promise<boolean>;
-  sendSpotify: (playlists: SourcePlaylist[]) => Promise<boolean>;
+  sendSpotify: (playlists: SourcePlaylist[], skippedKeys?: string[]) => Promise<boolean>;
   poll: () => Promise<void>;
   cancel: () => Promise<void>;
   dismiss: () => void;
@@ -153,10 +154,21 @@ function spotifyProblemText(problem: SpotifySendProblem, err: unknown): string {
 
 type SetParcel = (partial: Partial<ParcelState>) => void;
 
-async function sendSpotifyParcel(set: SetParcel, playlists: SourcePlaylist[]): Promise<boolean> {
+/** The unchecked songs belong to the whole link, so one copy of their keys is enough. */
+function withSkippedKeys(playlists: SourcePlaylist[], keys: readonly string[]): ParcelPlaylist[] {
+  const skippedKeys = sanitizeSkippedKeys(keys);
+  if (skippedKeys.length === 0) return playlists;
+  return playlists.map((playlist, i) => (i === 0 ? { ...playlist, skippedKeys } : playlist));
+}
+
+async function sendSpotifyParcel(
+  set: SetParcel,
+  playlists: SourcePlaylist[],
+  skippedKeys: readonly string[],
+): Promise<boolean> {
   set({ busy: true, spotifyProblem: null });
   try {
-    const created = await createSpotifyParcel(playlists);
+    const created = await createSpotifyParcel(withSkippedKeys(playlists, skippedKeys));
     set({ current: { ...created, phase: 'waiting', songs: [], kind: 'spotify', playlists } });
     return true;
   } catch (err) {
@@ -185,10 +197,17 @@ async function receiveSongs({ songs, name, unavailable }: ClaimedParcel): Promis
   }
 }
 
-async function receiveSpotify(playlists: SourcePlaylist[]): Promise<ReceiveOutcome> {
+async function receiveSpotify(received: ParcelPlaylist[]): Promise<ReceiveOutcome> {
   try {
-    const items = playlists.map((playlist) => ({ playlist, maybeTruncated: false }));
-    await useSpotifyImport.getState().add(items);
+    const items = received.map(({ skippedKeys: _keys, ...playlist }) => ({
+      playlist,
+      maybeTruncated: false,
+    }));
+    const skippedKeys = sanitizeSkippedKeys(
+      received.flatMap((p) => sanitizeSkippedKeys(p.skippedKeys)),
+    );
+    const { add } = useSpotifyImport.getState();
+    await (skippedKeys.length ? add(items, { skippedKeys }) : add(items));
     return 'spotify';
   } catch (err) {
     console.error('Could not start the received Spotify import', err);
@@ -293,9 +312,9 @@ export const useParcel = create<ParcelState>((set, get) => {
       return get().sendPlaylist({ name: playlist.name, songs, unavailable: skipped });
     },
 
-    async sendSpotify(playlists) {
+    async sendSpotify(playlists, skippedKeys = []) {
       if (get().busy || playlists.length === 0) return false;
-      return sendSpotifyParcel(set, playlists);
+      return sendSpotifyParcel(set, playlists, skippedKeys);
     },
 
     async poll() {

@@ -249,11 +249,6 @@ describe('spotify import store', () => {
     state().dismiss(id);
     expect(state().jobs).toEqual([]);
   });
-
-  it('keeps the pending link', () => {
-    state().setPendingLink(URL);
-    expect(state().pendingLink).toBe(URL);
-  });
 });
 
 describe('searching again', () => {
@@ -412,5 +407,68 @@ describe('bring the new ones', () => {
     kv.set(ORIGINS, origin(URL));
     await state().resume();
     expect(state().originIds).toEqual(['mine']);
+  });
+});
+
+describe('unchecked songs', () => {
+  const skippedKeys = ['tx:x|band'];
+  const handledOf = (id: string) =>
+    (kv.get(ORIGINS) as Record<string, { handledKeys: string[] }>)[id]!.handledKeys;
+
+  it('are stored in the job and end up handled by the origin', async () => {
+    answerWith(() => doubtful('v'));
+    await state().add([read(list('One', ['a'], URL))], { skippedKeys });
+    await settled(['review']);
+    expect(state().jobs[0]!.skippedKeys).toEqual(skippedKeys);
+    const { id } = state().jobs[0]!;
+    state().choose(id, 0, 'v');
+    await state().confirmReview(id);
+    expect(handledOf('pl1')).toEqual(['tx:a|band', 'tx:x|band']);
+  });
+
+  it('are not stored when there are none', async () => {
+    answerWith(() => doubtful('v'));
+    await state().add([read(list('One', ['a']))], { skippedKeys: [] });
+    await settled(['review']);
+    expect(state().jobs[0]).not.toHaveProperty('skippedKeys');
+  });
+
+  it('are not brought by a later refresh', async () => {
+    await state().add([read(list('One', ['a'], URL))], { skippedKeys });
+    await settled(['done']);
+    readSpotifyLink.mockResolvedValue({
+      ok: true,
+      playlists: [read(list('One', ['a', 'x'], URL))],
+    });
+    await expect(state().refreshPlaylist('pl1')).resolves.toBe('nothing_new');
+  });
+
+  it('survive searching again', async () => {
+    answerWith(() => ({ kind: 'missing', failed: true }));
+    await state().add([read(list('One', ['a']))], { skippedKeys });
+    await settled(['done']);
+    answerWith(() => doubtful('v'));
+    state().retrySearch(state().jobs[0]!.id);
+    await settled(['review']);
+    expect(state().jobs[0]!.skippedKeys).toEqual(skippedKeys);
+  });
+
+  it('on a refresh, only the new checked songs go into the existing playlist', async () => {
+    library.playlists = [{ id: 'mine', name: 'Mine', trackIds: [] }];
+    kv.set(ORIGINS, {
+      mine: {
+        playlistId: 'mine',
+        sourceUrl: URL,
+        sourceName: 'Mine',
+        handledKeys: ['tx:a|band'],
+        updatedAt: 0,
+      },
+    });
+    await state().add([read(list('Mine', ['a', 'b'], URL))], { refreshOf: 'mine', skippedKeys });
+    await settled(['done']);
+    expect(videosOf(0)).toEqual(['b']);
+    expect(enqueue).toHaveBeenCalledWith(expect.any(Array), { playlistId: 'mine', quiet: true });
+    expect(resolvePlaylist).not.toHaveBeenCalled();
+    expect(handledOf('mine')).toEqual(['tx:a|band', 'tx:b|band', 'tx:x|band']);
   });
 });

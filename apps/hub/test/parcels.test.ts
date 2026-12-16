@@ -293,6 +293,41 @@ describe.each([
     expect((await create({ kind: 'spotify' })).status).toBe(400);
   });
 
+  describe('unchecked songs', () => {
+    const skippedKeys = ['tx:left out|band', `sp:${'a'.repeat(22)}`];
+    const roundTrip = async (sent: unknown) => {
+      const { create, call } = start();
+      const res = await create(spotifyBody([{ ...spotifyList, skippedKeys: sent }]));
+      expect(res.status).toBe(201);
+      const { code } = (await res.json()) as Created;
+      const claimed = await call(`/${code}/claim?accept=spotify`, { method: 'POST' });
+      return ((await claimed.json()) as { spotify: unknown[] }).spotify;
+    };
+
+    it('delivers their keys with the playlist', async () => {
+      expect(await roundTrip(skippedKeys)).toEqual([{ ...spotifyList, skippedKeys }]);
+    });
+
+    it.each([undefined, null, [], 'tx:a|b', { 0: 'tx:a|b' }])(
+      'leaves the field out for %j',
+      async (sent) => {
+        expect(await roundTrip(sent)).toEqual([spotifyList]);
+      },
+    );
+
+    it('drops keys that are malformed, too long or repeated', async () => {
+      const bad = [7, null, '', 'nope', 'sp:short', `tx:${'x'.repeat(2000)}|band`];
+      expect(await roundTrip([...bad, ...skippedKeys, skippedKeys[0]])).toEqual([
+        { ...spotifyList, skippedKeys },
+      ]);
+    });
+
+    it('caps how many keys are stored', async () => {
+      const many = Array.from({ length: 1200 }, (_, i) => `tx:song ${i}|band`);
+      expect(await roundTrip(many)).toEqual([{ ...spotifyList, skippedKeys: many.slice(0, 1000) }]);
+    });
+  });
+
   it('rejects too many playlists or tracks', async () => {
     const { create } = start();
     expect((await create(spotifyBody(Array(21).fill(spotifyList)))).status).toBe(413);

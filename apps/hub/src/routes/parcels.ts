@@ -10,8 +10,12 @@ import {
   type HubSong,
   type ParcelStatus,
 } from '@aske/shared/hub';
-import { sanitizeSourcePlaylist } from '@aske/shared/spotify/text';
-import { SPOTIFY_LIMITS, type SourcePlaylist } from '@aske/shared/spotify/types';
+import { sanitizeParcelPlaylist } from '@aske/shared/spotify/text';
+import {
+  SPOTIFY_LIMITS,
+  type ParcelPlaylist,
+  type SourcePlaylist,
+} from '@aske/shared/spotify/types';
 import type { HubAppEnv } from '../env';
 import { randomHex, safeEqual, sha256Hex } from '../lib/crypto';
 import { HubHttpError } from '../lib/http';
@@ -53,7 +57,7 @@ interface ParcelContent {
   songs: HubSong[];
   name: string;
   unavailable: number;
-  playlists: SourcePlaylist[] | null;
+  playlists: ParcelPlaylist[] | null;
 }
 
 const invalid = (message: string) => new HubHttpError(400, 'invalid_request', message);
@@ -92,14 +96,14 @@ function parseParcel(raw: unknown): ParcelContent {
   };
 }
 
-function parsePlaylists(raw: unknown): SourcePlaylist[] {
+function parsePlaylists(raw: unknown): ParcelPlaylist[] {
   const parsed = SpotifyCreateBody.safeParse(raw);
   if (!parsed.success) throw invalid('playlists are required');
   if (parsed.data.playlists.length > SPOTIFY_LIMITS.parcelMaxPlaylists) {
     throw new HubHttpError(413, 'too_many_songs', 'Too many playlists in the parcel');
   }
   const playlists = parsed.data.playlists.map((item) => {
-    const playlist = sanitizeSourcePlaylist(item);
+    const playlist = sanitizeParcelPlaylist(item);
     if (!playlist) throw invalid('A playlist is not valid');
     return playlist;
   });
@@ -195,7 +199,7 @@ function toClaimed(row: ClaimedRow): ClaimedParcel {
     name: row.name,
     unavailable: row.unavailable,
   };
-  if (row.source_json) claimed.spotify = JSON.parse(row.source_json) as SourcePlaylist[];
+  if (row.source_json) claimed.spotify = JSON.parse(row.source_json) as ParcelPlaylist[];
   return claimed;
 }
 

@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Check, CircleAlert, RotateCcw, Trash2, X } from 'lucide-react';
 import { BIG_AUDIO_BYTES } from '../../downloads/pipeline';
+import { ACTIVE_STATUSES } from '../../downloads/queueSummary';
 import { useT } from '../../i18n';
 import { formatBytes } from '../../lib/format';
 import { useDownloads, type DownloadJob } from '../../stores/downloads';
 import { SongThumb } from '../SongThumb';
 import { BatteryHint } from './BatteryHint';
 import { NetworkBanner } from './NetworkBanner';
-
-const ACTIVE = ['queued', 'downloading', 'downloaded', 'saving'];
 
 export function statusText(
   t: ReturnType<typeof useT>,
@@ -19,7 +18,7 @@ export function statusText(
   if (j.status === 'downloaded' && j.retryAt && j.retryAt > now) return t('dl.st.retrying');
   const onPhone = j.target === 'device-only';
   const bytes = j.file?.bytes ?? 0;
-  if (waitingNetwork && ACTIVE.includes(j.status) && j.status !== 'saving' && !onPhone) {
+  if (waitingNetwork && ACTIVE_STATUSES.includes(j.status) && j.status !== 'saving' && !onPhone) {
     return t('dl.st.waitingNetwork');
   }
   switch (j.status) {
@@ -49,7 +48,7 @@ export function Queue() {
   const jobs = useDownloads((s) => s.jobs);
   const [showDone, setShowDone] = useState(false);
 
-  const active = jobs.filter((j) => ACTIVE.includes(j.status));
+  const active = jobs.filter((j) => ACTIVE_STATUSES.includes(j.status));
   const failed = jobs.filter((j) => j.status === 'error');
   const finished = jobs.filter((j) => !active.includes(j) && j.status !== 'error').reverse();
 
@@ -136,7 +135,7 @@ export function JobRow({ job }: { job: DownloadJob }) {
       s.jobs.find((j) => j.status === 'queued')?.id === job.id,
   );
   const { canceling, cancel } = useCancel(job.id);
-  const active = ACTIVE.includes(job.status);
+  const active = ACTIVE_STATUSES.includes(job.status);
   // Errors and the explanation of a long save must be readable in full.
   const wraps = job.status === 'error' || job.status === 'saving';
   const status = () => {

@@ -10,6 +10,7 @@ Actualizado: 2026-12-16
 
 ## En curso / siguiente
 
+- **Traer playlists compartiendo + Descargar rediseñado:** commit en local, sin subir ni publicar. Para que las canciones desmarcadas en la web no vuelvan hacen falta `deploy:hub`, `deploy` y APK nuevo. «No traer ninguna» sin probar en pantalla; `v5`, `v7` y `v9_095` se bloquean si nadie contesta el aviso de estadísticas.
 - **Bucle login/profile al crear la llave de Cloudflare:** hecho un rodeo (entrar antes por `/login` + ayuda «¿Se queda cargando?»), causa sin confirmar, sin publicar. Falta versión nueva y que Andoni compruebe en el móvil que ya no pasa.
 - **Desplegar Hub y web de la 0.12.0**, cuando Andoni lo pida, en este orden: `hub:migrate:remote` (0008), `deploy:hub`, `deploy`. Hasta entonces no funcionan leer el enlace desde la web ni el envío web → móvil. Es lo que queda de T22 en `docs/plan/PLAN.md`.
 - **Andoni, probar v0.12.0 en el móvil:** enlace público y privado, «Me gusta» con Exportify, escuchar una dudosa, cerrar la app a mitad, «Traer las nuevas» y si baja las canciones correctas.

@@ -1,0 +1,171 @@
+.sheet.imp-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.imp-logos {
+  display: flex;
+  justify-content: center;
+}
+
+.imp-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.imp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imp-step {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.imp-step-number {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--bg-active);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.imp-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.imp-more-link {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.imp-more-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.imp-more-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.imp-option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.imp-option-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+.imp-option-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.imp-option-text strong {
+  font-size: 14px;
+}
+
+.imp-option-text span {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.imp-option-chevron {
+  flex: none;
+  transition: transform 0.15s;
+}
+
+.imp-option[aria-expanded='true'] .imp-option-chevron {
+  transform: rotate(90deg);
+}
+
+.imp-more-help {
+  display: flex;
+  justify-content: center;
+}
+
+.imp-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.imp-paste .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.imp-paste-error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.imp-paste-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.imp-paste-actions .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.imp-welcome-link {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}

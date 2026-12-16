@@ -53,6 +53,8 @@ import { SelectionBar } from './components/SelectionBar';
 import { PlaylistSelectionBar } from './components/PlaylistSelectionBar';
 import { ParcelSheet } from './components/send/ParcelSheet';
 import { ShareInSheet } from './components/share/ShareInSheet';
+import { ImportHelpSheet } from './components/importHelp/ImportHelpSheet';
+import { useImportHelp } from './stores/importHelp';
 import { StatsPromptCard } from './components/stats/StatsPromptCard';
 import { startShareIn } from './stores/shareIn';
 import { useParcel } from './stores/parcel';
@@ -343,7 +345,9 @@ function Shell() {
 
   // Shell only mounts once setup is over, which is when the welcome choice can be honoured.
   useEffect(() => {
-    if (takeSpotifyFromWelcome()) navigate('/spotify');
+    if (!takeSpotifyFromWelcome()) return;
+    navigate('/download');
+    useImportHelp.getState().show();
   }, [navigate]);
 
   useEffect(() => {
@@ -422,6 +426,7 @@ function Shell() {
       <PlaylistSelectionBar />
       <ParcelSheet />
       <ShareInSheet />
+      <ImportHelpSheet />
       <StatsPromptCard />
       <Toasts />
     </div>
@@ -431,5 +436,10 @@ function Shell() {
 /** Settings → Help → "Show the introduction again". */
 function Replay() {
   const [, navigate] = useLocation();
-  return <WelcomeView onDone={() => navigate(takeSpotifyFromWelcome() ? '/spotify' : '/')} />;
+  const done = () => {
+    const bringMusic = takeSpotifyFromWelcome();
+    navigate(bringMusic ? '/download' : '/');
+    if (bringMusic) useImportHelp.getState().show();
+  };
+  return <WelcomeView onDone={done} />;
 }

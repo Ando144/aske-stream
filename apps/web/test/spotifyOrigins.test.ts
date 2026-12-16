@@ -15,7 +15,7 @@ vi.mock('../src/offline/db', () => ({
   },
 }));
 
-const { forgetOrigin, handledKeysOf, loadOrigins, onlyNewTracks, saveOrigin } =
+const { findImportedOrigin, forgetOrigin, handledKeysOf, loadOrigins, onlyNewTracks, saveOrigin } =
   await import('../src/spotify/origins');
 
 const origin = (playlistId: string, handledKeys: string[], updatedAt = 1) => ({
@@ -115,5 +115,43 @@ describe('handledKeysOf', () => {
     const t = track('One');
     const sure: TrackOutcome = { kind: 'sure', pick };
     expect(handledKeysOf([t, t], [sure, sure])).toEqual(['tx:one|band']);
+  });
+});
+
+describe('findImportedOrigin', () => {
+  const id = '0123456789abcdefghijkl';
+  const url = `https://open.spotify.com/playlist/${id}`;
+  const from = (playlistId: string, sourceUrl: string | null, updatedAt = 1) => ({
+    ...origin(playlistId, [], updatedAt),
+    sourceUrl,
+  });
+  const origins = { p1: from('p1', url) };
+  const existing = new Set(['p1', 'p2']);
+
+  it.each([
+    url,
+    `${url}?si=abc123`,
+    `https://open.spotify.com/intl-es/playlist/${id}`,
+    `spotify:playlist:${id}`,
+  ])('finds it from %s', (link) => {
+    expect(findImportedOrigin(origins, link, existing)).toEqual(origins.p1);
+  });
+
+  it('is null when the playlist is gone', () => {
+    expect(findImportedOrigin(origins, url, new Set())).toBeNull();
+  });
+
+  it.each([undefined, '', 'https://example.com'])('is null for %j', (link) => {
+    expect(findImportedOrigin({ p1: from('p1', null) }, link, existing)).toBeNull();
+  });
+
+  it('is null for another playlist', () => {
+    const other = 'https://open.spotify.com/playlist/zzzzzzzzzzzzzzzzzzzzzz';
+    expect(findImportedOrigin(origins, other, existing)).toBeNull();
+  });
+
+  it('returns the most recent one that still exists', () => {
+    const many = { p1: from('p1', url, 1), p2: from('p2', url, 5), p3: from('p3', url, 9) };
+    expect(findImportedOrigin(many, url, existing)?.playlistId).toBe('p2');
   });
 });
