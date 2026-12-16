@@ -16,8 +16,7 @@ export const AUTHOR = {
  * it is not a secret. Empty = the feature is shown as "coming soon".
  * Set VITE_HUB_URL at build time once the Hub is deployed.
  */
-export const HUB_URL: string =
-  import.meta.env.VITE_HUB_URL || 'https://aske-hub.andoni-otzdezarate.workers.dev';
+export const HUB_URL: string = import.meta.env.VITE_HUB_URL || 'https://aske-hub.pages.dev';
 
 /**
  * Google OAuth "Web application" client id, used by the web app to reach
