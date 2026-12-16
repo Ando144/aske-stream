@@ -4,6 +4,7 @@ import { AskeNative } from '../native/askeNative';
 import { mediaControls } from '../native/mediaControls';
 import { isNative } from '../native/platform';
 import { resolveCoverDataUrl } from '../storage/media';
+import { rt } from './runtime';
 import { useLibrary } from '../stores/library';
 import type { usePlayer } from '../stores/player';
 
@@ -135,7 +136,9 @@ export function createMediaSession(audio: HTMLAudioElement, player: () => Player
 
   if (controls) {
     controls.setActionHandler('play', () => {
-      if (stalled && !audio.paused) retryHandler();
+      const broken = player().mode === 'track' && (rt.broken || !!audio.error);
+      if (broken) player().togglePlay();
+      else if (stalled && !audio.paused) retryHandler();
       else if (!player().isPlaying) player().togglePlay();
     });
     controls.setActionHandler('pause', () => player().pause());

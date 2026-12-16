@@ -5,6 +5,7 @@ import type { usePlayer } from '../stores/player';
 import { LISTENED_THRESHOLD, useOffline } from '../stores/offline';
 import { usePodcasts } from '../stores/podcasts';
 import { toast } from '../stores/ui';
+import { countError } from '../telemetry/errors';
 import { isMidSongNetworkError } from './stallWatchdog';
 import { audio, rt } from './runtime';
 
@@ -74,6 +75,7 @@ function attachPlayState(deps: AudioEventDeps): void {
   });
   audio.addEventListener('playing', () => {
     rt.consecutiveErrors = 0;
+    rt.broken = false;
     store.setState({ buffering: false, isPlaying: true });
     // The source may have switched between local and remote while already playing.
     if (isNative) deps.keepAwake(true);
@@ -119,7 +121,14 @@ function attachError(deps: AudioEventDeps): void {
     const s = store.getState();
     if (!audio.src && !rt.hls) return;
     const code = audio.error?.code ?? null;
-    const midSong = { code, mode: s.mode, currentTime: audio.currentTime, reloading: rt.reloading };
+    if (s.mode === 'track') rt.broken = true;
+    const midSong = {
+      code,
+      mode: s.mode,
+      currentTime: audio.currentTime,
+      reloading: rt.reloading,
+      offlineStream: !navigator.onLine && !audio.currentSrc.startsWith('blob:'),
+    };
     if (isMidSongNetworkError(midSong)) {
       deps.retryStalledNow();
       return;
@@ -133,13 +142,14 @@ function attachError(deps: AudioEventDeps): void {
       return;
     }
     store.setState({ isPlaying: false, buffering: false });
+    countError('play');
     toast(t('toast.playbackError'), 'error');
     // Skip broken songs, but never loop forever over a fully broken list.
     if (++rt.consecutiveErrors < MAX_CONSECUTIVE_ERRORS && s.context.length + s.queue.length > 1) {
       // If the song was deleted meanwhile, the library listener already moved on: don't skip twice.
       const failedSrc = audio.currentSrc;
       setTimeout(() => {
-        if (audio.currentSrc === failedSrc) deps.advance(true);
+        if (rt.broken && audio.currentSrc === failedSrc) deps.advance(true);
       }, SKIP_DELAY_MS);
     }
   });

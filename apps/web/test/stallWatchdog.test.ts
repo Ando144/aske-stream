@@ -18,6 +18,7 @@ function sample(over: Partial<StallSample> = {}): StallSample {
     currentTime: 10,
     readyState: 4,
     online: true,
+    localCopy: false,
     ...over,
   };
 }
@@ -109,16 +110,31 @@ describe('decideStall', () => {
     expect(r.action).toBe('give-up');
   });
 
-  it('offline: marks the stall but never spends attempts', () => {
-    const r = stuckAt(startState(), 20_000, { online: false });
-    expect(r.action).toBe('none');
-    expect(r.state.stalledSince).toBe(20_000);
-    expect(r.state.attempts).toBe(0);
+  it('offline with a local copy: reloads as soon as the stall is noticed', () => {
+    const r = stuckAt(startState(), 3000, { online: false, localCopy: true });
+    expect(r.action).toBe('reload');
+    expect(r.state.stalledSince).toBe(3000);
+    expect(r.state.attempts).toBe(1);
+  });
+
+  it('offline without a copy: skips', () => {
+    const r = stuckAt(startState(), 3000, { online: false });
+    expect(r.action).toBe('skip');
+    expect(r.state.stalledSince).toBe(3000);
+  });
+
+  it('offline: waits the backoff before asking again', () => {
+    const first = stuckAt(startState(), 3000, { online: false });
+    expect(stuckAt(first.state, 4000, { online: false }).action).toBe('none');
+  });
+
+  it('offline: does nothing before the stall is noticed', () => {
+    expect(stuckAt(startState(), 2900, { online: false }).action).toBe('none');
   });
 
   it('attempts as soon as it is back online', () => {
-    const offline = stuckAt(startState(), 20_000, { online: false });
-    const r = stuckAt(offline.state, 21_000, { online: true });
+    const offline = { ...startState(), stalledSince: 3000 };
+    const r = stuckAt(offline, 21_000, { online: true });
     expect(r.action).toBe('nudge');
   });
 
@@ -180,6 +196,13 @@ describe('isMidSongNetworkError', () => {
     );
   });
 
+  it('treats a failing stream without network as a network error, even at second 0', () => {
+    const base = { mode: 'track', currentTime: 0, offlineStream: true } as const;
+    expect(isMidSongNetworkError({ ...base, code: 4 })).toBe(true);
+    expect(isMidSongNetworkError({ ...base, code: 2 })).toBe(true);
+    expect(isMidSongNetworkError({ ...base, code: 3 })).toBe(false);
+  });
+
   it('ignores other cases', () => {
     expect(isMidSongNetworkError({ code: 2, mode: 'track', currentTime: 0 })).toBe(false);
     expect(isMidSongNetworkError({ code: 4, mode: 'track', currentTime: 30 })).toBe(false);
@@ -197,6 +220,7 @@ describe('createStallWatchdog', () => {
       currentTime: 10,
       readyState: 4,
       online: true,
+      localCopy: false,
     };
     let tick: () => void = () => undefined;
     const deps = {
@@ -270,16 +294,22 @@ describe('createStallWatchdog', () => {
     expect(t.deps.onAction).toHaveBeenCalledWith('reload');
   });
 
-  it('retryNow offline does nothing and spends no attempts', () => {
+  it('retryNow offline reloads when there is a local copy', () => {
+    const t = setup();
+    t.tick();
+    t.set({ online: false, localCopy: true });
+    t.at(500);
+    t.wd.retryNow();
+    expect(t.deps.onAction).toHaveBeenCalledWith('reload');
+  });
+
+  it('retryNow offline without a copy skips', () => {
     const t = setup();
     t.tick();
     t.set({ online: false });
     t.at(500);
     t.wd.retryNow();
-    expect(t.deps.onAction).not.toHaveBeenCalled();
-    t.set({ online: true });
-    t.wd.retryNow();
-    expect(t.deps.log).toHaveBeenCalledWith('retry', expect.objectContaining({ attempts: 1 }));
+    expect(t.deps.onAction).toHaveBeenCalledWith('skip');
   });
 
   it('gives up before reporting the stall as over', () => {

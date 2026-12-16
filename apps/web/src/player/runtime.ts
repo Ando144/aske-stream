@@ -13,6 +13,10 @@ export const rt: {
   /** Watchdog reload loading: its errors go back to the watchdog. */
   reloading: boolean;
   listenedMarked: boolean;
+  /** The element failed or was given up on: "play" must resolve the source again. */
+  broken: boolean;
+  /** Song whose source is in the element; until it matches the cursor, currentTime is not its. */
+  loadedId: string | null;
   consecutiveErrors: number;
   triedHttpsUpgrade: boolean;
   /** Bumped on every pause the user asked for; loads compare it around their awaits. */
@@ -24,6 +28,8 @@ export const rt: {
   pendingSeek: null,
   reloading: false,
   listenedMarked: false,
+  broken: false,
+  loadedId: null,
   consecutiveErrors: 0,
   triedHttpsUpgrade: false,
   userPauseSeq: 0,

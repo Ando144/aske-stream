@@ -16,6 +16,10 @@ export const playbackEn = {
   'settings.reshuffleHint':
     'Shuffle keeps the same order until every song has played. Tap here if you want a new order; what you have already heard will still wait at the end.',
   'toast.reshuffled': 'Done: shuffle has a new order',
+  'playback.skippedOffline':
+    '"{title}" needs internet. Playing the next song you have on your phone.',
+  'playback.nothingOffline':
+    'Without internet, no song left in this list is saved on your phone. When the connection is back, press play.',
 };
 
 export const playbackEs: Record<keyof typeof playbackEn, string> = {
@@ -36,6 +40,10 @@ export const playbackEs: Record<keyof typeof playbackEn, string> = {
   'settings.reshuffleHint':
     'El aleatorio sigue el mismo orden hasta que suenan todas las canciones. Pulsa aquí si quieres un orden nuevo; lo que ya has oído seguirá esperando al final.',
   'toast.reshuffled': 'Listo: el aleatorio tiene un orden nuevo',
+  'playback.skippedOffline':
+    '"{title}" necesita internet. Suena la siguiente que tienes en el móvil.',
+  'playback.nothingOffline':
+    'Sin internet no queda ninguna canción de esta lista guardada en el móvil. Cuando vuelva la conexión, dale a play.',
 };
 
 export const playbackEu: Record<keyof typeof playbackEn, string> = {
@@ -55,4 +63,8 @@ export const playbackEu: Record<keyof typeof playbackEn, string> = {
   'settings.reshuffleHint':
     'Ausazkoak ordena bera jarraitzen du abesti guztiak entzun arte. Sakatu hemen ordena berri bat nahi baduzu; entzun dituzunak amaieran zain jarraituko dute.',
   'toast.reshuffled': 'Eginda: ausazkoak ordena berria du',
+  'playback.skippedOffline':
+    '"{title}" entzuteko internet behar da. Mugikorrean daukazun hurrengoa jarriko da.',
+  'playback.nothingOffline':
+    'Internet gabe ez da zerrenda honetako abestirik geratzen mugikorrean gordeta. Konexioa itzultzen denean, sakatu play.',
 };

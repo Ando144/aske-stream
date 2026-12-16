@@ -17,11 +17,14 @@ import { createAudioControls, createListActions } from '../player/actions';
 import { attachAudioEvents } from '../player/audioEvents';
 import { linkPlayerToLibrary } from '../player/libraryLinks';
 import { createMediaSession } from '../player/mediaSession';
+import { nextPlayable, type Cursor, type CursorMove } from '../player/playable';
 import { startRadio as startRadioEngine, stationAt, type RadioDeps } from '../player/radioEngine';
 import { audio, resetSource, rt, userPause } from '../player/runtime';
 import { attachStallRecovery } from '../player/stallRecovery';
 import type { PlayContext, PlayerState, RadioItem, SavedPlayer } from '../player/types';
 import { resolveAudio } from '../storage/media';
+import { canUseNetwork } from './connectivity';
+import { mainLibraryIds } from '../lib/mainLibrary';
 import { useLibrary } from './library';
 import { useOffline } from './offline';
 import { resumePosition, usePodcasts } from './podcasts';
@@ -68,12 +71,115 @@ const isPodcast = (id: string | null) =>
 const availableOffline = (id: string) =>
   !!useLibrary.getState().tracks[id]?.locations.device || !!useOffline.getState().entries[id];
 
+const canPlayNow = (id: string) => {
+  if (availableOffline(id)) return true;
+  const locations = useLibrary.getState().tracks[id]?.locations;
+  return canUseNetwork() && !!(locations?.cloudflare || locations?.drive);
+};
+
+const stillLoading = () =>
+  useLibrary.getState().loaded === false || useOffline.getState().ready === false;
+
+/** null when nothing has to be awaited, so a normal load stays synchronous. */
+function waitForLibrary(timeoutMs: number): Promise<void> | null {
+  if (!stillLoading()) return null;
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      unsubscribeLibrary();
+      unsubscribeOffline();
+      resolve();
+    };
+    const check = () => {
+      if (!stillLoading()) done();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    const unsubscribeLibrary = useLibrary.subscribe(check);
+    const unsubscribeOffline = useOffline.subscribe(check);
+  });
+}
+
+const LIBRARY_WAIT_MS = 8000;
+const POSITION_SAVE_MS = 2000;
+
+/** Device file → offline cache → cloud stream (see storage/media.ts). */
+async function sourceFor(trackId: string): Promise<string | null> {
+  const track = useLibrary.getState().tracks[trackId];
+  if (!track) return null;
+  return resolveAudio(track, !!useOffline.getState().entries[trackId]);
+}
+
+const revoke = (src: string | null | undefined) => {
+  if (src?.startsWith('blob:')) URL.revokeObjectURL(src);
+};
+
+interface Target {
+  move: CursorMove;
+  src: string;
+}
+
+/** The cursor's song if it has a source; otherwise the next one that has. Changes nothing. */
+async function findTarget(cursor: Cursor, skipCurrent: boolean): Promise<Target | null> {
+  const failed = new Set<string>();
+  const id = cursor.currentId;
+  if (id && !skipCurrent) {
+    const src = await sourceFor(id);
+    if (src) return { move: cursor, src };
+  }
+  if (id) failed.add(id);
+  const canPlay = (candidate: string) => !failed.has(candidate) && canPlayNow(candidate);
+  for (;;) {
+    const move = nextPlayable(cursor, canPlay, { includeCurrent: !skipCurrent });
+    if (!move?.currentId) return null;
+    const src = await sourceFor(move.currentId);
+    if (src) return { move, src };
+    failed.add(move.currentId);
+  }
+}
+
+/** New cursor and queue after skipping `s.currentId`; a skipped queued song keeps its place. */
+function skippedTo(s: PlayerState, move: CursorMove, takenAt?: number): Partial<PlayerState> {
+  const queue = [...s.queue];
+  if (takenAt !== undefined && s.currentId) queue.splice(takenAt, 0, s.currentId);
+  if (move.fromQueue) queue.splice(queue.indexOf(move.currentId!), 1);
+  return { currentId: move.currentId, index: move.index, fromQueue: move.fromQueue, queue };
+}
+
+type CursorSnapshot = Pick<
+  PlayerState,
+  'currentId' | 'index' | 'fromQueue' | 'queue' | 'context' | 'position'
+>;
+
+interface LoadOptions {
+  /** Cursor to go back to if nothing can play. */
+  before?: CursorSnapshot;
+  /** Queue position the requested song was taken from. */
+  takenAt?: number;
+  skipCurrent?: boolean;
+}
+
+function currentPosition(s: PlayerState): number {
+  if (rt.loadedId !== s.currentId) return s.position;
+  return rt.pendingSeek ?? (audio.currentTime || s.position);
+}
+
+function savePosition(s: PlayerState): void {
+  if (s.mode !== 'track' || !s.currentId) return;
+  savePref('player-pos', { id: s.currentId, at: currentPosition(s) });
+}
+
+function restoredPosition(): number {
+  const pos = loadValue<{ id: string; at: number } | null>('player-pos', null);
+  if (pos && saved?.currentId && pos.id === saved.currentId) return pos.at;
+  return saved?.position ?? 0;
+}
+
 const savingData = () => usePrefs.getState().dataSaver && navigator.onLine;
 
-const librarySongIds = () =>
-  Object.values(useLibrary.getState().tracks)
-    .filter((track) => track.kind !== 'podcast')
-    .map((track) => track.id);
+const librarySongIds = () => {
+  const { tracks, playlists } = useLibrary.getState();
+  return mainLibraryIds(Object.keys(tracks), tracks, playlists ?? []);
+};
 
 /** Engine internals the media-element listeners below need to call. */
 const engine = {
@@ -81,6 +187,8 @@ const engine = {
   persist: (): void => undefined,
   forgetTracks: (_removed: Set<string>): void => undefined,
   reloadCurrent: (): Promise<void> => Promise.resolve(),
+  skip: (): void => undefined,
+  savePosition: (): void => undefined,
   retryRadio: (): boolean => false,
 };
 
@@ -99,10 +207,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
       index: s.index,
       shuffle: s.contextShuffled,
       repeat: s.repeat,
-      position: audio.currentTime || s.position,
+      position: currentPosition(s),
       contextInfo: s.contextInfo,
       shuffleCycles: s.shuffleCycles,
     } satisfies SavedPlayer);
+    savePosition(s);
+  }
+
+  function snapshot(): CursorSnapshot {
+    const { currentId, index, fromQueue, queue, context, position } = get();
+    return { currentId, index, fromQueue, queue, context, position };
   }
 
   /** Remembers that `id` was heard in the shuffle cycle of the current list. */
@@ -160,35 +274,22 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (stored) savePref('player-v2', { ...stored, shuffleCycles: get().shuffleCycles });
   }
 
-  /** Device file → offline cache → cloud stream (see storage/media.ts). */
-  async function sourceFor(trackId: string): Promise<string | null> {
-    const track = useLibrary.getState().tracks[trackId];
-    if (!track) return null;
-    return resolveAudio(track, !!useOffline.getState().entries[trackId]);
+  function nothingToPlay(before?: CursorSnapshot) {
+    audio.pause();
+    rt.broken = true;
+    set({ ...before, isPlaying: false, buffering: false });
+    persist();
+    toast(t('playback.nothingOffline'), 'error');
   }
 
-  /** Loads `currentId`; if it cannot play offline, moves on to the next playable song. */
-  async function loadCurrent(autoplay: boolean, startAt = 0): Promise<void> {
-    const seq = ++rt.loadSeq;
-    const pauseSeq = rt.userPauseSeq;
-    let src: string | null = null;
-    for (let tries = 0; tries < get().context.length + get().queue.length + 1; tries++) {
-      const id = get().currentId;
-      if (id) src = await sourceFor(id);
-      if (seq !== rt.loadSeq) {
-        if (src?.startsWith('blob:')) URL.revokeObjectURL(src);
-        return;
-      }
-      if (src) break;
-      if (!step(false)) break;
-      startAt = 0;
-    }
-    if (!src) {
-      toast(t('toast.notOffline'), 'error');
-      audio.pause();
-      set({ isPlaying: false });
-      return;
-    }
+  function commitSkip(move: CursorMove, takenAt?: number) {
+    const skipped = get().currentId;
+    const title = (skipped && useLibrary.getState().tracks[skipped]?.title) || '';
+    set({ ...skippedTo(get(), move, takenAt), position: 0 });
+    toast(t('playback.skippedOffline', { title }));
+  }
+
+  function startSource(src: string, startAt: number) {
     resetSource();
     if (src.startsWith('blob:')) rt.objectUrl = src;
     rt.listenedMarked = false;
@@ -198,6 +299,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (podcast && startAt === 0) startAt = resumePosition(id);
     rt.pendingSeek = startAt > 0 ? startAt : null;
     rt.reloading = false;
+    rt.broken = false;
+    rt.loadedId = id;
     const rate = podcast ? usePodcasts.getState().rate : 1;
     set({ mode: 'track', station: null, position: startAt, duration: 0, rate });
     audio.src = src;
@@ -206,13 +309,36 @@ export const usePlayer = create<PlayerState>((set, get) => {
     updateMediaSession();
     persist();
     scheduleRunThrottled();
+  }
+
+  /** Loads `currentId`; if it cannot play, moves on to the next playable song. */
+  async function loadCurrent(autoplay: boolean, startAt = 0, opts: LoadOptions = {}) {
+    const seq = ++rt.loadSeq;
+    const pauseSeq = rt.userPauseSeq;
+    const loading = waitForLibrary(LIBRARY_WAIT_MS);
+    if (loading) await loading;
+    if (seq !== rt.loadSeq) return;
+    const cursor = get();
+    const target = await findTarget(cursor, !!opts.skipCurrent);
+    if (seq !== rt.loadSeq) return revoke(target?.src);
+    if (!target) return nothingToPlay(opts.before);
+    if (target.move !== cursor) {
+      commitSkip(target.move, opts.takenAt);
+      startAt = 0;
+    }
+    startSource(target.src, startAt);
     if (!autoplay) return;
     // The user paused while the source was being resolved: leave the song loaded but silent.
     if (rt.userPauseSeq !== pauseSeq) set({ isPlaying: false });
     else audio.play().catch(() => set({ isPlaying: false }));
   }
 
-  /** Reloads the current song at the same second (stall recovery); never touches the cursor. */
+  function skipToPlayable(reason: 'while-playing' | 'while-paused') {
+    if (get().mode !== 'track' || !get().currentId) return;
+    void loadCurrent(reason === 'while-playing', 0, { skipCurrent: true });
+  }
+
+  /** Reloads the current song at the same second (stall recovery); skips it if it has no source. */
   async function reloadCurrent(): Promise<void> {
     const { currentId: id, mode } = get();
     if (mode !== 'track' || !id) return;
@@ -221,15 +347,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const pauseSeq = rt.userPauseSeq;
     const wasPlaying = get().isPlaying || !audio.paused;
     const src = await sourceFor(id);
-    if (seq !== rt.loadSeq || get().currentId !== id) {
-      if (src?.startsWith('blob:')) URL.revokeObjectURL(src);
-      return;
-    }
-    if (!src) return;
+    if (seq !== rt.loadSeq || get().currentId !== id) return revoke(src);
+    if (!src) return skipToPlayable(wasPlaying ? 'while-playing' : 'while-paused');
     resetSource();
     if (src.startsWith('blob:')) rt.objectUrl = src;
     rt.pendingSeek = at > 0 ? at : null;
     rt.reloading = true;
+    rt.loadedId = id;
     audio.src = src;
     audio.playbackRate = audio.defaultPlaybackRate = get().rate;
     if (wasPlaying && rt.userPauseSeq === pauseSeq) audio.play().catch(() => undefined);
@@ -242,7 +366,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   function step(userAction: boolean): boolean {
     const s = get();
     if (s.queue.length) {
-      set({ currentId: s.queue[0]!, queue: s.queue.slice(1), fromQueue: true });
+      set({ currentId: s.queue[0]!, queue: s.queue.slice(1), fromQueue: true, position: 0 });
       return true;
     }
     const mode = s.repeat === 'off' && userAction ? 'off' : s.repeat;
@@ -250,10 +374,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (ni === null) return false;
     if (ni === 0 && s.contextShuffled && s.context.length > 1) {
       const context = shuffledOrder(s.original, null, s.contextInfo);
-      set({ context, index: 0, currentId: context[0]!, fromQueue: false });
+      set({ context, index: 0, currentId: context[0]!, fromQueue: false, position: 0 });
       return true;
     }
-    set({ index: ni, currentId: s.context[ni]!, fromQueue: false });
+    set({ index: ni, currentId: s.context[ni]!, fromQueue: false, position: 0 });
     return true;
   }
 
@@ -268,6 +392,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       return;
     }
     if (s.mode !== 'track') return;
+    const before = snapshot();
     if (!step(!auto)) {
       if (auto) {
         audio.pause();
@@ -276,7 +401,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
       return;
     }
-    void loadCurrent(true);
+    persist();
+    void loadCurrent(true, 0, { before, takenAt: before.queue.length ? 0 : undefined });
   }
 
   /** Removes deleted songs from playback; if the current one went, moves on or stops. */
@@ -286,8 +412,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
     set(lists);
     if (currentRemoved && s.mode === 'track') {
       const wasPlaying = s.isPlaying;
+      const takenAt = lists.queue.length ? 0 : undefined;
       if (step(false)) {
-        void loadCurrent(wasPlaying);
+        void loadCurrent(wasPlaying, 0, { takenAt });
       } else {
         rt.loadSeq++;
         audio.pause();
@@ -302,6 +429,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
   engine.persist = persist;
   engine.forgetTracks = forgetTracks;
   engine.reloadCurrent = reloadCurrent;
+  engine.skip = () => skipToPlayable('while-playing');
+  engine.savePosition = () => savePosition(get());
   engine.retryRadio = () => {
     const st = get().station;
     if (!st || !rt.triedHttpsUpgrade) return false;
@@ -324,7 +453,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     repeat: saved?.repeat ?? 'off',
     isPlaying: false,
     buffering: false,
-    position: saved?.position ?? 0,
+    position: restoredPosition(),
     duration: 0,
     volume: savedVolume.volume,
     muted: savedVolume.muted,
@@ -351,6 +480,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
         index,
         currentId: context[index]!,
         fromQueue: false,
+        position: 0,
         contextShuffled: shuffle,
         contextInfo: opts.context ?? null,
         mode: 'track',
@@ -361,22 +491,26 @@ export const usePlayer = create<PlayerState>((set, get) => {
     playAt(contextIndex) {
       const id = get().context[contextIndex];
       if (!id) return;
-      set({ index: contextIndex, currentId: id, fromQueue: false });
-      void loadCurrent(true);
+      const before = snapshot();
+      set({ index: contextIndex, currentId: id, fromQueue: false, position: 0 });
+      persist();
+      void loadCurrent(true, 0, { before });
     },
 
     playFromQueue(queueIndex) {
+      const before = snapshot();
       const queue = [...get().queue];
       const [id] = queue.splice(queueIndex, 1);
       if (!id) return;
-      set({ queue, currentId: id, fromQueue: true, mode: 'track' });
-      void loadCurrent(true);
+      set({ queue, currentId: id, fromQueue: true, mode: 'track', position: 0 });
+      persist();
+      void loadCurrent(true, 0, { before, takenAt: queueIndex });
     },
 
     togglePlay() {
       const s = get();
       if (s.mode === 'idle') return;
-      if (!audio.src && s.mode === 'track') {
+      if (s.mode === 'track' && (!audio.src || rt.broken || audio.error)) {
         void loadCurrent(true, s.position);
         return;
       }
@@ -406,8 +540,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
       // From a queued song, "previous" returns to where the list was.
       const index = s.fromQueue ? s.index : previousIndex(s.context.length, s.index, s.repeat);
-      set({ index, currentId: s.context[index]!, fromQueue: false });
-      void loadCurrent(true);
+      const before = snapshot();
+      set({ index, currentId: s.context[index]!, fromQueue: false, position: 0 });
+      persist();
+      void loadCurrent(true, 0, { before });
     },
 
     ...createAudioControls(get, set, isPodcast, (rate) => usePodcasts.getState().setRate(rate)),
@@ -463,7 +599,13 @@ const stallWatchdog = attachStallRecovery(audio, {
   mode: () => usePlayer.getState().mode,
   currentId: () => usePlayer.getState().currentId,
   reloadCurrent: () => void engine.reloadCurrent(),
-  onGiveUp: () => usePlayer.setState({ buffering: false }),
+  localCopy: availableOffline,
+  skip: () => engine.skip(),
+  onGiveUp: () => {
+    rt.broken = true;
+    usePlayer.setState({ buffering: false });
+    engine.skip();
+  },
   setStalled,
   setRetryHandler,
 });
@@ -488,6 +630,15 @@ linkPlayerToLibrary({
 });
 
 window.addEventListener('pagehide', () => engine.persist());
+if (typeof document !== 'undefined') {
+  // Android does not always fire `pagehide` before killing the app.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') engine.savePosition();
+  });
+}
+setInterval(() => {
+  if (!audio.paused) engine.savePosition();
+}, POSITION_SAVE_MS);
 setInterval(() => {
   if (audio.paused) return;
   engine.persist();

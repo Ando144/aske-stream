@@ -11,7 +11,7 @@ export const STALL_TIMING = {
   freezeGapMs: 15_000,
 } as const;
 
-export type StallAction = 'none' | 'nudge' | 'reload' | 'give-up';
+export type StallAction = 'none' | 'nudge' | 'reload' | 'skip' | 'give-up';
 
 export interface StallSample {
   now: number; // ms, monotonic (performance.now())
@@ -20,6 +20,7 @@ export interface StallSample {
   currentTime: number;
   readyState: number; // HTMLMediaElement.readyState
   online: boolean;
+  localCopy: boolean; // the current song has a file on the device or in the offline cache
 }
 
 export interface StallState {
@@ -97,7 +98,7 @@ function decideWhileStuck(
   if (stuck >= STALL_TIMING.notifyAfterMs && state.stalledSince === null) {
     next = { ...state, stalledSince: now };
   }
-  if (!sample.online) return { state: next, action: 'none' };
+  if (!sample.online) return decideOffline(next, sample);
   if (stuck >= STALL_TIMING.firstAttemptAfterMs && now >= next.nextAttemptAt) {
     const action = next.attempts === 0 && sample.readyState >= 1 ? 'nudge' : 'reload';
     const attempts = next.attempts + 1;
@@ -107,6 +108,20 @@ function decideWhileStuck(
     };
   }
   return { state: next, action: 'none' };
+}
+
+/** Waiting for the network is pointless: play the local copy, or move on to a song that has one. */
+function decideOffline(
+  state: StallState,
+  sample: StallSample,
+): { state: StallState; action: StallAction } {
+  const { now } = sample;
+  if (state.stalledSince === null || now < state.nextAttemptAt) return { state, action: 'none' };
+  const attempts = state.attempts + 1;
+  return {
+    state: { ...state, attempts, nextAttemptAt: now + backoffAfter(attempts) },
+    action: sample.localCopy ? 'reload' : 'skip',
+  };
 }
 
 /** Immediate reload (network error, notification play, back online). */
@@ -138,8 +153,12 @@ export function isMidSongNetworkError(e: {
   currentTime: number;
   /** A watchdog reload is loading: any error is a failed retry, whatever its code. */
   reloading?: boolean;
+  /** No network and the source is not a local file. */
+  offlineStream?: boolean;
 }): boolean {
   if (e.mode !== 'track') return false;
+  // A stream that cannot even open offline reports code 4 (source not supported).
+  if (e.offlineStream && (e.code === 2 || e.code === 4)) return true;
   return e.reloading === true || (e.code === 2 && e.currentTime > 0);
 }
 
@@ -197,11 +216,11 @@ export function createStallWatchdog(
   }
 
   function retryNow(): void {
-    // Offline attempts are wasted; the `online` event will trigger the retry.
-    if (!deps.sample().online) return;
+    const { online, localCopy } = deps.sample();
     const now = deps.now();
     const result = forceAttempt(state, now);
-    commit(result.state, result.action, now);
+    const skip = result.action === 'reload' && !online && !localCopy;
+    commit(result.state, skip ? 'skip' : result.action, now);
   }
 
   deps.setInterval(check, intervalMs);

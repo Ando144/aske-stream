@@ -6,10 +6,19 @@ export interface StallRecoveryDeps {
   mode: () => 'idle' | 'track' | 'radio';
   currentId: () => string | null;
   reloadCurrent: () => void;
+  /** Whether the song can be played from this device without network. */
+  localCopy: (id: string) => boolean;
+  /** Moves on to the next song that can play. */
+  skip: () => void;
   /** Called after the silent pause when the watchdog gives up (clear the buffering flag). */
   onGiveUp: () => void;
   setStalled: (stalled: boolean) => void;
   setRetryHandler: (fn: () => void) => void;
+}
+
+function localCopyOf(deps: StallRecoveryDeps): boolean {
+  const id = deps.currentId();
+  return !!id && deps.localCopy(id);
 }
 
 export function attachStallRecovery(audio: HTMLAudioElement, deps: StallRecoveryDeps) {
@@ -20,6 +29,7 @@ export function attachStallRecovery(audio: HTMLAudioElement, deps: StallRecovery
       currentTime: audio.currentTime,
       readyState: audio.readyState,
       online: navigator.onLine,
+      localCopy: localCopyOf(deps),
     }),
     now: () => performance.now(),
     onAction: (action) => {
@@ -29,6 +39,8 @@ export function attachStallRecovery(audio: HTMLAudioElement, deps: StallRecovery
         void audio.play().catch(() => undefined);
       } else if (action === 'reload') {
         deps.reloadCurrent();
+      } else if (action === 'skip') {
+        deps.skip();
       } else {
         audio.pause();
         deps.onGiveUp();
