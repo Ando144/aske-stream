@@ -4,6 +4,13 @@ import type {
   TelemetryPlatform,
   TelemetryReport,
 } from '@aske/shared/telemetry';
+import type {
+  TelemetryErrorDetail,
+  TelemetryExtra,
+  TelemetryHabits,
+  TelemetryProfile,
+} from '@aske/shared/telemetryExtra';
+import { D1TelemetryExtraRepo } from './extraRepo';
 
 export interface TelemetryRepo {
   upsertInstall(
@@ -32,26 +39,35 @@ export interface TelemetryRepo {
     }[]
   >;
   monthsSince(fromMonth: string): Promise<{ hash: string; month: string; statsJson: string }[]>;
-  errorsSince(
+  errorRowsSince(
     fromDay: string,
-  ): Promise<{ kind: TelemetryErrorKind; version: string; count: number }[]>;
+  ): Promise<
+    { hash: string; day: string; kind: TelemetryErrorKind; version: string; count: number }[]
+  >;
+  errorDetailsSince: D1TelemetryExtraRepo['errorDetailsSince'];
+  putProfile(hash: string, profile: TelemetryProfile, now: number): Promise<void>;
+  /** Upsert by (hash, month). */
+  putHabits(hash: string, habits: TelemetryHabits, now: number): Promise<void>;
+  /** Adds to the stored counts. */
+  addErrorDetails(
+    hash: string,
+    day: string,
+    version: string,
+    details: TelemetryErrorDetail[],
+  ): Promise<void>;
+  listProfiles: D1TelemetryExtraRepo['listProfiles'];
+  habitsSince: D1TelemetryExtraRepo['habitsSince'];
 }
 
 export class D1TelemetryRepo implements TelemetryRepo {
-  constructor(private readonly db: D1Database) {}
+  private readonly extra: D1TelemetryExtraRepo;
+
+  constructor(private readonly db: D1Database) {
+    this.extra = new D1TelemetryExtraRepo(db);
+  }
 
   async upsertInstall(hash: string, platform: TelemetryPlatform, version: string, now: number) {
-    // One statement computes the label and inserts, so two sign-ups cannot take the same number.
-    const inserted = await this.db
-      .prepare(
-        `INSERT INTO telemetry_installs
-         SELECT ?1, COALESCE(MAX(label_no), 0) + 1, ?2, ?3, ?4, ?4 FROM telemetry_installs
-         WHERE true
-         ON CONFLICT(install_hash) DO NOTHING`,
-      )
-      .bind(hash, platform, version, now)
-      .run();
-    if (inserted.meta.changes > 0) return 'new';
+    if (await this.insertInstall(hash, platform, version, now)) return 'new';
     await this.db
       .prepare(
         `UPDATE telemetry_installs SET platform = ?2, app_version = ?3, last_seen = ?4
@@ -60,6 +76,37 @@ export class D1TelemetryRepo implements TelemetryRepo {
       .bind(hash, platform, version, now)
       .run();
     return 'known';
+  }
+
+  /**
+   * One transaction computes the label, inserts and records the highest label ever given, so two
+   * sign-ups cannot share a number and the number of a deleted install is not handed out again.
+   */
+  private async insertInstall(
+    hash: string,
+    platform: TelemetryPlatform,
+    version: string,
+    now: number,
+  ): Promise<boolean> {
+    const [inserted] = await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO telemetry_installs
+           SELECT ?1, MAX(
+             COALESCE((SELECT value FROM telemetry_meta WHERE key = 'last_label'), 0),
+             COALESCE((SELECT MAX(label_no) FROM telemetry_installs), 0)
+           ) + 1, ?2, ?3, ?4, ?4
+           WHERE true
+           ON CONFLICT DO NOTHING`,
+        )
+        .bind(hash, platform, version, now),
+      this.db.prepare(
+        `INSERT INTO telemetry_meta
+         VALUES ('last_label', (SELECT COALESCE(MAX(label_no), 0) FROM telemetry_installs))
+         ON CONFLICT(key) DO UPDATE SET value = MAX(value, excluded.value)`,
+      ),
+    ]);
+    return (inserted?.meta.changes ?? 0) > 0;
   }
 
   async countInstalls(): Promise<number> {
@@ -102,9 +149,14 @@ export class D1TelemetryRepo implements TelemetryRepo {
 
   async erase(hash: string): Promise<void> {
     await this.db.batch(
-      ['telemetry_errors', 'telemetry_months', 'telemetry_installs'].map((table) =>
-        this.db.prepare(`DELETE FROM ${table} WHERE install_hash = ?`).bind(hash),
-      ),
+      [
+        'telemetry_errors',
+        'telemetry_error_details',
+        'telemetry_months',
+        'telemetry_habits',
+        'telemetry_profiles',
+        'telemetry_installs',
+      ].map((table) => this.db.prepare(`DELETE FROM ${table} WHERE install_hash = ?`).bind(hash)),
     );
   }
 
@@ -137,15 +189,49 @@ export class D1TelemetryRepo implements TelemetryRepo {
     return results;
   }
 
-  async errorsSince(fromDay: string) {
+  async errorRowsSince(fromDay: string) {
     const { results } = await this.db
       .prepare(
-        `SELECT kind, app_version AS version, SUM(count) AS count
+        `SELECT install_hash AS hash, day, kind, app_version AS version, count
          FROM telemetry_errors WHERE day >= ?
-         GROUP BY kind, app_version ORDER BY kind, app_version`,
+         ORDER BY day, install_hash, kind, app_version`,
       )
       .bind(fromDay)
-      .all<{ kind: TelemetryErrorKind; version: string; count: number }>();
+      .all<{
+        hash: string;
+        day: string;
+        kind: TelemetryErrorKind;
+        version: string;
+        count: number;
+      }>();
     return results;
+  }
+
+  errorDetailsSince(fromDay: string) {
+    return this.extra.errorDetailsSince(fromDay);
+  }
+
+  putProfile(hash: string, profile: TelemetryProfile, now: number) {
+    return this.extra.putProfile(hash, profile, now);
+  }
+
+  putHabits(hash: string, habits: TelemetryHabits, now: number) {
+    return this.extra.putHabits(hash, habits, now);
+  }
+
+  addErrorDetails(hash: string, day: string, version: string, details: TelemetryErrorDetail[]) {
+    return this.extra.addErrorDetails(hash, day, version, details);
+  }
+
+  putExtra(hash: string, day: string, version: string, extra: TelemetryExtra, now: number) {
+    return this.extra.putExtra(hash, day, version, extra, now);
+  }
+
+  listProfiles() {
+    return this.extra.listProfiles();
+  }
+
+  habitsSince(fromMonth: string) {
+    return this.extra.habitsSince(fromMonth);
   }
 }

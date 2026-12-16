@@ -9,9 +9,10 @@ Actualizado: 2026-12-16
 
 ## En curso / siguiente
 
-- **Andoni, probar v0.10.0** (los amigos con Cloudflare deben actualizar su servidor desde la app): modo avión con una canción descargada; matar la app y reabrirla sin red; ocultar una playlist; contestar a la pregunta de estadísticas y abrir `/admin`.
-- **Andoni:** pasar la clave de `.secrets/admin-key` a su gestor de contraseñas. Subir a mano la imagen social (`docs/media/social-preview.png`). Pendiente aparte: actualizar ando144.github.io.
-- **Sugerencias MEDIO de la revisión v0.10.0:** `nothingToPlay` dice «Sin internet» también con red; `label_no` reutiliza el número de una instalación borrada; cerrar la pregunta de estadísticas sin contestar hace que no vuelva a salir; al volver a mostrar una playlist, sus canciones no entran en la lista que ya suena.
+- **Sin publicar (hecho y probado en local):** panel `/admin` con 5 pestañas y Chart.js, datos ampliados (funciones, biblioteca, errores, hábitos, dispositivo) con permiso, y aviso de 1 frase. Plan en `docs/plan/PLAN.md`.
+- **Para publicarlo, en orden:** `git push` (el aviso enlaza a `PRIVACY.md` de `main`), `npm run hub:migrate:remote` (0007), `npm run deploy:hub`, web y release v0.11.0.
+- **Andoni:** pasar `.secrets/admin-key` a su gestor de contraseñas; subir la imagen social; actualizar ando144.github.io.
+- **Sugerencias MEDIO pendientes:** `seed:demo` genera altas posteriores al último envío; `nothingToPlay` dice «Sin internet» también con red.
 
 ## Decisiones tomadas (y por qué)
 
@@ -19,9 +20,8 @@ Actualizado: 2026-12-16
 - Jam: saltan todos, sin confirmación, 1 cada 2 s; ejecuta el anfitrión. Grupos: cualquiera cambia nombre y foto; compartir con ellos es un permiso aparte.
 - Cada subida a Cloudflare lleva un `uploadId` y cancelar borra solo ese. Con un Worker antiguo la cancelación queda pendiente y lleva la pista `ref`/`since` — aprobado por Andoni.
 - Estadísticas: un solo Sí/No para Recap y envío anónimo; solo se envían escuchas posteriores al «Sí»; un «No» apaga el Recap sin borrar el historial — elegido por Andoni.
-- «Me gusta» cuenta como playlist normal: rescata canciones de playlists ocultas.
-- Dependabot no propone mayores de `@types/node` ni de `gradle-wrapper`. La CI de las PR no compila Android.
-- La animación de arranque es igual con «Reducir movimiento» — elegido por Andoni.
+- Datos ampliados: segundo permiso dentro de Estadísticas, se pregunta una vez a quien aceptó en v0.10.0; sin interruptor aparte — elegido por Andoni.
+- «Me gusta» cuenta como playlist normal: rescata canciones de playlists ocultas. Dependabot no propone mayores de `@types/node` ni de `gradle-wrapper`. La CI de las PR no compila Android. La animación de arranque es igual con «Reducir movimiento» — elegido por Andoni.
 
 ## Problemas conocidos
 

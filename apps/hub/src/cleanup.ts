@@ -16,6 +16,9 @@ function telemetryCleanup(db: D1Database, now: number): D1PreparedStatement[] {
     db.prepare('DELETE FROM telemetry_installs WHERE last_seen < ?').bind(idle.getTime()),
     db.prepare(`DELETE FROM telemetry_months WHERE month < ? OR ${orphan}`).bind(oldestMonth),
     db.prepare(`DELETE FROM telemetry_errors WHERE day < ? OR ${orphan}`).bind(oldestDay),
+    db.prepare(`DELETE FROM telemetry_habits WHERE month < ? OR ${orphan}`).bind(oldestMonth),
+    db.prepare(`DELETE FROM telemetry_error_details WHERE day < ? OR ${orphan}`).bind(oldestDay),
+    db.prepare(`DELETE FROM telemetry_profiles WHERE ${orphan}`),
   ];
 }
 

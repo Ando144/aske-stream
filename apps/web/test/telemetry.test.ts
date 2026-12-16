@@ -16,6 +16,13 @@ vi.mock('../src/stores/ui', () => ({ toast: vi.fn() }));
 vi.mock('../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../src/native/platform', () => ({ isNative: false }));
 vi.mock('../src/hub/client', () => ({ hubFetch: h.hubFetch, hubAvailable: h.hubAvailable }));
+// The extended data has its own tests; these two would pull in most of the app's stores.
+vi.mock('../src/telemetry/profile', () => ({ buildProfile: vi.fn() }));
+vi.mock('../src/telemetry/usage', () => ({
+  clearFeatureCounts: vi.fn(),
+  featureCountsFor: () => ({}),
+  startUsageWatch: () => () => undefined,
+}));
 
 import { countError, restoreErrorCounts, takeErrorCounts } from '../src/telemetry/errors';
 import {

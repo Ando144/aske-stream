@@ -9,8 +9,13 @@ import { toast } from './ui';
 
 export type StatsConsent = 'unset' | 'legacy' | 'on' | 'off';
 
+export type ExtraConsent = 'ask' | 'on' | 'off';
+
 interface StatsState {
   consent: StatsConsent;
+  /** Permission for the extended data, on top of an 'on' consent. */
+  extra: ExtraConsent;
+  setExtra(on: boolean): void;
   /**
    * On: Recap plus anonymous sending. Off clears the history, unless sharing with groups still
    * needs it or keepHistory is passed (a legacy "no"); false if clearing failed.
@@ -51,6 +56,26 @@ function loadConsent(): StatsConsent {
   return derived;
 }
 
+const EXTRA_KEY = 'stats-extra-consent';
+const EXTRAS: readonly string[] = ['ask', 'on', 'off'];
+
+/** An 'on' given before the extended data existed did not cover it, so it is asked for. */
+function loadExtra(consent: StatsConsent): ExtraConsent {
+  const saved = loadValue<string | null>(EXTRA_KEY, null);
+  if (saved !== null && EXTRAS.includes(saved)) return saved as ExtraConsent;
+  const derived: ExtraConsent = consent === 'on' ? 'ask' : 'off';
+  savePref(EXTRA_KEY, derived);
+  return derived;
+}
+
+export function maySendExtra(c: StatsConsent, e: ExtraConsent): boolean {
+  return c === 'on' && e === 'on';
+}
+
+export function needsExtraAnswer(c: StatsConsent, e: ExtraConsent): boolean {
+  return c === 'on' && e === 'ask';
+}
+
 export function recapVisible(c: StatsConsent): boolean {
   return c === 'on' || c === 'legacy';
 }
@@ -70,15 +95,27 @@ export async function clearHistoryIfUnused(): Promise<boolean> {
   return useStats.getState().clearHistory();
 }
 
+const initialConsent = loadConsent();
+
 export const useStats = create<StatsState>()((set, get) => ({
-  consent: loadConsent(),
+  consent: initialConsent,
+  extra: loadExtra(initialConsent),
+
+  setExtra(on) {
+    if (get().consent !== 'on') return;
+    const extra: ExtraConsent = on ? 'on' : 'off';
+    savePref(EXTRA_KEY, extra);
+    set({ extra });
+  },
 
   async setEnabled(on, opts) {
     const keep = !on && opts?.keepHistory === true;
     const consent: StatsConsent = on ? 'on' : 'off';
+    const extra: ExtraConsent = on ? 'on' : 'off';
     savePref(CONSENT_KEY, consent);
+    savePref(EXTRA_KEY, extra);
     savePref(HISTORY_KEPT_KEY, keep);
-    set({ consent });
+    set({ consent, extra });
     if (on || keep || useGroups.getState().consent === 'on') return true;
     return get().clearHistory();
   },

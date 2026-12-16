@@ -2,6 +2,7 @@
 export const GITHUB_REPO = 'Ando144/aske-stream';
 export const REPO_URL = `https://github.com/${GITHUB_REPO}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
+export const PRIVACY_URL = `${REPO_URL}/blob/main/docs/PRIVACY.md`;
 
 /** The person who made Aske Stream. */
 export const AUTHOR = {

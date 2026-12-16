@@ -93,6 +93,49 @@ describe('consent migration', () => {
   });
 });
 
+describe('extended consent', () => {
+  it('someone who accepted before the extended data is asked, and it is saved', async () => {
+    h.prefs.set('stats-consent-v2', 'on');
+    const app = await boot();
+    expect(app.useStats.getState().extra).toBe('ask');
+    expect(h.prefs.get('stats-extra-consent')).toBe('ask');
+  });
+
+  it.each(['unset', 'legacy', 'off'])('consent %s without the pref loads off', async (c) => {
+    h.prefs.set('stats-consent-v2', c);
+    expect((await boot()).useStats.getState().extra).toBe('off');
+    expect(h.prefs.get('stats-extra-consent')).toBe('off');
+  });
+
+  it.each(['ask', 'on', 'off'])('a saved %s is kept', async (e) => {
+    h.prefs.set('stats-consent-v2', 'on');
+    h.prefs.set('stats-extra-consent', e);
+    expect((await boot()).useStats.getState().extra).toBe(e);
+  });
+
+  it('an invalid pref is derived again', async () => {
+    h.prefs.set('stats-consent-v2', 'on');
+    h.prefs.set('stats-extra-consent', 'garbage');
+    expect((await boot()).useStats.getState().extra).toBe('ask');
+  });
+
+  it('only on + on may send the extended data', async () => {
+    const app = await boot();
+    expect(app.maySendExtra('on', 'on')).toBe(true);
+    expect(app.maySendExtra('on', 'ask')).toBe(false);
+    expect(app.maySendExtra('on', 'off')).toBe(false);
+    expect(app.maySendExtra('off', 'on')).toBe(false);
+    expect(app.maySendExtra('legacy', 'on')).toBe(false);
+  });
+
+  it('only on + ask needs an answer', async () => {
+    const app = await boot();
+    expect(app.needsExtraAnswer('on', 'ask')).toBe(true);
+    expect(app.needsExtraAnswer('on', 'off')).toBe(false);
+    expect(app.needsExtraAnswer('legacy', 'ask')).toBe(false);
+  });
+});
+
 describe('setEnabled', () => {
   it('true turns it on and keeps the history', async () => {
     const app = await boot();

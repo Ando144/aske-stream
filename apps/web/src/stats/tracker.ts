@@ -1,6 +1,7 @@
 import { useLibrary } from '../stores/library';
 import { usePlayer } from '../stores/player';
 import { useGroups } from '../stores/groups';
+import { useConnectivity } from '../stores/connectivity';
 import { getStatsRepo, isRecording, useStats } from '../stores/stats';
 import {
   advanceSession,
@@ -25,6 +26,7 @@ export interface ListenTrackerDeps {
   /** null for podcasts or unknown tracks. */
   lookupTrack(id: string): TrackInfo | null;
   newId(): string;
+  isOffline(): boolean;
 }
 
 export interface ListenTracker {
@@ -44,6 +46,8 @@ interface OpenSession {
   listen: ListenSession;
   writtenSec: number;
   wasPlaying: boolean;
+  /** null until playback starts: a song can sit loaded and paused for a long time. */
+  offline: boolean | null;
 }
 
 export function createListenTracker(deps: ListenTrackerDeps): ListenTracker {
@@ -60,6 +64,7 @@ export function createListenTracker(deps: ListenTrackerDeps): ListenTracker {
       listenedSec: s.listen.listenedSec,
       durationSec: s.listen.durationSec,
       skipped,
+      ...(s.offline ? { offline: true } : {}),
     };
     s.writtenSec = s.listen.listenedSec;
     deps.repo.put(record).catch((err: unknown) => {
@@ -80,7 +85,14 @@ export function createListenTracker(deps: ListenTrackerDeps): ListenTracker {
     if (!info) return;
     const durationSec = sample.durationSec > 0 ? sample.durationSec : info.durationSec;
     const listen = startSession({ ...sample, durationSec });
-    open = { id: deps.newId(), info, listen, writtenSec: 0, wasPlaying: sample.isPlaying };
+    open = {
+      id: deps.newId(),
+      info,
+      listen,
+      writtenSec: 0,
+      wasPlaying: sample.isPlaying,
+      offline: sample.isPlaying ? deps.isOffline() : null,
+    };
   }
 
   function advance(s: OpenSession, sample: PlayerSample): void {
@@ -88,6 +100,7 @@ export function createListenTracker(deps: ListenTrackerDeps): ListenTracker {
     const paused = s.wasPlaying && !sample.isPlaying;
     s.listen = session;
     s.wasPlaying = sample.isPlaying;
+    if (sample.isPlaying) s.offline ??= deps.isOffline();
     const dueRewrite = session.listenedSec - s.writtenSec >= REWRITE_EVERY_SEC;
     if (justCounted || (session.counted && (paused || dueRewrite))) write(s, false);
   }
@@ -139,6 +152,7 @@ export function startListeningTracker(): () => void {
     isEnabled: isRecording,
     lookupTrack,
     newId: () => crypto.randomUUID(),
+    isOffline: () => useConnectivity.getState().status === 'offline' || !navigator.onLine,
   });
   const feed = () => tracker.onSample(currentSample());
   const onPageHide = () => tracker.flush();

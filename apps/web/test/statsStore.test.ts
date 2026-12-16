@@ -32,7 +32,7 @@ beforeEach(async () => {
   repo = memoryStatsRepo();
   setStatsRepo(repo);
   setStudyRepo(memoryStudyRepo());
-  useStats.setState({ consent: 'unset' });
+  useStats.setState({ consent: 'unset', extra: 'off' });
   await repo.put(record);
 });
 
@@ -50,6 +50,29 @@ describe('stats store', () => {
     expect(useStats.getState().consent).toBe('off');
     expect(h.prefs.get('stats-consent-v2')).toBe('off');
     expect(await repo.listBetween(0, Infinity)).toHaveLength(0);
+  });
+
+  it('enabling grants the extended permission and disabling withdraws it', async () => {
+    await useStats.getState().setEnabled(true);
+    expect(useStats.getState().extra).toBe('on');
+    expect(h.prefs.get('stats-extra-consent')).toBe('on');
+    await useStats.getState().setEnabled(false);
+    expect(useStats.getState().extra).toBe('off');
+    expect(h.prefs.get('stats-extra-consent')).toBe('off');
+  });
+
+  it.each([true, false])('setExtra(%s) answers while statistics are on', (on) => {
+    useStats.setState({ consent: 'on', extra: 'ask' });
+    useStats.getState().setExtra(on);
+    expect(useStats.getState()).toMatchObject({ consent: 'on', extra: on ? 'on' : 'off' });
+    expect(h.prefs.get('stats-extra-consent')).toBe(on ? 'on' : 'off');
+  });
+
+  it.each(['unset', 'legacy', 'off'] as const)('setExtra does nothing with consent %s', (c) => {
+    useStats.setState({ consent: c, extra: 'off' });
+    useStats.getState().setExtra(true);
+    expect(useStats.getState().extra).toBe('off');
+    expect(h.prefs.has('stats-extra-consent')).toBe(false);
   });
 
   it('clearHistory keeps the consent', async () => {

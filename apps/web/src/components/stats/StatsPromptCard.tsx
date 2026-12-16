@@ -1,25 +1,32 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { loadValue, savePref } from '../../lib/storage';
+import { shouldPrompt, snoozeFor } from '../../stats/prompt';
 import { useLibrary } from '../../stores/library';
 import { useStats } from '../../stores/stats';
 import { ConsentSheet } from './ConsentSheet';
 
-const SEEN_KEY = 'stats-prompt-seen';
-/** These screens open the same sheet themselves. */
-const OWN_SHEET_PATHS = ['/recap', '/study', '/settings'];
+const SNOOZE_KEY = 'stats-prompt-snooze-until';
 
-/** Asks the statistics question once, as soon as there is music to have statistics about. */
+/** Asks the pending statistics question as soon as there is music to have statistics about. */
 export function StatsPromptCard() {
-  const [location] = useLocation();
-  const [seen, setSeen] = useState(() => loadValue<boolean>(SEEN_KEY, false));
-  const unanswered = useStats((s) => s.consent === 'unset' || s.consent === 'legacy');
+  const [path] = useLocation();
+  const [now] = useState(() => Date.now());
+  const [snoozeUntil, setSnoozeUntil] = useState(() => loadValue<number>(SNOOZE_KEY, 0));
+  const consent = useStats((s) => s.consent);
+  const extra = useStats((s) => s.extra);
   const hasSongs = useLibrary((s) => s.loaded && s.order.length > 0);
-  if (seen || !unanswered || !hasSongs || OWN_SHEET_PATHS.includes(location)) return null;
+  if (!shouldPrompt({ consent, extra, snoozeUntil, now, hasSongs, path })) return null;
 
   const close = () => {
-    savePref(SEEN_KEY, true);
-    setSeen(true);
+    const closedAt = Date.now();
+    const state = useStats.getState();
+    // The sheet also closes after an answer, which needs no snooze.
+    const context = { ...state, snoozeUntil: 0, now: closedAt, hasSongs, path };
+    if (!shouldPrompt(context)) return;
+    const until = snoozeFor(closedAt);
+    savePref(SNOOZE_KEY, until);
+    setSnoozeUntil(until);
   };
   return <ConsentSheet onClose={close} />;
 }

@@ -11,7 +11,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "vendor:chart": "node scripts/vendor-chart.mjs",
+    "seed:demo": "node scripts/seed-admin-demo.mjs"
   },
   "dependencies": {
     "@aske/shared": "*",
@@ -20,6 +22,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261125.1",
+    "chart.js": "^4.6.3",
     "vitest": "^5.1.2",
     "wrangler": "^4.168.0"
   }

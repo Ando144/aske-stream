@@ -148,9 +148,33 @@ The migration `apps/hub/migrations/0005_group_photos.sql` creates `group_photos`
 
 ## Admin panel
 
-`/admin` shows the anonymous statistics that the apps send to `/hub/v1/telemetry`: installs, listening
-per month and failures. Installs appear as «Usuario N»; the number of an erased install can be given
-to a new one, so the panel shows the sign-up date next to it.
+`/admin` shows the anonymous statistics that the apps send to `/hub/v1/telemetry`, for the chosen
+month against the previous one. Installs appear as «Usuario N»; a number is never given again. The
+panel has five tabs:
+
+- **Resumen:** installs, active and new installs, minutes, plays, versions and platforms.
+- **Usuarios:** system, browser and Android models, and a card per install.
+- **Música:** top songs and artists, listening hours and days, sessions and library sizes.
+- **Funciones:** uses of radio, podcasts, Jams, study mode and YouTube downloads.
+- **Errores:** failures per day, per version and per cause.
+
+Device, library, habits, feature uses and failure causes come only from people who also accepted
+the extended statistics. The rest show as installs without a profile.
+
+### What it stores, and for how long
+
+| Data                                                        | How long                      |
+| ----------------------------------------------------------- | ----------------------------- |
+| Install: hash of its key, number, platform, version, dates  | 13 months without a report    |
+| Minutes, plays and top songs and artists per month          | 13 months                     |
+| Failures per day, kind and version                          | 90 days                       |
+| Extended: device, library size, language, storage, groups   | As long as the install exists |
+| Extended: listening hours, sessions, feature uses per month | 13 months                     |
+| Extended: failure causes per day                            | 90 days                       |
+
+Turning the statistics off deletes all of it for that install.
+
+### Access
 
 The data comes from `GET /hub/v1/admin/stats?month=YYYY-MM` with `Authorization: Bearer <ADMIN_KEY>`.
 A missing or wrong key gives 401; after 10 failures in an hour from the same IP, 429. Without the
@@ -159,14 +183,16 @@ A missing or wrong key gives 401; after 10 failures in an hour from the same IP,
 
 To open it in production:
 
-1. Apply the migration `apps/hub/migrations/0006_telemetry.sql` with `npm run hub:migrate:remote`.
+1. Apply the migrations up to `apps/hub/migrations/0007_telemetry_extra.sql` with
+   `npm run hub:migrate:remote`, **before** deploying the Hub.
 2. Generate a key with `openssl rand -hex 32` and keep it in your password manager.
 3. Save it as a secret: `npx wrangler secret put ADMIN_KEY --config apps/hub/wrangler.jsonc`.
 4. Deploy with `npm run deploy:hub`, open `https://<your-hub>/admin` and type the key. The browser
    keeps it only for that tab (`sessionStorage`).
 
 Locally, copy `apps/hub/.dev.vars.example` to `apps/hub/.dev.vars`, set `ADMIN_KEY`, run
-`npm run dev:hub` and open <http://localhost:8788/admin>.
+`npm run hub:migrate:local`, fill the panel with fake data with `npm run seed:demo -w @aske/hub`
+(local database only), run `npm run dev:hub` and open <http://localhost:8788/admin>.
 
 ## Skipping songs in a Jam
 

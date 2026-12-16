@@ -1,24 +1,35 @@
 import type { MonthStats } from '@aske/shared/groups';
+import type { TelemetryExtra, TelemetryHabits } from '@aske/shared/telemetryExtra';
 import { TELEMETRY_LIMITS, type TelemetryReport } from '@aske/shared/telemetry';
-import { buildMonthStats, uploadRange } from '../groups/snapshot';
+import { buildMonthStats, monthKeyOfPeriod, uploadRange } from '../groups/snapshot';
 import { hubAvailable, hubFetch } from '../hub/client';
 import { loadValue, savePref } from '../lib/storage';
 import { isNative } from '../native/platform';
-import { currentPeriod, shiftPeriod, type RecapPeriod } from '../stats/recap';
-import { getStatsRepo, maySendTelemetry, useStats } from '../stores/stats';
-import { restoreErrorCounts, takeErrorCounts } from './errors';
+import { currentPeriod, shiftPeriod, type PlayRecord, type RecapPeriod } from '../stats/recap';
+import { getStatsRepo, maySendExtra, maySendTelemetry, useStats } from '../stores/stats';
+import {
+  clearErrorDetails,
+  restoreErrorCounts,
+  restoreErrorDetails,
+  takeErrorCounts,
+  takeErrorDetails,
+} from './errors';
+import { buildHabits } from './habits';
 import { forgetInstallKey, getOrCreateInstallKey, readInstallKey } from './installKey';
+import { buildProfile } from './profile';
+import { clearFeatureCounts, featureCountsFor, startUsageWatch } from './usage';
 
 const LAST_KEY = 'telemetry-last';
 const PENDING_KEY = 'telemetry-erase-pending';
 const SINCE_KEY = 'telemetry-since';
+const EXTRA_SINCE_KEY = 'telemetry-extra-since';
 
 /** When the current 'on' was given. If unknown it starts now, so no older listen can leak. */
-function consentedSince(): number {
-  const saved = loadValue<number | null>(SINCE_KEY, null);
+function consentedSince(key: string): number {
+  const saved = loadValue<number | null>(key, null);
   if (saved !== null) return saved;
   const now = Date.now();
-  savePref(SINCE_KEY, now);
+  savePref(key, now);
   return now;
 }
 
@@ -43,6 +54,10 @@ export async function waitForTelemetry(): Promise<void> {
 
 const isErasePending = () => loadValue<boolean>(PENDING_KEY, false);
 const maySendNow = () => maySendTelemetry(useStats.getState().consent) && !isErasePending();
+const maySendExtraNow = () => {
+  const { consent, extra } = useStats.getState();
+  return maySendExtra(consent, extra) && !isErasePending();
+};
 
 function duePeriods(now: number): RecapPeriod[] | null {
   const last = loadValue<number | null>(LAST_KEY, null);
@@ -55,23 +70,72 @@ function duePeriods(now: number): RecapPeriod[] | null {
   return elapsed < 0 || elapsed >= TELEMETRY_LIMITS.reportEveryMs ? [current] : null;
 }
 
-async function monthsFor(periods: RecapPeriod[]): Promise<MonthStats[]> {
+async function recordsFor(periods: RecapPeriod[]): Promise<PlayRecord[]> {
   const { from, to } = uploadRange(periods);
   const stored = await getStatsRepo().listBetween(from, to);
   // Read after the await: a new "yes" may have been given while the history was loading.
-  const since = consentedSince();
-  const records = stored.filter((r) => r.startedAt >= since);
+  const since = consentedSince(SINCE_KEY);
+  return stored.filter((r) => r.startedAt >= since);
+}
+
+function monthsFor(records: PlayRecord[], periods: RecapPeriod[]): MonthStats[] {
   return periods.map((p) => buildMonthStats(records, p)).filter((s) => s.plays > 0);
 }
 
-async function post(months: MonthStats[]): Promise<void> {
+function hasActivity(habits: TelemetryHabits): boolean {
+  const uses = Object.values(habits.features).some((n) => n > 0);
+  return uses || habits.hours.some((minutes) => minutes > 0);
+}
+
+/** `records` are already cut at the basic yes; the extended one may be later. */
+function habitsFor(records: PlayRecord[], periods: RecapPeriod[]): TelemetryHabits[] {
+  const since = consentedSince(EXTRA_SINCE_KEY);
+  const allowed = records.filter((r) => r.startedAt >= since);
+  return periods
+    .map((p) => buildHabits(allowed, p, featureCountsFor(monthKeyOfPeriod(p))))
+    .filter(hasActivity);
+}
+
+/** The extended part is optional: failing to read it must not hold back the basic report. */
+async function profileIfAllowed() {
+  if (!maySendExtraNow()) return null;
+  try {
+    return await buildProfile();
+  } catch (err) {
+    console.warn('Telemetry profile failed', err);
+    return null;
+  }
+}
+
+async function collect(periods: RecapPeriod[]) {
+  const records = await recordsFor(periods);
+  const profile = await profileIfAllowed();
+  // Built after the last await, so it reflects the permission as it is now.
+  const extra: TelemetryExtra | null =
+    profile && maySendExtraNow()
+      ? { profile, habits: habitsFor(records, periods), errors: [] }
+      : null;
+  return { months: monthsFor(records, periods), extra };
+}
+
+function restoreAfterFailure(sent: TelemetryReport, extraSince: number | null): void {
+  if (!maySendNow()) return;
+  restoreErrorCounts(sent.errors);
+  if (!sent.extra || !maySendExtraNow()) return;
+  // A different date means it was switched off and on again: those details were withdrawn.
+  if (loadValue<number | null>(EXTRA_SINCE_KEY, null) !== extraSince) return;
+  restoreErrorDetails(sent.extra.errors);
+}
+
+async function post(months: MonthStats[], extra: TelemetryExtra | null): Promise<void> {
   const key = getOrCreateInstallKey();
-  const errors = takeErrorCounts();
+  const extraSince = loadValue<number | null>(EXTRA_SINCE_KEY, null);
   const report: TelemetryReport = {
     appVersion: __APP_VERSION__,
     platform: isNative ? 'android' : 'web',
     months,
-    errors,
+    errors: takeErrorCounts(),
+    ...(extra && { extra: { ...extra, errors: takeErrorDetails() } }),
   };
   try {
     await hubFetch('/telemetry', {
@@ -80,7 +144,7 @@ async function post(months: MonthStats[]): Promise<void> {
       json: report,
     });
   } catch (err) {
-    if (maySendNow()) restoreErrorCounts(errors);
+    restoreAfterFailure(report, extraSince);
     throw err;
   }
 }
@@ -103,10 +167,10 @@ async function report(): Promise<void> {
   const now = Date.now();
   const periods = duePeriods(now);
   if (!periods) return;
-  const months = await monthsFor(periods);
-  // The permission may have been withdrawn while the history was being read.
+  const { months, extra } = await collect(periods);
+  // The permission may have been withdrawn while the history or the profile was being read.
   if (!maySendNow()) return;
-  await post(months);
+  await post(months, extra);
   if (maySendNow()) savePref(LAST_KEY, now);
 }
 
@@ -115,19 +179,33 @@ export function maybeReport(): Promise<void> {
   return enqueue(report);
 }
 
-function onConsentChange(consent: string, previous: string): void {
-  if (consent === previous) return;
-  if (consent === 'on') {
-    savePref(SINCE_KEY, Date.now());
-    void maybeReport();
-    return;
-  }
-  if (previous !== 'on') return;
+function forgetExtra(): void {
+  clearFeatureCounts();
+  clearErrorDetails();
+  savePref(EXTRA_SINCE_KEY, null);
+}
+
+function withdraw(): void {
   takeErrorCounts();
   if (!readInstallKey()) return;
   // Saved before any await: if the app closes now, the next start finishes the job.
   savePref(PENDING_KEY, true);
   void enqueue(erase);
+}
+
+type Permissions = Pick<ReturnType<typeof useStats.getState>, 'consent' | 'extra'>;
+
+function onPermissionChange(now: Permissions, before: Permissions): void {
+  const consentGiven = now.consent === 'on' && before.consent !== 'on';
+  const consentLost = now.consent !== 'on' && before.consent === 'on';
+  const extraGiven =
+    maySendExtra(now.consent, now.extra) && !maySendExtra(before.consent, before.extra);
+  const extraLost = consentLost || (now.extra === 'off' && before.extra !== 'off');
+  if (extraLost) forgetExtra();
+  if (consentLost) withdraw();
+  if (consentGiven) savePref(SINCE_KEY, Date.now());
+  if (extraGiven) savePref(EXTRA_SINCE_KEY, Date.now());
+  if (consentGiven || extraGiven) void maybeReport();
 }
 
 function eraseLeftovers(): void {
@@ -148,11 +226,13 @@ export function startTelemetry(): void {
   const onOnline = () => {
     if (isErasePending()) void maybeReport();
   };
-  const unsubscribe = useStats.subscribe((s, prev) => onConsentChange(s.consent, prev.consent));
+  const unsubscribe = useStats.subscribe(onPermissionChange);
+  const stopUsageWatch = startUsageWatch();
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onOnline);
   stop = () => {
     unsubscribe();
+    stopUsageWatch();
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('online', onOnline);
   };

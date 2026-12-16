@@ -44,6 +44,7 @@ telemetryRoutes.post('/', async (c) => {
   for (const stats of report.months) await repo.putMonth(hash, stats, now);
   const day = new Date(now).toISOString().slice(0, 10);
   await repo.addErrors(hash, day, report.appVersion, report.errors);
+  if (report.extra) await repo.putExtra(hash, day, report.appVersion, report.extra, now);
   return c.body(null, 204);
 });
 

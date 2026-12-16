@@ -34,8 +34,7 @@ export const statsEn = {
   'stats.settings.open': 'Open my Recap',
   'stats.settings.openHint': 'See what you listened to this month or this year.',
   'stats.settings.enable': 'Statistics (Recap and anonymous sending)',
-  'stats.settings.enableHint':
-    'Shows your Recap and sends anonymous usage figures to the Aske Stream server. No name, email or location.',
+  'stats.settings.enableHint': 'Shows your Recap and sends us anonymous usage data.',
   'stats.settings.clear': 'Delete my history',
   'stats.settings.clearHint':
     'Deletes the listening history saved on this device. It does not turn anything on or off.',
@@ -48,17 +47,20 @@ export const statsEn = {
   'stats.cleared': 'History deleted',
   'stats.err.load': 'Your summary could not be opened. Close the app and open it again.',
   'stats.err.clear': 'The history could not be deleted. Try again.',
-  'stats.consent.intro':
-    'It turns on two things: your Recap (a summary of what you listen to, on this phone or computer) and an anonymous report that is sent to the Aske Stream server, so we know how the app is used and what fails.',
-  'stats.consent.sent':
-    'What is sent: the app version, whether it is Android or web, your minutes listened, your top songs and artists (titles and names) and how many times something failed (without song names).',
-  'stats.consent.never': 'What is never sent: your name, your email or where you are.',
-  'stats.consent.control':
-    'It is off until you say yes. You can turn it off and delete what was sent whenever you want, in Settings.',
-  'stats.consent.legacy':
-    'Your Recap stays as it is until you answer. If you say no, it turns off, but your history stays on your phone: if you turn it on later, you get it back.',
+  'stats.consent.body':
+    'You will see your Recap and send us anonymous usage data, without your name or email.',
+  'stats.consent.bodyLegacy':
+    'Your Recap stays as it is and, if you accept, you will also send us anonymous usage data.',
+  'stats.consent.privacy': 'Privacy policy',
+  'stats.consent.extraTitle': 'Send us a bit more?',
+  'stats.consent.extraBody':
+    'Will you also send us, anonymously, which features you use, your type of phone and what times you listen?',
+  'stats.consent.extraAccept': 'Yes, send it',
+  'stats.consent.extraDecline': 'No, only what I sent before',
+  'stats.settings.extra': 'Only the basic data is sent right now.',
+  'stats.settings.extraButton': 'See the new data',
   'stats.settings.legacy':
-    'Your Recap is still on and nothing is being sent. There is a new question about Statistics waiting for your answer.',
+    'Your Recap is still on and nothing is sent until you answer a new question.',
   'stats.settings.legacyButton': 'Read and answer',
   'stats.settings.erasePending':
     'What was sent has not been deleted from the server yet. It will be done on its own when you have internet.',
@@ -103,8 +105,7 @@ export const statsEs: Record<keyof typeof statsEn, string> = {
   'stats.settings.open': 'Abrir mi Recap',
   'stats.settings.openHint': 'Mira lo que has escuchado este mes o este año.',
   'stats.settings.enable': 'Estadísticas (Recap y envío anónimo)',
-  'stats.settings.enableHint':
-    'Te enseña tu Recap y envía datos de uso anónimos al servidor de Aske Stream. Sin nombre, correo ni ubicación.',
+  'stats.settings.enableHint': 'Te enseña tu Recap y nos envía datos de uso anónimos.',
   'stats.settings.clear': 'Borrar mi historial',
   'stats.settings.clearHint':
     'Borra el historial de escuchas guardado en este dispositivo. No enciende ni apaga nada.',
@@ -116,17 +117,20 @@ export const statsEs: Record<keyof typeof statsEn, string> = {
   'stats.cleared': 'Historial borrado',
   'stats.err.load': 'No se ha podido abrir tu resumen. Cierra la app y vuelve a abrirla.',
   'stats.err.clear': 'No se ha podido borrar el historial. Inténtalo de nuevo.',
-  'stats.consent.intro':
-    'Se activan dos cosas: tu Recap (un resumen de lo que escuchas, en este móvil u ordenador) y un envío anónimo al servidor de Aske Stream, para saber cómo se usa la app y qué falla.',
-  'stats.consent.sent':
-    'Qué se envía: la versión de la app, si es Android o web, tus minutos escuchados, lo que más escuchas (títulos y artistas) y cuántas veces ha fallado algo (sin nombres de canciones).',
-  'stats.consent.never': 'Qué no se envía nunca: tu nombre, tu correo ni dónde estás.',
-  'stats.consent.control':
-    'Está apagado hasta que digas que sí. Puedes apagarlo y borrar lo enviado cuando quieras, en Ajustes.',
-  'stats.consent.legacy':
-    'Tu Recap sigue igual hasta que respondas. Si dices que no, se apaga, pero tu historial se queda en tu móvil: si más adelante lo enciendes, lo recuperas.',
+  'stats.consent.body':
+    'Verás tu Recap y nos enviarás datos de uso anónimos, sin tu nombre ni tu correo.',
+  'stats.consent.bodyLegacy':
+    'Tu Recap sigue igual y, si aceptas, también nos enviarás datos de uso anónimos.',
+  'stats.consent.privacy': 'Política de privacidad',
+  'stats.consent.extraTitle': '¿Nos envías algún dato más?',
+  'stats.consent.extraBody':
+    '¿Nos envías también, de forma anónima, qué funciones usas, tu tipo de móvil y a qué horas escuchas?',
+  'stats.consent.extraAccept': 'Sí, enviarlos',
+  'stats.consent.extraDecline': 'No, solo lo de antes',
+  'stats.settings.extra': 'Ahora solo se envían los datos básicos.',
+  'stats.settings.extraButton': 'Ver los datos nuevos',
   'stats.settings.legacy':
-    'Tu Recap sigue encendido y no se está enviando nada. Hay una pregunta nueva sobre las estadísticas esperando tu respuesta.',
+    'Tu Recap sigue encendido y no se envía nada hasta que respondas a una pregunta nueva.',
   'stats.settings.legacyButton': 'Leer y responder',
   'stats.settings.erasePending':
     'Lo que se envió aún no se ha borrado del servidor. Se hará solo cuando tengas internet.',
@@ -172,7 +176,7 @@ export const statsEu: Record<keyof typeof statsEn, string> = {
   'stats.settings.openHint': 'Ikusi hilabete honetan edo urte honetan zer entzun duzun.',
   'stats.settings.enable': 'Estatistikak (Recap-a eta bidalketa anonimoa)',
   'stats.settings.enableHint':
-    'Zure Recap-a erakusten dizu eta erabilera-datu anonimoak bidaltzen ditu Aske Stream-en zerbitzarira. Izenik, posta elektronikorik eta kokapenik gabe.',
+    'Zure Recap-a erakusten dizu eta erabilera-datu anonimoak bidaltzen dizkigu.',
   'stats.settings.clear': 'Ezabatu nire historiala',
   'stats.settings.clearHint':
     'Gailu honetan gordetako entzunaldien historiala ezabatzen du. Ez du ezer pizten ez itzaltzen.',
@@ -185,18 +189,20 @@ export const statsEu: Record<keyof typeof statsEn, string> = {
   'stats.cleared': 'Historiala ezabatuta',
   'stats.err.load': 'Ezin izan da zure laburpena ireki. Itxi aplikazioa eta ireki berriro.',
   'stats.err.clear': 'Ezin izan da historiala ezabatu. Saiatu berriro.',
-  'stats.consent.intro':
-    'Bi gauza aktibatzen dira: zure Recap-a (entzuten duzunaren laburpena, mugikor edo ordenagailu honetan) eta Aske Stream-en zerbitzarira egiten den bidalketa anonimo bat, aplikazioa nola erabiltzen den eta zerk huts egiten duen jakiteko.',
-  'stats.consent.sent':
-    'Zer bidaltzen den: aplikazioaren bertsioa, Android edo weba den, entzundako minutuak, gehien entzuten duzuna (izenburuak eta artistak) eta zenbat aldiz egin duen zerbaitek huts (abestien izenik gabe).',
-  'stats.consent.never':
-    'Zer ez den inoiz bidaltzen: zure izena, zure posta elektronikoa eta non zauden.',
-  'stats.consent.control':
-    'Baietz esan arte itzalita dago. Noiznahi itzali eta bidalitakoa ezaba dezakezu, Ezarpenetan.',
-  'stats.consent.legacy':
-    'Zure Recap-ak berdin jarraitzen du erantzun arte. Ezetz esaten baduzu, itzali egingo da, baina zure historiala zure mugikorrean geratuko da: aurrerago pizten baduzu, berreskuratuko duzu.',
+  'stats.consent.body':
+    'Zure Recap-a ikusiko duzu eta erabilera-datu anonimoak bidaliko dizkiguzu, zure izenik eta posta elektronikorik gabe.',
+  'stats.consent.bodyLegacy':
+    'Zure Recap-ak berdin jarraitzen du eta, onartzen baduzu, erabilera-datu anonimoak ere bidaliko dizkiguzu.',
+  'stats.consent.privacy': 'Pribatutasun-politika',
+  'stats.consent.extraTitle': 'Datu gehiagoren bat bidaliko diguzu?',
+  'stats.consent.extraBody':
+    'Modu anonimoan bidaliko diguzu ere zein funtzio erabiltzen dituzun, zer mugikor mota duzun eta zer ordutan entzuten duzun?',
+  'stats.consent.extraAccept': 'Bai, bidali',
+  'stats.consent.extraDecline': 'Ez, lehengoa bakarrik',
+  'stats.settings.extra': 'Orain oinarrizko datuak bakarrik bidaltzen dira.',
+  'stats.settings.extraButton': 'Ikusi datu berriak',
   'stats.settings.legacy':
-    'Zure Recap-ak piztuta jarraitzen du eta ez da ezer bidaltzen ari. Estatistikei buruzko galdera berri bat duzu erantzuteko zain.',
+    'Zure Recap-ak piztuta jarraitzen du eta ez da ezer bidaltzen galdera berri bati erantzun arte.',
   'stats.settings.legacyButton': 'Irakurri eta erantzun',
   'stats.settings.erasePending':
     'Bidalitakoa oraindik ez da zerbitzaritik ezabatu. Berez egingo da Internet duzunean.',

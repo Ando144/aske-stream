@@ -11,7 +11,11 @@ vi.mock('../src/stores/stats', () => ({ useStats: {}, getStatsRepo: () => ({}) }
 
 const SONG: TrackInfo = { title: 'Song', artist: 'Band', album: 'LP', durationSec: 180 };
 
-function setup(opts: { enabled?: boolean; info?: TrackInfo | null } = {}) {
+vi.mock('../src/stores/connectivity', () => ({ useConnectivity: {} }));
+
+function setup(
+  opts: { enabled?: boolean; info?: TrackInfo | null; isOffline?: () => boolean } = {},
+) {
   const repo = memoryStatsRepo();
   const puts: PlayRecord[] = [];
   const put = repo.put.bind(repo);
@@ -25,6 +29,7 @@ function setup(opts: { enabled?: boolean; info?: TrackInfo | null } = {}) {
     isEnabled: () => opts.enabled ?? true,
     lookupTrack: () => (opts.info === undefined ? SONG : opts.info),
     newId: () => `id${++n}`,
+    isOffline: opts.isOffline ?? (() => false),
   });
   let now = 1_000_000;
   /** Plays `seconds` of `trackId` from `from`, one sample per second. */
@@ -111,6 +116,36 @@ describe('listen tracker', () => {
     expect(puts.length).toBe(afterPlay + 1);
   });
 
+  it('marks a listen that starts offline, even if the connection comes back', () => {
+    let offline = true;
+    const { tracker, latest, play } = setup({ isOffline: () => offline });
+    play('a', 5);
+    offline = false;
+    play('a', 40, 5);
+    tracker.flush();
+    expect(latest()[0]).toMatchObject({ offline: true });
+  });
+
+  it('does not mark a listen that starts online', () => {
+    let offline = false;
+    const { tracker, latest, play } = setup({ isOffline: () => offline });
+    play('a', 5);
+    offline = true;
+    play('a', 40, 5);
+    tracker.flush();
+    expect(latest()[0]).not.toHaveProperty('offline');
+  });
+
+  it('looks at the connection when playback starts, not when the song is loaded', () => {
+    let offline = false;
+    const { tracker, latest, play, sample } = setup({ isOffline: () => offline });
+    tracker.onSample(sample('a', 0, false));
+    offline = true;
+    play('a', 40);
+    tracker.flush();
+    expect(latest()[0]).toMatchObject({ offline: true });
+  });
+
   it('warns instead of throwing when saving fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { tracker, sample } = setup();
@@ -123,6 +158,7 @@ describe('listen tracker', () => {
       isEnabled: () => true,
       lookupTrack: () => SONG,
       newId: () => 'x',
+      isOffline: () => false,
     });
     for (let i = 0; i <= 31; i++) failing.onSample(sample('a', i));
     await Promise.resolve();

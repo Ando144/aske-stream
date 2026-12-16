@@ -8,3 +8,4 @@ apps/web/public
 *.sql
 dist-android
 apps/mobile/android
+apps/hub/src/admin/vendor/chartjs.ts

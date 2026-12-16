@@ -119,15 +119,37 @@ on your device and an anonymous report sent to the Aske Stream Hub.
 
 - **On your device:** which songs you listen to, for how long and which ones you skip (not radio or
   podcasts), and the study sessions you finish. Study sessions are never sent.
-- **What is sent and stored on the Hub:** the app version, whether it is Android or web, your
+- **Basic data sent and stored on the Hub:** the app version, whether it is Android or web, your
   minutes and plays per month, your top songs and artists (titles and names), and how many times
-  playing, downloading or saving failed (without song names). Never your name, your email or your
-  location.
-- **Only listening after you say yes:** only what you listen to after accepting is sent. Any
-  history saved before that (from an older Recap or for your friend groups) is not included.
+  playing, downloading or saving failed (without song names).
+- **Extended data sent and stored on the Hub:**
+  - _Features:_ how many times per month you use the radio, podcasts, create a Jam, join a Jam,
+    finish a study session (only the count) and download from YouTube.
+  - _Listening habits, per month:_ minutes by hour of the day and by day of the week (your local
+    time), number of listening sessions, their total and longest duration, and minutes listened
+    offline.
+  - _Library and settings:_ how many songs and playlists you have (no names), where you keep your
+    music (this device, Google Drive and/or Cloudflare), the app language and how many friend
+    groups you are in.
+  - _Device:_ operating system and its version, phone model (Android only, when available),
+    browser and its major version. They are read from what the browser or the app's web view
+    reports about itself, and may be empty.
+  - _Failures:_ what failed (playing, downloading or saving) and a general cause (offline,
+    network, permission, not found, storage full, format or other), with a count per day. Never
+    the error message or the song.
+- Never your name, your email or your location.
+- **Only after you say yes:** only what you listen to and do after accepting is sent. Any history
+  saved before that (from an older Recap or for your friend groups) is not included, and the
+  extended data only counts from the moment you accept the extended data.
+- **If you had already accepted the basic statistics:** the app asks you once whether you also
+  want to send the extended data. Until you accept, and if you decline, only the basic data is
+  sent; you can accept later in Settings → Statistics. (If you close the question without
+  answering, it comes back after 3 days.)
 - **Pseudonymous:** the app creates a random key on your device and the Hub stores only a hash of
   it, together with the date of the first and last report.
-- **Retention:** monthly figures for 13 months; failure counts for 90 days.
+- **Retention:** monthly figures, listening habits and feature counts for 13 months; failure
+  counts and failure causes for 90 days; library, settings and device data until you withdraw your
+  permission or for 13 months without use.
 - **Legal basis:** your consent (GDPR art. 6.1.a).
 - **How to withdraw it and delete what was sent:** turn off Settings → Statistics. The app asks the
   Hub to delete what that device sent (if you are offline, as soon as you are back online). The
@@ -209,15 +231,37 @@ aceptas, estadísticas de uso anónimas.**
   en tu dispositivo y un envío anónimo al Hub de Aske Stream.
   - **En tu dispositivo:** qué canciones escuchas, cuánto tiempo y cuáles saltas (no radio ni
     podcasts), y las sesiones de estudio que terminas. Las sesiones de estudio nunca se envían.
-  - **Qué se envía y se guarda en el Hub:** la versión de la app, si es Android o web, tus minutos y
-    reproducciones por mes, lo que más escuchas (títulos y artistas) y cuántas veces ha fallado
-    reproducir, descargar o guardar (sin nombres de canciones). Nunca tu nombre, tu correo ni tu
-    ubicación.
-  - **Solo escuchas posteriores al sí:** solo se envía lo que escuches después de aceptar. El
-    historial guardado antes (de un Recap antiguo o para tus grupos de amigos) no se incluye.
+  - **Datos básicos que se envían y se guardan en el Hub:** la versión de la app, si es Android o
+    web, tus minutos y reproducciones por mes, lo que más escuchas (títulos y artistas) y cuántas
+    veces ha fallado reproducir, descargar o guardar (sin nombres de canciones).
+  - **Datos ampliados que se envían y se guardan en el Hub:**
+    - _Funciones:_ cuántas veces al mes usas la radio, los podcasts, creas una Jam, te unes a una,
+      terminas una sesión de estudio (solo el número) y descargas de YouTube.
+    - _Hábitos de escucha, por mes:_ minutos por hora del día y por día de la semana (tu hora
+      local), número de sesiones de escucha, su duración total y la más larga, y minutos
+      escuchados sin conexión.
+    - _Biblioteca y ajustes:_ cuántas canciones y playlists tienes (sin nombres), dónde guardas la
+      música (este dispositivo, Google Drive y/o Cloudflare), el idioma de la app y en cuántos
+      grupos de amigos estás.
+    - _Dispositivo:_ sistema operativo y su versión (por ejemplo, la de Android), modelo del móvil
+      (solo Android, si está disponible), navegador y su versión mayor. Salen de lo que el
+      navegador o la vista web de la app dice de sí mismo, y pueden ir vacíos.
+    - _Fallos:_ qué ha fallado (reproducir, descargar o guardar) y una causa general (sin
+      conexión, red, permiso, no encontrado, almacenamiento lleno, formato u otra), con un
+      contador por día. Nunca el mensaje de error ni la canción.
+  - Nunca tu nombre, tu correo ni tu ubicación.
+  - **Solo lo posterior al sí:** solo se envía lo que escuches y hagas después de aceptar. El
+    historial guardado antes (de un Recap antiguo o para tus grupos de amigos) no se incluye, y
+    los datos ampliados solo cuentan desde que aceptas los datos ampliados.
+  - **Si ya habías aceptado las estadísticas básicas:** la app te pregunta una vez si quieres
+    enviar también los datos ampliados. Mientras no aceptes, y si dices que no, solo se envía lo
+    básico; puedes aceptarlos más tarde en Ajustes → Estadísticas. (Si cierras la pregunta sin
+    responder, vuelve a los 3 días.)
   - **Con seudónimo:** la app crea una clave aleatoria en tu dispositivo y el Hub guarda solo un
     hash de esa clave, con la fecha del primer y del último envío.
-  - **Plazos:** las cifras mensuales, 13 meses; los contadores de fallos, 90 días.
+  - **Plazos:** las cifras mensuales, los hábitos de escucha y los contadores de funciones, 13
+    meses; los contadores y las causas de fallos, 90 días; la biblioteca, los ajustes y el
+    dispositivo, hasta que retires el permiso o pasen 13 meses sin uso.
   - **Base legal:** tu consentimiento (RGPD art. 6.1.a).
   - **Cómo retirarlo y borrar lo enviado:** apaga Ajustes → Estadísticas. La app le pide al Hub que
     borre lo que envió ese dispositivo (sin conexión, en cuanto vuelva). También se borra el

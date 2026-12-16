@@ -31,6 +31,28 @@ describe('sanitizeTelemetryReport', () => {
     expect(out).not.toHaveProperty('extra');
   });
 
+  it('keeps a valid extra', () => {
+    const extra = {
+      profile: {
+        tracks: 1,
+        playlists: 0,
+        homes: ['device'],
+        language: 'es',
+        groups: 0,
+        device: { os: 'linux', osVersion: '', model: '', browser: 'firefox', browserVersion: '' },
+      },
+      habits: [],
+      errors: [{ area: 'save', cause: 'auth', count: 1 }],
+    };
+    expect(sanitizeTelemetryReport({ ...report, extra }, now)).toEqual({ ...report, extra });
+  });
+
+  it.each([null, {}, 'x', { profile: {} }])('drops only an invalid extra (%j)', (extra) => {
+    const out = sanitizeTelemetryReport({ ...report, extra }, now);
+    expect(out).toEqual(report);
+    expect(out).not.toHaveProperty('extra');
+  });
+
   it.each([
     ['not an object', null],
     ['odd version', { ...report, appVersion: 'v1' }],

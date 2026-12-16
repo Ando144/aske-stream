@@ -21,7 +21,7 @@ Aske Stream no tiene anuncios, no vende datos y no envía tu música a nadie. La
 
 **Grupos de amigos:** si entras en un grupo, el Hub guarda tu apodo y, si alguien la pone, la foto del grupo (la ven el grupo y quien tenga un código de invitación que siga valiendo). Si además activas «Compartir mis escuchas con mis grupos», guarda tus minutos y tus tops de cada mes durante 12 meses, y solo los ve la gente de tus grupos. Nunca guarda música, email, canciones saltadas, radio ni podcasts. Puedes apagarlo o usar **Borrar todos mis datos de grupos** cuando quieras. Mira [[friend-groups|Grupos de amigos]].
 
-**Estadísticas:** solo si dices que sí, la app envía al servidor de Aske Stream datos de uso anónimos: versión, Android o web, minutos, lo que más escuchas y cuántas veces ha fallado algo. Nunca tu nombre, tu correo ni dónde estás. Puedes apagarlo y borrar lo enviado en Ajustes. Mira [[listening-stats|Estadísticas]].
+**Estadísticas:** solo si dices que sí, la app envía al servidor de Aske Stream datos de uso anónimos. Lo básico: versión, Android o web, minutos, lo que más escuchas y cuántas veces ha fallado algo. Lo ampliado: funciones que usas, horas de escucha, tamaño de tu biblioteca, dónde guardas, idioma, grupos, tipo de móvil u ordenador y por qué ha fallado algo. A quien ya había aceptado se le pregunta una vez, y si dice que no se envía solo lo básico. Nunca tu nombre, tu correo ni dónde estás. Puedes apagarlo y borrar lo enviado en Ajustes. Mira [[listening-stats|Estadísticas]].
 
 Si crees que alguien tiene tu clave, quien montó el servidor puede cambiarla: todos los dispositivos tendrán que conectarse otra vez.`,
       en: `Only you.
@@ -35,7 +35,7 @@ Aske Stream has no ads, sells no data and sends your music to nobody. The app on
 
 **Friend groups:** if you join a group, the Hub keeps your nickname and, if someone adds one, the group photo (seen by the group and anyone with an invitation code that still works). If you also turn on “Share my listening with my groups”, it keeps your minutes and monthly tops for 12 months, and only the people in your groups see them. It never stores music, email, skipped songs, radio or podcasts. You can turn it off or use **Delete all my group data** whenever you want. See [[friend-groups|Friend groups]].
 
-**Statistics:** only if you say yes, the app sends anonymous usage figures to the Aske Stream server: version, Android or web, minutes, your top songs and artists and how many times something failed. Never your name, your email or where you are. You can turn it off and delete what was sent in Settings. See [[listening-stats|Statistics]].
+**Statistics:** only if you say yes, the app sends anonymous usage figures to the Aske Stream server. The basics: version, Android or web, minutes, your top songs and artists and how many times something failed. The extra: features you use, listening times, the size of your library, where you keep it, language, groups, type of phone or computer and why something failed. People who had already accepted are asked once, and if they say no only the basics are sent. Never your name, your email or where you are. You can turn it off and delete what was sent in Settings. See [[listening-stats|Statistics]].
 
 If you think someone has your key, whoever set up the server can change it: every device will have to connect again.`,
       eu: `Zuk bakarrik.
@@ -49,7 +49,7 @@ Aske Streamek ez du iragarkirik, ez du daturik saltzen eta ez dio inori zure mus
 
 **Lagunen taldeak:** talde batean sartzen bazara, Hub-ak zure ezizena gordetzen du eta, norbaitek jartzen badu, taldearen argazkia (taldeak eta oraindik balio duen gonbidapen-kode bat duenak ikusten dute). Gainera «Partekatu nire entzunaldiak nire taldeekin» aktibatzen baduzu, hilabete bakoitzeko minutuak eta goiko zerrendak gordetzen ditu 12 hilabetez, eta zure taldeetako lagunek bakarrik ikusten dituzte. Ez ditu inoiz gordetzen musika, posta elektronikoa, saltatutako abestiak, irratia edo podcastak. Itzali dezakezu edo **Ezabatu nire taldeen datu guztiak** erabil dezakezu nahi duzunean. Ikusi [[friend-groups|Lagunen taldeak]].
 
-**Estatistikak:** baietz esaten baduzu bakarrik, aplikazioak erabilera-datu anonimoak bidaltzen ditu Aske Stream-en zerbitzarira: bertsioa, Android edo weba, minutuak, gehien entzuten duzuna eta zenbat aldiz egin duen zerbaitek huts. Inoiz ez zure izena, zure posta elektronikoa edo non zauden. Itzali eta bidalitakoa ezaba dezakezu Ezarpenetan. Ikusi [[listening-stats|Estatistikak]].
+**Estatistikak:** baietz esaten baduzu bakarrik, aplikazioak erabilera-datu anonimoak bidaltzen ditu Aske Stream-en zerbitzarira. Oinarrizkoa: bertsioa, Android edo weba, minutuak, gehien entzuten duzuna eta zenbat aldiz egin duen zerbaitek huts. Gehigarria: erabiltzen dituzun funtzioak, entzuteko orduak, liburutegiaren tamaina, non gordetzen duzun, hizkuntza, taldeak, mugikor edo ordenagailu mota eta zergatik egin duen zerbaitek huts. Lehendik onartua zuenari behin galdetzen zaio, eta ezetz esaten badu oinarrizkoa bakarrik bidaltzen da. Inoiz ez zure izena, zure posta elektronikoa edo non zauden. Itzali eta bidalitakoa ezaba dezakezu Ezarpenetan. Ikusi [[listening-stats|Estatistikak]].
 
 Norbaitek zure gakoa duela uste baduzu, zerbitzaria prestatu zuenak alda dezake: gailu guztiek berriro konektatu beharko dute.`,
     },

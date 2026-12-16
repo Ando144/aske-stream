@@ -1,94 +1,92 @@
 import { shiftMonthKey, type MonthStats } from '@aske/shared/groups';
-import type { AdminStats, AdminUser } from '@aske/shared/telemetry';
+import type { AdminStats } from '@aske/shared/telemetry';
 import { buildGroupRanking } from '../groups/ranking';
 import type { TelemetryRepo } from '../telemetry/repo';
+import {
+  buildDevices,
+  buildErrors,
+  buildFeatures,
+  buildHabitTotals,
+  buildLibrary,
+} from './extraStats';
+import {
+  buildOverview,
+  buildTimeline,
+  countNames,
+  daysEndingAt,
+  ERROR_DAYS,
+  type InstallData,
+  type Period,
+} from './overview';
+import { buildUsers } from './users';
 
-const DAY_MS = 24 * 3600 * 1000;
 const TOP_SIZE = 20;
 const HISTORY_MONTHS = 6;
-const ERROR_DAYS = 30;
 
-type Install = Awaited<ReturnType<TelemetryRepo['listInstalls']>>[number];
-type MonthRow = Awaited<ReturnType<TelemetryRepo['monthsSince']>>[number];
-type ErrorRow = Awaited<ReturnType<TelemetryRepo['errorsSince']>>[number];
-
-/**
- * Stats by month, grouped by install hash. Never by label: the label of an erased install can be
- * given to a new one. Rows whose install no longer exists are left out.
- */
-function groupByInstall(installs: Install[], rows: MonthRow[]) {
-  const byHash = new Map(installs.map((i) => [i.hash, new Map<string, MonthStats>()]));
-  for (const row of rows) {
-    byHash.get(row.hash)?.set(row.month, JSON.parse(row.statsJson) as MonthStats);
-  }
-  return byHash;
-}
-
-function toUser(
-  install: Install,
-  months: Map<string, MonthStats>,
-  historyMonths: string[],
-): AdminUser {
-  const current = months.get(historyMonths[historyMonths.length - 1]!);
-  return {
-    label: install.label,
-    platform: install.platform,
-    appVersion: install.version,
-    firstSeen: install.firstSeen,
-    lastSeen: install.lastSeen,
-    minutes: current?.minutes ?? 0,
-    plays: current?.plays ?? 0,
-    topTracks: current?.topTracks ?? [],
-    topArtists: current?.topArtists ?? [],
-    history: historyMonths.map((month) => ({ month, minutes: months.get(month)?.minutes ?? 0 })),
-  };
-}
-
-function countBy<K extends string>(values: K[]): [K, number][] {
-  const counts = new Map<K, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return [...counts].sort(([a, na], [b, nb]) => nb - na || a.localeCompare(b));
-}
-
-function totalsOf(users: AdminUser[], now: number): AdminStats['totals'] {
-  const activeWithin = (days: number) => users.filter((u) => u.lastSeen >= now - days * DAY_MS);
-  return {
-    installs: users.length,
-    active7d: activeWithin(7).length,
-    active30d: activeWithin(30).length,
-    minutes: users.reduce((sum, u) => sum + u.minutes, 0),
-    plays: users.reduce((sum, u) => sum + u.plays, 0),
-    byVersion: countBy(users.map((u) => u.appVersion)).map(([version, installs]) => ({
-      version,
-      installs,
-    })),
-    byPlatform: countBy(users.map((u) => u.platform)).map(([platform, installs]) => ({
-      platform,
-      installs,
-    })),
-  };
-}
-
-function assembleAdminStats(
-  rows: { installs: Install[]; months: MonthRow[]; errors: ErrorRow[] },
-  historyMonths: string[],
-  now: number,
-): AdminStats {
-  const month = historyMonths[historyMonths.length - 1]!;
-  const byHash = groupByInstall(rows.installs, rows.months);
-  const users = rows.installs
-    .map((install) => toUser(install, byHash.get(install.hash)!, historyMonths))
-    .sort((a, b) => a.label - b.label);
-  const monthStats = [...byHash.values()].flatMap((months) => months.get(month) ?? []);
-  const ranking = buildGroupRanking(monthStats, TOP_SIZE);
+function periodOf(month: string, now: number): Period {
+  const days = daysEndingAt(now, 2 * ERROR_DAYS);
   return {
     month,
-    generatedAt: now,
-    totals: totalsOf(users, now),
+    previousMonth: shiftMonthKey(month, -1),
+    historyMonths: Array.from({ length: HISTORY_MONTHS }, (_, i) =>
+      shiftMonthKey(month, i + 1 - HISTORY_MONTHS),
+    ),
+    days: days.slice(ERROR_DAYS),
+    previousDays: new Set(days.slice(0, ERROR_DAYS)),
+    now,
+  };
+}
+
+/**
+ * Grouped by install hash, never by label. Rows whose install no longer exists (a report can race
+ * with an erase) are left out.
+ */
+async function loadInstalls(repo: TelemetryRepo, period: Period): Promise<InstallData[]> {
+  const firstMonth = period.historyMonths[0]!;
+  const [firstDay] = period.previousDays;
+  const [installs, months, habits, profiles, errors, details] = await Promise.all([
+    repo.listInstalls(),
+    repo.monthsSince(firstMonth),
+    repo.habitsSince(firstMonth),
+    repo.listProfiles(),
+    repo.errorRowsSince(firstDay!),
+    repo.errorDetailsSince(firstDay!),
+  ]);
+  const byHash = new Map<string, InstallData>(
+    installs.map((install) => [
+      install.hash,
+      {
+        install,
+        months: new Map(),
+        habits: new Map(),
+        profile: null,
+        errors: [],
+        errorDetails: [],
+      },
+    ]),
+  );
+  for (const row of months) {
+    byHash.get(row.hash)?.months.set(row.month, JSON.parse(row.statsJson) as MonthStats);
+  }
+  for (const row of habits) byHash.get(row.hash)?.habits.set(row.habits.month, row.habits);
+  for (const row of profiles) {
+    const data = byHash.get(row.hash);
+    if (data) data.profile = row.profile;
+  }
+  for (const row of errors) byHash.get(row.hash)?.errors.push(row);
+  for (const row of details) byHash.get(row.hash)?.errorDetails.push(row);
+  return [...byHash.values()];
+}
+
+function buildMusic(data: InstallData[], month: string): AdminStats['music'] {
+  const ranking = buildGroupRanking(
+    data.flatMap((d) => d.months.get(month) ?? []),
+    TOP_SIZE,
+  );
+  return {
     topTracks: ranking.tracks,
     topArtists: ranking.artists,
-    users,
-    errors: rows.errors.map(({ kind, version, count }) => ({ kind, appVersion: version, count })),
+    habits: buildHabitTotals(data, month),
   };
 }
 
@@ -97,14 +95,21 @@ export async function buildAdminStats(
   month: string,
   now: number,
 ): Promise<AdminStats> {
-  const historyMonths = Array.from({ length: HISTORY_MONTHS }, (_, i) =>
-    shiftMonthKey(month, i + 1 - HISTORY_MONTHS),
-  );
-  const firstErrorDay = new Date(now - (ERROR_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
-  const [installs, months, errors] = await Promise.all([
-    repo.listInstalls(),
-    repo.monthsSince(historyMonths[0]!),
-    repo.errorsSince(firstErrorDay),
-  ]);
-  return assembleAdminStats({ installs, months, errors }, historyMonths, now);
+  const period = periodOf(month, now);
+  const data = await loadInstalls(repo, period);
+  return {
+    month,
+    previousMonth: period.previousMonth,
+    generatedAt: now,
+    overview: buildOverview(data, period),
+    timeline: buildTimeline(data, period),
+    byVersion: countNames(data.map((d) => d.install.version)),
+    byPlatform: countNames(data.map((d) => d.install.platform)),
+    music: buildMusic(data, month),
+    library: buildLibrary(data),
+    devices: buildDevices(data),
+    features: buildFeatures(data, period),
+    errors: buildErrors(data, period),
+    users: buildUsers(data, period),
+  };
 }

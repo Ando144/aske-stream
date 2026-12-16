@@ -142,7 +142,7 @@ function attachError(deps: AudioEventDeps): void {
       return;
     }
     store.setState({ isPlaying: false, buffering: false });
-    countError('play');
+    countError('play', audio.error);
     toast(t('toast.playbackError'), 'error');
     // Skip broken songs, but never loop forever over a fully broken list.
     if (++rt.consecutiveErrors < MAX_CONSECUTIVE_ERRORS && s.context.length + s.queue.length > 1) {

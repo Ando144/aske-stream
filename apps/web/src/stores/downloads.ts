@@ -151,7 +151,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       return;
     }
     const canceled = result.code === 'canceled';
-    if (!canceled) countError('download');
+    if (!canceled) countError('download', result);
     if (result.code === 'init_failed') {
       set({ engine: { ...get().engine, status: 'error', error: result.error } });
     }
@@ -222,7 +222,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     } else if (plan.action === 'to-phone') {
       update(job.id, { status: 'downloaded', target: 'device-only', retryAt: undefined });
     } else {
-      if (!plan.canceled) countError('save');
+      if (!plan.canceled) countError('save', err);
       const raw = job.target === 'device-only' ? localErrorText(err) : saveErrorText(err);
       update(job.id, endedPatch(plan.canceled, raw));
       void Downloader.ack({ jobId: job.id }).catch(() => undefined);

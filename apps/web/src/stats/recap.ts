@@ -9,6 +9,8 @@ export interface PlayRecord {
   durationSec: number;
   /** true = ended before the threshold (skipped). Excluded from minutes, tops and streaks. */
   skipped: boolean;
+  /** The listen started without a connection. Older records lack it (= online). */
+  offline?: boolean;
 }
 
 export type RecapPeriod =

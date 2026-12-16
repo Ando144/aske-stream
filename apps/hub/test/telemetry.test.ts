@@ -159,8 +159,9 @@ describe('D1TelemetryRepo', () => {
     await repo.addErrors('a', '2026-12-10', '0.10.0', { play: 2, save: 0 });
     await repo.addErrors('b', '2026-12-11', '0.10.0', { play: 4 });
     await repo.addErrors('b', '2026-10-01', '0.10.0', { download: 9 });
-    expect(await repo.errorsSince('2026-12-01')).toEqual([
-      { kind: 'play', version: '0.10.0', count: 6 },
+    expect(await repo.errorRowsSince('2026-12-01')).toEqual([
+      { hash: 'a', day: '2026-12-10', kind: 'play', version: '0.10.0', count: 2 },
+      { hash: 'b', day: '2026-12-11', kind: 'play', version: '0.10.0', count: 4 },
     ]);
   });
 });

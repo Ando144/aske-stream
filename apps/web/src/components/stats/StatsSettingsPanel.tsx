@@ -44,6 +44,20 @@ function EnableSetting({ onAsk }: { onAsk: () => void }) {
   );
 }
 
+function ExtraSetting({ onAsk }: { onAsk: () => void }) {
+  const t = useT();
+  const pending = useStats((s) => s.consent === 'on' && s.extra !== 'on');
+  if (!pending) return null;
+  return (
+    <div className="setting">
+      <div className="grow faint small">{t('stats.settings.extra')}</div>
+      <button className="btn small" onClick={onAsk}>
+        {t('stats.settings.extraButton')}
+      </button>
+    </div>
+  );
+}
+
 function ClearSetting() {
   const t = useT();
 
@@ -87,6 +101,7 @@ export function StatsSettingsPanel() {
         <ChevronRight size={20} className="faint" />
       </Link>
       <EnableSetting onAsk={() => setAsking(true)} />
+      <ExtraSetting onAsk={() => setAsking(true)} />
       {consent === 'legacy' && (
         <div className="setting">
           <div className="grow faint small">{t('stats.settings.legacy')}</div>

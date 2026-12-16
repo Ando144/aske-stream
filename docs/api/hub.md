@@ -115,6 +115,9 @@ Reading or deleting a shared list, reading Jam information and opening a Jam soc
 | GET    | `/hub/v1/groups/:id/photo`             | `X-Device-Key` | 200     |
 | POST   | `/hub/v1/groups/peek`                  | `X-Device-Key` | 200     |
 | POST   | `/hub/v1/groups/peek/photo`            | `X-Device-Key` | 200     |
+| POST   | `/hub/v1/telemetry`                    | `X-Device-Key` | 204     |
+| DELETE | `/hub/v1/telemetry`                    | `X-Device-Key` | 204     |
+| GET    | `/hub/v1/admin/stats`                  | admin key      | 200     |
 | POST   | `/hub/v1/jams`                         | none           | 201     |
 | GET    | `/hub/v1/jams/:code`                   | none           | 200     |
 | GET    | `/hub/v1/jams/:code/search`            | none           | 200     |
@@ -399,6 +402,52 @@ Song search for people in a Jam.
 Upgrades to the Jam WebSocket.
 
 - 101. Errors: 400 (no `Upgrade: websocket` header), 404.
+
+## Telemetry and admin
+
+Types and limits live in `packages/shared/src/telemetry.ts` and `telemetryExtra.ts`.
+
+### `POST /hub/v1/telemetry`
+
+Sent only by apps whose owner turned the anonymous statistics on. Credential `X-Device-Key`; body
+up to 32 KiB; 12 reports per hour.
+
+- Body: `{ appVersion, platform, months, errors, extra? }`. `months` holds up to 2 months of
+  listening stats and `errors` the failures since the last report, by kind (`play`, `download`,
+  `save`).
+- `extra` is sent only with the extended consent:
+  - `profile`: `{ tracks, playlists, homes, language, groups, device }`, with `device` =
+    `{ os, osVersion, model, browser, browserVersion }`. Replaces the stored one.
+  - `habits`: up to 2 of `{ month, hours, weekdays, sessions, sessionMinutes,
+longestSessionMinutes, offlineMinutes, features }`. Each replaces that month.
+  - `errors`: up to 10 of `{ area, cause, count }`. Added to the counts of the day.
+- An invalid `extra` is dropped and the rest of the report is still stored.
+- 204 on success; 400 for an invalid report; 429 over a limit; 503 `telemetry_full` when there is no
+  room for new installs.
+
+### `DELETE /hub/v1/telemetry`
+
+Deletes everything stored for the install, including the extended data. 204.
+
+### `GET /hub/v1/admin/stats?month=YYYY-MM`
+
+Credential `Authorization: Bearer <ADMIN_KEY>`. `month` defaults to the current UTC month. 200 with
+`AdminStats`; 400 for an invalid month; 401, 429 and 503 `admin_disabled` as described in
+[the Hub guide](../hub.md#access). `Compare` below is `{ current, previous }` and `Count` is
+`{ name, installs }`, ordered from most to fewest installs and then by name.
+
+| Field                                   | Content                                                                                                                                             |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month`, `previousMonth`, `generatedAt` | Chosen month, the one before and the time of the answer                                                                                             |
+| `overview`                              | `installs`, `extended`, `active7d`, `active30d`; as `Compare`: `activeMonth`, `newInstalls`, `minutes`, `plays`, `avgMinutesPerActive`, `errors30d` |
+| `timeline`                              | 6 months, oldest first: `{ month, activeUsers, newInstalls, minutes, plays }`                                                                       |
+| `byVersion`, `byPlatform`               | `Count[]`                                                                                                                                           |
+| `music`                                 | `topTracks`, `topArtists` (top 20) and `habits` summed over the month                                                                               |
+| `library`                               | `reporting`, `tracks` and `playlists` as `{ avg, median, max }`, and `homes`, `languages`, `groups` as `Count[]`                                    |
+| `devices`                               | `os`, `androidVersions`, `models` (top 15), `browsers` as `Count[]`                                                                                 |
+| `features`                              | The 6 features: `{ feature, uses: Compare, users }`                                                                                                 |
+| `errors`                                | Last 30 UTC days: `byDay` (30 entries, zero-filled), `byVersion`, `byCause`                                                                         |
+| `users`                                 | By `label`: platform, version, dates, `minutes` and `plays` as `Compare`, tops, `history`, `errors30d`, `profile` or null, `habits` or null         |
 
 ## Jam WebSocket protocol
 

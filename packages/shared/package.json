@@ -12,6 +12,7 @@
     "./pairing": "./src/pairing.ts",
     "./radio-browser": "./src/radioBrowser.ts",
     "./telemetry": "./src/telemetry.ts",
+    "./telemetryExtra": "./src/telemetryExtra.ts",
     "./version": "./src/version.ts",
     "./youtube": "./src/youtube.ts"
   },

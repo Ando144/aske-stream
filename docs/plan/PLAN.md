@@ -1,433 +1,432 @@
-# PLAN: v0.10.0 — reproducción sin red fiable, cola persistente, playlists fuera de la biblioteca y panel de administrador
+# PLAN: Estadísticas ampliadas (con permiso) y panel /admin profesional
 
 Fecha: 2026-12-16 · Estado: COMPLETADO
 
 ## Objetivo
 
-1. Que una canción guardada en el móvil suene siempre sin red, que «play» funcione tras un fallo sin reiniciar la app y que, si la canción necesita internet, se salte a la siguiente disponible en el móvil.
-2. Que al matar y reabrir la app (también sin red) todo siga igual: canción, segundo, «A continuación», aleatorio.
-3. Opción por playlist para sacar sus canciones de la biblioteca principal (sincronizada en dispositivo, Drive y Cloudflare).
-4. Fase 8: estadísticas anónimas con consentimiento y panel `/admin` servido por el Hub.
-5. Cerrar los tres pendientes MEDIO de `docs/ESTADO.md` y preparar la publicación de v0.10.0.
-
-## Causa del fallo de reproducción (análisis del código)
-
-- **A. Sin red, el watchdog no hace nada.** `stallWatchdog.ts` → `decideWhileStuck` devuelve `none` si `!online`, y `retryNow()` sale sin hacer nada si no hay red. Si la canción empezó por streaming (Cloudflare) y mientras tanto se guardó en la caché sin conexión (la rotación `scheduleRunThrottled` se lanza justo al cargar cada canción y descarga la actual y la siguiente), al entrar en modo avión **nunca se recarga desde la copia local**: se queda parada hasta que se rinde a los 10 min.
-- **B. «Play» después de un fallo no recarga.** `togglePlay()` solo vuelve a cargar si `audio.src` está vacío. Tras un error o tras rendirse el watchdog, `audio.src` sigue apuntando al stream muerto y `audio.play()` no hace nada. Solo un reinicio (elemento nuevo, `src` vacío) lo arreglaba.
-- **C. `reloadCurrent()` se calla.** Si `sourceFor` devuelve `null` (sin red y sin copia), hace `return` sin avisar ni saltar.
-- **D. La cola se borra al reabrir.** En el arranque `useLibrary.tracks` está vacío hasta que se lee IndexedDB (y `useOffline.entries` hasta `ready`). Si se pulsa play antes, `loadCurrent` cree que ninguna canción se puede reproducir y su bucle llama a `step()`, que **consume la cola** (`queue.slice(1)`) y lleva el cursor al final (con repetir todo, incluso abre una ronda aleatoria nueva). Por eso desaparecía «A continuación» y volvían canciones ya escuchadas.
-- **E. El segundo exacto se pierde.** `persist()` solo corre cada 15 s mientras suena, al pausar y en `pagehide` (que Android no siempre lanza al matar la app).
+1. Con permiso explícito, enviar más datos anónimos: uso de funciones, biblioteca (sin nombres), dónde se guarda, idioma, tipo de error, hábitos de escucha y dispositivo.
+2. Rehacer `/admin` con 5 pestañas (Resumen, Usuarios, Música, Funciones, Errores): tarjetas, gráficas (Chart.js servido por el Hub), comparación con el mes anterior y ficha por usuario.
+3. Recortar el aviso de consentimiento a 1 frase + enlace a la política de privacidad; volver a preguntar UNA vez a quien dijo «Sí» en v0.10.0.
+4. Probado en local. **Sin desplegar, sin publicar y sin subir versión.**
 
 ## Decisiones de arquitectura
 
-- Lógica pura nueva `player/playable.ts` (`nextPlayable`) que busca la siguiente canción reproducible **sin mutar** el estado; si no hay ninguna, no se toca nada (sin bucles ni colas vacías) — arregla D y da la regla de salto.
-- Regla de salto: la canción saltada **no se quita**: en la lista sigue en su sitio («Anterior» vuelve a ella) y en «A continuación» se queda en su posición; solo se saca de la cola la que sí suena.
-- `loadCurrent` espera a que la biblioteca y la caché sin conexión estén cargadas (máx. 8 s) antes de decidir que algo no se puede reproducir.
-- El watchdog conoce si la canción tiene copia local (`localCopy` en la muestra): sin red y con copia → recarga ya (la fuente local gana en `resolveAudio`); sin red y sin copia → acción nueva `skip`.
-- `rt.broken` marca el elemento como roto tras error o rendición; `togglePlay` y el «play» de la notificación recargan la fuente en ese caso.
-- Posición en una clave pequeña aparte (`player-pos`), escrita cada 2 s mientras suena y en `visibilitychange → hidden`; el resto del estado se guarda en cada cambio de cursor/cola como hasta ahora.
-- Playlists ocultas: campo opcional `hiddenFromLibrary` en `Playlist` (ausente = visible), así clientes antiguos y Drive (que conserva campos desconocidos con `...pl`) no rompen nada. En D1, columna con `DEFAULT 0`. Un Worker antiguo responde 400 `validation_error` → `cloudflare_outdated` (mismo patrón que `pinned`), y el aviso de «actualiza tu servidor» ya existente hace el resto.
-- Visibilidad: una canción se oculta si está en al menos una playlist oculta y en ninguna playlist normal (y no está en «Me gusta», que cuenta como playlist normal: confirmado por Andoni). Se aplica al calcular, no se guarda nada por canción, así vale para lo ya guardado y lo que se añada después.
-- Telemetría: Hub propio (`/hub/v1/telemetry`), clave de instalación aleatoria de 64 hex distinta de la de grupos; el Hub solo guarda su SHA-256 (seudónimo). Sin nombres de personas; los títulos solo en el resumen de escucha (no en fallos). Envío como mucho cada 20 h. Se reutiliza `MonthStats`/`sanitizeMonthStats` y `buildMonthStats` de grupos.
-- Panel: HTML/JS/CSS servidos por el Worker del Hub en `/admin` (no están en `apps/web`, así que nada llega al APK). Clave en el secret `ADMIN_KEY`; la API `/hub/v1/admin/stats` exige `Authorization: Bearer`. `Authorization` **no** se añade a los `allowHeaders` de CORS, así que solo se puede llamar desde el mismo origen. Todo se pinta con `textContent`.
-- **Un solo permiso «Estadísticas» (decisión de Andoni):** una única pregunta y un único interruptor activan a la vez el Recap local y el envío anónimo. Desaparecen la pregunta y el interruptor propios del Recap. El texto dice claramente que se envían datos anónimos al Hub (consentimiento informado).
-- Migración del permiso: quien tenía el Recap encendido (`stats-consent = 'on'`, sin la clave nueva) pasa a `legacy`: el Recap sigue grabando y viéndose, pero **no se envía nada** hasta que acepte la pregunta nueva. Si responde «No», se apaga el Recap (deja de grabar y de verse), pero **su historial local no se borra** (decisión de Andoni): si más adelante dice «Sí», lo recupera. Puede borrarlo cuando quiera desde Ajustes. Un `off` antiguo pasa a `off` (no se le vuelve a preguntar; puede encenderlo en Ajustes). Un `unset` antiguo sigue en `unset`.
-- Compartir escuchas con grupos sigue siendo un permiso aparte y **no** activa el envío anónimo. Ya no enciende el Recap por su cuenta: se graba historial local si las estadísticas están en `on` o en `legacy`, o si está activo compartir con grupos. Al apagar el último de los dos permisos se borra el historial, salvo en el «No» de un usuario `legacy`, que lo conserva.
-- i18n: textos nuevos en módulos propios (`i18n/libraryScope.ts` nuevo, y `i18n/playback.ts` e `i18n/stats.ts`, que ya existen y ya están conectados) para que las tareas paralelas no se pisen en `es/en/eu.ts`.
+- **Los datos nuevos van en un campo opcional `extra` del informe** (`POST /hub/v1/telemetry`). Un Hub viejo ignora claves desconocidas de primer nivel (lo comprueba `sanitizeTelemetryReport` actual), y una app vieja no manda `extra`: compatibles en los dos sentidos. Los tipos de error nuevos NO van en `errors` (un Hub viejo rechazaría el informe entero), sino en `extra.errors`.
+- **Si `extra` es inválido, se descarta solo `extra`** y el informe básico se guarda. Valores desconocidos de enums (función, causa, SO, navegador) se ignoran o pasan a `'other'`, para que una app más nueva no rompa a un Hub algo más viejo.
+- **Segundo permiso `extra` dentro de Estadísticas** (`'ask' | 'on' | 'off'`). Quien tenía `consent === 'on'` (v0.10.0) arranca en `'ask'`: se le pregunta una vez; mientras no acepte, solo se envía lo antiguo. Si dice «No», `extra = 'off'`, conserva el permiso antiguo y en Ajustes puede aceptarlo más tarde. Quien dice «Sí» a la pregunta normal recibe los dos permisos. Apagar Estadísticas apaga todo y borra todo en el Hub (incluidas las tablas nuevas).
+- **Nada se acumula antes del sí**: los contadores nuevos solo suman si `maySendExtra` es cierto; los hábitos solo usan escuchas con `startedAt >= telemetry-extra-since`; al retirar el permiso se borran contadores, detalles de error y la marca de tiempo.
+- **Cálculos en el móvil, datos agregados al Hub**: hábitos por mes (minutos por hora y por día de la semana, sesiones, minutos sin conexión), contadores de funciones por mes (totales del mes, idempotentes: el Hub sobrescribe), perfil (biblioteca, dónde guarda, idioma, grupos, dispositivo) que se sobrescribe en cada envío.
+- **Dispositivo por `userAgent` + `navigator.userAgentData`** (función pura), sin tocar los plugins Java: no hace falta APK nuevo para probarlo.
+- **Migración D1 `0007_telemetry_extra.sql`** con tablas nuevas (no se altera el JSON de `telemetry_months`). Incluye `telemetry_meta` para que `label_no` nunca se reutilice (pendiente MEDIO).
+- **Chart.js 4 vendorizado como módulo TS generado y versionado** (`apps/hub/src/admin/vendor/chartjs.ts`, generado por un script desde `node_modules/chart.js/dist/chart.umd.min.js`) y servido en `/admin/chart.js`. Es determinista: sin reglas de wrangler, sin plugins de Vitest y sin CDN; la CSP actual (`script-src 'self'`) no cambia. Un test comprueba que la versión embebida coincide con la instalada. `chart.js` es `devDependency` de `@aske/hub`.
+- **El panel se sirve en varios archivos de texto** (`/admin/app.css`, `/admin/chart.js`, `/admin/core.js`, `/admin/tabs.js`) para respetar el límite de 800 líneas. Todo el texto de datos se pinta con `textContent` (nunca `innerHTML`): títulos y modelos vienen de los usuarios.
+- **Pregunta cerrada sin contestar = se pospone 3 días** (pendiente MEDIO), también la de datos nuevos. La clave antigua `stats-prompt-seen` deja de usarse.
+- **Plan gratuito D1**: como mucho ~20 filas escritas por informe (detalles de error limitados a 10 entradas) y un informe cada 20 h por instalación.
 
 ## Contratos (interfaces compartidas)
 
-### Reproductor (T1)
+### C1 · Tipos compartidos — `packages/shared/src/telemetryExtra.ts` (nuevo, exportado como `@aske/shared/telemetryExtra`) y `packages/shared/src/telemetry.ts`
 
 ```ts
-// apps/web/src/player/playable.ts (puro)
-export interface Cursor {
-  currentId: string | null;
-  index: number;
-  fromQueue: boolean;
-  queue: string[];
-  context: string[];
-  repeat: RepeatMode;
-}
-export type CursorMove = Pick<Cursor, 'currentId' | 'index' | 'queue' | 'fromQueue'>;
-/** Orden: actual (si includeCurrent) → cola en orden → lista desde index+1 (con repeat 'all' da
- *  una sola vuelta hasta index, sin barajar). Nunca visita dos veces la misma posición.
- *  Las no reproducibles se quedan donde estaban. null = ninguna; el llamador no cambia nada. */
-export function nextPlayable(
-  c: Cursor,
-  canPlay: (id: string) => boolean,
-  opts: { includeCurrent: boolean },
-): CursorMove | null;
-
-// apps/web/src/player/stallWatchdog.ts
-export type StallAction = 'none' | 'nudge' | 'reload' | 'skip' | 'give-up';
-StallSample += { localCopy: boolean }; // la canción actual tiene archivo o caché local
-```
-
-`stores/player.ts` (internos): `canPlayNow(id)` = archivo del dispositivo || entrada en caché sin conexión || (`canUseNetwork()` && ubicación en la nube); `waitForLibrary(8000)` espera `useLibrary.loaded && useOffline.ready`; `skipToPlayable(reason)` usa `nextPlayable` + toast. Claves de localStorage: `player-v2` (igual que ahora) y `player-pos` = `{ id: string; at: number }`.
-
-Textos nuevos en `apps/web/src/i18n/playback.ts`: `playback.skippedOffline` («"{title}" necesita internet. Suena la siguiente que tienes en el móvil.»), `playback.nothingOffline` («Sin internet no queda ninguna canción de esta lista guardada en el móvil. Cuando vuelva la conexión, dale a play.»).
-
-### Playlists fuera de la biblioteca (T2, T4)
-
-```ts
-// packages/shared/src/index.ts → interface Playlist
-/** Its songs stay out of the main library (unless another normal playlist has them). Absent = false. */
-hiddenFromLibrary?: boolean;
-```
-
-- D1: `apps/api/migrations/0009_playlist_hidden.sql` → `ALTER TABLE playlists ADD COLUMN hidden_from_library INTEGER NOT NULL DEFAULT 0;`
-- API: el `PATCH` de playlist que ya usa `api.updatePlaylist` acepta `{ hiddenFromLibrary: boolean }` (añadido al `PatchPlaylist` parcial); todas las respuestas `Playlist` (incluida la biblioteca) llevan `hiddenFromLibrary: boolean` (`toPlaylist`: `!!r.hidden_from_library`).
-- `LibraryHome` (`storage/types.ts`): `setPlaylistHidden(id: string, hidden: boolean): Promise<Playlist>`.
-- `LibraryState` (`stores/libraryState.ts`): `setPlaylistHidden(id: string, hidden: boolean): Promise<void>` (optimista con `mutate`, revierte si falla).
-- `apps/web/src/lib/mainLibrary.ts` (puro):
-  ```ts
-  export function hiddenTrackIds(
-    playlists: readonly Playlist[],
-    isLiked: (id: string) => boolean,
-  ): Set<string>;
-  export function mainLibraryIds(
-    order: readonly string[],
-    tracks: Record<string, LocalTrack>,
-    playlists: readonly Playlist[],
-  ): string[]; // sin podcasts y sin ocultas
-  ```
-- `stores/library.ts`: `useMainLibraryTracks(): LocalTrack[]` (como `useAllTracks` pero sin ocultas) y `useHiddenTrackIds(): Set<string>`.
-- Textos en `apps/web/src/i18n/libraryScope.ts` (`libraryScopeEs/En/Eu`, conectado en `es/en/eu.ts` por T2): `scope.hide` «Sacar de la biblioteca principal», `scope.show` «Volver a la biblioteca principal», `scope.hideHint` «Sus canciones solo saldrán en esta playlist y en el buscador.», `scope.badge` «Fuera de la biblioteca», `scope.hiddenToast` «Las canciones de "{name}" ya no salen en Canciones ni en el aleatorio. Siguen aquí y en el buscador.», `scope.shownToast` «Las canciones de "{name}" vuelven a la biblioteca.»
-
-### Telemetría (T3, T5, T6)
-
-```ts
-// packages/shared/src/telemetry.ts  (export "./telemetry" en packages/shared/package.json)
-import type {
-  MonthStats,
-  MonthTopTrack,
-  MonthTopArtist,
-  RankedTrack,
-  RankedArtist,
-} from './groups';
-export const TELEMETRY_LIMITS = {
-  bodyMaxBytes: 32 * 1024,
-  maxMonths: 2,
-  maxErrorCount: 10_000,
-  reportEveryMs: 20 * 3600 * 1000,
-  keepMonths: 13,
-  errorsKeepDays: 90,
-  maxInstalls: 5000,
-  newInstallsPerIpDay: 5,
-  versionMax: 20,
+// telemetryExtra.ts
+export const TELEMETRY_EXTRA_LIMITS = {
+  maxErrorDetails: 10, // entradas por informe
+  maxCount: 100_000, // tope de cualquier contador
+  maxMonthMinutes: 44_640, // 31 * 24 * 60
+  maxTracks: 1_000_000,
+  maxPlaylists: 100_000,
+  maxGroups: 10,
+  textMax: 40,
+  sessionGapMs: 10 * 60 * 1000, // hueco que separa dos sesiones
 } as const;
-export type TelemetryErrorKind = 'play' | 'download' | 'save';
-export type TelemetryPlatform = 'android' | 'web';
-export interface TelemetryReport {
-  appVersion: string; // /^\d+\.\d+\.\d+(-[\w.]+)?$/, ≤ versionMax
-  platform: TelemetryPlatform;
-  months: MonthStats[]; // 0..maxMonths (mes actual y, si cambió, el anterior)
-  errors: Partial<Record<TelemetryErrorKind, number>>; // enteros 0..maxErrorCount desde el último envío
+
+export type TelemetryFeature =
+  'radio' | 'podcast' | 'jam_host' | 'jam_join' | 'study' | 'youtube_download';
+export const TELEMETRY_FEATURES: readonly TelemetryFeature[]; // en ese orden
+export type TelemetryErrorCause =
+  'offline' | 'network' | 'auth' | 'not_found' | 'storage_full' | 'format' | 'other';
+export const TELEMETRY_ERROR_CAUSES: readonly TelemetryErrorCause[];
+export type TelemetryHome = 'device' | 'drive' | 'cloudflare';
+export type TelemetryLanguage = 'es' | 'en' | 'eu';
+export type TelemetryOs = 'android' | 'windows' | 'macos' | 'linux' | 'ios' | 'chromeos' | 'other';
+export type TelemetryBrowser =
+  'webview' | 'chrome' | 'firefox' | 'safari' | 'edge' | 'samsung' | 'other';
+
+export interface TelemetryDevice {
+  os: TelemetryOs;
+  osVersion: string; // '' o /^\d{1,3}(\.\d{1,3}){0,2}$/  (Android '14', Windows '10')
+  model: string; // '' o /^[A-Za-z0-9 ._()+-]{1,40}$/ (solo Android, p. ej. 'Pixel 7')
+  browser: TelemetryBrowser;
+  browserVersion: string; // '' o versión mayor /^\d{1,4}$/
 }
-export function sanitizeTelemetryReport(raw: unknown, now: number): TelemetryReport | null;
+
+export interface TelemetryProfile {
+  tracks: number; // canciones de la biblioteca
+  playlists: number;
+  homes: TelemetryHome[]; // 1-3 sin repetir; el destino actual primero
+  language: TelemetryLanguage;
+  groups: number; // grupos en los que está (0-10)
+  device: TelemetryDevice;
+}
+
+export interface TelemetryHabits {
+  month: string; // 'YYYY-MM' (mes local, como MonthStats.month)
+  hours: number[]; // 24 enteros: minutos de escucha por hora local de inicio (0 = 00:00)
+  weekdays: number[]; // 7 enteros: minutos por día local, 0 = lunes
+  sessions: number;
+  sessionMinutes: number; // suma de la duración de las sesiones
+  longestSessionMinutes: number;
+  offlineMinutes: number; // minutos de escuchas que empezaron sin conexión
+  features: Partial<Record<TelemetryFeature, number>>; // usos en el mes
+}
+
+export interface TelemetryErrorDetail {
+  area: TelemetryErrorKind;
+  cause: TelemetryErrorCause;
+  count: number;
+}
+
+export interface TelemetryExtra {
+  profile: TelemetryProfile;
+  habits: TelemetryHabits[]; // 0-2 meses, sin repetir, aceptables por isAcceptableMonth
+  errors: TelemetryErrorDetail[]; // desde el último informe; 0-10 entradas, sin repetir area+cause
+}
+
+/** null si la estructura o los rangos no valen. Enums desconocidos: feature se descarta,
+ *  cause → 'other', os/browser → 'other'; textos que no cumplen la regex → ''. */
+export function sanitizeTelemetryExtra(raw: unknown, now: number): TelemetryExtra | null;
+```
+
+En `telemetry.ts`:
+
+- `TelemetryReport` gana `extra?: TelemetryExtra`. `sanitizeTelemetryReport` llama a `sanitizeTelemetryExtra(raw.extra, now)` solo si `raw.extra !== undefined`; si devuelve `null`, el informe sigue valiendo **sin** `extra`.
+- `TELEMETRY_LIMITS.bodyMaxBytes` se queda en 32 KB.
+- `AdminStats` y `AdminUser` se sustituyen por (los tipos antiguos se borran; solo los usa el panel):
+
+```ts
+export interface AdminCompare {
+  current: number;
+  previous: number;
+}
+export interface AdminCount {
+  name: string;
+  installs: number;
+}
+export interface AdminSpread {
+  avg: number;
+  median: number;
+  max: number;
+}
+
 export interface AdminUser {
-  label: number; // "Usuario N": número fijo asignado al darse de alta
+  label: number; // ya no se reutiliza
   platform: TelemetryPlatform;
   appVersion: string;
   firstSeen: number;
   lastSeen: number;
-  minutes: number;
-  plays: number;
+  minutes: AdminCompare;
+  plays: AdminCompare; // mes elegido vs anterior
   topTracks: MonthTopTrack[];
   topArtists: MonthTopArtist[];
-  history: { month: string; minutes: number }[]; // últimos 6 meses
+  history: { month: string; minutes: number; plays: number }[]; // 6 meses, el más antiguo primero
+  errors30d: Partial<Record<TelemetryErrorKind, number>>;
+  profile: TelemetryProfile | null; // null = sin permiso ampliado
+  habits: TelemetryHabits | null; // del mes elegido
 }
+
+export interface AdminHabits {
+  reporting: number; // instalaciones con hábitos ese mes
+  hours: number[];
+  weekdays: number[];
+  sessions: number;
+  avgSessionMinutes: number;
+  longestSessionMinutes: number;
+  offlineShare: number; // 0..1 (offlineMinutes / minutos de hours)
+}
+
 export interface AdminStats {
   month: string;
+  previousMonth: string;
   generatedAt: number;
-  totals: {
+  overview: {
     installs: number;
+    extended: number; // extended = con perfil
     active7d: number;
     active30d: number;
+    activeMonth: AdminCompare; // con fila en telemetry_months o telemetry_habits ese mes
+    newInstalls: AdminCompare; // firstSeen dentro del mes UTC
+    minutes: AdminCompare;
+    plays: AdminCompare;
+    avgMinutesPerActive: AdminCompare;
+    errors30d: AdminCompare; // últimos 30 días vs los 30 anteriores
+  };
+  timeline: {
+    month: string;
+    activeUsers: number;
+    newInstalls: number;
     minutes: number;
     plays: number;
-    byVersion: { version: string; installs: number }[];
-    byPlatform: { platform: TelemetryPlatform; installs: number }[];
+  }[]; // 6
+  byVersion: AdminCount[];
+  byPlatform: AdminCount[];
+  music: { topTracks: RankedTrack[]; topArtists: RankedArtist[]; habits: AdminHabits };
+  library: {
+    reporting: number;
+    tracks: AdminSpread;
+    playlists: AdminSpread;
+    homes: AdminCount[];
+    languages: AdminCount[];
+    groups: AdminCount[]; // cubos '0', '1', '2-3', '4+'
   };
-  topTracks: RankedTrack[];
-  topArtists: RankedArtist[]; // top 20 del mes entre todos
-  users: AdminUser[]; // ordenados por label
-  errors: { kind: TelemetryErrorKind; appVersion: string; count: number }[]; // últimos 30 días
+  devices: {
+    os: AdminCount[];
+    androidVersions: AdminCount[];
+    models: AdminCount[] /* top 15 */;
+    browsers: AdminCount[];
+  };
+  features: { feature: TelemetryFeature; uses: AdminCompare; users: number }[]; // orden de TELEMETRY_FEATURES
+  errors: {
+    byDay: { day: string; play: number; download: number; save: number }[]; // 30 días, ceros rellenos
+    byVersion: { kind: TelemetryErrorKind; appVersion: string; count: number }[]; // 30 días
+    byCause: { area: TelemetryErrorKind; cause: TelemetryErrorCause; count: number }[]; // 30 días
+  };
+  users: AdminUser[]; // por label
 }
 ```
 
-Endpoints del Hub:
+Todos los `AdminCount[]` van ordenados de mayor a menor y, a igualdad, por nombre.
 
-| Método y ruta                                       | Cabeceras                           | Respuesta         | Límite                                                                                        |
-| --------------------------------------------------- | ----------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `POST /hub/v1/telemetry` (cuerpo `TelemetryReport`) | `X-Device-Key` (64 hex)             | 204               | 12/h por IP; altas nuevas 5/día por IP; tope `maxInstalls` → 503 `telemetry_full`             |
-| `DELETE /hub/v1/telemetry`                          | `X-Device-Key`                      | 204 (idempotente) | 20/10 min                                                                                     |
-| `GET /hub/v1/admin/stats?month=YYYY-MM`             | `Authorization: Bearer <ADMIN_KEY>` | `AdminStats`      | fallos de clave 10/h por IP → 429; sin `ADMIN_KEY` (o < 32 caracteres) → 503 `admin_disabled` |
-| `GET /admin`, `/admin/app.js`, `/admin/app.css`     | —                                   | página            | —                                                                                             |
-
-Migración del Hub `apps/hub/migrations/0006_telemetry.sql`:
+### C2 · Migración `apps/hub/migrations/0007_telemetry_extra.sql`
 
 ```sql
-CREATE TABLE telemetry_installs (
-  install_hash TEXT PRIMARY KEY, label_no INTEGER NOT NULL UNIQUE,
-  platform TEXT NOT NULL, app_version TEXT NOT NULL,
-  first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL);
-CREATE TABLE telemetry_months (
-  install_hash TEXT NOT NULL, month TEXT NOT NULL, stats_json TEXT NOT NULL, updated_at INTEGER NOT NULL,
-  PRIMARY KEY (install_hash, month));
-CREATE INDEX telemetry_months_month ON telemetry_months(month);
-CREATE TABLE telemetry_errors (
-  install_hash TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, app_version TEXT NOT NULL,
-  count INTEGER NOT NULL, PRIMARY KEY (install_hash, day, kind, app_version));
-CREATE INDEX telemetry_errors_day ON telemetry_errors(day);
+CREATE TABLE telemetry_profiles (install_hash TEXT PRIMARY KEY, profile_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE telemetry_habits (install_hash TEXT NOT NULL, month TEXT NOT NULL, habits_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL, PRIMARY KEY (install_hash, month));
+CREATE INDEX telemetry_habits_month ON telemetry_habits(month);
+CREATE TABLE telemetry_error_details (install_hash TEXT NOT NULL, day TEXT NOT NULL, area TEXT NOT NULL,
+  cause TEXT NOT NULL, app_version TEXT NOT NULL, count INTEGER NOT NULL,
+  PRIMARY KEY (install_hash, day, area, cause, app_version));
+CREATE INDEX telemetry_error_details_day ON telemetry_error_details(day);
+CREATE TABLE telemetry_meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+INSERT INTO telemetry_meta (key, value) SELECT 'last_label', COALESCE(MAX(label_no), 0) FROM telemetry_installs;
 ```
 
-Repositorio del Hub (`apps/hub/src/telemetry/repo.ts`, lo usan T3 y T5):
+Retención: hábitos 13 meses (`keepMonths`), detalles de error 90 días (`errorsKeepDays`), perfil mientras exista la instalación (huérfanos borrados en la limpieza horaria).
+
+### C3 · `TelemetryRepo` (Hub, `apps/hub/src/telemetry/repo.ts`)
+
+Se mantienen `upsertInstall` (con nuevo cálculo de etiqueta), `countInstalls`, `putMonth`, `addErrors`, `listInstalls`, `monthsSince`. `erase` borra también las 3 tablas nuevas. **`errorsSince` se sustituye** y se añaden:
 
 ```ts
-export interface TelemetryRepo {
-  upsertInstall(
-    hash: string,
-    platform: TelemetryPlatform,
-    version: string,
-    now: number,
-  ): Promise<'new' | 'known'>;
-  countInstalls(): Promise<number>;
-  putMonth(hash: string, stats: MonthStats, now: number): Promise<void>;
-  addErrors(
-    hash: string,
-    day: string,
-    version: string,
-    errors: TelemetryReport['errors'],
-  ): Promise<void>;
-  erase(hash: string): Promise<void>;
-  // para el panel (T5)
-  listInstalls(): Promise<
-    {
-      hash: string;
-      label: number;
-      platform: TelemetryPlatform;
-      version: string;
-      firstSeen: number;
-      lastSeen: number;
-    }[]
-  >;
-  monthsSince(fromMonth: string): Promise<{ hash: string; month: string; statsJson: string }[]>;
-  errorsSince(
-    fromDay: string,
-  ): Promise<{ kind: TelemetryErrorKind; version: string; count: number }[]>;
-}
-export class D1TelemetryRepo implements TelemetryRepo {
-  constructor(db: D1Database);
-}
+errorRowsSince(fromDay: string): Promise<{ hash: string; day: string; kind: TelemetryErrorKind; version: string; count: number }[]>;
+errorDetailsSince(fromDay: string): Promise<{ hash: string; day: string; area: TelemetryErrorKind; cause: TelemetryErrorCause; version: string; count: number }[]>;
+putProfile(hash: string, profile: TelemetryProfile, now: number): Promise<void>;
+putHabits(hash: string, habits: TelemetryHabits, now: number): Promise<void>; // upsert por (hash, month)
+addErrorDetails(hash: string, day: string, version: string, details: TelemetryErrorDetail[]): Promise<void>; // suma
+listProfiles(): Promise<{ hash: string; profile: TelemetryProfile; updatedAt: number }[]>; // JSON ya parseado
+habitsSince(fromMonth: string): Promise<{ hash: string; habits: TelemetryHabits }[]>;   // JSON ya parseado
 ```
 
-Permiso único (T6, en `apps/web/src/stores/stats.ts`):
+Etiqueta sin reutilizar: en un `db.batch` (transacción) → (1) `INSERT … SELECT ?1, MAX(COALESCE((SELECT value FROM telemetry_meta WHERE key='last_label'),0), COALESCE((SELECT MAX(label_no) FROM telemetry_installs),0)) + 1, … ON CONFLICT DO NOTHING`; (2) `INSERT INTO telemetry_meta VALUES ('last_label', (SELECT COALESCE(MAX(label_no),0) FROM telemetry_installs)) ON CONFLICT(key) DO UPDATE SET value = MAX(value, excluded.value)`. `changes` del (1) decide `'new' | 'known'`.
+
+### C4 · Estado del permiso (web, `apps/web/src/stores/stats.ts`)
 
 ```ts
-export type StatsConsent = 'unset' | 'legacy' | 'on' | 'off';
-// localStorage: 'stats-consent-v2'. Si falta, se deriva una vez de 'stats-consent':
-//   'on' → 'legacy', 'off' → 'off', resto → 'unset'.
-interface StatsState {
-  consent: StatsConsent;
-  /** true → 'on' (Recap + envío). false → 'off': deja de grabar y borra el historial local
-   *  salvo que compartir con grupos siga activo o se pase keepHistory (el «No» de un 'legacy'). */
-  setEnabled(on: boolean, opts?: { keepHistory?: boolean }): Promise<boolean>;
-  clearHistory(): Promise<boolean>;
-  loadRecap(period: RecapPeriod): Promise<RecapSummary>;
-}
-export function isRecording(): boolean; // consent ∈ {on, legacy} || useGroups.consent === 'on'
-export function recapVisible(c: StatsConsent): boolean; // on | legacy
-export function maySendTelemetry(c: StatsConsent): boolean; // solo 'on'
+export type ExtraConsent = 'ask' | 'on' | 'off';
+// en StatsState:
+extra: ExtraConsent;                    // pref 'stats-extra-consent'
+setExtra(on: boolean): void;            // solo si consent === 'on'; si no, no hace nada
+export function maySendExtra(c: StatsConsent, e: ExtraConsent): boolean; // c === 'on' && e === 'on'
+export function needsExtraAnswer(c: StatsConsent, e: ExtraConsent): boolean; // c === 'on' && e === 'ask'
 ```
 
-Cliente de envío (T7): clave `telemetry-key` (64 hex, `crypto.getRandomValues`), `telemetry-last` (epoch ms), `telemetry-errors` (contadores), `telemetry-erase-pending` (boolean). T7 se suscribe a `useStats` y, cuando `consent` pasa de `'on'` a otro valor, hace el `DELETE` (T6 no importa nada de T7). Para contar fallos: `countError(kind: TelemetryErrorKind): void` en `apps/web/src/telemetry/errors.ts` (no hace nada si `!maySendTelemetry(consent)`).
+- Carga: pref válida → ese valor; si no existe y `consent === 'on'` → `'ask'`; si no → `'off'`. Se guarda al derivarla.
+- `setEnabled(true)` → `extra = 'on'`; `setEnabled(false)` → `extra = 'off'`.
+- La marca `telemetry-extra-since` la gestiona `report.ts` (C6), no el store.
+
+### C5 · Recogida en la web (`apps/web/src/telemetry/*`)
+
+```ts
+// habits.ts (puro)
+export function buildHabits(
+  records: PlayRecord[],
+  period: RecapPeriod,
+  features: Partial<Record<TelemetryFeature, number>>,
+): TelemetryHabits;
+// device.ts
+export function describeDevice(
+  ua: string,
+  hints?: { platform?: string; platformVersion?: string; model?: string },
+): TelemetryDevice; // pura
+export async function readDevice(): Promise<TelemetryDevice>; // usa navigator.userAgentData.getHighEntropyValues si existe; nunca lanza
+// profile.ts
+export async function buildProfile(): Promise<TelemetryProfile>;
+// usage.ts  (pref 'telemetry-usage': { [month]: { [feature]: n } }, solo mes actual y anterior)
+export function countFeature(feature: TelemetryFeature, now?: number): void; // no-op si !maySendExtra
+export function featureCountsFor(month: string): Partial<Record<TelemetryFeature, number>>;
+export function clearFeatureCounts(): void;
+export function startUsageWatch(): () => void;
+// errorCause.ts (puro)
+export function classifyError(err: unknown, online: boolean): TelemetryErrorCause;
+// errors.ts (se amplía; lo existente no cambia de comportamiento)
+export function countError(kind: TelemetryErrorKind, err?: unknown): void; // detalle solo si maySendExtra
+export function takeErrorDetails(): TelemetryErrorDetail[]; // pref 'telemetry-error-details'; deja a cero
+export function restoreErrorDetails(d: TelemetryErrorDetail[]): void;
+export function clearErrorDetails(): void;
+```
+
+`PlayRecord` (en `stats/recap.ts`) gana `offline?: boolean` (registros viejos sin él = con conexión).
+
+### C6 · Envío (`apps/web/src/telemetry/report.ts`)
+
+- Pref `telemetry-extra-since` (ms). Al pasar `extra` a `'on'` (con `consent === 'on'`): se guarda `Date.now()` y se lanza `maybeReport()`. Al apagar Estadísticas o pasar `extra` a `'off'`: `clearFeatureCounts()`, `clearErrorDetails()` y `telemetry-extra-since = null`.
+- Si `maySendExtra`, el informe lleva `extra = { profile, habits, errors }`; `habits` solo de escuchas con `startedAt >= max(telemetry-since, telemetry-extra-since)` y se omite un mes sin minutos ni usos. Si el envío falla, se devuelven los detalles de error (`restoreErrorDetails`).
+- `startTelemetry()` arranca también `startUsageWatch()` y la para en `stop`.
+
+### C7 · Panel (`/admin`)
+
+- Rutas (todas con las cabeceras de seguridad actuales; CSP sin cambios): `/admin` (HTML), `/admin/app.css`, `/admin/chart.js` (`Cache-Control: public, max-age=86400`), `/admin/core.js`, `/admin/tabs.js`. Orden en el HTML: `chart.js`, `core.js`, `tabs.js`, todos `defer`.
+- Datos: `GET /hub/v1/admin/stats?month=YYYY-MM` → `AdminStats` (C1). Sin cambios en auth.
+- `core.js` expone `window.AskeAdmin = { el, card, compareBadge, table, chart, fmt, state, openUser }`; `tabs.js` registra `AskeAdmin.tabs = { resumen, usuarios, musica, funciones, errores }`, cada una `(stats, container) => void`.
+- Datos de ejemplo locales: `npm run seed:demo -w @aske/hub` (solo `--local`).
 
 ## Tareas
 
-### Fase 1
+### T1 · Contrato compartido y saneado · Grupo A · Estado: HECHA
 
-### T1 · Reproductor: fallos sin red y cola persistente · Grupo A · Estado: HECHA
+- Archivos (exclusivos): `packages/shared/src/telemetryExtra.ts` (nuevo), `packages/shared/src/telemetry.ts`, `packages/shared/package.json` (solo añadir el export `./telemetryExtra`), `packages/shared/test/telemetry.test.ts`, `packages/shared/test/telemetryExtra.test.ts` (nuevo)
+- Leer como contexto: `packages/shared/src/groups.ts` (`isAcceptableMonth`, `sanitizeMonthStats`, tipos `Ranked*`, `MonthTop*`)
+- Qué hacer: implementar exactamente C1. `sanitizeTelemetryExtra` rechaza (null) tipos incorrectos, arrays de longitud distinta de 24/7, números no enteros o fuera de `[0, max]`, más de 2 meses o de 10 detalles, meses repetidos o no aceptables, `homes` vacío o repetido, `language` fuera de es/en/eu. Normaliza enums desconocidos según C1. `AdminStats`/`AdminUser` nuevos sustituyen a los antiguos (el Hub dejará de compilar hasta T3/T6: es esperado; solo verifica este paquete).
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] Informe sin `extra` → igual que hoy; con `extra` válido → se conserva; con `extra` inválido → informe válido sin `extra`.
+  - [ ] `errors` de primer nivel sigue aceptando solo play/download/save.
+  - [ ] Feature desconocida descartada; causa desconocida → `'other'`; modelo con `<script>` → `''`.
+  - [ ] Archivos < 800 líneas, funciones < 50.
+- Verificación: `npx vitest run --root packages/shared` y `npm run typecheck -w @aske/shared`
 
-- Archivos (exclusivos): `apps/web/src/stores/player.ts`, `apps/web/src/player/playable.ts` (nuevo), `apps/web/src/player/stallWatchdog.ts`, `apps/web/src/player/stallRecovery.ts`, `apps/web/src/player/audioEvents.ts`, `apps/web/src/player/runtime.ts`, `apps/web/src/player/mediaSession.ts`, `apps/web/src/player/types.ts`, `apps/web/src/i18n/playback.ts`, `apps/web/test/playable.test.ts` (nuevo), `apps/web/test/playerOffline.test.ts` (nuevo), `apps/web/test/stallWatchdog.test.ts`
-- Leer como contexto: sección «Causa del fallo» de este plan, `apps/web/src/storage/media.ts`, `apps/web/src/player/queue.ts`, `apps/web/src/stores/offline.ts` (`ready`, `entries`), `apps/web/src/stores/connectivity.ts`, `apps/web/test/playerPauseDuringLoad.test.ts` (cómo se simula `Audio`).
+### T2 · Permiso ampliado, aviso corto, ayuda y política · Grupo A · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stores/stats.ts`, `apps/web/src/stats/prompt.ts` (nuevo), `apps/web/src/components/stats/ConsentSheet.tsx`, `apps/web/src/components/stats/StatsPromptCard.tsx`, `apps/web/src/components/stats/StatsSettingsPanel.tsx`, `apps/web/src/i18n/stats.ts`, `apps/web/src/help/articles/stats.ts`, `apps/web/src/help/articles/privacy.ts`, `apps/web/src/config.ts`, `apps/web/src/styles.css` (solo si hace falta un estilo para el enlace), `apps/web/test/statsConsent.test.ts`, `apps/web/test/statsStore.test.ts`, `apps/web/test/statsPrompt.test.ts` (nuevo), `docs/PRIVACY.md`
+- Leer como contexto: `apps/web/src/telemetry/report.ts`, `apps/web/src/components/settings/HelpAboutSections.tsx` (patrón de enlace externo `target="_blank" rel="noreferrer"`), contratos C1 y C4
 - Qué hacer:
-  1. `playable.ts` con `nextPlayable` según el contrato (puro, con tests primero).
-  2. `loadCurrent`: antes de decidir, `await waitForLibrary(8000)`; luego usa `nextPlayable(..., { includeCurrent: true })` con `canPlayNow`; si devuelve `null`, no muta nada, pausa, `rt.broken = true` y toast `playback.nothingOffline`; si eligió otra distinta de la pedida, toast `playback.skippedOffline` con el título de la saltada. Quita el bucle con `step(false)`.
-  3. `reloadCurrent`: si no hay fuente, llama a `skipToPlayable` (salta con aviso o pausa con aviso) en vez de `return` en silencio.
-  4. Watchdog: añade `localCopy` a la muestra (`stallRecovery` la calcula con una función que le pasa el player). Sin red + atascado ≥ `notifyAfterMs`: con copia → `reload`; sin copia → `skip`. `retryNow()` sin red: igual (no salir sin hacer nada). En `give-up`, el player intenta `skipToPlayable`; si no hay, pausa y `rt.broken = true`. Ajusta `isMidSongNetworkError`/`attachError` para que un error de red sin conexión vaya por la misma vía (sin saltos dobles: conserva la comprobación de `currentSrc`).
-  5. `togglePlay` y el handler `play` de la notificación: si `rt.broken || audio.error` → `loadCurrent(true, position)`; `rt.broken = false` al recibir `playing`.
-  6. Persistencia: `player-pos` cada 2 s mientras suena, en `pause`, en `pagehide` y en `visibilitychange` a `hidden`; al iniciar, `position` sale de `player-pos` si `id === currentId`. Asegura `persist()` tras cada cambio de cursor/cola (`step`, `playAt`, `playFromQueue`, `previous`, saltos). El arranque no debe tocar cola, cursor ni aleatorio hasta que el usuario pulse play.
-  7. Sin bucles: un solo intento de salto por evento; `nextPlayable` acota la búsqueda; `rt.consecutiveErrors` se mantiene.
+  1. Store según C4 (TDD).
+  2. `stats/prompt.ts` puro: `shouldPrompt({ consent, extra, snoozeUntil, now, hasSongs, path }): boolean` → cierto si (`consent` es `unset`/`legacy` o `needsExtraAnswer`) y `now >= snoozeUntil` y `hasSongs` y la ruta no está en `['/recap', '/study', '/settings']`. `snoozeFor(now) = now + 3 días`. `StatsPromptCard` lo usa con la pref `stats-prompt-snooze-until` (cerrar sin responder pospone; responder no necesita marca). Quita el uso de `stats-prompt-seen`.
+  3. `config.ts`: `export const PRIVACY_URL = \`${REPO_URL}/blob/main/docs/PRIVACY.md\``.
+  4. `ConsentSheet` con dos variantes: normal (unset/legacy/off: título + 1 frase + enlace «Política de privacidad» + Sí/No → `setEnabled`, conservando la lógica actual de `answer`) y ampliación (`consent === 'on'`: título + 1 frase + enlace + «Sí, enviarlos» / «No, solo lo de antes» → `setExtra`). Sin `HelpButton`. Claves nuevas (es/en/eu, una frase cada texto): `stats.consent.body`, `stats.consent.bodyLegacy`, `stats.consent.privacy`, `stats.consent.extraTitle`, `stats.consent.extraBody`, `stats.consent.extraAccept`, `stats.consent.extraDecline`, `stats.settings.extra`, `stats.settings.extraButton`. Borra `stats.consent.intro|sent|never|control|legacy` (comprueba con grep que no se usan en otro sitio). Propuesta es: body «Verás tu Recap y nos enviarás datos de uso anónimos, sin tu nombre ni tu correo.»; bodyLegacy «Tu Recap sigue igual y, si aceptas, también nos enviarás datos de uso anónimos.»; extraBody «¿Nos envías también, de forma anónima, qué funciones usas, tu tipo de móvil y a qué horas escuchas?».
+  5. `StatsSettingsPanel`: fila con `stats.settings.extra` («Ahora solo se envían los datos básicos.») y botón `stats.settings.extraButton` («Ver los datos nuevos») si `consent === 'on' && extra !== 'on'`; recorta `enableHint` y `legacy` a una frase.
+  6. Ayuda `stats.ts` y `privacy.ts` (es/en/eu): lista breve de lo que se envía (básico + ampliado), la pregunta única de ampliación y que rechazarla mantiene lo básico. Sin jerga.
+  7. `docs/PRIVACY.md` (inglés y español): sección de estadísticas con todos los datos nuevos (C1), que el modelo y la versión de Android/navegador salen del navegador, retención (hábitos y contadores 13 meses, detalles de error 90 días, perfil hasta retirar el permiso o 13 meses sin uso), la nueva pregunta a quien ya aceptó, que rechazarla mantiene solo lo básico, y que nada anterior al sí se envía. Fecha «Last updated» 2026-12-16.
+- TDD: sí (store y `prompt.ts`); no (textos y vista)
+- Criterios de aceptación:
+  - [ ] Un `consent 'on'` sin pref `stats-extra-consent` carga `extra = 'ask'`; uno `unset/legacy/off` carga `'off'`.
+  - [ ] `setEnabled(true)` → `extra 'on'`; `setEnabled(false)` → `'off'`; `setExtra` no hace nada si `consent !== 'on'`.
+  - [ ] Cerrar el aviso sin contestar lo vuelve a mostrar pasados 3 días (test de `shouldPrompt`).
+  - [ ] Test de paridad i18n y test de enlaces de ayuda en verde.
+- Verificación: `npx vitest run --root apps/web test/statsConsent.test.ts test/statsStore.test.ts test/statsPrompt.test.ts` y después `npx vitest run --root apps/web` (paridad y ayuda)
+
+### T3 · Hub: recepción, almacenamiento y limpieza · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `apps/hub/migrations/0007_telemetry_extra.sql` (nuevo), `apps/hub/src/telemetry/repo.ts` (si pasa de ~300 líneas, saca lo nuevo a `apps/hub/src/telemetry/extraRepo.ts` con una clase que la de `repo.ts` use; la interfaz pública es C3), `apps/hub/src/telemetry/routes.ts`, `apps/hub/src/cleanup.ts`, `apps/hub/test/telemetry.test.ts`, `apps/hub/test/telemetryExtra.test.ts` (nuevo)
+- Leer como contexto: `apps/hub/test/sqliteD1.ts` (aplica migraciones y `batch` transaccional), C1, C2, C3
+- Qué hacer: migración C2; repo C3 (consultas parametrizadas; `erase` en un solo `batch` con las 6 tablas); en `POST /telemetry`, tras lo actual, si `report.extra` existe: `putProfile`, `putHabits` por mes y `addErrorDetails` con el día UTC (preferible todo en un `batch`). Limpieza: hábitos por mes antiguo u huérfano, detalles por día antiguo u huérfano, perfiles huérfanos. Arreglo de etiqueta según C3. **No toques `apps/hub/src/admin/*`** (T6): `admin/stats.ts` usa `errorsSince`; mientras T6 no termine, el typecheck del Hub fallará solo ahí, es esperado.
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] Test: con biblioteca aún sin cargar, pulsar play espera y reproduce la canción guardada en el segundo guardado; la cola y el índice no cambian.
-  - [ ] Test: sin red y sin ninguna canción local, play no cambia `queue`, `index` ni `currentId`, pausa y avisa una vez.
-  - [ ] Test: sin red, la actual sin copia → salta a la siguiente con copia (de la cola primero, luego de la lista) con aviso; la saltada sigue en la lista/cola.
-  - [ ] Test: atascada sin red y con copia local → acción `reload` (no espera al `online`); sin copia → `skip`.
-  - [ ] Test: tras `give-up` o error, `togglePlay` vuelve a resolver la fuente (llama a `resolveAudio`) en vez de solo `audio.play()`.
-  - [ ] Test: reinicio simulado (recargar el módulo con `player-v2` y `player-pos` guardados) recupera canción, segundo, cola, lista, `contextShuffled` y `shuffleCycles`.
-  - [ ] Textos nuevos en es/en/eu dentro de `i18n/playback.ts`.
-- Verificación: `npx vitest run test/playable.test.ts test/playerOffline.test.ts test/stallWatchdog.test.ts test/playerShuffle.test.ts test/playerPauseDuringLoad.test.ts test/queue.test.ts --root apps/web` y `npm run typecheck`
+  - [ ] Informe de app vieja (sin `extra`) → 204 y sin filas nuevas.
+  - [ ] Informe con `extra` → filas en las 3 tablas; reenvío del mismo mes sobrescribe hábitos y perfil y suma detalles.
+  - [ ] `extra` inválido → 204, se guarda lo básico y nada de lo ampliado.
+  - [ ] `DELETE /telemetry` borra las 6 tablas de esa instalación.
+  - [ ] Borrar la instalación 2 de 3 y dar de alta otra → recibe la etiqueta 4.
+  - [ ] Limpieza: hábitos de hace 14 meses y detalles de hace 91 días desaparecen.
+- Verificación: `npx vitest run --root apps/hub test/telemetry.test.ts test/telemetryExtra.test.ts` y `npm run hub:migrate:local`
 
-### T2 · Playlists fuera de la biblioteca: datos y sincronización · Grupo A · Estado: HECHA
+### T4 · Web: recogida de datos nuevos · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos): `packages/shared/src/index.ts`, `apps/api/migrations/0009_playlist_hidden.sql` (nuevo), `apps/api/src/lib/db.ts`, `apps/api/src/routes/playlists.ts`, `apps/api/test/unit.test.ts`, `apps/web/src/api/client.ts`, `apps/web/src/storage/types.ts`, `apps/web/src/storage/homes.ts`, `apps/web/src/storage/drive/home.ts`, `apps/web/src/stores/libraryState.ts`, `apps/web/src/stores/libraryPlaylistActions.ts`, `apps/web/src/stores/library.ts`, `apps/web/src/lib/mainLibrary.ts` (nuevo), `apps/web/src/i18n/libraryScope.ts` (nuevo), `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/eu.ts`, `apps/web/test/mainLibrary.test.ts` (nuevo), `apps/web/test/playlistHidden.test.ts` (nuevo), `apps/web/test/cloudflare/migrations.test.ts` (solo si enumera migraciones)
-- Leer como contexto: cómo se hizo `pinned` (`migrations/0006_playlist_order_pin.sql`, `setPlaylistPinned` en `homes.ts`, `drive/home.ts`, `libraryPlaylistActions.ts`, `orOutdatedPin`), `apps/web/src/storage/drive/doc.ts`, `apps/web/src/cloudflare/migrations.ts`.
-- Qué hacer: implementa el contrato «Playlists fuera de la biblioteca». Cloudflare: `setPlaylistHidden` con `PATCH { hiddenFromLibrary }`; renombra `orOutdatedPin` a `orOutdatedField` y úsalo para los dos. Dispositivo: igual que `setPlaylistPinned` del home de dispositivo. Drive: `editPlaylist` (sube `updatedAt`, así gana al fusionar). Acción optimista en el store. `mainLibrary.ts` puro con la regla de visibilidad (oculta = en ≥ 1 playlist oculta, en ninguna normal y sin «Me gusta»). Hooks `useMainLibraryTracks` y `useHiddenTrackIds` memoizados en `stores/library.ts`. Crea `i18n/libraryScope.ts` con todas las claves del contrato en es/en/eu y conéctalo en `es.ts`, `en.ts`, `eu.ts`. Comprueba que el paquete del Worker que la app despliega en Cloudflare de los amigos incluye la migración 0009 (busca de dónde sale `manifest.migrations`).
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Test de `hiddenTrackIds`/`mainLibraryIds`: oculta solo si todas sus playlists son ocultas; visible si también está en una normal o en «Me gusta»; podcasts fuera; playlists sin el campo cuentan como normales.
-  - [ ] Test API: `PATCH { hiddenFromLibrary: true }` guarda y devuelve el campo; filas antiguas devuelven `false`; un cuerpo con campo desconocido sigue dando 400.
-  - [ ] Test web: con Cloudflare, un 400 `validation_error` al ocultar → error `cloudflare_outdated` y el store revierte.
-  - [ ] Test Drive: ocultar sube `updatedAt` y el campo sobrevive a `parseDoc`/fusión.
-  - [ ] Test de paridad de i18n en verde.
-- Verificación: `npx vitest run test/mainLibrary.test.ts test/playlistHidden.test.ts --root apps/web`, `npm run test -w @aske/api`, `npm run typecheck`
-
-### T3 · Hub: recepción y borrado de estadísticas anónimas · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): `packages/shared/src/telemetry.ts` (nuevo), `packages/shared/package.json` (solo `exports`), `packages/shared/test/telemetry.test.ts` (nuevo), `apps/hub/migrations/0006_telemetry.sql` (nuevo), `apps/hub/src/telemetry/repo.ts` (nuevo), `apps/hub/src/telemetry/routes.ts` (nuevo), `apps/hub/src/index.ts`, `apps/hub/src/cleanup.ts`, `apps/hub/test/telemetry.test.ts` (nuevo)
-- Leer como contexto: `apps/hub/src/groups/statsRoutes.ts` y `groups/auth.ts` (`deviceHashOf`, `readJsonBody`), `apps/hub/src/lib/rateLimit.ts`, `packages/shared/src/groups.ts` (`sanitizeMonthStats`, `isAcceptableMonth`), `apps/hub/test/sqliteD1.ts` y `groupStats.test.ts` (cómo se prueban rutas con D1).
-- Qué hacer: tipos y `sanitizeTelemetryReport` en shared (rechaza versiones raras, plataformas desconocidas, meses no aceptables o repetidos, más de 2 meses, errores no enteros o > máximo; recorta textos con `sanitizeMonthStats`). Migración 0006. `D1TelemetryRepo` completo (también los métodos del panel, que usará T5; `label_no` = `COALESCE(MAX(label_no),0)+1` al dar de alta). Rutas `POST`/`DELETE /hub/v1/telemetry` montadas en `index.ts` antes del `app.all('/hub/*')`, con límites del contrato; cuerpo máx. 32 KB; la IP nunca se guarda (solo `rateLimitKey`). `cleanup.ts`: borra instalaciones sin verse en 13 meses (y sus filas), meses más viejos que `keepMonths` y errores de más de 90 días. No registres en logs claves ni cuerpos.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Tests de `sanitizeTelemetryReport` (válido, recortes, rechazos).
-  - [ ] Test: `POST` válido → 204 y filas con `install_hash = sha256(clave)`, nunca la clave en claro; segundo `POST` del mismo mes sustituye el mes y suma errores del día.
-  - [ ] Test: sin `X-Device-Key` válida → 400; cuerpo > 32 KB → 413; exceso de envíos → 429; tope de instalaciones → 503 `telemetry_full`.
-  - [ ] Test: `DELETE` borra instalación, meses y errores de esa clave y es idempotente.
-  - [ ] Test de limpieza por antigüedad.
-- Verificación: `npm run test -w @aske/hub`, `npm run test -w @aske/shared`, `npm run typecheck`
-
-### T4 · Playlists fuera de la biblioteca: pantallas y aleatorio · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/components/PlaylistMenu.tsx`, `apps/web/src/views/PlaylistView.tsx`, `apps/web/src/views/PlaylistsView.tsx`, `apps/web/src/views/LibraryView.tsx`, `apps/web/src/stores/player.ts` (solo `librarySongIds`), `apps/web/src/player/libraryLinks.ts`, `apps/web/src/i18n/libraryScope.ts`, `apps/web/src/help/articles/music.ts`, `apps/web/test/libraryLinksHidden.test.ts` (nuevo), `apps/web/src/storage/copy/run.ts`, `apps/web/src/storage/copy/endpoints.ts`, `apps/web/test/copyRun.test.ts`
-- Leer como contexto: contrato de playlists, `apps/web/src/lib/mainLibrary.ts`, `apps/web/src/stores/library.ts`, la opción «Fijar» en `PlaylistMenu.tsx` como modelo, `apps/web/src/help/articles/types.ts`.
-- Qué hacer: opción en el menú de cada playlist («Sacar de la biblioteca principal» / «Volver a la biblioteca principal», con `scope.hideHint` debajo) que llama a `setPlaylistHidden` y muestra el toast; los errores ya pasan por `reportError` (incluido `cloudflare_outdated`). Etiqueta `scope.badge` en la cabecera de la playlist y en su tarjeta de `PlaylistsView`. `LibraryView`: sin búsqueda usa `useMainLibraryTracks()` (también con los filtros «Me gusta» y «Descargadas»); con texto en el buscador busca en todas. El contexto `live: 'library'` y `librarySongIds()` del aleatorio general excluyen las ocultas; `watchAdditions` no mete canciones ocultas en la lista viva. Artículo de ayuda nuevo en `music.ts` (es/en/eu) que explica para qué sirve y que las canciones no se borran; enlázalo desde el menú si hay patrón de `helpId`.
-  - **Copiar entre destinos (`storage/copy/`)** conserva la marca. Hoy `createPlaylist(name, trackIds)` la pierde.
-    - Añade `setPlaylistHidden(id: string, hidden: boolean): Promise<unknown>` a las dependencias de copia (`run.ts`) y en `endpoints.ts`: el home usa `home.setPlaylistHidden`; Cloudflare usa `api.updatePlaylist(id, { hiddenFromLibrary })`.
-    - En `applyAction`, si la acción es `create` y la playlist de origen (`action.sourceId`) tiene `hiddenFromLibrary`, se llama tras crearla. Si es `add` (fusiona con una ya existente), se respeta la marca que ya tenga el destino.
-    - Si falla (p. ej. Cloudflare antiguo con `validation_error`), se registra con `console.warn` como la portada y la copia sigue. `plan.ts` no se toca.
-- TDD: sí (lógica de `libraryLinks`/aleatorio y copia); la pantalla, sin test
-- Criterios de aceptación:
-  - [ ] Test: `watchAdditions` no añade a la lista viva una canción que solo está en playlists ocultas; sí si está también en una normal.
-  - [ ] Test: la ronda aleatoria de la biblioteca (`librarySongIds`) no incluye ocultas.
-  - [ ] Test (`copyRun.test.ts`): copiar una playlist oculta crea la de destino y llama a `setPlaylistHidden(destId, true)`. Una normal no lo llama. Al fusionar con una existente tampoco. Si `setPlaylistHidden` falla, la copia termina igual.
-  - [ ] Manual: ocultar una playlist quita sus canciones de Canciones y siguen en la playlist y en el buscador; al mostrarla vuelven.
-  - [ ] Test de enlaces de ayuda y de paridad i18n en verde.
-- Verificación: `npx vitest run test/libraryLinksHidden.test.ts test/playerShuffle.test.ts test/copyRun.test.ts test/copyPlan.test.ts --root apps/web`, `npm run typecheck`, prueba manual con `npm run dev`
-
-### T5 · Hub: API y página del panel `/admin` · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/hub/src/admin/routes.ts` (nuevo), `apps/hub/src/admin/stats.ts` (nuevo), `apps/hub/src/admin/page.ts` (nuevo), `apps/hub/src/env.ts`, `apps/hub/src/index.ts`, `apps/hub/wrangler.jsonc`, `apps/hub/.dev.vars.example` (nuevo), `apps/hub/test/admin.test.ts` (nuevo), `docs/hub.md`
-- Leer como contexto: contrato de telemetría, `apps/hub/src/telemetry/repo.ts`, `apps/hub/src/groups/ranking.ts` (`buildGroupRanking`), `apps/hub/src/lib/crypto.ts`.
-- Qué hacer: `ADMIN_KEY?: string` en `HubEnv`. `stats.ts` puro: arma `AdminStats` desde las filas del repo (totales, activos 7/30 días por `last_seen`, por versión y plataforma, top 20 entre todos con `buildGroupRanking`, usuarios por `label`, historial de 6 meses, errores de 30 días). `routes.ts`: `GET /hub/v1/admin/stats` con comparación de la clave en tiempo constante (compara los SHA-256), límite de fallos 10/h por IP, 503 si no hay clave válida configurada, `month` validado. `page.ts`: HTML + JS + CSS en cadenas servidas en `/admin`, `/admin/app.js`, `/admin/app.css` con CSP `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`. La página pide la clave (se guarda solo en `sessionStorage`), muestra totales, tablas y selector de mes, y pinta todo con `textContent`/`createElement` (nunca `innerHTML`). Paleta ámbar, textos en español. `wrangler.jsonc`: `run_worker_first` = `["/hub/*", "/admin", "/admin/*"]`. No añadas `Authorization` a CORS. Documenta en `docs/hub.md` cómo crear el secreto y abrir el panel.
-- TDD: sí (API y `stats.ts`); la página, sin test salvo que se sirva con sus cabeceras
-- Criterios de aceptación:
-  - [ ] Test: sin clave o con clave incorrecta → 401; tras 10 fallos → 429; sin `ADMIN_KEY` → 503 `admin_disabled`.
-  - [ ] Test: con clave correcta devuelve `AdminStats` con totales, top y «Usuario N» correctos sobre datos de prueba; ningún campo contiene `install_hash`.
-  - [ ] Test: `/admin` y `/admin/app.js` responden con la CSP y `noindex`; el JS no contiene `innerHTML`.
-  - [ ] Test: un preflight `OPTIONS` con `Authorization` desde otro origen no lo permite.
-- Verificación: `npm run test -w @aske/hub`, `npm run typecheck`; manual: `ADMIN_KEY` en `apps/hub/.dev.vars`, `npm run dev:hub` y abrir `http://localhost:<puerto>/admin`
-
-### T6 · App: un solo permiso «Estadísticas» (Recap + envío anónimo) · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/stores/stats.ts`, `apps/web/src/stats/tracker.ts`, `apps/web/src/stores/groups.ts`, `apps/web/src/groups/sync.ts`, `apps/web/src/components/stats/ConsentSheet.tsx`, `apps/web/src/components/stats/StatsSettingsPanel.tsx`, `apps/web/src/components/stats/StatsPromptCard.tsx` (nuevo), `apps/web/src/views/RecapView.tsx`, `apps/web/src/views/GroupView.tsx`, `apps/web/src/components/study/StudyStats.tsx`, `apps/web/src/stores/study.ts` (solo la comprobación del permiso), `apps/web/src/App.tsx` (solo montar la tarjeta), `apps/web/src/i18n/stats.ts`, `apps/web/src/i18n/groups.ts` (solo textos que digan que compartir enciende el Recap), `apps/web/src/help/articles/stats.ts`, `apps/web/src/help/articles/privacy.ts`, `docs/PRIVACY.md`, `apps/web/test/statsConsent.test.ts` (nuevo) y los tests existentes de stats/grupos que dependan del permiso
-- Leer como contexto: decisiones «Un solo permiso», «Migración del permiso» y «Compartir escuchas con grupos», contrato «Permiso único», `apps/web/src/main.tsx` (arranque del tracker), `apps/web/src/components/groups/GroupsConsent.tsx`.
+- Archivos (exclusivos): `apps/web/src/telemetry/habits.ts`, `apps/web/src/telemetry/device.ts`, `apps/web/src/telemetry/profile.ts`, `apps/web/src/telemetry/usage.ts`, `apps/web/src/telemetry/errorCause.ts` (todos nuevos), `apps/web/src/telemetry/errors.ts`, `apps/web/src/stats/recap.ts` (solo el tipo `PlayRecord`), `apps/web/src/stats/tracker.ts`, `apps/web/src/player/audioEvents.ts`, `apps/web/src/stores/downloads.ts`, tests nuevos `apps/web/test/telemetryHabits.test.ts`, `telemetryDevice.test.ts`, `telemetryUsage.test.ts`, `telemetryErrorCause.test.ts`, y `apps/web/test/statsTracker.test.ts`
+- Leer como contexto: C1, C4, C5; `apps/web/src/groups/snapshot.ts` (`monthKeyOfPeriod`, `buildMonthStats`), `apps/web/src/stats/recap.ts`, `apps/web/src/stores/{player,jam,study,downloads,groups,library,setup,connectivity}.ts`, `apps/web/src/i18n/index.ts`, `apps/web/src/storage/types.ts`
 - Qué hacer:
-  1. `stores/stats.ts` según el contrato. Al cargar, deriva el estado de `stats-consent` una sola vez y guarda `stats-consent-v2`.
-  2. `tracker.ts` graba si `isRecording()`. `setEnabled(false)` borra el historial solo si compartir con grupos no está activo y no se pasa `keepHistory`. La hoja llama a `setEnabled(false, { keepHistory: true })` cuando quien responde «No» está en `legacy`. Cuando se apague el último de los dos permisos, también se borra el historial (añádelo en `stores/groups.ts`).
-  3. `stores/groups.ts`: activar compartir con grupos ya no llama a `useStats.setEnabled(true)`. `groups/sync.ts` sube si grupos está en `on` e `isRecording()`, sin exigir el permiso de estadísticas.
-  4. Una sola pregunta, en `ConsentSheet.tsx`, reescrita con los textos combinados. La muestra una vez `StatsPromptCard`, montada en `App.tsx`: si el permiso está en `unset` o `legacy` y la biblioteca está cargada y tiene canciones. Si no se ha respondido, `RecapView` y `StudyStats` reutilizan esa misma hoja. No queda ninguna otra pregunta ni interruptor solo del Recap.
-  5. El texto deja claro en lenguaje sencillo:
-     - que se activan dos cosas: el Recap en tu móvil y el **envío anónimo** al servidor de Aske Stream;
-     - qué se envía: versión, Android o web, minutos, lo más escuchado (títulos y artistas) y número de fallos sin nombres de canciones;
-     - qué nunca se envía: nombre, correo ni ubicación;
-     - que se puede apagar y borrar lo enviado cuando quieras.
-       Para `legacy` hay una variante: «Tu Recap sigue igual hasta que respondas. Si dices que no, se apaga, pero tu historial se queda en tu móvil: si más adelante lo enciendes, lo recuperas».
-  6. `StatsSettingsPanel` pasa a ser el único interruptor, «Estadísticas (Recap y envío anónimo)», con «Borrar mi historial» disponible también con el permiso apagado (para quien conserva historial tras el «No»). Si el permiso está en `legacy`, sale apagado y con un aviso para aceptar. Si hay un borrado pendiente en el servidor, lo indica (lee `telemetry-erase-pending` de localStorage).
-  7. Actualiza los artículos de ayuda `stats.ts` y `privacy.ts` (es/en/eu). En `docs/PRIVACY.md` añade una sección nueva:
-     - qué se guarda y que va con seudónimo (hash de una clave aleatoria);
-     - plazos: 13 meses y 90 días para los fallos;
-     - base legal: consentimiento;
-     - cómo retirarlo y borrar lo enviado;
-     - que compartir con grupos es un permiso aparte;
-     - que, si alguien con el Recap antiguo dice «No», su historial se queda solo en su móvil (no se envía) hasta que lo borre o vuelva a activar el permiso.
-- TDD: sí (estados, migración del permiso, grabar y borrar); hoja, tarjeta y Ajustes, sin test
+  - `habits.ts`: solo registros no saltados del periodo; hora y día local de `startedAt` (lunes = 0); sesiones = registros ordenados, nueva sesión si `startedAt > finAnterior + sessionGapMs` (`fin = startedAt + listenedSec*1000`); redondea a minutos enteros al final; `month = monthKeyOfPeriod(period)`.
+  - `device.ts`: Android WebView (`; wv)`) → `browser 'webview'`, modelo y versión de Android del UA; si `hints.model`/`platformVersion` existen, mandan. Modelos que no cumplan la regex de C1 → `''`. Tests con 6+ UA reales (WebView Android, Chrome Android con UA reducido «K», Chrome Windows, Firefox Linux, Safari macOS, Safari iOS).
+  - `profile.ts`: `tracks = useLibrary.order.length`, `playlists = playlists.length`, `homes` = destino actual (`getHome().kind`) primero y luego otros destinos presentes en `locations` de las canciones, idioma del store i18n, `groups = useGroups.groups.length` (tope 10), `device = await readDevice()`.
+  - `usage.ts`: contadores mensuales por mes local; `startUsageWatch` se suscribe a los stores: radio (pasa a `mode 'radio'` o cambia `station` en radio), podcast (cambia `currentId` a una pista `kind 'podcast'`), Jam (sesión de null a no null; `role` host/guest), estudio (`phase` pasa a `'done'`), descarga de YouTube (un trabajo que pasa a `'downloaded'` o `'done'` desde otro estado, sin contar dos veces el mismo id). Nada se cuenta si `!maySendExtra`.
+  - `errorCause.ts`: `!online` → offline; `TypeError` de fetch → network; estado HTTP 401/403 → auth; 404 → not_found; 507 o `QuotaExceededError` → storage_full; `MediaError` 3/4 → format; resto → other. Mira qué errores lanzan realmente `hubFetch`/API para leer el estado.
+  - `errors.ts`: `countError(kind, err?)` mantiene lo actual y además, si `maySendExtra`, suma el detalle con `classifyError(err, navigator.onLine)`; `takeErrorDetails` limita a 10 entradas (las de más cuenta). Los 3 llamadores pasan el error que tengan a mano.
+  - `tracker.ts`: `offline: true` en el registro si la escucha empieza sin conexión (`useConnectivity.getState().status === 'offline'`, o `!navigator.onLine`).
+  - Comprueba que `apps/web/test/telemetry.test.ts` sigue en verde sin tocarlo (lo tocará T5).
+- TDD: sí
 - Criterios de aceptación:
-  - [ ] Test: `stats-consent='on'` antiguo → `legacy`: `isRecording()` true, `maySendTelemetry` false, `recapVisible` true.
-  - [ ] Test: `'off'` antiguo → `off`; sin clave → `unset`; la derivación solo ocurre una vez.
-  - [ ] Test: `setEnabled(true)` → `on`; `setEnabled(false)` → `off` y borra el historial, salvo con grupos activo.
-  - [ ] Test: un `legacy` que responde «No» → `off`, deja de grabar, el historial sigue en el repositorio y no hay borrado; después `setEnabled(true)` → `on` y `loadRecap` devuelve las escuchas antiguas.
-  - [ ] Test: activar compartir con grupos no cambia `useStats.consent`; `syncGroupStats` sube con grupos `on` aunque las estadísticas estén en `off`.
-  - [ ] No queda ningún componente que pregunte o active solo el Recap (búsqueda de `setEnabled(` revisada).
-  - [ ] Test de paridad i18n y de enlaces de ayuda en verde.
-- Verificación: `npx vitest run test/statsConsent.test.ts --root apps/web` + tests existentes de stats y grupos (`npx vitest run --root apps/web test/stats* test/group*`), `npm run typecheck`
+  - [ ] Con `extra !== 'on'`, `countFeature` y el detalle de errores no guardan nada.
+  - [ ] Hábitos: dos escuchas separadas 11 min = 2 sesiones; separadas 5 min = 1.
+  - [ ] Contadores de más de 2 meses atrás se descartan solos.
+  - [ ] `describeDevice` nunca lanza y siempre devuelve valores válidos para `sanitizeTelemetryExtra`.
+- Verificación: `npx vitest run --root apps/web test/telemetryHabits.test.ts test/telemetryDevice.test.ts test/telemetryUsage.test.ts test/telemetryErrorCause.test.ts test/statsTracker.test.ts test/telemetry.test.ts`
 
-### Fase 2
+### T5 · Web: envío del informe ampliado · Grupo C · Estado: HECHA
 
-### T7 · App: envío anónimo y contador de fallos · Grupo C · Estado: HECHA
+- Archivos (exclusivos): `apps/web/src/telemetry/report.ts`, `apps/web/test/telemetry.test.ts`, `apps/web/test/telemetryExtraReport.test.ts` (nuevo)
+- Leer como contexto: C4, C5, C6; `apps/web/src/telemetry/{usage,profile,habits,errors}.ts`, `apps/web/src/stores/stats.ts`
+- Qué hacer: implementar C6. Refactoriza `monthsFor` para reutilizar los registros leídos para `buildHabits`. Vuelve a comprobar el permiso tras cada `await` (como hoy). Suscríbete también a cambios de `extra`. Mantén funciones < 50 líneas (si el archivo pasa de ~250 líneas, saca la construcción de `extra` a `apps/web/src/telemetry/extraReport.ts`, que pasa a ser también exclusivo de T5).
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] `consent 'on'` + `extra 'ask'` → el cuerpo del POST no tiene `extra`.
+  - [ ] Tras `setExtra(true)`, las escuchas anteriores a ese momento no entran en `habits` (aunque sean posteriores al primer sí).
+  - [ ] Apagar Estadísticas borra contadores, detalles y `telemetry-extra-since`, y hace el DELETE como hoy.
+  - [ ] Si el POST falla, los detalles de error vuelven a la cola; los contadores no se pierden (son totales del mes).
+  - [ ] Los tests existentes de `telemetry.test.ts` siguen pasando (ajusta solo lo imprescindible).
+- Verificación: `npx vitest run --root apps/web test/telemetry.test.ts test/telemetryExtraReport.test.ts`
 
-- Archivos (exclusivos): `apps/web/src/telemetry/installKey.ts`, `apps/web/src/telemetry/errors.ts`, `apps/web/src/telemetry/report.ts` (nuevos), `apps/web/src/main.tsx` (arranque del envío), `apps/web/src/player/audioEvents.ts` (solo la llamada a `countError('play')`), `apps/web/src/stores/downloads.ts` (solo las llamadas a `countError('download' | 'save')`), `apps/web/test/telemetry.test.ts` (nuevo)
-- Leer como contexto: contratos «Permiso único» y «Telemetría», `apps/web/src/stores/stats.ts` (ya con T6), `apps/web/src/groups/sync.ts` y `groups/snapshot.ts` (`buildMonthStats`, `buildUploads`), `apps/web/src/hub/client.ts` (`hubFetch`, `hubAvailable`).
+### T6 · Hub: API de estadísticas del panel · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `apps/hub/src/admin/stats.ts` y, para no pasar de 300 líneas por archivo, nuevos `apps/hub/src/admin/overview.ts`, `apps/hub/src/admin/extraStats.ts`, `apps/hub/src/admin/users.ts`; `apps/hub/test/admin.test.ts`; `docs/hub.md`; `docs/api/hub.md`
+- Leer como contexto: C1, C3; `apps/hub/src/admin/routes.ts` (no cambia), `apps/hub/src/groups/ranking.ts`, `apps/hub/src/telemetry/repo.ts`
+- Qué hacer: `buildAdminStats(repo, month, now)` devuelve `AdminStats` (C1). Lee: instalaciones, meses desde 6 meses antes, hábitos de mes y mes anterior, perfiles, filas de errores y detalles de los últimos 60 días (30 + 30 para comparar). Agrupa siempre por hash, nunca por etiqueta; descarta filas huérfanas. Mediana con la media de los dos centrales. `offlineShare = 0` si no hay minutos. `docs/hub.md`: sección del panel (pestañas, datos nuevos, migración 0007 antes de desplegar, `npm run seed:demo -w @aske/hub` para probar en local) y tabla de «qué guarda y cuánto tiempo». `docs/api/hub.md`: campo `extra` de `POST /telemetry` y forma nueva de `GET /admin/stats`.
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] Comparaciones mes/mes anterior correctas con datos de 2 meses.
+  - [ ] Instalación sin perfil → `profile: null` y no cuenta en `library`/`devices`.
+  - [ ] `errors.byDay` tiene 30 entradas con ceros rellenos.
+  - [ ] `features` incluye las 6 funciones aunque tengan 0.
+  - [ ] Los tests de auth actuales (401, 429, 503) siguen pasando.
+- Verificación: `npx vitest run --root apps/hub` y `npm run typecheck -w @aske/hub`
+
+### T7 · Panel /admin profesional con Chart.js · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `apps/hub/src/admin/page.ts`, `apps/hub/src/admin/ui/html.ts`, `apps/hub/src/admin/ui/css.ts`, `apps/hub/src/admin/ui/core.ts`, `apps/hub/src/admin/ui/tabs.ts` (si pasa de 700 líneas, `apps/hub/src/admin/ui/tabsUsers.ts`), `apps/hub/src/admin/vendor/chartjs.ts` (generado), `apps/hub/scripts/vendor-chart.mjs`, `apps/hub/scripts/seed-admin-demo.mjs`, `apps/hub/package.json`, `package-lock.json`, `.prettierignore`, `apps/hub/test/adminPage.test.ts` (nuevo)
+- Leer como contexto: C1, C7; `apps/hub/src/admin/page.ts` actual; `apps/hub/migrations/*.sql`
 - Qué hacer:
-  1. `installKey.ts`: crear, leer y olvidar `telemetry-key`.
-  2. `errors.ts`: `countError` (no cuenta nada si no hay permiso), más `takeErrorCounts` y `restoreErrorCounts`.
-  3. `report.ts`, función `maybeReport()`: se llama al arrancar y al volver a primer plano (`visibilitychange`), desde `main.tsx`.
-     - Solo envía si `maySendTelemetry(consent)`, `hubAvailable()` y han pasado 20 h (o cambió el mes).
-     - Meses: el actual, y el anterior si cambió desde el último envío, con `buildMonthStats`.
-     - Errores: los pendientes, que solo se ponen a cero si el envío sale bien.
-  4. Suscripción a `useStats`: cuando el permiso deja de ser `on`, hace `DELETE`, olvida la clave y los contadores. Si falla (sin red), guarda `telemetry-erase-pending` y lo reintenta al arrancar y con el evento `online`. Con `legacy` no se envía nunca, y por eso su «No» no lanza ningún `DELETE` (no hay nada enviado). Retirar el permiso desde `on` siempre borra lo enviado al Hub, aunque el historial local se conserve.
-  5. `countError` en el error de reproducción (no en los reintentos del watchdog), en las descargas fallidas y en los guardados fallidos. No hay textos nuevos: los avisos visibles son de T6.
-- TDD: sí
+  1. Dependencia (Linux, desde la raíz): `npm install --save-dev chart.js@^4 -w @aske/hub --ignore-scripts`. Después `git diff --stat package-lock.json` debe mostrar solo entradas de `chart.js` y `@kurkle/color` (más la línea de `devDependencies` de `apps/hub`); si cambia algo más, `git checkout package-lock.json` y repite. Confirma con `npm ci`.
+  2. `scripts/vendor-chart.mjs` lee `node_modules/chart.js/package.json` (versión) y `dist/chart.umd.min.js`, y escribe `src/admin/vendor/chartjs.ts` con: comentario de licencia MIT de Chart.js y «generado, no editar», `export const CHART_JS_VERSION = '…'` y `export const CHART_JS_SOURCE = <JSON.stringify(fuente)>`. Script `"vendor:chart": "node scripts/vendor-chart.mjs"`. Añade el archivo a `.prettierignore`. Está exento del límite de líneas por ser generado.
+  3. `page.ts` sirve los archivos de C7 con las cabeceras actuales (CSP igual); `/admin/chart.js` con `Cache-Control: public, max-age=86400`.
+  4. UI en español, paleta ámbar única (sobre fondo oscuro; variaciones de ámbar con opacidad para las series), aspecto de panel profesional: cabecera fija con logo de texto, selector de mes, «Actualizado hh:mm» y Salir; barra de pestañas (Resumen, Usuarios, Música, Funciones, Errores) con estado en `location.hash`; rejilla de tarjetas KPI con flecha y % frente al mes anterior; tablas con cabecera fija y orden al pulsar la cabecera; estado vacío «Sin datos» en cada bloque; responsive (≥ 360 px). Destruye las gráficas anteriores al cambiar de pestaña o de mes.
+     - **Resumen**: KPIs de `overview`; línea de 6 meses (minutos y usuarios activos); donut de plataformas; barras de versiones.
+     - **Usuarios**: donuts de SO y navegador, barras de versiones de Android, tabla de top modelos; tabla de usuarios (Usuario N, alta, último envío, plataforma, versión, dispositivo, idioma, minutos con Δ, reproducciones, canciones, fallos 30 d) con buscador. Al pulsar una fila, ficha (panel lateral o diálogo, cerrable con Esc): perfil, historial de 6 meses (barras), tops, hábitos por hora, funciones y fallos; «Sin permiso ampliado» si `profile` es null.
+     - **Música**: top canciones y artistas (tabla con barra proporcional), barras de horas (24) y de días (L–D), tarjetas de sesiones (media, más larga, % sin conexión), biblioteca (media/mediana/máx. de canciones y playlists), donuts de dónde guarda, idioma y grupos.
+     - **Funciones**: barras agrupadas de usos mes vs anterior por función, tabla con usuarios por función; nombres legibles (Radio, Podcasts, Crear Jam, Unirse a Jam, Modo estudio, Descargas de YouTube).
+     - **Errores**: KPI de 30 días vs anteriores, línea apilada por día (Reproducir/Descargar/Guardar), tabla por versión y tabla por causa con nombres legibles (Sin conexión, Red, Permiso, No encontrado, Almacenamiento lleno, Formato, Otro).
+  5. Todo dato de usuario con `textContent`; nunca `innerHTML` con datos.
+  6. `scripts/seed-admin-demo.mjs` + script `"seed:demo"`: genera SQL con ~25 instalaciones ficticias (etiquetas, plataformas, versiones, 6 meses de `telemetry_months`, perfiles para ~60 %, hábitos, errores y detalles de 60 días) y lo ejecuta con `npx wrangler d1 execute DB --local --file <tmp> --config apps/hub/wrangler.jsonc`. Se niega a ejecutarse con `--remote`. Antes borra solo filas de telemetría.
+- TDD: no (sí el test de `adminPage.test.ts`: las 5 rutas responden con su `Content-Type` y la CSP; `CHART_JS_VERSION` coincide con `node_modules/chart.js/package.json`)
 - Criterios de aceptación:
-  - [ ] Test: con `unset`, `legacy` u `off` no hay ninguna petición ni se cuentan fallos.
-  - [ ] Test: con `on`, envía como mucho una vez cada 20 h con versión, plataforma, meses y errores, y la cabecera `X-Device-Key`.
-  - [ ] Test: un envío fallido conserva los contadores; uno correcto los pone a cero.
-  - [ ] Test: pasar de `on` a `off` llama a `DELETE` y olvida la clave; sin red deja el borrado pendiente y lo reintenta.
-- Verificación: `npx vitest run test/telemetry.test.ts --root apps/web`, `npm run typecheck`; manual con `npm run dev` + `npm run dev:hub` (aceptar, ver el usuario en `/admin`, apagar y comprobar que desaparece)
+  - [ ] Ningún archivo escrito a mano pasa de 800 líneas; funciones < 50.
+  - [ ] Sin errores de CSP en la consola del navegador al abrir el panel.
+  - [ ] Con `seed:demo`, las 5 pestañas muestran gráficas y la ficha de usuario abre y cierra.
+  - [ ] `package-lock.json` solo con los cambios de `chart.js`.
+- Verificación: `npx vitest run --root apps/hub test/adminPage.test.ts`; `npm run hub:migrate:local && npm run seed:demo -w @aske/hub && npm run dev:hub` y abrir <http://localhost:8788/admin> con la clave de `apps/hub/.dev.vars`
 
-### T8 · Pendientes MEDIO de la revisión v0.9.7 · Grupo C · Estado: HECHA
+## Cierre (orquestador, tras el grupo C)
 
-- Archivos (exclusivos): `apps/web/src/downloads/cancel.ts`, `apps/web/src/stores/libraryTrackActions.ts`, `apps/web/src/stores/libraryState.ts`, `apps/web/test/downloadCancel.test.ts`, `apps/web/test/downloadSave.test.ts`, `apps/web/test/downloadsServerUpdate.test.ts` (nuevo)
-- Leer como contexto: `docs/ESTADO.md` (Problemas conocidos), `apps/web/src/stores/downloads.ts` (suscripción a `useServerUpdate` hacia la línea 307 y `forgetCancelsFor` en `completeSave` hacia la 252), `apps/web/src/downloads/uploadCancels.ts`, `apps/web/test/uploadCancels.test.ts`.
-- Qué hacer: (1) `deleteTrack(trackId, opts?: { silent?: boolean; store?: Pick<LibraryHome, 'deleteTrack'> }): Promise<boolean>` (sin toast si `silent`; `store` sustituye a `storeFor`; devuelve `false` si falló) y `discardSaved` lo usa en vez de `dropFromLibrary`, que se borra (mantén el `isOnlyOnDevice` actual pasando `store`). (2) Test de que, cuando `useServerUpdate` pasa de `behind: true` a `false`, se reintentan las cancelaciones pendientes. (3) Test de que `completeSave` llama a `forgetCancelsFor(videoId)`. (4) `downloadCancel.test.ts`: `afterEach(() => vi.unstubAllGlobals())`.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Ya no hay `dropFromLibrary`; los tests existentes de cancelar siguen en verde.
-  - [ ] Dos tests nuevos (suscripción y `forgetCancelsFor`) en verde.
-  - [ ] Ningún test deja globals modificados.
-- Verificación: `npx vitest run test/downloadCancel.test.ts test/downloadSave.test.ts test/downloadsServerUpdate.test.ts test/uploadCancels.test.ts --root apps/web`
-
-### T9 · Versión 0.10.0, notas y documentación · Grupo D · Estado: HECHA
-
-- Archivos (exclusivos): `package.json`, `apps/web/package.json`, `apps/api/package.json`, `apps/hub/package.json`, `apps/mobile/package.json`, `packages/shared/package.json` (solo `version`), `tools/ingest/package.json`, `package-lock.json`, `docs/releases/v0.10.0.md` (nuevo), `docs/ESTADO.md`, `docs/v2/architecture.md`, `docs/plan/PLAN.md` (estados)
-- Leer como contexto: `docs/releases/v0.9.7.md` (formato), este plan.
-- Qué hacer: cambia la versión a `0.10.0` con un script de `node` (no `sed`) en los 7 `package.json` y en las entradas de esos paquetes en `package-lock.json` (sin `npm install`). Notas de la versión en lenguaje sencillo: música sin cortes sin red, cola que se mantiene, playlists fuera de la biblioteca (los amigos con Cloudflare deben actualizar su servidor desde la app), un solo permiso «Estadísticas» opcional que activa el Recap y el envío anónimo (quien ya tenía el Recap lo conserva, pero no envía nada hasta aceptar). `architecture.md`: fase 8 ✅ y nota corta del panel. `ESTADO.md`: v0.10.0 en «Hecho», quita los tres MEDIO resueltos, añade qué debe probar Andoni (modo avión con canción en streaming que también está en la caché, matar la app y reabrir sin red, ocultar una playlist en dos dispositivos, actualizar desde v0.9.7 con el Recap encendido y comprobar que sale la pregunta y no se envía nada hasta aceptar, aceptar y borrar estadísticas, que compartir con grupos sigue funcionando sin el permiso de estadísticas, abrir `/admin`) y los riesgos asumidos de este plan.
-- TDD: no
-- Criterios de aceptación:
-  - [ ] Las 7 versiones y el lockfile dicen 0.10.0; `npm ci` no cambia el lockfile.
-  - [ ] `npm run check` en verde (formato, tipos, tests, `docs:check`, build).
-- Verificación: `npm run check`; después `npm run test:e2e`
-
-## Pasos de publicación (los hace el orquestador tras T9 y la revisión)
-
-1. `npm run check` y `npm run test:e2e` en verde; commits en Conventional Commits, autor Andoni, sin líneas de Claude.
-2. **Nuevo secreto (una vez):** generar una clave larga (p. ej. `openssl rand -hex 32`), guardarla en el gestor de contraseñas de Andoni (nunca en el repo) y ejecutar desde `apps/hub`: `npx wrangler secret put ADMIN_KEY`. Para desarrollo local, copiarla en `apps/hub/.dev.vars` (ignorado por git).
-3. Hub (antes que la web): `npm run hub:migrate:remote` (aplica `0006_telemetry.sql`) y `npm run deploy:hub`.
-4. Cloudflare de Andoni: `npm run db:migrate:remote` (aplica `0009_playlist_hidden.sql`) y `npm run deploy`.
-5. Comprobar: `https://<hub>/admin` pide la clave y muestra el panel vacío; `/hub/v1/health` responde.
-6. `git push`, luego `git tag v0.10.0` y `git push origin v0.10.0` (la CI construye y publica los APK).
-7. Avisar a los amigos con Cloudflare de que actualicen su servidor desde la app para usar «Sacar de la biblioteca principal».
+1. `npm run check` y `npm run test:e2e` (reinicia wrangler tras cada build).
+2. Capturas (Playwright según `apps/web/test/browser/README.md`, `CHROME_PATH`): las 5 pestañas y la ficha de usuario con `seed:demo`, en escritorio y a 390 px; el aviso normal y el de «datos nuevos» en la app (ancho móvil).
+3. Actualizar `docs/ESTADO.md` y la tabla de fases de `docs/v2/architecture.md`. No desplegar, no publicar, no subir versión.
 
 ## Riesgos / dudas abiertas
 
-- Resuelto con Andoni: «Me gusta» cuenta como playlist normal; Recap y envío anónimo van bajo un solo permiso (ver Decisiones).
-- Permiso único: quien tenía el Recap y responde «No» deja de ver y grabar el Recap, pero su historial se queda en el móvil (no se envía nada). Si luego dice «Sí», lo recupera; puede borrarlo en Ajustes. En `PRIVACY.md` hay que explicar que ese historial queda solo en el dispositivo.
-- Quien comparte con grupos pero dice «No» a Estadísticas sigue grabando el historial en su móvil (los grupos lo necesitan), pero no ve el Recap ni envía nada anónimo.
-- «Usuario N» es por instalación: el móvil y el ordenador de la misma persona cuentan como dos usuarios, y quien borra y vuelve a aceptar es un usuario nuevo. Sin cuentas no se puede unir sin identificar a la persona.
-- Las cifras solo incluyen a quien acepta; «instalaciones» no son todas las instalaciones reales.
-- Los títulos y artistas del resumen de escucha llegan al Hub (necesarios para «lo más escuchado»); van con seudónimo y no se muestran con ningún nombre de persona. El contador de fallos no lleva títulos.
-- La rotación de la caché sin conexión no cambia: puede seguir guardando canciones de playlists ocultas si se escuchan.
-- Clientes antiguos (≤ 0.9.7) no conocen `hiddenFromLibrary`: muestran todas las canciones, pero no borran la marca (Cloudflare usa columna aparte; Drive conserva campos con `...pl`).
-- Si «sin cobertura» no pone `navigator.onLine` a `false`, la recuperación depende de los reintentos del watchdog (hasta 8) antes de saltar o pausar; con copia local, la recarga la encuentra en el primer reintento.
+- **Retirar solo los datos ampliados.** El diseño no tiene un interruptor aparte: quien quiera dejar de enviar lo ampliado apaga Estadísticas entera (se borra todo). Opciones:
+  - **Un solo interruptor; la ampliación solo se pregunta (Recomendada)**: más simple y menos texto, que es lo que pidió el usuario. Inconveniente: no se puede volver a «solo lo básico» sin apagar todo.
+  - **Segundo interruptor en Ajustes «Enviar también los datos ampliados»**: retirada granular (más fiel al RGPD); al apagarlo habría que borrar en el Hub solo perfil, hábitos y detalles (endpoint nuevo `DELETE /telemetry/extra`). Más trabajo y más texto en pantalla.
+  - Por qué la primera: cumple «retirar es tan fácil como dar» (un interruptor), y el usuario pidió menos texto.
+- **El enlace de la política** apunta a `docs/PRIVACY.md` en GitHub (`main`): hasta hacer `git push` el enlace muestra la versión anterior. No es un problema en local.
+- **Modelo del móvil**: en la WebView de Android el UA lleva el modelo; si alguna versión de Android lo recorta («K»), el modelo llega vacío. Sacarlo del plugin `AskeNative` sería exacto pero exige APK nuevo; se deja para otra fase.
+- **Plan gratuito D1**: ~20 filas por informe en el peor caso; con el tope de 5000 instalaciones podría acercarse a las 100 000 escrituras diarias, pero con el uso real (decenas de amigos) queda muy lejos.
+- **Archivo generado grande** (`vendor/chartjs.ts`, ~200 KB en una línea): se versiona para que el despliegue no dependa de pasos previos; se actualiza con `npm run vendor:chart -w @aske/hub` y el test avisa si se desincroniza.
+- Mientras T3 esté hecho y T6 no, el typecheck del Hub falla en `admin/stats.ts` (usa `errorsSince`); se resuelve en el grupo C.

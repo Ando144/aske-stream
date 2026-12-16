@@ -16,7 +16,13 @@ export const statsArticles: HelpArticle[] = [
 
 **Cómo activarlas**: responde «Sí» a la pregunta, o ve a **Ajustes → Estadísticas**. Hasta que aceptes no se envía nada.
 
-**Qué se envía**: la versión de la app, si es Android o web, tus minutos, lo que más escuchas (títulos y artistas) y cuántas veces ha fallado algo (sin nombres de canciones). **Nunca** tu nombre, tu correo ni dónde estás.
+**Qué se envía**:
+- **Lo básico**: la versión de la app, si es Android o web, tus minutos, lo que más escuchas (títulos y artistas) y cuántas veces ha fallado algo (sin nombres de canciones).
+- **Lo ampliado**: qué funciones usas, a qué horas y qué días escuchas, cuántas canciones y listas tienes (sin nombres), dónde guardas la música, tu idioma, en cuántos grupos estás, tu tipo de móvil u ordenador y por qué ha fallado algo.
+
+**Nunca** tu nombre, tu correo ni dónde estás.
+
+**¿Ya habías dicho que sí antes?** Te preguntamos una vez si quieres enviar también lo ampliado. Si dices que no, se sigue enviando solo lo básico, y puedes aceptarlo más tarde en **Ajustes → Estadísticas**. Lo ampliado cuenta desde que aceptas: nada de antes.
 
 **Cuándo cuenta una escucha**: cuando una canción suena 30 segundos (o la mitad, si es muy corta). Las que saltas antes de tiempo solo salen en «Saltadas». La radio y los podcasts no cuentan.
 
@@ -35,7 +41,13 @@ Más sobre tus datos en [[privacy|Privacidad]].`,
 
 **How to turn them on**: answer “Yes” to the question, or go to **Settings → Statistics**. Nothing is sent until you accept.
 
-**What is sent**: the app version, whether it is Android or web, your minutes, your top songs and artists (titles and names) and how many times something failed (without song names). **Never** your name, your email or where you are.
+**What is sent**:
+- **The basics**: the app version, whether it is Android or web, your minutes, your top songs and artists (titles and names) and how many times something failed (without song names).
+- **The extra**: which features you use, what times and days you listen, how many songs and playlists you have (without names), where you keep your music, your language, how many groups you are in, your type of phone or computer and why something failed.
+
+**Never** your name, your email or where you are.
+
+**Had you already said yes before?** We ask you once whether you want to send the extra too. If you say no, only the basics keep being sent, and you can accept later in **Settings → Statistics**. The extra counts from the moment you accept: nothing from before.
 
 **When a listen counts**: when a song plays for 30 seconds (or halfway, if it is very short). Songs you skip early only show in “Skipped”. Radio and podcasts do not count.
 
@@ -54,7 +66,13 @@ More about your data in [[privacy|Privacy]].`,
 
 **Nola aktibatu**: erantzun «Bai» galderari, edo joan **Ezarpenak → Estatistikak** atalera. Onartu arte ez da ezer bidaltzen.
 
-**Zer bidaltzen den**: aplikazioaren bertsioa, Android edo weba den, zure minutuak, gehien entzuten duzuna (izenburuak eta artistak) eta zenbat aldiz egin duen zerbaitek huts (abestien izenik gabe). **Inoiz ez** zure izena, zure posta elektronikoa edo non zauden.
+**Zer bidaltzen den**:
+- **Oinarrizkoa**: aplikazioaren bertsioa, Android edo weba den, zure minutuak, gehien entzuten duzuna (izenburuak eta artistak) eta zenbat aldiz egin duen zerbaitek huts (abestien izenik gabe).
+- **Gehigarria**: zein funtzio erabiltzen dituzun, zer ordutan eta zer egunetan entzuten duzun, zenbat abesti eta zerrenda dituzun (izenik gabe), non gordetzen duzun musika, zure hizkuntza, zenbat taldetan zauden, zer mugikor edo ordenagailu mota duzun eta zergatik egin duen zerbaitek huts.
+
+**Inoiz ez** zure izena, zure posta elektronikoa edo non zauden.
+
+**Lehendik baietz esana zenuen?** Behin galdetuko dizugu gehigarria ere bidali nahi duzun. Ezetz esaten baduzu, oinarrizkoa bakarrik bidaltzen jarraituko da, eta geroago onar dezakezu **Ezarpenak → Estatistikak** atalean. Gehigarria onartzen duzunetik aurrera zenbatzen da: aurreko ezer ez.
 
 **Noiz zenbatzen den entzunaldi bat**: abesti batek 30 segundo jotzen duenean (edo erdia, oso laburra bada). Garaiz baino lehen saltatzen dituzunak «Saltatuak» atalean bakarrik agertzen dira. Irratia eta podcastak ez dira zenbatzen.
 
