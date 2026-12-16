@@ -46,6 +46,8 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   La versión se cambia con `node`, no con `sed`.
 - Release Android: subir la versión en los 7 `package.json` y en `package-lock.json`, añadir
   `docs/releases/vX.Y.Z.md`, hacer `git push` y después el tag `vX.Y.Z`. CI construye y publica los APK.
+  Si cambió código Java, antes del tag `gh workflow run android.yml --ref main`: compila y firma el APK sin publicar
+  (el Linux de Andoni no tiene SDK de Android ni keystore).
   En Linux git no tiene credenciales para el remoto HTTPS; se usa la sesión de `gh` solo para ese comando:
   `git -c credential.helper= -c credential.helper='!gh auth git-credential' push …`.
 
