@@ -18,6 +18,21 @@ Quitar el muro de entrada a quien viene de Spotify: traer sus playlists sin pasa
 - Canciones no encontradas: **lista final con botón de buscar a mano**.
 - Sale en la **0.12.0**, junto con el envío de estadísticas a los 15 min (ya hecho en local). No se publica 0.11.2.
 
+## Requisito principal: llevar al usuario de la mano
+
+Pedido por Andoni. Manda sobre cualquier atajo de diseño, y el revisor lo comprueba pantalla por pantalla: una tarea de UI que funcione pero no se entienda **no está terminada**.
+
+Persona de referencia: alguien sin perfil técnico, que nunca ha usado Aske Stream, no sabe qué es un CSV y viene de Spotify con el móvil en la mano.
+
+- **Asistente por pasos**, una sola decisión por pantalla, con «Paso X de Y» y siempre se puede volver atrás.
+- **Tutorial ilustrado dentro del propio flujo**, justo donde se necesita (no solo en Ayuda): cómo copiar el enlace de una playlist en Spotify, cómo hacerla pública y cómo sacar el archivo con Exportify, incluidos los «Me gusta». Se puede saltar y se puede volver a ver.
+- **Un camino por defecto.** Se empieza por el enlace; el archivo se ofrece solo cuando hace falta («tiene más de 100 canciones», «quiero mis Me gusta», «el enlace no funciona»). Sin jerga: «archivo de tus playlists», no «CSV».
+- **Siempre se ve qué está pasando y cuánto queda**: «Buscando 23 de 80», y si se puede salir de la app mientras tanto.
+- **La revisión de dudosas se explica sola**: por qué se pregunta, poder escuchar cada candidata antes de elegir y un «No lo sé, sáltala».
+- **Ningún error sin salida**: cada uno dice qué ha pasado y trae el botón para arreglarlo. Si la playlist es privada, enseña cómo hacerla pública; si hay 100 canciones justas, avisa de que pueden faltar y lleva al archivo.
+- **Final claro**: qué se ha traído, qué falta, qué hacer con lo que falta y un botón para escuchar la playlist.
+- **En la web**, explica paso a paso cómo recibirla en el móvil, incluido instalar o actualizar la app.
+
 ## Arquitectura
 
 - **Todo acaba en el mismo formato.** Enlace y CSV producen `SourcePlaylist { name, sourceUrl?, tracks: { title, artists, durationMs }[] }`. De ahí en adelante no se sabe de dónde vino.
