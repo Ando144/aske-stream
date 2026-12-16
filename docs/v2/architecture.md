@@ -110,7 +110,7 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 7.2 | Reliability: download notification, slow-network start (splash + offline mode), shuffle cycles              |        |
 | 7.3 | Send whole YouTube playlists to the phone (pick songs, Hub reads the list, parcel with a name)              |        |
 | 8a  | Local listening stats (opt-in, on this device only) and monthly/yearly Recap                                | ✅     |
-| 8   | Telemetry (opt-in) and admin dashboard                                                                      |        |
+| 8   | Telemetry (opt-in) and admin dashboard                                                                      | ✅     |
 | 8b  | Friend groups through the Hub                                                                               | ✅     |
 | 9   | Study mode: pin the app + focus screen, soft bell and "Time's up" card at the end                           | ✅     |
 | 9.1 | v0.9.3 daily use: unstuck downloads, phone-only big audio, podcast shows, fixed shuffle, gestures, Jam      | ✅     |
@@ -212,3 +212,8 @@ Phase 9.5 notes: v0.9.7 draws the logo while the app loads (CSS in `index.html`,
 loading is slow) and hides the native Android icon. A cancel that cannot be completed (no network,
 old Worker, a Drive file that arrives late) is noted and retried, and a half-applied migration no
 longer blocks the server update. Published; pending: a test on a real phone.
+
+Phase 8 notes: v0.10.0 puts the Recap and an anonymous report behind one opt-in ("Statistics"). The
+Hub stores the reports under a hashed per-install key and serves a read-only panel at `/admin`,
+protected by the `ADMIN_KEY` secret (disabled without it). Pending: publishing and a test on a real
+phone.
