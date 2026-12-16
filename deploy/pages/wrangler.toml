@@ -1,0 +1,10 @@
+# Short public address for the web app. It only forwards to the `aske-stream` Worker,
+# so `npm run deploy` updates both addresses. Only if this folder changes, run here:
+# npx wrangler pages deploy --branch main
+name = "aske-stream"
+compatibility_date = "2026-10-01"
+pages_build_output_dir = "public"
+
+[[services]]
+binding = "APP"
+service = "aske-stream"

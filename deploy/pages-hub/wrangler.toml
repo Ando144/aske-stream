@@ -1,0 +1,10 @@
+# Short public address for the Hub, used in share and Jam links. It only forwards to the
+# `aske-hub` Worker, so `npm run deploy:hub` updates both addresses. Only if this folder
+# changes, run here: npx wrangler pages deploy --branch main
+name = "aske-hub"
+compatibility_date = "2026-10-01"
+pages_build_output_dir = "public"
+
+[[services]]
+binding = "APP"
+service = "aske-hub"
