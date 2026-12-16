@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PAIRING_CODE_ALPHABET } from '@aske/shared/pairing';
 import { cleanup } from '../src/cleanup';
 import { HubHttpError } from '../src/lib/http';
 import { parcelRoutes } from '../src/routes/parcels';
 import { FakeD1 } from './fakeDb';
+import { createTestD1 } from './sqliteD1';
 
 const song = { videoId: 'dQw4w9WgXcQ', title: 't', artist: 'a' };
 const other = { videoId: 'aaaaaaaaaaa', title: 'u', artist: 'b' };
@@ -19,8 +20,7 @@ interface Created {
   count: number;
 }
 
-function setup() {
-  const db = new FakeD1();
+function setup(db: FakeD1 = new FakeD1()) {
   const app = new Hono();
   app.route('/hub/v1/parcels', parcelRoutes);
   app.onError((err, c) =>
@@ -202,5 +202,117 @@ describe('cleanup', () => {
       sql: 'DELETE FROM parcels WHERE expires_at < ?',
       args: [1234],
     });
+  });
+});
+
+const spotifyList = {
+  name: 'Mi lista',
+  tracks: [
+    { title: 'Sure Song', artists: ['Band'], durationMs: 200000 },
+    { title: 'Other Song', artists: ['Band', 'Other'], durationMs: 180000 },
+  ],
+};
+const spotifyBody = (playlists: unknown[] = [spotifyList]) => ({ kind: 'spotify', playlists });
+const playlistOf = (tracks: number) => ({
+  name: 'Big',
+  tracks: Array.from({ length: tracks }, (_, i) => ({
+    title: `t${i}`,
+    artists: [],
+    durationMs: 0,
+  })),
+});
+
+describe.each([
+  ['FakeD1', () => new FakeD1()],
+  ['SQLite with all migrations', () => createTestD1()],
+])('spotify parcels (%s)', (_label, makeDb) => {
+  const start = () => setup(makeDb() as unknown as FakeD1);
+  const makeSpotify = async (create: ReturnType<typeof setup>['create']) =>
+    (await (await create(spotifyBody())).json()) as Created;
+
+  it('counts the tracks of every playlist', async () => {
+    const { create, call, withKey } = start();
+    const res = await create(spotifyBody([spotifyList, spotifyList]));
+    expect(res.status).toBe(201);
+    const { code, senderKey, count } = (await res.json()) as Created;
+    expect(count).toBe(4);
+    const status = await call(`/${code}`, withKey('GET', senderKey));
+    expect(await status.json()).toEqual({ code, count: 4, expiresAt: expect.any(Number) });
+  });
+
+  it('refuses an old app without deleting, then delivers once to a new one', async () => {
+    const { create, call, withKey } = start();
+    const { code, senderKey } = await makeSpotify(create);
+
+    const old = await call(`/${code}/claim`, { method: 'POST' });
+    expect(old.status).toBe(426);
+    expect(((await old.json()) as { error: string }).error).toBe('app_outdated');
+    const status = await call(`/${code}`, withKey('GET', senderKey));
+    expect(status.status).toBe(200);
+    expect(await status.json()).toMatchObject({ count: 2, outdatedClaim: true });
+
+    const ok = await call(`/${code}/claim?accept=spotify`, { method: 'POST' });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({
+      songs: [],
+      name: '',
+      unavailable: 0,
+      spotify: [spotifyList],
+    });
+    expect((await call(`/${code}`, withKey('GET', senderKey))).status).toBe(404);
+  });
+
+  it('serves a normal parcel the same with accept=spotify', async () => {
+    const { make, call } = start();
+    const { code } = await make([song]);
+    const res = await call(`/${code}/claim?accept=spotify`, { method: 'POST' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ songs: [song], name: '', unavailable: 0 });
+  });
+
+  it('answers 410 for an expired spotify parcel, with or without accept', async () => {
+    for (const query of ['', '?accept=spotify']) {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
+      try {
+        const { create, call } = start();
+        const { code } = await makeSpotify(create);
+        clock.mockReturnValue(1000 + 25 * 3600 * 1000);
+        expect((await call(`/${code}/claim${query}`, { method: 'POST' })).status).toBe(410);
+        expect((await call(`/${code}/claim${query}`, { method: 'POST' })).status).toBe(404);
+      } finally {
+        clock.mockRestore();
+      }
+    }
+  });
+
+  it('rejects invalid playlists', async () => {
+    const { create } = start();
+    expect((await create(spotifyBody([]))).status).toBe(400);
+    expect((await create(spotifyBody([spotifyList, { name: '', tracks: [] }]))).status).toBe(400);
+    expect((await create(spotifyBody([playlistOf(1001)]))).status).toBe(400);
+    expect((await create({ kind: 'spotify' })).status).toBe(400);
+  });
+
+  it('rejects too many playlists or tracks', async () => {
+    const { create } = start();
+    expect((await create(spotifyBody(Array(21).fill(spotifyList)))).status).toBe(413);
+    expect((await create(spotifyBody(Array(6).fill(playlistOf(900))))).status).toBe(413);
+  });
+});
+
+describe('migration 0008', () => {
+  it('adds nullable columns and cleanup still deletes expired spotify parcels', async () => {
+    const db = createTestD1();
+    const { create } = setup(db as unknown as FakeD1);
+    expect((await create(spotifyBody())).status).toBe(201);
+    expect((await create({ songs: [song] })).status).toBe(201);
+    expect(
+      db.rows('SELECT source_json IS NULL AS plain, outdated_claim_at FROM parcels ORDER BY plain'),
+    ).toEqual([
+      { plain: 0, outdated_claim_at: null },
+      { plain: 1, outdated_claim_at: null },
+    ]);
+    await cleanup({ DB: db as unknown as D1Database }, Date.now() + 25 * 3600 * 1000);
+    expect(db.rows('SELECT code FROM parcels')).toEqual([]);
   });
 });

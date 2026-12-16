@@ -42,14 +42,17 @@ The Hub only stores hashes of these keys (and of the Jam `hostKey`).
 | 404    | `not_found`            | Unknown endpoint, list, parcel, Jam, member, share or photo |
 | 404    | `group_not_found`      | Unknown group or invite code                                |
 | 404    | `playlist_unavailable` | The YouTube playlist is private or deleted                  |
+| 404    | `spotify_not_found`    | The Spotify playlist is private or does not exist           |
 | 409    | `group_full`           | The group already has 20 people                             |
 | 409    | `too_many_groups`      | The device is already in 10 groups                          |
 | 410    | `expired`              | The shared list or parcel has expired                       |
 | 413    | `too_many_songs`       | Too many songs, or the list or parcel body is too big       |
 | 413    | `invalid_request`      | A groups body or photo is too big                           |
+| 426    | `app_outdated`         | A Spotify parcel was claimed without `?accept=spotify`      |
 | 429    | `rate_limited`         | A rate limit was exceeded                                   |
 | 500    | `internal_error`       | Unexpected error; details are only logged on the server     |
 | 502    | `search_unavailable`   | YouTube cannot be reached                                   |
+| 502    | `spotify_unavailable`  | Spotify cannot be reached or its page cannot be read        |
 
 The codes `jam_full`, `queue_full`, `member_limit`, `not_host`, `host_outdated` and `host_away`
 are sent over the [Jam WebSocket](#jam-websocket-protocol).
@@ -68,6 +71,7 @@ limit answers `429 rate_limited`.
 | `parcel-status` | 300 per 10 minutes  | Parcel status                                          |
 | `playlist`      | 120 per 10 minutes  | Read a YouTube playlist                                |
 | `search`        | 60 per 10 minutes   | Search                                                 |
+| `spotify`       | 30 per 10 minutes   | Read a Spotify playlist or short link (shared bucket)  |
 | `jam-create`    | 10 per hour         | Create a Jam                                           |
 | `jam-search`    | 60 per 10 minutes   | Search inside a Jam                                    |
 | `group_read`    | 300 per 10 minutes  | Group reads, member removal and share removal          |
@@ -96,6 +100,8 @@ Reading or deleting a shared list, reading Jam information and opening a Jam soc
 | DELETE | `/hub/v1/parcels/:code`                | `X-Delete-Key` | 204     |
 | GET    | `/hub/v1/search`                       | none           | 200     |
 | GET    | `/hub/v1/playlists/:id`                | none           | 200     |
+| GET    | `/hub/v1/spotify/playlist/:id`         | none           | 200     |
+| GET    | `/hub/v1/spotify/short/:code`          | none           | 200     |
 | GET    | `/hub/v1/groups`                       | `X-Device-Key` | 200     |
 | POST   | `/hub/v1/groups`                       | `X-Device-Key` | 201     |
 | POST   | `/hub/v1/groups/join`                  | `X-Device-Key` | 200     |
@@ -163,7 +169,8 @@ A list lives for 90 days.
 
 ## Parcels ("Send to phone")
 
-A parcel is a list of songs behind a 6-symbol code that can be claimed once. It lives for 24 hours.
+A parcel is a list of songs, or a list of Spotify playlists to import on the phone, behind a
+6-symbol code that can be claimed once. It lives for 24 hours.
 Codes in the path are case-insensitive and may contain spaces or dashes.
 
 ### `POST /hub/v1/parcels`
@@ -174,23 +181,35 @@ Codes in the path are case-insensitive and may contain spaces or dashes.
 | `name`        | Optional playlist name, cleaned and cut to 120; empty means loose songs     |
 | `unavailable` | Songs skipped because they were unavailable, integer 0 to 100000, default 0 |
 
+A Spotify parcel sends this body instead:
+
+| Field       | Rules                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| `kind`      | Required, `"spotify"`                                                                      |
+| `playlists` | Required, 1 to 20 playlists (`name`, optional `sourceUrl`, `tracks`), 5000 tracks in total |
+
 - The body can be 1 MiB at most.
-- 201: `{ code, senderKey, expiresAt, count }`.
+- 201: `{ code, senderKey, expiresAt, count }`. For a Spotify parcel, `count` is the total number of
+  tracks.
 - Errors: 400, 413 `too_many_songs`, 429.
 
 ### `GET /hub/v1/parcels/:code`
 
 Lets the sender check whether the parcel is still waiting.
 
-- 200: `{ code, count, expiresAt }`.
+- 200: `{ code, count, expiresAt }`, plus `outdatedClaim: true` once an app without Spotify support
+  has tried to claim the parcel.
 - Errors: 404 (unknown, already claimed, or wrong key), 410 `expired` (the parcel is deleted), 429.
 
 ### `POST /hub/v1/parcels/:code/claim`
 
-Returns the songs and deletes the parcel in one step. No body.
+Returns the songs and deletes the parcel in one step. No body. Apps that can import Spotify
+playlists add `?accept=spotify`, which also works for parcels of songs.
 
-- 200: `{ songs, name, unavailable }`.
-- Errors: 404, 410 `expired`, 429.
+- 200: `{ songs, name, unavailable }`. A Spotify parcel has `songs: []` and its playlists in
+  `spotify`.
+- Errors: 404, 410 `expired`, 426 `app_outdated`, 429. On 426 (a Spotify parcel claimed without
+  `?accept=spotify`) the parcel is not deleted, so the same code works after updating the app.
 
 ### `DELETE /hub/v1/parcels/:code`
 
@@ -227,6 +246,30 @@ Reads one page of a public or unlisted YouTube playlist.
   this page that cannot be played.
 - Errors: 400, 404 `playlist_unavailable` (first page with no songs and no title), 429, 502
   `search_unavailable`.
+
+## Spotify
+
+Used by the web app, which cannot read Spotify itself (CORS). Nothing is stored by these endpoints.
+The Hub builds the Spotify address from a validated id or code and never accepts a URL.
+
+### `GET /hub/v1/spotify/playlist/:id`
+
+Reads a public Spotify playlist from its embed page.
+
+- `:id` must be 22 letters or digits.
+- 200: `{ playlist, maybeTruncated }`. `playlist` has `name`, `sourceUrl` and `tracks` (each with
+  `title`, `artists`, `durationMs` and, when known, `spotifyId`). `maybeTruncated` is `true` when
+  100 songs were read, the most that page lists.
+- Errors: 400, 404 `spotify_not_found`, 429, 502 `spotify_unavailable`.
+
+### `GET /hub/v1/spotify/short/:code`
+
+Resolves a `spotify.link` short link to the id of the playlist it points to.
+
+- `:code` must be 6 to 32 letters or digits.
+- 200: `{ id }`.
+- Errors: 400, 404 `spotify_not_found` (also when the link does not lead to a playlist), 429, 502
+  `spotify_unavailable`.
 
 ## Groups
 
@@ -575,6 +618,8 @@ erDiagram
     integer expires_at
     text name
     integer unavailable
+    text source_json
+    integer outdated_claim_at
   }
   groups {
     text id PK

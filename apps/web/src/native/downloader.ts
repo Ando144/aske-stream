@@ -56,6 +56,8 @@ export interface DownloaderPlugin {
   /** Removes the final "downloads finished" notice if present. */
   clearDoneNotice(): Promise<void>;
   requestNotifications(): Promise<{ granted: boolean }>;
+  /** Temporary direct URL of a video's audio, to listen to it before downloading. */
+  audioUrl(options: { videoId: string }): Promise<{ url: string }>;
   addListener(
     event: 'progress',
     listener: (p: { jobId: string; progress: number; eta: number }) => void,

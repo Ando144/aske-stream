@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Download } from 'lucide-react';
+import { Download, ListMusic } from 'lucide-react';
+import { useLocation } from 'wouter';
 import { useT, type MessageKey } from '../../i18n';
 import { fetchVideoInfo } from '../../native/shareTarget';
 import type { SharedLink } from '../../share/sharedLink';
@@ -7,6 +8,7 @@ import { sharedNoticeKey } from '../../share/sharedNotice';
 import { useDownloads } from '../../stores/downloads';
 import { useLibrary } from '../../stores/library';
 import { useShareIn } from '../../stores/shareIn';
+import { useSpotifyImport } from '../../stores/spotifyImport';
 import { toast } from '../../stores/ui';
 import { PlaylistPicker } from '../downloads/PlaylistPicker';
 import { Sheet } from '../Sheet';
@@ -15,6 +17,12 @@ import '../../shareIn.css';
 
 type VideoLink = Extract<SharedLink, { kind: 'video' }>;
 type RejectedLink = Extract<SharedLink, { kind: 'blocked' | 'invalid' }>;
+
+const REJECTED_MESSAGES = {
+  mix: 'pick.err.mix',
+  personal: 'pick.err.personal',
+  spotifyOther: 'spAccess.share.onlyPlaylists',
+} as const;
 type VideoInfo = Awaited<ReturnType<typeof fetchVideoInfo>>;
 
 /** What to do with a link shared from YouTube (or why it cannot be downloaded). */
@@ -23,6 +31,7 @@ export function ShareInSheet() {
   const clear = useShareIn((s) => s.clear);
 
   if (!link) return null;
+  if (link.kind === 'spotify') return <SpotifySheet text={link.text} />;
   if (link.kind === 'video') return <VideoSheet key={link.videoId} link={link} />;
   if (link.kind === 'playlist') {
     const result = {
@@ -121,11 +130,40 @@ function VideoSheet({ link }: { link: VideoLink }) {
   );
 }
 
+function SpotifySheet({ text }: { text: string }) {
+  const t = useT();
+  const [, navigate] = useLocation();
+  const clear = useShareIn((s) => s.clear);
+  const open = () => {
+    useSpotifyImport.getState().setPendingLink(text);
+    clear();
+    navigate('/spotify');
+  };
+
+  return (
+    <ShareFrame onClose={clear}>
+      <div className="share-in-text">
+        <div className="card-title">{t('spAccess.share.title')}</div>
+        <p className="muted small">{t('spAccess.share.text')}</p>
+      </div>
+      <div className="share-in-actions">
+        <button type="button" className="btn" onClick={clear}>
+          {t('common.cancel')}
+        </button>
+        <button type="button" className="btn primary" onClick={open}>
+          <ListMusic size={16} aria-hidden />
+          {t('spAccess.share.action')}
+        </button>
+      </div>
+    </ShareFrame>
+  );
+}
+
 function RejectedSheet({ link }: { link: RejectedLink }) {
   const t = useT();
   const clear = useShareIn((s) => s.clear);
   const message: MessageKey =
-    link.kind === 'blocked' ? `pick.err.${link.reason}` : 'shareIn.notYoutube';
+    link.kind === 'blocked' ? REJECTED_MESSAGES[link.reason] : 'shareIn.notYoutube';
 
   return (
     <ShareFrame onClose={clear}>

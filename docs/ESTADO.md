@@ -11,7 +11,7 @@ Actualizado: 2026-12-16
 
 ## En curso / siguiente
 
-- **v0.12.0:** importar playlists de Spotify (plan en `docs/plan/PLAN.md`, sin empezar) + estadísticas a los 15 min (hecho en local). Andoni decidió no publicar la 0.11.2 y sacarlo todo junto; `package.json` dice 0.11.2 hasta entonces. No crear tag sin su visto bueno.
+- **v0.12.0:** importar playlists de Spotify (T1-T20 hechas en local, sin commit, revisión aprobada; falta T21, el APK: este Linux no tiene SDK ni keystore, se compila con «Run workflow» de `android.yml`; plan en `docs/plan/PLAN.md`) + estadísticas a los 15 min (hecho en local). Al publicar: antes, `hub:migrate:remote` (0008) y `deploy:hub`. Andoni decidió no publicar la 0.11.2 y sacarlo todo junto; `package.json` dice 0.11.2 hasta entonces. No crear tag sin su visto bueno.
 - **Andoni:** autorizar `https://aske-stream.pages.dev` en Google Cloud (orígenes de JavaScript) para que Drive funcione ahí.
 - **Andoni, probar v0.11.0:** contestar a la pregunta de «datos nuevos» y ver que llegan a `/admin`.
 - **Andoni:** pasar `.secrets/admin-key` a su gestor de contraseñas; subir `docs/media/social-preview.png` en GitHub (Settings → Social preview).

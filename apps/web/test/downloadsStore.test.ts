@@ -285,6 +285,34 @@ describe('downloads store', () => {
   });
 });
 
+describe('enqueue into a known playlist', () => {
+  beforeEach(() => {
+    library.playlists = [{ id: 'mine', trackIds: [] }];
+  });
+
+  afterEach(() => {
+    library.playlists = [];
+  });
+
+  it('uses the playlist with that id without creating one', async () => {
+    const imports = await import('../src/downloads/imports');
+    await useDownloads.getState().enqueue(ITEMS, { playlistId: 'mine', playlistName: 'Other' });
+    expect(imports.resolvePlaylist).not.toHaveBeenCalled();
+    expect(useDownloads.getState().jobs.map((j) => j.playlistId)).toEqual(['mine', 'mine', 'mine']);
+    expect(imports.rememberImport).toHaveBeenCalledWith('mine', ['a', 'b', 'c']);
+    expect(imports.syncImport).toHaveBeenCalledWith('mine');
+  });
+
+  it('creates the playlist by name when the id no longer exists', async () => {
+    const imports = await import('../src/downloads/imports');
+    vi.mocked(imports.resolvePlaylist).mockResolvedValueOnce('fresh');
+    await useDownloads.getState().enqueue(ITEMS, { playlistId: 'gone', playlistName: 'Mix' });
+    expect(imports.resolvePlaylist).toHaveBeenCalledWith('Mix', 'merge');
+    expect(imports.rememberImport).toHaveBeenCalledWith('fresh', ['a', 'b', 'c']);
+    expect(imports.syncImport).toHaveBeenCalledWith('fresh');
+  });
+});
+
 describe('enqueue before init (cold start)', () => {
   const old = { id: 'old', videoId: 'z', title: 'z', status: 'queued', createdAt: 1 };
   const ids = () => useDownloads.getState().jobs.map((j) => j.videoId);

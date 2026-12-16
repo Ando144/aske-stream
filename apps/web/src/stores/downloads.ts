@@ -49,6 +49,7 @@ import { loadValue, savePref } from '../lib/storage';
 import { Downloader, listPlaylistOnPhone } from '../native/downloader';
 import { isNative } from '../native/platform';
 import { countError } from '../telemetry/errors';
+import { useLibrary } from './library';
 import { useServerUpdate } from './serverUpdate';
 import { useSetup } from './setup';
 import { toast } from './ui';
@@ -64,6 +65,17 @@ import { toast } from './ui';
 
 export type { DownloadJob, JobStatus, NewDownload };
 export { friendlyError };
+
+type EnqueueOptions = NonNullable<Parameters<DownloadsState['enqueue']>[1]>;
+
+/** Playlist that receives the queued songs, or null when they go to none. */
+async function targetPlaylistId(opts: EnqueueOptions): Promise<string | null> {
+  const { playlistId, playlistName } = opts;
+  if (playlistId && useLibrary.getState().playlists.some((p) => p.id === playlistId)) {
+    return playlistId;
+  }
+  return playlistName ? resolvePlaylist(playlistName, opts.playlistMode ?? 'merge') : null;
+}
 
 const ENGINE_KEY = 'downloader-engine';
 const ENGINE_MAX_AGE = 7 * 24 * 3600 * 1000;
@@ -368,10 +380,9 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     async enqueue(items, opts = {}) {
       if (!isNative || !items.length) return 0;
       await Downloader.requestNotifications().catch(() => undefined);
-      const list = opts.playlistName ? items.slice(0, LIMITS.playlistMaxTracks) : items;
-      const playlistId = opts.playlistName
-        ? await resolvePlaylist(opts.playlistName, opts.playlistMode ?? 'merge')
-        : null;
+      const playlistId = await targetPlaylistId(opts);
+      const toPlaylist = playlistId || opts.playlistName;
+      const list = toPlaylist ? items.slice(0, LIMITS.playlistMaxTracks) : items;
       const existing = currentJobs();
       const fresh = buildJobs(list, {
         existing,

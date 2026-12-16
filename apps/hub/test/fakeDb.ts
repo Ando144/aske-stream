@@ -15,6 +15,8 @@ interface ParcelRow {
   expires_at: number;
   name: string;
   unavailable: number;
+  source_json?: string;
+  outdated_claim_at?: number;
 }
 
 /** Minimal in-memory D1 that understands only the statements the Hub routes use. */
@@ -47,9 +49,11 @@ export class FakeD1 {
       return this.lists.get(args[0] as string) ?? null;
     if (sql.includes('SELECT * FROM parcels')) return this.parcels.get(args[0] as string) ?? null;
     if (sql.includes('DELETE FROM parcels') && sql.includes('RETURNING')) {
-      const row = this.parcels.get(args[0] as string);
-      this.parcels.delete(args[0] as string);
-      return row ?? null;
+      const [code, acceptsSpotify] = args as [string, number];
+      const row = this.parcels.get(code);
+      if (!row || (row.source_json && acceptsSpotify !== 1)) return null;
+      this.parcels.delete(code);
+      return row;
     }
     throw new Error(`Unsupported first(): ${sql}`);
   }
@@ -71,8 +75,8 @@ export class FakeD1 {
     if (sql.includes('DELETE FROM shared_lists'))
       return this.lists.delete(args[0] as string) ? 1 : 0;
     if (sql.includes('INSERT INTO parcels')) {
-      const [code, songs_json, sender_key_hash, created_at, expires_at, name, unavailable] =
-        args as [string, string, string, number, number, string, number];
+      const [code, songs_json, sender_key_hash, created_at, expires_at, name, unavailable, source] =
+        args as [string, string, string, number, number, string, number, string | null];
       if (this.parcels.has(code)) return 0;
       this.parcels.set(code, {
         code,
@@ -82,7 +86,14 @@ export class FakeD1 {
         expires_at,
         name,
         unavailable,
+        ...(source === null ? {} : { source_json: source }),
       });
+      return 1;
+    }
+    if (sql.includes('UPDATE parcels SET outdated_claim_at')) {
+      const row = this.parcels.get(args[1] as string);
+      if (!row) return 0;
+      row.outdated_claim_at = args[0] as number;
       return 1;
     }
     if (sql.includes('DELETE FROM parcels')) return this.parcels.delete(args[0] as string) ? 1 : 0;

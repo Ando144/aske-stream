@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ScanLine, Smartphone, X } from 'lucide-react';
+import { ChevronRight, ListMusic, ScanLine, Smartphone, X } from 'lucide-react';
+import { Link, useSearch } from 'wouter';
 import { api } from '../api/client';
 import { SettingsLink } from '../components/SettingsLink';
 import { RELEASES_URL } from '../config';
@@ -35,6 +36,7 @@ export function DownloadView() {
   const t = useT();
   const home = useSetup((s) => s.config?.home);
   const sendVia = sendViaFor(home);
+  const initialQuery = new URLSearchParams(useSearch()).get('q') ?? undefined;
 
   return (
     <div className="page">
@@ -42,6 +44,7 @@ export function DownloadView() {
         <h1>{isNative ? t('dl.title') : t('send.title')}</h1>
         <SettingsLink />
       </header>
+      <SpotifyCard />
       <Intro via={sendVia} />
       {isNative || sendVia ? (
         <>
@@ -51,7 +54,10 @@ export function DownloadView() {
               <ScreenTip id="dl-send-2" text="parcel.tipSend" helpId="send-with-code" />
             </>
           )}
-          <SearchPanel via={sendVia}>{isNative && <Queue />}</SearchPanel>
+          {/* The key makes another `?q=` start a new search. */}
+          <SearchPanel key={initialQuery} via={sendVia} initialQuery={initialQuery}>
+            {isNative && <Queue />}
+          </SearchPanel>
           {sendVia === 'cloudflare' && <Outbox />}
           {sendVia === 'hub' && <ParcelPanel />}
           {isNative && <WherePanel />}
@@ -67,6 +73,24 @@ export function DownloadView() {
         </div>
       )}
     </div>
+  );
+}
+
+function SpotifyCard() {
+  const t = useT();
+  return (
+    <Link
+      href="/spotify"
+      className="panel row"
+      style={{ marginBottom: 12, color: 'inherit', textDecoration: 'none' }}
+    >
+      <ListMusic size={28} color="var(--accent)" aria-hidden />
+      <span className="grow">
+        <strong style={{ display: 'block' }}>{t('spAccess.card.title')}</strong>
+        <span className="muted small">{t('spAccess.card.text')}</span>
+      </span>
+      <ChevronRight size={20} aria-hidden />
+    </Link>
   );
 }
 

@@ -10,6 +10,8 @@ import {
   type HubSong,
   type ParcelStatus,
 } from '@aske/shared/hub';
+import { sanitizeSourcePlaylist } from '@aske/shared/spotify/text';
+import { SPOTIFY_LIMITS, type SourcePlaylist } from '@aske/shared/spotify/types';
 import type { HubAppEnv } from '../env';
 import { randomHex, safeEqual, sha256Hex } from '../lib/crypto';
 import { HubHttpError } from '../lib/http';
@@ -25,6 +27,11 @@ const CreateBody = z.object({
   unavailable: z.number().int().min(0).max(100000).default(0),
 });
 
+const SpotifyCreateBody = z.object({
+  kind: z.literal('spotify'),
+  playlists: z.array(z.unknown()).min(1),
+});
+
 interface ParcelRow {
   code: string;
   songs_json: string;
@@ -33,11 +40,27 @@ interface ParcelRow {
   expires_at: number;
   name: string;
   unavailable: number;
+  source_json?: string | null;
+  outdated_claim_at?: number | null;
+}
+
+type ClaimedRow = Pick<
+  ParcelRow,
+  'songs_json' | 'expires_at' | 'name' | 'unavailable' | 'source_json'
+>;
+
+interface ParcelContent {
+  songs: HubSong[];
+  name: string;
+  unavailable: number;
+  playlists: SourcePlaylist[] | null;
 }
 
 const invalid = (message: string) => new HubHttpError(400, 'invalid_request', message);
 const notFound = () => new HubHttpError(404, 'not_found', 'Parcel not found');
 const expired = () => new HubHttpError(410, 'expired', 'This parcel has expired');
+const appOutdated = () =>
+  new HubHttpError(426, 'app_outdated', 'Update the app to receive this parcel');
 
 async function readBody(req: Request): Promise<unknown> {
   const text = await req.text();
@@ -51,15 +74,43 @@ async function readBody(req: Request): Promise<unknown> {
   }
 }
 
-function parseParcel(raw: unknown): { songs: HubSong[]; name: string; unavailable: number } {
+function isSpotifyBody(raw: unknown): boolean {
+  return typeof raw === 'object' && raw !== null && 'kind' in raw && raw.kind === 'spotify';
+}
+
+function parseParcel(raw: unknown): ParcelContent {
+  if (isSpotifyBody(raw)) {
+    return { songs: [], name: '', unavailable: 0, playlists: parsePlaylists(raw) };
+  }
   const parsed = CreateBody.safeParse(raw);
   if (!parsed.success) throw invalid('songs are required');
   return {
     songs: parseSongs(parsed.data.songs),
     name: sanitizeParcelName(parsed.data.name),
     unavailable: parsed.data.unavailable,
+    playlists: null,
   };
 }
+
+function parsePlaylists(raw: unknown): SourcePlaylist[] {
+  const parsed = SpotifyCreateBody.safeParse(raw);
+  if (!parsed.success) throw invalid('playlists are required');
+  if (parsed.data.playlists.length > SPOTIFY_LIMITS.parcelMaxPlaylists) {
+    throw new HubHttpError(413, 'too_many_songs', 'Too many playlists in the parcel');
+  }
+  const playlists = parsed.data.playlists.map((item) => {
+    const playlist = sanitizeSourcePlaylist(item);
+    if (!playlist) throw invalid('A playlist is not valid');
+    return playlist;
+  });
+  if (countTracks(playlists) > SPOTIFY_LIMITS.parcelMaxTracks) {
+    throw new HubHttpError(413, 'too_many_songs', 'Too many songs in the parcel');
+  }
+  return playlists;
+}
+
+const countTracks = (playlists: SourcePlaylist[]) =>
+  playlists.reduce((total, playlist) => total + playlist.tracks.length, 0);
 
 function parseSongs(rawSongs: unknown[]): HubSong[] {
   if (rawSongs.length > HUB_LIMITS.parcelMaxSongs) {
@@ -80,8 +131,9 @@ async function insertParcel(db: D1Database, row: Omit<ParcelRow, 'code'>): Promi
     const code = randomCode(HUB_LIMITS.parcelCodeLength);
     const result = await db
       .prepare(
-        `INSERT INTO parcels (code, songs_json, sender_key_hash, created_at, expires_at, name, unavailable)
-         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING`,
+        `INSERT INTO parcels
+           (code, songs_json, sender_key_hash, created_at, expires_at, name, unavailable, source_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING`,
       )
       .bind(
         code,
@@ -91,6 +143,7 @@ async function insertParcel(db: D1Database, row: Omit<ParcelRow, 'code'>): Promi
         row.expires_at,
         row.name,
         row.unavailable,
+        row.source_json ?? null,
       )
       .run();
     if (result.meta.changes > 0) return code;
@@ -115,11 +168,42 @@ async function dropParcel(db: D1Database, code: string): Promise<void> {
   await db.prepare('DELETE FROM parcels WHERE code = ?').bind(code).run();
 }
 
+function parcelCount(row: ParcelRow): number {
+  return row.source_json
+    ? countTracks(JSON.parse(row.source_json) as SourcePlaylist[])
+    : (JSON.parse(row.songs_json) as HubSong[]).length;
+}
+
+// A Spotify parcel is kept when the app cannot read it, so the sender can ask to update it.
+async function refuseClaim(db: D1Database, code: string): Promise<never> {
+  const row = await findParcel(db, code);
+  if (!row.source_json) throw notFound();
+  if (row.expires_at < Date.now()) {
+    await dropParcel(db, code);
+    throw expired();
+  }
+  await db
+    .prepare('UPDATE parcels SET outdated_claim_at = ? WHERE code = ?')
+    .bind(Date.now(), code)
+    .run();
+  throw appOutdated();
+}
+
+function toClaimed(row: ClaimedRow): ClaimedParcel {
+  const claimed: ClaimedParcel = {
+    songs: JSON.parse(row.songs_json) as HubSong[],
+    name: row.name,
+    unavailable: row.unavailable,
+  };
+  if (row.source_json) claimed.spotify = JSON.parse(row.source_json) as SourcePlaylist[];
+  return claimed;
+}
+
 export const parcelRoutes = new Hono<HubAppEnv>();
 
 parcelRoutes.post('/', async (c) => {
   await enforceRateLimit(c, c.env.DB, 'parcel', 30, HOUR_MS);
-  const { songs, name, unavailable } = parseParcel(await readBody(c.req.raw));
+  const { songs, name, unavailable, playlists } = parseParcel(await readBody(c.req.raw));
   const now = Date.now();
   const senderKey = randomHex(16);
   const expiresAt = now + HUB_LIMITS.parcelTtlMs;
@@ -130,8 +214,10 @@ parcelRoutes.post('/', async (c) => {
     expires_at: expiresAt,
     name,
     unavailable,
+    source_json: playlists && JSON.stringify(playlists),
   });
-  const created: CreatedParcel = { code, senderKey, expiresAt, count: songs.length };
+  const count = playlists ? countTracks(playlists) : songs.length;
+  const created: CreatedParcel = { code, senderKey, expiresAt, count };
   return c.json(created, 201);
 });
 
@@ -156,30 +242,27 @@ parcelRoutes.get('/:code', async (c) => {
   }
   const status: ParcelStatus = {
     code: row.code,
-    count: (JSON.parse(row.songs_json) as HubSong[]).length,
+    count: parcelCount(row),
     expiresAt: row.expires_at,
   };
+  if (row.outdated_claim_at != null) status.outdatedClaim = true;
   return c.json(status);
 });
 
 parcelRoutes.post('/:code/claim', async (c) => {
   await limitParcelLookup(c);
   const code = normalizeParcelCode(c.req.param('code'));
-  const row = code
-    ? await c.env.DB.prepare(
-        'DELETE FROM parcels WHERE code = ? RETURNING songs_json, expires_at, name, unavailable',
-      )
-        .bind(code)
-        .first<Pick<ParcelRow, 'songs_json' | 'expires_at' | 'name' | 'unavailable'>>()
-    : null;
-  if (!row) throw notFound();
+  if (!code) throw notFound();
+  const acceptsSpotify = c.req.query('accept') === 'spotify' ? 1 : 0;
+  const row = await c.env.DB.prepare(
+    `DELETE FROM parcels WHERE code = ? AND (source_json IS NULL OR ? = 1)
+     RETURNING songs_json, expires_at, name, unavailable, source_json`,
+  )
+    .bind(code, acceptsSpotify)
+    .first<ClaimedRow>();
+  if (!row) return refuseClaim(c.env.DB, code);
   if (row.expires_at < Date.now()) throw expired();
-  const claimed: ClaimedParcel = {
-    songs: JSON.parse(row.songs_json) as HubSong[],
-    name: row.name,
-    unavailable: row.unavailable,
-  };
-  return c.json(claimed);
+  return c.json(toClaimed(row));
 });
 
 parcelRoutes.delete('/:code', async (c) => {

@@ -15,6 +15,12 @@ import { jamRemoteEn } from './jamRemote';
 import { groupListEn } from './groupList';
 import { groupLookEn } from './groupLook';
 import { youtubeMoreEn } from './youtubeMore';
+import { spotifyGuideEn } from './spotifyGuide';
+import { spotifyStartEn } from './spotifyStart';
+import { spotifyRunEn } from './spotifyRun';
+import { spotifySendEn } from './spotifySend';
+import { spotifyAccessEn } from './spotifyAccess';
+import { spotifyViewEn } from './spotifyView';
 /** English is the source of truth: the other languages must define every key. */
 export const en = {
   'app.name': 'Aske Stream',
@@ -723,6 +729,12 @@ export const en = {
   ...groupLookEn,
   ...cloudflareSetupEn,
   ...youtubeMoreEn,
+  ...spotifyGuideEn,
+  ...spotifyStartEn,
+  ...spotifyRunEn,
+  ...spotifySendEn,
+  ...spotifyAccessEn,
+  ...spotifyViewEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

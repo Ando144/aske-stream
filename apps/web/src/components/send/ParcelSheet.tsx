@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { formatJamCode, hubSendLink, type HubSong } from '@aske/shared/hub';
-import { HUB_URL } from '../../config';
+import type { SourcePlaylist } from '@aske/shared/spotify/types';
+import { HUB_URL, RELEASES_URL } from '../../config';
 import { songCount, useI18n, useT } from '../../i18n';
 import { useParcel, type ActiveParcel, type ParcelPhase } from '../../stores/parcel';
+import { GeneratedArt } from '../art/GeneratedArt';
 import { SongMosaic } from '../art/SongMosaic';
 import { QrCode } from '../QrCode';
 import { Sheet } from '../Sheet';
 import { SongThumb } from '../SongThumb';
 import '../../socialCovers.css';
+import '../../spotifySteps.css';
 
 const POLL_MS = 4000;
 const COLLAPSED_SONGS = 4;
@@ -64,6 +67,41 @@ function ParcelContents({ songs, name }: Pick<ActiveParcel, 'songs' | 'name'>) {
   );
 }
 
+function SpotifyContents({ playlists }: { playlists: readonly SourcePlaylist[] }) {
+  const t = useT();
+  return (
+    <section className="social-parcel">
+      <h3>{t('parcel.contents')}</h3>
+      <ul className="sp-step-list">
+        {playlists.map((playlist, i) => (
+          <li key={`${i}:${playlist.name}`} className="card-row">
+            <GeneratedArt seed={playlist.name} kind="playlist" size={40} />
+            <div className="sp-step-info">
+              <span className="card-title">{playlist.name}</span>
+              <span className="faint small">{songCount(t, playlist.tracks.length)}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function OutdatedAppWarning() {
+  const t = useT();
+  return (
+    <div className="sp-step-split" role="alert">
+      <p className="row" style={{ alignItems: 'flex-start', gap: 10 }}>
+        <TriangleAlert size={22} color="var(--accent)" style={{ flexShrink: 0 }} aria-hidden />
+        <strong>{t('spSend.outdated.text')}</strong>
+      </p>
+      <a className="btn primary sp-step-main" href={RELEASES_URL} target="_blank" rel="noreferrer">
+        {t('spSend.outdated.button')}
+      </a>
+    </div>
+  );
+}
+
 /** Asks the Hub whether the phone already took the parcel, only while the page is visible. */
 function useParcelPolling(code: string | undefined, waiting: boolean) {
   useEffect(() => {
@@ -76,10 +114,14 @@ function useParcelPolling(code: string | undefined, waiting: boolean) {
   }, [code, waiting]);
 }
 
-function PhaseLine({ phase }: { phase: ParcelPhase }) {
+function PhaseLine({ phase, spotify }: { phase: ParcelPhase; spotify: boolean }) {
   const t = useT();
   if (phase === 'received') {
-    return <p style={{ color: 'var(--accent)', fontWeight: 600 }}>{t('parcel.received')}</p>;
+    return (
+      <p style={{ color: 'var(--accent)', fontWeight: 600 }}>
+        {t(spotify ? 'spSend.received' : 'parcel.received')}
+      </p>
+    );
   }
   if (phase === 'expired') return <p className="error-text">{t('parcel.expired')}</p>;
   return (
@@ -89,37 +131,50 @@ function PhaseLine({ phase }: { phase: ParcelPhase }) {
   );
 }
 
+function ParcelCode({ current }: { current: ActiveParcel }) {
+  const t = useT();
+  const language = useI18n((s) => s.language);
+  const time = new Date(current.expiresAt).toLocaleTimeString(language, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return (
+    <div className="link-device-code">
+      <QrCode text={hubSendLink(HUB_URL, current.code)} label={t('parcel.qrLabel')} />
+      <div className="small muted">{t('parcel.codeLabel')}</div>
+      <code style={{ fontSize: 28, letterSpacing: 3 }}>{formatJamCode(current.code)}</code>
+      <div className="faint small">{t('parcel.expires', { time })}</div>
+    </div>
+  );
+}
+
 /** Global sheet with the QR and the code of the parcel just created. */
 export function ParcelSheet() {
   const t = useT();
-  const language = useI18n((s) => s.language);
   const current = useParcel((s) => s.current);
   useParcelPolling(current?.code, current?.phase === 'waiting');
   if (!current) return null;
 
   const { dismiss, cancel } = useParcel.getState();
-  const time = new Date(current.expiresAt).toLocaleTimeString(language, {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const spotify = current.kind === 'spotify';
 
   return createPortal(
     <Sheet onClose={dismiss} label={t('parcel.codeTitle')}>
       <div className="sheet-header">
         <div className="grow">
           <div className="track-title">{t('parcel.codeTitle')}</div>
-          <div className="faint small">{t('parcel.codeText')}</div>
+          <div className="faint small">{t(spotify ? 'spSend.codeText' : 'parcel.codeText')}</div>
         </div>
       </div>
       <div className="sheet-body">
-        <div className="link-device-code">
-          <QrCode text={hubSendLink(HUB_URL, current.code)} label={t('parcel.qrLabel')} />
-          <div className="small muted">{t('parcel.codeLabel')}</div>
-          <code style={{ fontSize: 28, letterSpacing: 3 }}>{formatJamCode(current.code)}</code>
-          <div className="faint small">{t('parcel.expires', { time })}</div>
-        </div>
-        <ParcelContents key={current.code} songs={current.songs} name={current.name} />
-        <PhaseLine phase={current.phase} />
+        {current.outdatedClaim && current.phase === 'waiting' && <OutdatedAppWarning />}
+        <ParcelCode current={current} />
+        {spotify ? (
+          <SpotifyContents playlists={current.playlists ?? []} />
+        ) : (
+          <ParcelContents key={current.code} songs={current.songs} name={current.name} />
+        )}
+        <PhaseLine phase={current.phase} spotify={spotify} />
         <p className="faint small">{t('parcel.privacy')}</p>
         <div className="row" style={{ gap: 8 }}>
           {current.phase === 'waiting' && (

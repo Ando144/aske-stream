@@ -8,7 +8,10 @@ import type {
   HubSong,
   JamInfo,
   SharedList,
+  SpotifyParcelRequest,
+  SpotifyShortLink,
 } from '@aske/shared/hub';
+import type { SourcePlaylist } from '@aske/shared/spotify/types';
 import type { PlaylistPage, SearchPage, SearchResult } from '@aske/shared/youtube';
 import { HUB_URL } from '../config';
 import type { Language } from '../i18n';
@@ -127,6 +130,21 @@ export function createParcel(
   return hubFetch('/parcels', { method: 'POST', json: meta ? { songs, ...meta } : { songs } });
 }
 
+export function createSpotifyParcel(playlists: SourcePlaylist[]): Promise<CreatedParcel> {
+  const json: SpotifyParcelRequest = { kind: 'spotify', playlists };
+  return hubFetch('/parcels', { method: 'POST', json });
+}
+
+export function fetchSpotifyPlaylistViaHub(
+  id: string,
+): Promise<{ playlist: SourcePlaylist; maybeTruncated: boolean }> {
+  return hubFetch(`/spotify/playlist/${encodeURIComponent(id)}`);
+}
+
+export function resolveShortLinkViaHub(code: string): Promise<SpotifyShortLink> {
+  return hubFetch(`/spotify/short/${encodeURIComponent(code)}`);
+}
+
 export function fetchPlaylistPage(
   id: string,
   continuation: string | null,
@@ -144,7 +162,7 @@ export function getParcelStatus(code: string, senderKey: string): Promise<Parcel
 }
 
 export function claimParcel(code: string): Promise<ClaimedParcel> {
-  return hubFetch(`/parcels/${encodeURIComponent(code)}/claim`, { method: 'POST' });
+  return hubFetch(`/parcels/${encodeURIComponent(code)}/claim?accept=spotify`, { method: 'POST' });
 }
 
 export function cancelParcel(code: string, senderKey: string): Promise<void> {

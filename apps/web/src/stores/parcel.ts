@@ -4,17 +4,27 @@ import {
   isVideoId,
   parseParcelInput,
   type CreatedParcel,
+  type ClaimedParcel,
   type HubSong,
 } from '@aske/shared/hub';
+import type { SourcePlaylist } from '@aske/shared/spotify/types';
 import type { Playlist } from '@aske/shared';
 import type { SearchResult } from '@aske/shared/youtube';
-import { cancelParcel, claimParcel, createParcel, getParcelStatus, HubError } from '../hub/client';
+import {
+  cancelParcel,
+  claimParcel,
+  createParcel,
+  createSpotifyParcel,
+  getParcelStatus,
+  HubError,
+} from '../hub/client';
 import { hubErrorText } from '../hub/errors';
 import { t, type MessageKey } from '../i18n';
 import { parcelEn } from '../i18n/parcel';
 import type { LocalTrack } from '../storage/types';
 import { useDownloads } from './downloads';
 import { useLibrary } from './library';
+import { useSpotifyImport } from './spotifyImport';
 import { toast } from './ui';
 
 export type ParcelPhase = 'waiting' | 'received' | 'expired';
@@ -23,8 +33,13 @@ export interface ActiveParcel extends CreatedParcel {
   /** What is inside, kept only here so the sender can check it next to the QR. */
   songs: HubSong[];
   name?: string;
+  kind?: 'spotify';
+  playlists?: SourcePlaylist[];
+  /** A phone with an app too old for this parcel tried to take it. */
+  outdatedClaim?: boolean;
 }
-export type ReceiveOutcome = 'ok' | 'invalid' | 'error';
+export type ReceiveOutcome = 'ok' | 'spotify' | 'invalid' | 'error';
+export type SpotifySendProblem = 'too_big' | 'not_ready' | 'other';
 interface PlaylistMeta {
   name: string;
   unavailable: number;
@@ -38,6 +53,8 @@ interface ParcelState {
   busy: boolean;
   /** Code that arrived through a #send= link. */
   pendingCode: string | null;
+  /** Why the last Spotify parcel could not be created, so the screen can offer a way out. */
+  spotifyProblem: SpotifySendProblem | null;
   add: (song: HubSong) => boolean;
   remove: (videoId: string) => void;
   clear: () => void;
@@ -49,6 +66,7 @@ interface ParcelState {
     unavailable: number;
   }) => Promise<boolean>;
   sendPlaylists: (playlistIds: readonly string[]) => Promise<boolean>;
+  sendSpotify: (playlists: SourcePlaylist[]) => Promise<boolean>;
   poll: () => Promise<void>;
   cancel: () => Promise<void>;
   dismiss: () => void;
@@ -119,6 +137,66 @@ export function parcelErrorText(err: unknown): string {
   return hubErrorText(err);
 }
 
+function spotifyProblemOf(err: unknown): SpotifySendProblem {
+  if (!(err instanceof HubError)) return 'other';
+  if (err.code === 'too_many_songs' || err.status === 413) return 'too_big';
+  // A Hub from before this feature rejects the new body or does not know the route.
+  if (err.code === 'unavailable' || err.status === 400 || err.status === 404) return 'not_ready';
+  return 'other';
+}
+
+function spotifyProblemText(problem: SpotifySendProblem, err: unknown): string {
+  if (problem === 'too_big') return t('spSend.err.tooBig');
+  if (problem === 'not_ready') return t('spSend.err.notReady');
+  return parcelErrorText(err);
+}
+
+type SetParcel = (partial: Partial<ParcelState>) => void;
+
+async function sendSpotifyParcel(set: SetParcel, playlists: SourcePlaylist[]): Promise<boolean> {
+  set({ busy: true, spotifyProblem: null });
+  try {
+    const created = await createSpotifyParcel(playlists);
+    set({ current: { ...created, phase: 'waiting', songs: [], kind: 'spotify', playlists } });
+    return true;
+  } catch (err) {
+    const spotifyProblem = spotifyProblemOf(err);
+    set({ spotifyProblem });
+    toast(spotifyProblemText(spotifyProblem, err), 'error');
+    return false;
+  } finally {
+    set({ busy: false });
+  }
+}
+
+async function receiveSongs({ songs, name, unavailable }: ClaimedParcel): Promise<ReceiveOutcome> {
+  try {
+    const items = songs.map((s) => ({ videoId: s.videoId, title: s.title, author: s.artist }));
+    const queued = await useDownloads
+      .getState()
+      .enqueue(items, name ? { playlistName: name, playlistMode: 'new' } : {});
+    toast(receivedMessage(queued, name ?? '', unavailable ?? 0, t));
+    return 'ok';
+  } catch (err) {
+    // The parcel is already deleted from the Hub, so a retry with this code cannot work.
+    console.error('Could not queue the received songs', err);
+    toast(t('parcel.err.enqueueFailed'), 'error');
+    return 'error';
+  }
+}
+
+async function receiveSpotify(playlists: SourcePlaylist[]): Promise<ReceiveOutcome> {
+  try {
+    const items = playlists.map((playlist) => ({ playlist, maybeTruncated: false }));
+    await useSpotifyImport.getState().add(items);
+    return 'spotify';
+  } catch (err) {
+    console.error('Could not start the received Spotify import', err);
+    toast(t('spSend.err.importFailed'), 'error');
+    return 'error';
+  }
+}
+
 export const useParcel = create<ParcelState>((set, get) => {
   const start = async (songs: HubSong[], meta?: PlaylistMeta): Promise<boolean> => {
     set({ busy: true });
@@ -139,6 +217,7 @@ export const useParcel = create<ParcelState>((set, get) => {
     current: null,
     busy: false,
     pendingCode: null,
+    spotifyProblem: null,
 
     add(song) {
       const { basket } = get();
@@ -214,6 +293,11 @@ export const useParcel = create<ParcelState>((set, get) => {
       return get().sendPlaylist({ name: playlist.name, songs, unavailable: skipped });
     },
 
+    async sendSpotify(playlists) {
+      if (get().busy || playlists.length === 0) return false;
+      return sendSpotifyParcel(set, playlists);
+    },
+
     async poll() {
       const { current } = get();
       if (current?.phase !== 'waiting') return;
@@ -222,7 +306,10 @@ export const useParcel = create<ParcelState>((set, get) => {
       };
       if (Date.now() >= current.expiresAt) return setPhase('expired');
       try {
-        await getParcelStatus(current.code, current.senderKey);
+        const status = await getParcelStatus(current.code, current.senderKey);
+        if (status.outdatedClaim && get().current?.code === current.code) {
+          set({ current: { ...current, outdatedClaim: true } });
+        }
       } catch (err) {
         if (!(err instanceof HubError)) return;
         if (err.status === 404) setPhase(phaseWhenMissing(current.expiresAt, Date.now()));
@@ -265,20 +352,7 @@ export const useParcel = create<ParcelState>((set, get) => {
         toast(parcelErrorText(err), 'error');
         return 'error';
       }
-      const { songs, name, unavailable } = claimed;
-      try {
-        const items = songs.map((s) => ({ videoId: s.videoId, title: s.title, author: s.artist }));
-        const queued = await useDownloads
-          .getState()
-          .enqueue(items, name ? { playlistName: name, playlistMode: 'new' } : {});
-        toast(receivedMessage(queued, name ?? '', unavailable ?? 0, t));
-        return 'ok';
-      } catch (err) {
-        // The parcel is already deleted from the Hub, so a retry with this code cannot work.
-        console.error('Could not queue the received songs', err);
-        toast(t('parcel.err.enqueueFailed'), 'error');
-        return 'error';
-      }
+      return claimed.spotify ? receiveSpotify(claimed.spotify) : receiveSongs(claimed);
     },
   };
 });

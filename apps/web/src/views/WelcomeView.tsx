@@ -3,6 +3,7 @@ import { CloudDownload, Headphones, Music2, ShieldCheck } from 'lucide-react';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { AUTHOR } from '../config';
 import { useT, type MessageKey } from '../i18n';
+import { savePref } from '../lib/storage';
 
 const SLIDES: { Icon: typeof Music2; title: MessageKey; text: MessageKey }[] = [
   { Icon: Music2, title: 'welcome.1.title', text: 'welcome.1.text' },
@@ -60,6 +61,7 @@ export function WelcomeView({ onDone }: { onDone: () => void }) {
             </button>
           )}
         </div>
+        {last && <SpotifyEntry onDone={onDone} />}
         {step === 0 && <LanguagePicker />}
         {step === 0 && (
           <p className="faint small welcome-credit">
@@ -68,5 +70,21 @@ export function WelcomeView({ onDone }: { onDone: () => void }) {
         )}
       </div>
     </div>
+  );
+}
+
+function SpotifyEntry({ onDone }: { onDone: () => void }) {
+  const t = useT();
+  const start = () => {
+    savePref('spotify-from-welcome', true);
+    onDone();
+  };
+  return (
+    <>
+      <button className="btn" style={{ width: '100%' }} onClick={start}>
+        {t('spAccess.welcome.action')}
+      </button>
+      <span className="faint small">{t('spAccess.welcome.hint')}</span>
+    </>
   );
 }

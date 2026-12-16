@@ -12,6 +12,10 @@ export const shareEn = {
     'You have added too many songs that are still waiting. Wait for some to play.',
   'hub.err.not_host': 'Only the host can do that.',
   'hub.err.search_unavailable': 'Search is not available right now. Try again in a moment.',
+  'hub.err.app_outdated': 'Your app is too old to receive this. Update Aske Stream and try again.',
+  'hub.err.spotify_not_found':
+    'We cannot find that Spotify playlist. Check the link and make sure the playlist is public.',
+  'hub.err.spotify_unavailable': 'We cannot read Spotify right now. Try again in a few minutes.',
   'hub.err.internal_error': 'Something went wrong on our side. Try again in a moment.',
   'hub.err.network': 'No connection. Check your internet and try again.',
   'hub.err.unavailable': 'This feature is coming soon.',
@@ -82,6 +86,12 @@ export const shareEs: Record<keyof typeof shareEn, string> = {
     'Has añadido demasiadas canciones que siguen esperando. Espera a que suenen algunas.',
   'hub.err.not_host': 'Solo el anfitrión puede hacer eso.',
   'hub.err.search_unavailable': 'La búsqueda no está disponible ahora. Prueba en un momento.',
+  'hub.err.app_outdated':
+    'Tu app es demasiado antigua para recibir esto. Actualiza Aske Stream y vuelve a intentarlo.',
+  'hub.err.spotify_not_found':
+    'No encontramos esa playlist de Spotify. Revisa el enlace y comprueba que la playlist es pública.',
+  'hub.err.spotify_unavailable':
+    'Ahora no podemos leer Spotify. Vuelve a intentarlo en unos minutos.',
   'hub.err.internal_error': 'Algo ha fallado por nuestra parte. Prueba en un momento.',
   'hub.err.network': 'Sin conexión. Revisa tu internet y vuelve a intentarlo.',
   'hub.err.unavailable': 'Esta función llegará pronto.',
@@ -153,6 +163,12 @@ export const shareEu: Record<keyof typeof shareEn, string> = {
     'Itxaroten ari diren abesti gehiegi gehitu dituzu. Itxaron batzuk jo arte.',
   'hub.err.not_host': 'Antolatzaileak bakarrik egin dezake hori.',
   'hub.err.search_unavailable': 'Bilaketa ez dago erabilgarri orain. Saiatu une batean.',
+  'hub.err.app_outdated':
+    'Zure aplikazioa zaharregia da hau jasotzeko. Eguneratu Aske Stream eta saiatu berriro.',
+  'hub.err.spotify_not_found':
+    'Ez dugu Spotifyko zerrenda hori aurkitzen. Begiratu esteka eta egiaztatu zerrenda publikoa dela.',
+  'hub.err.spotify_unavailable':
+    'Orain ezin dugu Spotify irakurri. Saiatu berriro minutu batzuk barru.',
   'hub.err.internal_error': 'Zerbait gaizki atera da gure aldetik. Saiatu une batean.',
   'hub.err.network': 'Konexiorik ez. Egiaztatu zure internet eta saiatu berriro.',
   'hub.err.unavailable': 'Funtzio hau laster iritsiko da.',

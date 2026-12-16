@@ -1,5 +1,6 @@
 import { LIMITS } from './index';
 import { PAIRING_CODE_ALPHABET } from './pairing';
+import type { SourcePlaylist } from './spotify/types';
 
 export const HUB_LIMITS = {
   listMaxSongs: 1000, // = LIMITS.playlistMaxTracks
@@ -59,6 +60,14 @@ export interface ParcelStatus {
   code: string;
   count: number;
   expiresAt: number;
+  outdatedClaim?: boolean;
+}
+export interface SpotifyParcelRequest {
+  kind: 'spotify';
+  playlists: SourcePlaylist[];
+}
+export interface SpotifyShortLink {
+  id: string;
 }
 export interface ParcelRequest {
   songs: HubSong[];
@@ -70,6 +79,8 @@ export interface ClaimedParcel {
   /** '' = not a playlist. */
   name: string;
   unavailable: number;
+  /** Present = Spotify parcel; songs is empty. */
+  spotify?: SourcePlaylist[];
 }
 export interface JamInfo {
   code: string;
@@ -128,6 +139,9 @@ export type HubErrorCode =
   | 'too_many_groups'
   | 'host_outdated'
   | 'host_away'
+  | 'app_outdated'
+  | 'spotify_not_found'
+  | 'spotify_unavailable'
   | 'internal_error';
 
 // WebSocket, client to server (JSON)

@@ -75,6 +75,26 @@ async function pump(): Promise<void> {
   pumping = false;
 }
 
+let silentUrl: string | null = null;
+
+/** One second of silence. A blob: URL, because the app's CSP does not allow data: media. */
+function silentWavUrl(): string {
+  if (silentUrl) return silentUrl;
+  const rate = 8000;
+  const view = new DataView(new ArrayBuffer(44 + rate));
+  const text = (at: number, s: string) =>
+    [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, 36 + rate, true);
+  text(8, 'WAVEfmt ');
+  [16, 0x10001, rate, rate, 0x80001].forEach((v, i) => view.setUint32(16 + i * 4, v, true));
+  text(36, 'data');
+  view.setUint32(40, rate, true);
+  new Uint8Array(view.buffer, 44).fill(128); // 8-bit PCM is unsigned: 128 is silence
+  silentUrl = URL.createObjectURL(new Blob([view.buffer], { type: 'audio/wav' }));
+  return silentUrl;
+}
+
 export const Downloader: DownloaderPlugin = {
   queue: async ({ jobs }) => {
     log(`queue ${jobs.map((j) => j.videoId).join(',')}`);
@@ -129,6 +149,13 @@ export const Downloader: DownloaderPlugin = {
   },
   clearDoneNotice: async () => undefined,
   requestNotifications: async () => ({ granted: true }),
+  audioUrl: async ({ videoId }) => {
+    log(`audioUrl ${videoId}`);
+    if (videoId.startsWith('fail')) {
+      throw Object.assign(new Error('Video unavailable'), { code: 'audio_url_failed' });
+    }
+    return { url: silentWavUrl() };
+  },
   addListener: (async (event: string, listener: unknown) => {
     const set = (
       event === 'finished' ? finishedListeners : event === 'network' ? networkListeners : listeners
@@ -148,6 +175,32 @@ function fakePlaylist(id: string, title: string, count: number): SearchResult {
     thumbnail: '/test-media/thumb.jpg',
     url: `https://www.youtube.com/playlist?list=${id}`,
   };
+}
+
+function fakeSong(id: string, title: string, duration: number): SearchResult {
+  return {
+    kind: 'video',
+    id,
+    title,
+    author: 'Band',
+    duration,
+    thumbnail: '/test-media/thumb.jpg',
+    url: `https://www.youtube.com/watch?v=${id}`,
+  };
+}
+
+/** Fixed answers for the songs of the fake Spotify playlist: sure, doubtful and not found. */
+function spotifySongResults(query: string): SearchResult[] | null {
+  if (query.includes('Sure Song')) return [fakeSong('sure0000001', 'Sure Song', 200)];
+  if (query.includes('Doubt Song')) {
+    return [
+      fakeSong('doubt000001', 'Doubt Song (Live)', 215),
+      fakeSong('doubt000002', 'Doubt Song cover', 190),
+      fakeSong('doubt000003', 'Doubt Songs', 170),
+    ];
+  }
+  if (query.includes('Nothing Song')) return [];
+  return null;
 }
 
 function fakeVideo(id: string, n: number): SearchResult {
@@ -170,6 +223,8 @@ export async function searchOnPhone(
   continuation?: string,
 ): Promise<SearchPage> {
   log(`search ${kind} ${query}${continuation ? ' more' : ''}`);
+  const spotifyResults = kind === 'playlists' ? null : spotifySongResults(query);
+  if (spotifyResults) return { results: spotifyResults, continuation: null };
   const first =
     kind === 'playlists'
       ? [

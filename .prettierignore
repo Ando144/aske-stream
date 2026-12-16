@@ -9,3 +9,4 @@ apps/web/public
 dist-android
 apps/mobile/android
 apps/hub/src/admin/vendor/chartjs.ts
+packages/shared/test/fixtures/spotify-embed-*.html

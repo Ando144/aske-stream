@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LoaderCircle, ScanLine } from 'lucide-react';
+import { useLocation } from 'wouter';
 import { formatJamCode } from '@aske/shared/hub';
 import { useT } from '../../i18n';
 import { Sheet } from '../Sheet';
@@ -20,13 +21,15 @@ export function ReceiveSheet({
   const [code, setCode] = useState(initialCode ? formatJamCode(initialCode) : '');
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [, navigate] = useLocation();
 
   const receive = async (input: string) => {
     setBusy(true);
     const outcome = await useParcel.getState().receive(input);
     setBusy(false);
     setInvalid(outcome === 'invalid');
-    if (outcome === 'ok') onClose();
+    if (outcome === 'ok' || outcome === 'spotify') onClose();
+    if (outcome === 'spotify') navigate('/spotify');
   };
 
   const scan = async () => {

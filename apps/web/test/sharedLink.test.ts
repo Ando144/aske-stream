@@ -79,3 +79,47 @@ describe('parseSharedText', () => {
     expect(parseSharedText('http://'.repeat(1500))).toEqual({ kind: 'invalid' });
   });
 });
+
+describe('parseSharedText with Spotify links', () => {
+  const id = '37i9dQZF1DXcBWIGoYBM5M';
+
+  it('recognises what Spotify shares: a title and a link with ?si=', () => {
+    const text = `Mira esta playlist: Mi verano https://open.spotify.com/playlist/${id}?si=abc123`;
+    expect(parseSharedText(text)).toEqual({ kind: 'spotify', text });
+  });
+
+  it('recognises localised and short links', () => {
+    for (const text of [
+      `https://open.spotify.com/intl-es/playlist/${id}?si=x`,
+      'https://spotify.link/AbC123xyz',
+      'https://spotify.app.link/AbC123xyz',
+    ]) {
+      expect(parseSharedText(text)).toEqual({ kind: 'spotify', text });
+    }
+  });
+
+  it('blocks albums, songs and artists', () => {
+    for (const what of ['album', 'track', 'artist', 'episode']) {
+      expect(parseSharedText(`https://open.spotify.com/${what}/${id}?si=x`)).toEqual({
+        kind: 'blocked',
+        reason: 'spotifyOther',
+      });
+    }
+  });
+
+  it('looks for Spotify before YouTube', () => {
+    const text = `https://youtu.be/abc123def45 https://open.spotify.com/playlist/${id}`;
+    expect(parseSharedText(text).kind).toBe('spotify');
+  });
+
+  it('does not take a Spotify address nested in another link', () => {
+    const text = `https://example.com/?u=https://open.spotify.com/playlist/${id}`;
+    expect(parseSharedText(text)).toEqual({ kind: 'invalid' });
+  });
+
+  it('keeps only the first 2000 characters of the text', () => {
+    const start = `https://open.spotify.com/playlist/${id} `;
+    const text = start + 'a'.repeat(5000);
+    expect(parseSharedText(text)).toEqual({ kind: 'spotify', text: text.slice(0, 2000) });
+  });
+});

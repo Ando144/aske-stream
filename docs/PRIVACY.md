@@ -68,6 +68,8 @@ Only if you use these optional features, the app talks to the Aske Hub, a small 
   the same time. Then it is deleted. It holds no personal name, IP or device data.
 - **Reading a YouTube playlist:** when you paste the link of a public playlist, the Hub asks YouTube
   for it to show you its songs. It stores nothing about this.
+- **Reading a Spotify playlist:** when you paste the link of a public playlist in the web app, the
+  Hub asks Spotify for it on the web app's behalf and stores nothing about this.
 - **Abuse limits:** your IP address is used only as a hash with a daily salt, to limit abuse, and
   is never stored in the clear.
 - **Friend groups:** see the next section.
@@ -198,7 +200,9 @@ aceptas, estadísticas de uso anónimas.**
   artistas) se guarda hasta que el otro móvil la recibe, y 24 horas como mucho; si envías una
   playlist entera, su nombre se guarda el mismo tiempo; luego se borra, y no lleva nombre de
   persona, IP ni datos del dispositivo. Al pegar el enlace de una playlist pública, el Hub se la
-  pide a YouTube para enseñarte sus canciones y no guarda nada de eso. Tu IP se usa únicamente como hash con sal diaria para limitar
+  pide a YouTube para enseñarte sus canciones y no guarda nada de eso. Si pegas en la web el enlace
+  de una playlist pública de Spotify, el Hub se la pide a Spotify en nombre de la web y no guarda
+  nada de eso. Tu IP se usa únicamente como hash con sal diaria para limitar
   abusos, nunca en claro. No se recogen estadísticas de uso salvo que las aceptes (ver abajo), aparte
   de las escuchas que tú decidas compartir con tus grupos.
 - **Grupos de amigos (opcional):** si creas un grupo o entras en uno, el Hub guarda el nombre del

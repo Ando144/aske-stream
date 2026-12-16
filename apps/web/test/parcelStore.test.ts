@@ -6,8 +6,10 @@ const hub = vi.hoisted(() => ({
   getParcelStatus: vi.fn(),
   claimParcel: vi.fn(),
   cancelParcel: vi.fn(),
+  createSpotifyParcel: vi.fn(),
 }));
 const enqueue = vi.hoisted(() => vi.fn());
+const addImport = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock('../src/hub/client', async () => {
@@ -18,6 +20,9 @@ vi.mock('../src/stores/downloads', () => ({
   useDownloads: { getState: () => ({ enqueue }) },
 }));
 vi.mock('../src/stores/ui', () => ({ toast }));
+vi.mock('../src/stores/spotifyImport', () => ({
+  useSpotifyImport: { getState: () => ({ add: addImport }) },
+}));
 
 import { HubError } from '../src/hub/client';
 import { useLibrary } from '../src/stores/library';
@@ -51,7 +56,13 @@ function track(id: string, over: Partial<LocalTrack> = {}): LocalTrack {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useParcel.setState({ basket: [], current: null, busy: false, pendingCode: null });
+  useParcel.setState({
+    basket: [],
+    current: null,
+    busy: false,
+    pendingCode: null,
+    spotifyProblem: null,
+  });
 });
 
 describe('basket', () => {
@@ -349,5 +360,94 @@ describe('sendTracks', () => {
     ]);
     expect(useParcel.getState().current?.name).toBeUndefined();
     expect(toast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Spotify parcels', () => {
+  const playlists = [
+    { name: 'Verano', tracks: [{ title: 'Song', artists: ['A'], durationMs: 1 }] },
+  ];
+  const send = () => useParcel.getState().sendSpotify(playlists);
+
+  it('creates the parcel and remembers that it is a Spotify one', async () => {
+    hub.createSpotifyParcel.mockResolvedValue(created);
+    expect(await send()).toBe(true);
+    expect(hub.createSpotifyParcel).toHaveBeenCalledWith(playlists);
+    expect(useParcel.getState().current).toMatchObject({
+      ...created,
+      phase: 'waiting',
+      kind: 'spotify',
+      songs: [],
+      playlists,
+    });
+    expect(useParcel.getState().busy).toBe(false);
+  });
+
+  it('does nothing without playlists or while busy', async () => {
+    expect(await useParcel.getState().sendSpotify([])).toBe(false);
+    useParcel.setState({ busy: true });
+    expect(await send()).toBe(false);
+    expect(hub.createSpotifyParcel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new HubError('too_many_songs', 413), 'too_big'],
+    [new HubError('invalid_request', 400), 'not_ready'],
+    [new HubError('not_found', 404), 'not_ready'],
+    [new HubError('unavailable', 0), 'not_ready'],
+    [new HubError('network', 0), 'other'],
+  ])('explains %s as %s', async (err, problem) => {
+    hub.createSpotifyParcel.mockRejectedValue(err);
+    expect(await send()).toBe(false);
+    expect(useParcel.getState().spotifyProblem).toBe(problem);
+    expect(useParcel.getState().current).toBeNull();
+    expect(toast).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+
+  it('uses the usual parcel text for other errors and clears the problem on retry', async () => {
+    hub.createSpotifyParcel.mockRejectedValue(new HubError('network', 0));
+    await send();
+    expect(toast).toHaveBeenCalledWith(parcelErrorText(new HubError('network', 0)), 'error');
+    hub.createSpotifyParcel.mockResolvedValue(created);
+    await send();
+    expect(useParcel.getState().spotifyProblem).toBeNull();
+  });
+
+  it('poll reflects that an outdated app tried to take it', async () => {
+    hub.createSpotifyParcel.mockResolvedValue(created);
+    await send();
+    hub.getParcelStatus.mockResolvedValue({ code: created.code, count: 1, expiresAt: 0 });
+    await useParcel.getState().poll();
+    expect(useParcel.getState().current?.outdatedClaim).toBeFalsy();
+    hub.getParcelStatus.mockResolvedValue({ outdatedClaim: true });
+    await useParcel.getState().poll();
+    expect(useParcel.getState().current).toMatchObject({ phase: 'waiting', outdatedClaim: true });
+  });
+
+  it('poll does not touch a parcel that replaced the polled one', async () => {
+    useParcel.setState({ current: { ...created, phase: 'waiting', songs: [] } });
+    hub.getParcelStatus.mockImplementation(async () => {
+      useParcel.setState({ current: { ...created, code: 'ZZZZZZ', phase: 'waiting', songs: [] } });
+      return { outdatedClaim: true };
+    });
+    await useParcel.getState().poll();
+    expect(useParcel.getState().current?.outdatedClaim).toBeUndefined();
+  });
+
+  it('receive hands the playlists to the importer', async () => {
+    hub.claimParcel.mockResolvedValue({ songs: [], spotify: playlists });
+    addImport.mockResolvedValue(undefined);
+    expect(await useParcel.getState().receive('ABCDEF')).toBe('spotify');
+    expect(addImport).toHaveBeenCalledWith([{ playlist: playlists[0], maybeTruncated: false }]);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('receive asks for a new code when the import cannot start', async () => {
+    hub.claimParcel.mockResolvedValue({ songs: [], spotify: playlists });
+    addImport.mockRejectedValue(new Error('no storage'));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await useParcel.getState().receive('ABCDEF')).toBe('error');
+    spy.mockRestore();
+    expect(toast).toHaveBeenCalledWith(expect.any(String), 'error');
   });
 });

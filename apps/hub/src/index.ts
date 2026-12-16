@@ -14,6 +14,7 @@ import { listRoutes } from './routes/lists';
 import { parcelRoutes } from './routes/parcels';
 import { playlistRoutes } from './routes/playlists';
 import { searchRoutes } from './routes/search';
+import { spotifyRoutes } from './routes/spotify';
 import { telemetryRoutes } from './telemetry/routes';
 import { HUB_VERSION } from './version';
 
@@ -45,6 +46,7 @@ app.route('/hub/v1/jams', jamRoutes);
 app.route('/hub/v1/parcels', parcelRoutes);
 app.route('/hub/v1/playlists', playlistRoutes);
 app.route('/hub/v1/search', searchRoutes);
+app.route('/hub/v1/spotify', spotifyRoutes);
 app.route('/hub/v1/telemetry', telemetryRoutes);
 app.all('/hub/*', (c) => c.json({ error: 'not_found', message: 'Unknown endpoint' }, 404));
 

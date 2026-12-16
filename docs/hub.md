@@ -66,6 +66,22 @@ people without Cloudflare and responds `{ results, continuation }`. It stores no
 - If YouTube does not respond, 502 `search_unavailable`.
 - Search inside a Jam still responds only `{ results }`.
 
+## Reading a Spotify playlist
+
+The browser cannot read Spotify pages, so the web app asks the Hub. It stores nothing.
+
+- `GET /hub/v1/spotify/playlist/:id` reads the public embed page of a playlist and returns
+  `{ playlist, maybeTruncated }`. The embed lists 100 songs at most: `maybeTruncated` is `true` when
+  exactly 100 came back. `:id` must be 22 letters or digits.
+- `GET /hub/v1/spotify/short/:code` follows a `spotify.link/CODE` link and returns `{ id }`, the id
+  of the playlist it points to. `:code` must be 6 to 32 letters or digits.
+- The Hub builds both Spotify URLs itself and never requests a URL sent by the client. It waits 8
+  seconds at most and reads up to 2 MB (playlist) or 512 KB (short link).
+- Invalid id or code: 400 `invalid_request`. Private or missing playlist, or a short link that does
+  not lead to a playlist: 404 `spotify_not_found`. Spotify does not respond, responds with too much
+  or changed its page: 502 `spotify_unavailable`.
+- Limit per IP: 30 requests every 10 minutes, shared by both routes.
+
 ## Sends with a playlist name
 
 `POST /hub/v1/parcels` also accepts `name` (playlist name, cleaned and cut to 120 characters) and
@@ -234,6 +250,7 @@ You need a Cloudflare account and to be logged in with `npx wrangler login`.
 - `apps/hub/src/routes/parcels.ts`: sends to a phone with a code.
 - `apps/hub/src/routes/playlists.ts`: reading YouTube playlists to choose songs.
 - `apps/hub/src/routes/search.ts`: YouTube search for people without Cloudflare (computer).
+- `apps/hub/src/routes/spotify.ts`: reading public Spotify playlists for the web app.
 - `apps/hub/src/groups/`: friend groups (routes, D1 access, ranking and cleanup); `lookRoutes.ts`
   has the name, the photo and the preview.
 - `apps/hub/src/telemetry/`: anonymous statistics (reception and deletion).

@@ -9,6 +9,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  RefreshCw,
   Send,
   Share2,
   Trash2,
@@ -18,6 +19,7 @@ import { hubAvailable } from '../hub/client';
 import { useT, type Translate } from '../i18n';
 import { useLibrary } from '../stores/library';
 import { useParcel } from '../stores/parcel';
+import { useSpotifyImport } from '../stores/spotifyImport';
 import { toast } from '../stores/ui';
 import { SharePlaylistSheet } from './SharePlaylistSheet';
 import { MergeSheet } from './MergeSheet';
@@ -60,6 +62,42 @@ function HideItem({ playlist, onClose }: { playlist: Playlist; onClose: () => vo
           </span>
         )}
       </span>
+    </button>
+  );
+}
+
+async function bringNewSongs(
+  playlistId: string,
+  t: Translate,
+  navigate: (to: string) => void,
+): Promise<void> {
+  // Reading the playlist from Spotify takes a few seconds.
+  toast(t('spAccess.refresh.checking'));
+  try {
+    const result = await useSpotifyImport.getState().refreshPlaylist(playlistId);
+    if (result === 'needs_file')
+      return navigate(`/spotify?refresh=${encodeURIComponent(playlistId)}`);
+    toast(t(`spAccess.refresh.${result}`), result === 'unknown' ? 'error' : undefined);
+  } catch (err) {
+    console.error('Could not bring the new songs from Spotify', err);
+    toast(t('spAccess.refresh.failed'), 'error');
+  }
+}
+
+function RefreshItem({ playlist, onClose }: { playlist: Playlist; onClose: () => void }) {
+  const t = useT();
+  const [, navigate] = useLocation();
+  const imported = useSpotifyImport((s) => s.originIds.includes(playlist.id));
+  if (!imported) return null;
+  return (
+    <button
+      className="menu-item"
+      onClick={() => {
+        onClose();
+        void bringNewSongs(playlist.id, t, navigate);
+      }}
+    >
+      <RefreshCw size={20} /> {t('spAccess.refresh.action')}
     </button>
   );
 }
@@ -131,6 +169,7 @@ function PlaylistMainSheet({
       <button className="menu-item" onClick={togglePin}>
         {pinned ? <PinOff size={20} /> : <Pin size={20} />} {t(pinned ? 'pin.unpin' : 'pin.pin')}
       </button>
+      <RefreshItem playlist={playlist} onClose={onClose} />
       <HideItem playlist={playlist} onClose={onClose} />
       <button className="menu-item" onClick={() => onStep('folders')}>
         <FolderIcon size={20} /> {t('playlists.moveToFolder')}

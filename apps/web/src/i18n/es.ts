@@ -16,6 +16,12 @@ import { jamRemoteEs } from './jamRemote';
 import { groupListEs } from './groupList';
 import { groupLookEs } from './groupLook';
 import { youtubeMoreEs } from './youtubeMore';
+import { spotifyGuideEs } from './spotifyGuide';
+import { spotifyStartEs } from './spotifyStart';
+import { spotifyRunEs } from './spotifyRun';
+import { spotifySendEs } from './spotifySend';
+import { spotifyAccessEs } from './spotifyAccess';
+import { spotifyViewEs } from './spotifyView';
 
 export const es: Messages = {
   'app.name': 'Aske Stream',
@@ -738,4 +744,10 @@ export const es: Messages = {
   ...groupLookEs,
   ...cloudflareSetupEs,
   ...youtubeMoreEs,
+  ...spotifyGuideEs,
+  ...spotifyStartEs,
+  ...spotifyRunEs,
+  ...spotifySendEs,
+  ...spotifyAccessEs,
+  ...spotifyViewEs,
 };

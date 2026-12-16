@@ -142,6 +142,34 @@ public class DownloaderPlugin extends Plugin {
         });
     }
 
+    /** Direct URL of a video's audio (it expires after a while), to listen before downloading. */
+    @PluginMethod
+    public void audioUrl(PluginCall call) {
+        String videoId = call.getString("videoId", "");
+        if (videoId == null || !videoId.matches("^[A-Za-z0-9_-]{11}$")) {
+            call.reject("a valid videoId is required", "audio_url_failed");
+            return;
+        }
+        lookups.execute(() -> {
+            try {
+                ensureReady();
+                YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
+                req.addOption("-f", "bestaudio");
+                req.addOption("-g");
+                req.addOption("--no-warnings");
+                YoutubeDLResponse res = YoutubeDL.getInstance().execute(req, null, null);
+                String url = res.getOut().trim().split("\\R", 2)[0].trim();
+                if (!url.startsWith("https://")) throw new Exception("yt-dlp returned no audio URL");
+                JSObject ret = new JSObject();
+                ret.put("url", url);
+                call.resolve(ret);
+            } catch (Exception e) {
+                Log.w("DownloaderPlugin", "Could not get the audio URL", e);
+                call.reject(DownloadWorker.shortError(e), "audio_url_failed", e);
+            }
+        });
+    }
+
     /**
      * Adds songs to the phone's own queue and starts the service. The queue keeps going (and is
      * saved to disk) when the app is closed. `texts` are the notification texts for that case.

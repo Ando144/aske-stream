@@ -134,6 +134,42 @@ describe('hub client', () => {
     });
   });
 
+  it('reads a Spotify playlist and resolves a short link through the hub', async () => {
+    const client = await loadClient('https://hub.example');
+    fetchMock.mockResolvedValueOnce(json(200, { playlist: { name: 'Mix' }, maybeTruncated: true }));
+    expect((await client.fetchSpotifyPlaylistViaHub('37i9dQZF1DXcBWIGoYBM5M')).maybeTruncated).toBe(
+      true,
+    );
+    fetchMock.mockResolvedValueOnce(json(200, { id: '37i9dQZF1DXcBWIGoYBM5M' }));
+    expect(await client.resolveShortLinkViaHub('AbCd1234')).toEqual({
+      id: '37i9dQZF1DXcBWIGoYBM5M',
+    });
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      'https://hub.example/hub/v1/spotify/playlist/37i9dQZF1DXcBWIGoYBM5M',
+      'https://hub.example/hub/v1/spotify/short/AbCd1234',
+    ]);
+  });
+
+  it('creates a Spotify parcel', async () => {
+    const client = await loadClient('https://hub.example');
+    fetchMock.mockResolvedValue(json(201, { code: 'X' }));
+    const playlists = [{ name: 'Mix', tracks: [{ title: 'T', artists: ['A'], durationMs: 0 }] }];
+    await client.createSpotifyParcel(playlists);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://hub.example/hub/v1/parcels');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ kind: 'spotify', playlists });
+  });
+
+  it('claims a parcel saying that it understands Spotify ones', async () => {
+    const client = await loadClient('https://hub.example');
+    fetchMock.mockResolvedValue(json(200, { songs: [] }));
+    await client.claimParcel('AB/CD');
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://hub.example/hub/v1/parcels/AB%2FCD/claim?accept=spotify');
+    expect(init.method).toBe('POST');
+  });
+
   it('maps https to wss and http to ws for the socket', async () => {
     expect((await loadClient('https://hub.example/')).jamSocketUrl('ABCDEF')).toBe(
       'wss://hub.example/hub/v1/jams/ABCDEF/ws',

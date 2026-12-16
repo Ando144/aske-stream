@@ -1,4 +1,4 @@
-import { useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Download, ListMusic, LoaderCircle, Plus, Search, Send } from 'lucide-react';
 import {
   classifyPlaylistLink,
@@ -216,13 +216,31 @@ function SearchResults({
   );
 }
 
+function useInitialSearch(query: string | undefined, run: (q: string) => void) {
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    const q = query?.trim();
+    if (q && !isYoutubeUrl(q)) run(q);
+  }, [query, run]);
+}
+
+interface SearchPanelProps {
+  via: SendVia;
+  /** Fills the box and, unless it is a link, searches for it once on mount. */
+  initialQuery?: string;
+  children: ReactNode;
+}
+
 /** Search box on top, its results right below, then `children` (the download queue). */
-export function SearchPanel({ via, children }: { via: SendVia; children: ReactNode }) {
+export function SearchPanel({ via, initialQuery, children }: SearchPanelProps) {
   const t = useT();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [kind, setKind] = useState<SearchKind>('songs');
   const [openPlaylist, setOpenPlaylist] = useState<SearchResult | null>(null);
   const { found, busy, error, more, run, clear } = useSearch(via);
+  useInitialSearch(initialQuery, (q) => void run(q, 'songs'));
 
   const link = isYoutubeUrl(query.trim()) ? query.trim() : null;
 

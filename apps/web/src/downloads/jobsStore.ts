@@ -26,6 +26,8 @@ export interface DownloadsState {
   enqueue: (
     items: NewDownload[],
     opts?: {
+      /** An existing playlist to add to. Wins over `playlistName`, used only if it is gone. */
+      playlistId?: string;
       playlistName?: string;
       /** Name already taken: 'merge' (default) joins that playlist, 'new' creates "Name (n)". */
       playlistMode?: 'merge' | 'new';

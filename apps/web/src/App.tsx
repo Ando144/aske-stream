@@ -38,6 +38,9 @@ import { PodcastsView } from './views/PodcastsView';
 import { DownloadView } from './views/DownloadView';
 import { HelpView } from './views/HelpView';
 import { WelcomeView } from './views/WelcomeView';
+import { SpotifyImportView } from './views/SpotifyImportView';
+import { useSpotifyImport } from './stores/spotifyImport';
+import { loadValue, savePref } from './lib/storage';
 import { SharedListView } from './views/SharedListView';
 import { JamView, PENDING_JAM_KEY } from './views/JamView';
 import { JamBanner } from './components/jam/JamBanner';
@@ -70,6 +73,25 @@ import {
 } from './stores/connectivity';
 
 const PENDING_LINK_KEY = 'pending-hub-link';
+const SPOTIFY_FROM_WELCOME_KEY = 'spotify-from-welcome';
+
+/** True once after "I come from Spotify" was tapped in the welcome screens. */
+function takeSpotifyFromWelcome(): boolean {
+  if (!loadValue(SPOTIFY_FROM_WELCOME_KEY, false)) return false;
+  savePref(SPOTIFY_FROM_WELCOME_KEY, false);
+  return true;
+}
+
+function resumeSpotifyImport(): void {
+  if (!isNative) return;
+  useSpotifyImport
+    .getState()
+    .resume()
+    .catch((err) => {
+      console.error('Could not resume the Spotify import', err);
+      toast(t('spView.resumeFailed'), 'error');
+    });
+}
 
 /**
  * A shared-playlist link opens the app as `/#list=ID`. Keep the id for the session and clean the
@@ -207,6 +229,7 @@ function useBackgroundSync() {
       void useRadio.getState().load();
       // Android app: resume unfinished downloads, then pick up songs sent from the computer.
       await useDownloads.getState().init();
+      resumeSpotifyImport();
       checkInbox();
     })();
 
@@ -318,6 +341,11 @@ function Shell() {
     }
   }, [navigate]);
 
+  // Shell only mounts once setup is over, which is when the welcome choice can be honoured.
+  useEffect(() => {
+    if (takeSpotifyFromWelcome()) navigate('/spotify');
+  }, [navigate]);
+
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
     // Leaving a screen ends multi-select (except the "Add songs" picker, which LibraryView has
@@ -368,6 +396,7 @@ function Shell() {
           <Route path="/podcasts" component={PodcastsView} />
           <Route path="/radio" component={RadioView} />
           <Route path="/download" component={DownloadView} />
+          <Route path="/spotify" component={SpotifyImportView} />
           <Route path="/help">{() => <HelpView />}</Route>
           <Route path="/help/:id">{(params) => <HelpView key={params.id} id={params.id} />}</Route>
           <Route path="/welcome">{() => <Replay />}</Route>
@@ -402,5 +431,5 @@ function Shell() {
 /** Settings → Help → "Show the introduction again". */
 function Replay() {
   const [, navigate] = useLocation();
-  return <WelcomeView onDone={() => navigate('/')} />;
+  return <WelcomeView onDone={() => navigate(takeSpotifyFromWelcome() ? '/spotify' : '/')} />;
 }
