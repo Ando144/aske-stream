@@ -11,6 +11,7 @@ Actualizado: 2026-12-16
 
 ## En curso / siguiente
 
+- **v0.11.2, preparada en local y sin publicar** (Andoni pidió no crear el tag todavía): estadísticas a los 15 min si hay escuchas nuevas. Falta push, `npm run deploy` y tag.
 - **Andoni:** autorizar `https://aske-stream.pages.dev` en Google Cloud (orígenes de JavaScript) para que Drive funcione ahí.
 - **Andoni, probar v0.11.0:** contestar a la pregunta de «datos nuevos» y ver que llegan a `/admin`.
 - **Andoni:** pasar `.secrets/admin-key` a su gestor de contraseñas; subir `docs/media/social-preview.png` en GitHub (Settings → Social preview).
