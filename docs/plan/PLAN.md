@@ -904,7 +904,7 @@ Comandos de verificación: siempre con `timeout`, nunca en modo watch.
   - [ ] Informe con hallazgos por gravedad; aprobado solo sin hallazgos altos ni medios abiertos.
 - Verificación: informe del revisor.
 
-### T21 · APK de prueba · Grupo I · Estado: PENDIENTE
+### T21 · APK de prueba · Grupo I · Estado: HECHA
 
 - Archivos (exclusivos): ninguno
 - Qué hacer:
@@ -922,7 +922,7 @@ Comandos de verificación: siempre con `timeout`, nunca en modo watch.
   - [ ] APK generado y Java (`audioUrl`) compilado.
 - Verificación: `npm run android:apk`
 
-### T22 · Publicar 0.12.0 (solo con el visto bueno de Andoni) · Grupo J · Estado: PENDIENTE
+### T22 · Publicar 0.12.0 (solo con el visto bueno de Andoni) · Grupo J · Estado: EN CURSO (APK publicado; faltan Hub y web)
 
 - Nota de T6: aplicar la migración 0008 en remoto ANTES de desplegar el Hub; INSERT y claim usan `source_json` también en envíos normales.
 - Archivos (exclusivos): los 7 `package.json`, `package-lock.json`, `docs/releases/v0.12.0.md`, `docs/releases/v0.11.2.md` (se borra), `docs/ESTADO.md`
