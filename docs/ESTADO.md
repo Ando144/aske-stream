@@ -13,7 +13,7 @@ Actualizado: 2026-12-16
 
 - **Andoni:** autorizar `https://aske-stream.pages.dev` en Google Cloud (orígenes de JavaScript) para que Drive funcione ahí.
 - **Andoni, probar v0.11.0:** contestar a la pregunta de «datos nuevos» y ver que llegan a `/admin`.
-- **Andoni:** pasar `.secrets/admin-key` a su gestor de contraseñas; subir la imagen social; actualizar ando144.github.io.
+- **Andoni:** pasar `.secrets/admin-key` a su gestor de contraseñas; subir `docs/media/social-preview.png` en GitHub (Settings → Social preview).
 - **Sugerencias MEDIO pendientes:** `seed:demo` genera altas posteriores al último envío; `nothingToPlay` dice «Sin internet» también con red.
 
 ## Decisiones tomadas (y por qué)
