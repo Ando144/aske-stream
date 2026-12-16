@@ -7,9 +7,11 @@ Actualizado: 2026-12-16
 - **Hasta v0.9.7:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; ayuda eu/es/en; Hub (playlists compartidas, Jam, grupos, Enviar); Recap; modo estudio; podcasts; animación de arranque. Probado por Andoni.
 - **v0.10.0 (publicada, APK en GitHub Releases):** reproducción sin internet, cola que se mantiene al reabrir, playlists fuera de la biblioteca, permiso único «Estadísticas» (Recap y envío anónimo) y panel `/admin` en el Hub. Notas en `docs/releases/v0.10.0.md`.
 - **v0.11.0 (publicada: web, hub con migración 0007 y APK en GitHub Releases):** panel `/admin` con 5 pestañas y Chart.js, datos ampliados con permiso y aviso de 1 frase. Notas en `docs/releases/v0.11.0.md`.
+- **v0.11.1 (publicada):** direcciones sin nombre personal, `aske-stream.pages.dev` y `aske-hub.pages.dev` (enlaces de compartir y Jam). Son proyectos de Pages que reenvían a los Workers, en `deploy/`; no renombrar el subdominio workers.dev, lo usan las apps antiguas.
 
 ## En curso / siguiente
 
+- **Andoni:** autorizar `https://aske-stream.pages.dev` en Google Cloud (orígenes de JavaScript) para que Drive funcione ahí.
 - **Andoni, probar v0.11.0:** contestar a la pregunta de «datos nuevos» y ver que llegan a `/admin`.
 - **Andoni:** pasar `.secrets/admin-key` a su gestor de contraseñas; subir la imagen social; actualizar ando144.github.io.
 - **Sugerencias MEDIO pendientes:** `seed:demo` genera altas posteriores al último envío; `nothingToPlay` dice «Sin internet» también con red.
