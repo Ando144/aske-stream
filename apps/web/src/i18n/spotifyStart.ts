@@ -56,6 +56,8 @@ export const spotifyStartEn = {
   'spStart.check.none': 'There are no playlists left. Go back to choose one.',
   'spStart.check.split':
     '“{name}” has {tracks} songs and only {max} fit in one playlist, so you’ll find it here as {count} playlists, with these names:',
+  'spStart.check.splitSome':
+    '“{name}” has {tracks} songs and only {max} fit in one playlist, so it is split into {count} playlists. You are bringing only these:',
 } as const;
 
 export const spotifyStartEs: Record<keyof typeof spotifyStartEn, string> = {
@@ -115,6 +117,8 @@ export const spotifyStartEs: Record<keyof typeof spotifyStartEn, string> = {
   'spStart.check.none': 'No queda ninguna playlist. Vuelve atrás para elegir una.',
   'spStart.check.split':
     '«{name}» tiene {tracks} canciones y en una playlist caben {max}, así que aquí la verás en {count} playlists, con estos nombres:',
+  'spStart.check.splitSome':
+    '«{name}» tiene {tracks} canciones y en una playlist caben {max}, así que se parte en {count} playlists. Te vas a traer solo estas:',
 };
 
 export const spotifyStartEu: Record<keyof typeof spotifyStartEn, string> = {
@@ -174,4 +178,6 @@ export const spotifyStartEu: Record<keyof typeof spotifyStartEn, string> = {
   'spStart.check.none': 'Ez da zerrendarik geratzen. Itzuli atzera bat aukeratzeko.',
   'spStart.check.split':
     '«{name}» zerrendak {tracks} abesti ditu eta zerrenda batean {max} sartzen dira, beraz hemen {count} zerrendatan ikusiko duzu, izen hauekin:',
+  'spStart.check.splitSome':
+    '«{name}» zerrendak {tracks} abesti ditu eta zerrenda batean {max} sartzen dira, beraz {count} zerrendatan banatzen da. Hauek bakarrik ekarriko dituzu:',
 };

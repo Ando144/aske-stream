@@ -1,4 +1,3 @@
-import { normalizeText } from '@aske/shared/spotify/text';
 import type { SourcePlaylist, SourceTrack, TrackOutcome } from '@aske/shared/spotify/types';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { t, useI18n } from '../i18n';
@@ -6,7 +5,8 @@ import { isNative } from '../native/platform';
 import { kvGet, kvSet } from '../offline/db';
 import { ensureLibrary, finishImport, forgetOriginSafely, playlistExists } from '../spotify/finish';
 import { pendingReview } from '../spotify/jobs';
-import { loadOrigins, onlyNewTracks, type PlaylistOrigin } from '../spotify/origins';
+import { loadOrigins } from '../spotify/origins';
+import { planRefresh } from '../spotify/refresh';
 import { libraryIndexNow, phoneSearch, runMatching } from '../spotify/runner';
 import { readSpotifyLink, type ReadPlaylist } from '../spotify/source';
 import { toast } from './ui';
@@ -28,6 +28,7 @@ export interface ImportJob {
   id: string;
   source: SourcePlaylist;
   maybeTruncated: boolean;
+  split?: ReadPlaylist['split'];
   /** playlistId for "bring the new ones". */
   refreshOf: string | null;
   status: ImportStatus;
@@ -75,6 +76,7 @@ function newJob(
     id: crypto.randomUUID(),
     source: item.playlist,
     maybeTruncated: item.maybeTruncated,
+    ...(item.split ? { split: item.split } : {}),
     refreshOf,
     status: 'waiting',
     outcomes: item.playlist.tracks.map(() => null),
@@ -224,13 +226,6 @@ function createLoader(set: Set_, get: Get, queue: Queue) {
   };
 }
 
-/** The part of a re-read source that belongs to the playlist being refreshed. */
-function itemFor(items: ReadPlaylist[], origin: PlaylistOrigin | undefined): ReadPlaylist[] {
-  const name = origin && normalizeText(origin.sourceName);
-  const match = items.find((i) => normalizeText(i.playlist.name) === name) ?? items[0];
-  return match ? [match] : [];
-}
-
 async function jobsFor(
   items: ReadPlaylist[],
   refreshOf: string | null,
@@ -242,11 +237,12 @@ async function jobsFor(
     await forgetOriginSafely(refreshOf);
     return items.map((item) => newJob(item, null, skippedKeys));
   }
-  const origin = (await loadOrigins())[refreshOf];
-  return itemFor(items, origin)
-    .map((item) => (origin ? { ...item, playlist: onlyNewTracks(item.playlist, origin) } : item))
-    .filter((item) => item.playlist.tracks.length > 0)
-    .map((item) => newJob(item, refreshOf, skippedKeys));
+  const origins = await loadOrigins();
+  const origin = origins[refreshOf];
+  if (!origin) return items.slice(0, 1).map((item) => newJob(item, refreshOf, skippedKeys));
+  const existing = Object.values(origins).filter((o) => playlistExists(o.playlistId));
+  const plan = planRefresh(items, origin, existing);
+  return plan.items.map((item) => newJob(item, plan.playlistId, skippedKeys));
 }
 
 function createJobActions(

@@ -48,11 +48,11 @@ function SplitExplanation({ notice }: { notice: SplitNotice }) {
   return (
     <div className="sp-step-split">
       <p>
-        {t('spStart.check.split', {
+        {t(notice.names.length < notice.parts ? 'spStart.check.splitSome' : 'spStart.check.split', {
           name: notice.name,
           tracks: notice.tracks,
           max: SPOTIFY_LIMITS.playlistMaxTracks,
-          count: notice.names.length,
+          count: notice.parts,
         })}
       </p>
       <ul>

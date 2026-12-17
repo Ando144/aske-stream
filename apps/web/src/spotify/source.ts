@@ -27,6 +27,8 @@ export type ReadError =
 export interface ReadPlaylist {
   playlist: SourcePlaylist;
   maybeTruncated: boolean;
+  /** Present on the parts of a long playlist: the original size survives removing parts. */
+  split?: { id: string; name: string; tracks: number; parts: number };
 }
 
 type LinkResult =
@@ -81,7 +83,15 @@ async function readOnPhone(id: string): Promise<ReadPlaylist> {
 }
 
 function split(playlist: SourcePlaylist, maybeTruncated: boolean): ReadPlaylist[] {
-  return splitLongPlaylist(playlist).map((part) => ({ playlist: part, maybeTruncated }));
+  const parts = splitLongPlaylist(playlist);
+  if (parts.length < 2) return [{ playlist, maybeTruncated }];
+  const split = {
+    id: crypto.randomUUID(),
+    name: playlist.name,
+    tracks: playlist.tracks.length,
+    parts: parts.length,
+  };
+  return parts.map((part) => ({ playlist: part, maybeTruncated, split }));
 }
 
 export async function readSpotifyLink(text: string): Promise<LinkResult> {

@@ -18,6 +18,7 @@ const PART_NAME = /^(.+) · (\d+)$/;
 
 /** The parts of one split playlist are queued together and in order. */
 function partsAround(jobs: readonly ImportJob[], job: ImportJob): ImportJob[] {
+  if (job.split) return jobs.filter((j) => j.split?.id === job.split?.id);
   const at = jobs.findIndex((j) => j.id === job.id);
   const match = PART_NAME.exec(job.source.name);
   if (at === -1 || !match || job.refreshOf) return [job];
@@ -38,7 +39,7 @@ function SplitExplanation({ job }: { job: ImportJob }) {
   const playlists = useLibrary((s) => s.playlists);
   const parts = partsAround(jobs, job);
   const notice: SplitNotice | undefined = splitNotices(
-    parts.map((j) => ({ playlist: j.source, maybeTruncated: j.maybeTruncated })),
+    parts.map((j) => ({ playlist: j.source, maybeTruncated: j.maybeTruncated, split: j.split })),
   )[0];
   if (!notice) return null;
   // A saved part may have got another name if that one was already taken.
@@ -48,11 +49,11 @@ function SplitExplanation({ job }: { job: ImportJob }) {
   return (
     <div className="sp-run-box accent">
       <p>
-        {t('spRun.result.split', {
+        {t(names.length < notice.parts ? 'spRun.result.splitSome' : 'spRun.result.split', {
           name: notice.name,
           tracks: notice.tracks,
           max: SPOTIFY_LIMITS.playlistMaxTracks,
-          count: names.length,
+          count: notice.parts,
         })}
       </p>
       <ul className="sp-run-list">

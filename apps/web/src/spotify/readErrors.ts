@@ -65,6 +65,8 @@ export function linksIn(text: string): string[] {
 export interface SplitNotice {
   name: string;
   tracks: number;
+  /** How many parts the playlist was split into, including any the user removed. */
+  parts: number;
   names: string[];
 }
 
@@ -73,11 +75,18 @@ const PART_NAME = /^(.+) · \d+$/;
 /** Long playlists that were split into "Name · 1", "Name · 2"… when they were read. */
 export function splitNotices(items: readonly ReadPlaylist[]): SplitNotice[] {
   const groups = new Map<string, ReadPlaylist[]>();
+  const known = new Map<string, SplitNotice>();
   for (const item of items) {
+    if (item.split) {
+      const { id, name, tracks, parts } = item.split;
+      const notice = known.get(id) ?? { name, tracks, parts, names: [] };
+      known.set(id, { ...notice, names: [...notice.names, item.playlist.name] });
+      continue;
+    }
     const base = PART_NAME.exec(item.playlist.name)?.[1];
     if (base) groups.set(base, [...(groups.get(base) ?? []), item]);
   }
-  const notices: SplitNotice[] = [];
+  const notices: SplitNotice[] = [...known.values()];
   for (const [name, parts] of groups) {
     // Only the splitter produces parts that are completely full.
     const full = parts.some((p) => p.playlist.tracks.length === SPOTIFY_LIMITS.playlistMaxTracks);
@@ -85,6 +94,7 @@ export function splitNotices(items: readonly ReadPlaylist[]): SplitNotice[] {
     notices.push({
       name,
       tracks: parts.reduce((sum, p) => sum + p.playlist.tracks.length, 0),
+      parts: parts.length,
       names: parts.map((p) => p.playlist.name),
     });
   }

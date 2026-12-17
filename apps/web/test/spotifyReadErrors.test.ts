@@ -66,7 +66,7 @@ describe('splitNotices', () => {
 
   it('reports the total and the names of a split playlist', () => {
     expect(splitNotices([...playlist('Viajes', 2500), ...playlist('Corta', 12)])).toEqual([
-      { name: 'Viajes', tracks: 2500, names: ['Viajes · 1', 'Viajes · 2', 'Viajes · 3'] },
+      { name: 'Viajes', tracks: 2500, parts: 3, names: ['Viajes · 1', 'Viajes · 2', 'Viajes · 3'] },
     ]);
   });
 
@@ -74,7 +74,15 @@ describe('splitNotices', () => {
     expect(splitNotices([...playlist('Mix · 1', 30), ...playlist('Mix · 2', 30)])).toEqual([]);
   });
 
-  it('says nothing once only one part is left', () => {
+  it('says nothing once only one part is left and the original size is unknown', () => {
     expect(splitNotices(playlist('Viajes', 2500).slice(0, 1))).toEqual([]);
+  });
+
+  it('keeps the original total when a part is removed', () => {
+    const split = { id: 's1', name: 'Viajes', tracks: 2500, parts: 3 };
+    const items = playlist('Viajes', 2500).map((item) => ({ ...item, split }));
+    expect(splitNotices([items[0]!, items[2]!])).toEqual([
+      { name: 'Viajes', tracks: 2500, parts: 3, names: ['Viajes · 1', 'Viajes · 3'] },
+    ]);
   });
 });

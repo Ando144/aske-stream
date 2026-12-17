@@ -403,6 +403,46 @@ describe('bring the new ones', () => {
     expect(state().originIds).toEqual(['pl1']);
   });
 
+  describe('when the playlist comes back split', () => {
+    const part = (n: number, titles: string[]) => read(list(`Mine · ${n}`, titles));
+    const partOrigin = (id: string, n: number, handled: string[]) => ({
+      playlistId: id,
+      sourceUrl: null,
+      sourceName: `Mine · ${n}`,
+      handledKeys: handled.map((title) => `tx:${title}|band`),
+      updatedAt: 0,
+    });
+
+    it('looks at every part of a playlist that used to fit in one', async () => {
+      kv.set(ORIGINS, origin(null));
+      await state().add([part(1, ['a', 'b']), part(2, ['c'])], { refreshOf: 'mine' });
+      await settled(['done']);
+      expect(videosOf(0)).toEqual(['b', 'c']);
+    });
+
+    it('puts the new songs in the last part, whichever part was refreshed', async () => {
+      library.playlists = [
+        { id: 'one', name: 'Mine · 1', trackIds: [] },
+        { id: 'two', name: 'Mine · 2', trackIds: [] },
+      ];
+      kv.set(ORIGINS, { one: partOrigin('one', 1, ['a']), two: partOrigin('two', 2, ['b']) });
+      await state().add([part(1, ['new', 'a']), part(2, ['b']), part(3, ['tail'])], {
+        refreshOf: 'one',
+      });
+      await settled(['done']);
+      expect(videosOf(0)).toEqual(['new', 'tail']);
+      expect(enqueue).toHaveBeenCalledWith(expect.any(Array), { playlistId: 'two', quiet: true });
+    });
+
+    it('leaves alone an earlier part that was never imported', async () => {
+      library.playlists = [{ id: 'two', name: 'Mine · 2', trackIds: [] }];
+      kv.set(ORIGINS, { two: partOrigin('two', 2, ['b']) });
+      await state().add([part(1, ['unwanted']), part(2, ['b', 'c'])], { refreshOf: 'two' });
+      await settled(['done']);
+      expect(videosOf(0)).toEqual(['c']);
+    });
+  });
+
   it('loads originIds on resume', async () => {
     kv.set(ORIGINS, origin(URL));
     await state().resume();

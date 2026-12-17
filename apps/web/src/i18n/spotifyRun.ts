@@ -51,6 +51,8 @@ export const spotifyRunEn = {
     '1 song didn’t fit: a playlist holds 1000 at most. You can search for it and put it in another playlist.',
   'spRun.result.split':
     '“{name}” has {tracks} songs and only {max} fit in one playlist, so it is split into {count} playlists, with these names:',
+  'spRun.result.splitSome':
+    '“{name}” has {tracks} songs and only {max} fit in one playlist, so it is split into {count} playlists. These are the ones here:',
   'spRun.result.splitPending': 'The other parts will appear as we finish them.',
   'spRun.result.missing': '{count} songs were not found',
   'spRun.result.missing.one': '1 song was not found',
@@ -124,6 +126,8 @@ export const spotifyRunEs: Record<keyof typeof spotifyRunEn, string> = {
     '1 canción no ha cabido: en una playlist caben 1000 como mucho. Puedes buscarla y ponerla en otra playlist.',
   'spRun.result.split':
     '«{name}» tiene {tracks} canciones y en una playlist caben {max}, así que queda partida en {count} playlists, con estos nombres:',
+  'spRun.result.splitSome':
+    '«{name}» tiene {tracks} canciones y en una playlist caben {max}, así que se parte en {count} playlists. Aquí están estas:',
   'spRun.result.splitPending': 'Las demás partes irán apareciendo según las terminemos.',
   'spRun.result.missing': '{count} canciones no se han encontrado',
   'spRun.result.missing.one': '1 canción no se ha encontrado',
@@ -196,6 +200,8 @@ export const spotifyRunEu: Record<keyof typeof spotifyRunEn, string> = {
     'Abesti 1 ez da sartu: zerrenda batean 1000 sartzen dira gehienez. Bilatu eta beste zerrenda batean jar dezakezu.',
   'spRun.result.split':
     '«{name}» zerrendak {tracks} abesti ditu eta zerrenda batean {max} sartzen dira, beraz {count} zerrendatan banatuta dago, izen hauekin:',
+  'spRun.result.splitSome':
+    '«{name}» zerrendak {tracks} abesti ditu eta zerrenda batean {max} sartzen dira, beraz {count} zerrendatan banatzen da. Hemen daude hauek:',
   'spRun.result.splitPending': 'Gainerako zatiak bukatu ahala agertuko dira.',
   'spRun.result.missing': '{count} abesti ez dira aurkitu',
   'spRun.result.missing.one': 'Abesti 1 ez da aurkitu',
