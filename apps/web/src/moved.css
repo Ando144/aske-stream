@@ -1,0 +1,21 @@
+.moved-banner {
+  position: fixed;
+  z-index: 70;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px));
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg, #111);
+}
+
+.moved-banner .btn {
+  display: inline-flex;
+  margin-top: 10px;
+  text-decoration: none;
+}

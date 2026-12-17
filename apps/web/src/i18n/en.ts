@@ -1,5 +1,6 @@
 import { cloudflareSetupEn } from './cloudflareSetup';
 import { pairingEn } from './pairing';
+import { movedEn } from './moved';
 import { shareEn } from './share';
 import { parcelEn } from './parcel';
 import { pickEn } from './pick';
@@ -715,6 +716,7 @@ export const en = {
   'sleep.hoursLabel': 'Hours',
   'sleep.minutesLabel': 'Minutes',
   ...pairingEn,
+  ...movedEn,
   ...shareEn,
   ...parcelEn,
   ...pickEn,

@@ -9,6 +9,7 @@ import { NowPlaying } from './components/player/NowPlaying';
 import { Toasts } from './components/Toasts';
 import { TrackMenu } from './components/TrackMenu';
 import { ShowPickSheet } from './components/podcasts/ShowPickSheet';
+import { MovedBanner } from './components/MovedBanner';
 import { ServerUpdateBanner } from './components/ServerUpdateBanner';
 import { useCloudflareSetup } from './stores/cloudflareSetup';
 import { useServerUpdate } from './stores/serverUpdate';
@@ -172,7 +173,13 @@ export function App() {
   const status = useSetup((s) => s.status);
   const ready = useBootReady(status === 'loading');
   const showApp = useSplashHandover(ready);
-  return showApp ? <AppScreens /> : null;
+  if (!showApp) return null;
+  return (
+    <>
+      <AppScreens />
+      <MovedBanner />
+    </>
+  );
 }
 
 function AppScreens() {
