@@ -279,14 +279,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
     rt.broken = true;
     set({ ...before, isPlaying: false, buffering: false });
     persist();
-    toast(t('playback.nothingOffline'), 'error');
+    toast(t(canUseNetwork() ? 'playback.nothingPlayable' : 'playback.nothingOffline'), 'error');
   }
 
   function commitSkip(move: CursorMove, takenAt?: number) {
     const skipped = get().currentId;
     const title = (skipped && useLibrary.getState().tracks[skipped]?.title) || '';
     set({ ...skippedTo(get(), move, takenAt), position: 0 });
-    toast(t('playback.skippedOffline', { title }));
+    toast(
+      t(canUseNetwork() ? 'playback.skippedUnavailable' : 'playback.skippedOffline', { title }),
+    );
   }
 
   function startSource(src: string, startAt: number) {

@@ -187,6 +187,36 @@ describe('play before the library has loaded', () => {
   });
 });
 
+describe('with network, when a song cannot be found', () => {
+  beforeEach(() => {
+    h.online = true;
+  });
+
+  function withBroken(local: string[], broken: string[]) {
+    library(local, broken);
+    const tracks = { ...useLibrary.getState().tracks };
+    for (const id of broken) tracks[id] = { ...tracks[id]!, locations: {} as never };
+    useLibrary.setState({ tracks });
+  }
+
+  it('does not blame the connection when nothing can play', async () => {
+    withBroken([], ['a', 'b']);
+    at('a', ['a', 'b']);
+    state().togglePlay();
+    await flush();
+    expect(h.toasts).toEqual([t('playback.nothingPlayable')]);
+  });
+
+  it('does not blame the connection when it skips a song', async () => {
+    withBroken(['b'], ['a']);
+    at('a', ['a', 'b']);
+    state().togglePlay();
+    await flush();
+    expect(state().currentId).toBe('b');
+    expect(h.toasts).toEqual([t('playback.skippedUnavailable', { title: 'A' })]);
+  });
+});
+
 describe('without network', () => {
   beforeEach(() => {
     h.online = false;

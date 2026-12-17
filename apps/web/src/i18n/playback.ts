@@ -18,6 +18,9 @@ export const playbackEn = {
   'toast.reshuffled': 'Done: shuffle has a new order',
   'playback.skippedOffline':
     '"{title}" needs internet. Playing the next song you have on your phone.',
+  'playback.skippedUnavailable': '"{title}" couldn’t be opened. Playing the next one.',
+  'playback.nothingPlayable':
+    'We couldn’t open any of the songs left in this list. Try again in a moment; if it keeps happening, download them again.',
   'playback.nothingOffline':
     'Without internet, no song left in this list is saved on your phone. When the connection is back, press play.',
 };
@@ -42,6 +45,9 @@ export const playbackEs: Record<keyof typeof playbackEn, string> = {
   'toast.reshuffled': 'Listo: el aleatorio tiene un orden nuevo',
   'playback.skippedOffline':
     '"{title}" necesita internet. Suena la siguiente que tienes en el móvil.',
+  'playback.skippedUnavailable': '"{title}" no se ha podido abrir. Suena la siguiente.',
+  'playback.nothingPlayable':
+    'No hemos podido abrir ninguna de las canciones que quedan en esta lista. Prueba otra vez en un momento; si sigue igual, vuelve a descargarlas.',
   'playback.nothingOffline':
     'Sin internet no queda ninguna canción de esta lista guardada en el móvil. Cuando vuelva la conexión, dale a play.',
 };
@@ -65,6 +71,9 @@ export const playbackEu: Record<keyof typeof playbackEn, string> = {
   'toast.reshuffled': 'Eginda: ausazkoak ordena berria du',
   'playback.skippedOffline':
     '"{title}" entzuteko internet behar da. Mugikorrean daukazun hurrengoa jarriko da.',
+  'playback.skippedUnavailable': 'Ezin izan da "{title}" ireki. Hurrengoa jarriko da.',
+  'playback.nothingPlayable':
+    'Ezin izan dugu zerrenda honetan geratzen den abestirik ireki. Saiatu berriro pixka batean; berdin jarraitzen badu, deskargatu berriro.',
   'playback.nothingOffline':
     'Internet gabe ez da zerrenda honetako abestirik geratzen mugikorrean gordeta. Konexioa itzultzen denean, sakatu play.',
 };
