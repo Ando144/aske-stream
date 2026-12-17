@@ -4,35 +4,33 @@ Actualizado: 2026-12-16
 
 ## Hecho
 
-- **Hasta v0.9.7:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; ayuda eu/es/en; Hub (playlists compartidas, Jam, grupos, Enviar); Recap; modo estudio; podcasts; animación de arranque. Probado por Andoni.
-- **v0.10.0 y v0.11.x (publicadas):** reproducción sin internet, permiso «Estadísticas», panel `/admin` en el Hub y direcciones `aske-stream.pages.dev` / `aske-hub.pages.dev` (proyectos de Pages en `deploy/`; no renombrar el subdominio workers.dev, lo usan las apps antiguas).
-- **v0.12.0 (tag y APK publicados):** importar playlists de Spotify (enlace o archivo de Exportify) y envío de estadísticas a los 15 min. La 0.11.2 no se publicó aparte.
-- **v0.13.0 (tag y APK publicados):** traer playlists compartiendo, Descargar rediseñado y rodeo del bucle de la llave de Cloudflare.
-- **v0.14.0 (tag y APK publicados):** pasar playlists a Spotify / YT Music (CSV para TuneMyMusic y enlaces `watch_videos`, probados por Andoni) y aviso de las 100 canciones con dos caminos.
+- **Hasta v0.11.x:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; ayuda eu/es/en; Hub y panel `/admin`; Recap; modo estudio; podcasts; sin internet; estadísticas con permiso.
+- **v0.12.0–v0.14.0 (APK publicados):** importar de Spotify (enlace, Compartir o Exportify), Descargar rediseñado, pasar playlists a Spotify / YT Music (CSV para TuneMyMusic y `watch_videos`, enlace probado por Andoni) y rodeo del bucle de la llave de Cloudflare.
+- **Web y Hub en la 0.14.0 desplegados** en `aske-stream.pages.dev` / `aske-hub.pages.dev` (proyectos de Pages en `deploy/`; no renombrar el subdominio workers.dev, lo usan las apps antiguas).
 
 ## En curso / siguiente
 
-- **0.14.0, Andoni por probar:** si TuneMyMusic acepta el CSV, si guarda en Descargas en el móvil y si Aske lee la playlist que TuneMyMusic crea en YT Music.
-- **0.13.0, pendiente:** «No traer ninguna» sin probar en pantalla; `v5`, `v7` y `v9_095` se bloquean si nadie contesta el aviso de estadísticas.
-- **Bucle login/profile al crear la llave de Cloudflare:** rodeo publicado en la 0.13.0, causa sin confirmar. Falta que Andoni compruebe en el móvil que ya no pasa.
-- **Hub y web 0.14.0 desplegados** (migración 0008 aplicada). Andoni por probar en producción: pegar un enlace de Spotify en la web y enviarlo al móvil, con alguna canción desmarcada.
-- **Andoni, probar v0.12.0 en el móvil:** enlace público y privado, «Me gusta» con Exportify, escuchar una dudosa, cerrar la app a mitad, «Traer las nuevas» y si baja las canciones correctas.
-- **Sugerencias MEDIO del importador:** `maybeTruncated` se calcula tras sanear; «Traer las nuevas» pierde sin avisar lo que pasa de 1000; el aviso de partición suma mal si se quita una parte; «Atrás» cambia de sitio entre pantallas.
-- **Seguridad, BAJO:** validar destinos de redirección de `spotify.link`, sanear en cliente lo que llega del Hub, tope al HTML del embed en el móvil y entradas de zip que repiten offset.
-- **Otras MEDIO:** `seed:demo` genera altas posteriores al último envío; `nothingToPlay` dice «Sin internet» también con red.
+- **Aviso de dirección nueva** en el link viejo de la web (`lib/movedAddress.ts`, host comparado por hash porque lleva parte del email): desplegado el 2026-12-17 junto con los arreglos de Spotify. Falta verlo en pantalla.
+- **Andoni, probar la 0.14.0:** que el CSV se guarde en Descargas, que TuneMyMusic lo acepte y que Aske lea la playlist que TuneMyMusic crea en YT Music.
+- **Andoni, probar en producción:** pegar un enlace de Spotify en la web y enviarlo al móvil con alguna canción desmarcada (no debe volver con «Traer las nuevas»). Falta también ver en pantalla «No traer ninguna».
+- **Andoni, comprobar en el móvil** que ya no pasa el bucle login/profile al crear la llave de Cloudflare (rodeo publicado, causa sin confirmar) y que la importación baja las canciones correctas.
 - **Andoni:** autorizar `https://aske-stream.pages.dev` en Google Cloud (Drive); pasar `.secrets/admin-key` a su gestor de contraseñas; subir `docs/media/social-preview.png` en GitHub.
 
 ## Decisiones tomadas (y por qué)
 
 - Drive `drive.file`, yt-dlp en el móvil, Opus sin recodificar; Cloudflare tope 10 GB, playlists de 1000. Aleatorio: orden fijo por semilla. Serie de podcast = `album`. Más de 95 MB (o 30-95 MB tras 2 fallos) van a `local-extras`; nada debe bloquear la cola.
-- Spotify: sin login (su API lo limita a 5 usuarios); se busca en el móvil; más de 1000 canciones se parten y se informa al usuario — elegido por Andoni.
+- Spotify sin login ni API oficial (5 usuarios por app y Premium); el enlace lee 100 canciones, para más: por YT Music o Exportify. La API de YouTube para exportar, descartada por ahora (unas 200 canciones/día entre todos) — elegido por Andoni.
+- Las canciones desmarcadas al traer una playlist no vuelven con «Traer las nuevas», tampoco las desmarcadas en la web — elegido por Andoni.
 - Jam: saltan todos, sin confirmación, 1 cada 2 s; ejecuta el anfitrión. Grupos: cualquiera cambia nombre y foto; compartir con ellos es un permiso aparte.
 - Cada subida a Cloudflare lleva un `uploadId` y cancelar borra solo ese. Con un Worker antiguo la cancelación queda pendiente con la pista `ref`/`since` — aprobado por Andoni.
 - Estadísticas: un solo Sí/No para Recap y envío anónimo, solo escuchas posteriores al «Sí»; datos ampliados con segundo permiso — elegido por Andoni.
-- «Me gusta» cuenta como playlist normal. Dependabot no propone mayores de `@types/node` ni de `gradle-wrapper`. La CI de las PR no compila Android. La animación de arranque es igual con «Reducir movimiento».
+- Dependabot no propone mayores de `@types/node` ni de `gradle-wrapper`. La CI de las PR no compila Android.
 
 ## Problemas conocidos
 
+- `v5`, `v7` y `v9_095` (tests de navegador) se bloquean con el aviso «¿Activar las estadísticas?» porque no lo contestan.
+- Importador, MEDIO: `maybeTruncated` se calcula tras sanear; «Traer las nuevas» pierde sin avisar lo que pasa de 1000; el aviso de partición suma mal si se quita una parte; «Atrás» cambia de sitio.
+- Seguridad, BAJO: redirecciones de `spotify.link` sin validar, sanear en cliente lo que llega del Hub, tope al HTML del embed en el móvil y entradas de zip que repiten offset.
+- Los CSV compartidos en Android 7-9 no se borran de `cache/exports`. `seed:demo` genera altas posteriores al último envío. `nothingToPlay` dice «Sin internet» también con red.
 - La pista `ref`/`since` puede borrar una canción sin `upload_id` del mismo vídeo creada por otra vía en esos 10 min.
-- En Safari anterior a 16.4 la animación no tiene ecualizador; la PWA en Android muestra antes su propio icono.
-- «Usuario N» es por instalación. La caché sin conexión puede guardar canciones de playlists ocultas. Las apps ≤ 0.9.7 no ocultan playlists.
+- «Usuario N» es por instalación. La caché sin conexión puede guardar canciones de playlists ocultas. Las apps ≤ 0.9.7 no ocultan playlists. Safari < 16.4 sin ecualizador en el arranque.

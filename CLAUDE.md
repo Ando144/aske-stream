@@ -39,6 +39,7 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   (con `npx vite build … -w` Vite entiende `-w` como watch y se queda colgado); después reconstruye el dist normal.
   Cambia `src/native/*` por `apps/web/test/fake-native/*`.
   Si Python no tiene Playwright, instálalo en un venv temporal y usa `CHROME_PATH` (Chrome instalado).
+  Todo test de navegador debe fijar `aske:stats-consent-v2` = `"off"` en localStorage; si no, lo bloquea el aviso de estadísticas.
 - APK: `npm run android:apk` (necesita ANDROID_HOME y `.secrets/keystore.properties`).
   En Windows necesita JDK 21 (p. ej. `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`, no el Java 8 global) y `ANDROID_HOME` = `%LOCALAPPDATA%\Android\Sdk`. La primera vez tarda ~5 min; después ~1,5 min.
 - Publicar web: `npm run deploy`. Migraciones en producción: `npm run db:migrate:remote`.
