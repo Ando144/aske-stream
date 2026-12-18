@@ -1,15 +1,14 @@
 # Estado del proyecto
-
 Actualizado: 2026-12-18
 
 ## Hecho
 
 - **Hasta v0.14.0 (APK, web y Hub publicados):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; pasar playlists a Spotify / YT Music. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
-- **0.15, fase 1 programada en `main` sin commitear (2026-12-18, plan en `docs/plan/PLAN.md`, revisor APROBADO, `check` y `test:e2e` en verde):** copia en archivo (`apps/web/src/backup/`, `stores/backup.ts`, `components/backup/`) y asistente «Música en otro dispositivo» (`components/otherDevice/`, `pairNeedsAddress` en `stores/setup.ts`), con ayuda eu/es/en.
+- **0.15, fase 1 programada y commiteada en `main` (`16e7d7b`, sin push, 2026-12-18; plan en `docs/plan/PLAN.md`, revisor APROBADO, `check` y `test:e2e` en verde):** copia en archivo (`apps/web/src/backup/`, `stores/backup.ts`, `components/backup/`) y asistente «Música en otro dispositivo» (`components/otherDevice/`, `pairNeedsAddress` en `stores/setup.ts`), con ayuda eu/es/en.
 
 ## Siguiente
 
-- Commitear la fase 1 (la 0.14.1 con arreglos ya en `main` sigue sin publicar).
+- Corregir los 4 MEDIO de la fase 1, luego programar las mejoras 3 y 4 (0.15). Hacer push y publicar (la 0.14.1 con arreglos ya en `main` sigue sin publicar).
 - Mejoras solo diseñadas en `PLAN.md` (D1-D4): 3 descargas rotas, 4 YouTube roto (yt-dlp nightly: toca Java, exige `gh workflow run android.yml` antes del tag), 5 letras con LRCLIB (actualizar `PRIVACY.md`), 6 Android Auto (+ artículo «Fuentes desconocidas»). 0.15 = 1-4, 0.16 = 5-6.
 - MEDIO sin corregir de la fase 1: dos `RestoreSheet` apiladas al abrir copia desde el asistente en Ajustes (montar una global); `finishRestore` pisa pendientes de otra copia; `too_big` se muestra como «inténtalo otra vez»; `import()` dinámico de `OtherDeviceSheet` ineficaz.
 - Andoni, probar: «Todo sincronizado» con Drive en dos dispositivos reales; restaurar una copia en el móvil (ahora / luego / solo wifi); CSV de la 0.14.0 con TuneMyMusic; enlace de Spotify con canciones desmarcadas; bucle login/profile de la llave de Cloudflare; aviso de dirección nueva en pantalla.
