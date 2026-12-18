@@ -72,7 +72,10 @@ def download_songs(page):
 
 
 def open_playback_settings(page):
-    page.locator(".icon-btn[aria-label='Ajustes']").first.click()
+    # After a reload the app is already on /settings, where the link does not exist.
+    link = page.locator(".icon-btn[aria-label='Ajustes']")
+    if link.count():
+        link.first.click()
     page.locator("#crossfade-seconds").scroll_into_view_if_needed()
 
 
@@ -119,7 +122,12 @@ def check_crossfade(page):
     assert mini_title(page) != first, "the song did not change"
     elapsed = page.evaluate("() => performance.now()")
     shot(page, "02-fundido")
-    page.wait_for_timeout(4500)
+    # The fade runs after the title changes, so keep sampling the outgoing audio through it.
+    for _ in range(23):
+        for volume, paused in tail_volumes(page):
+            if not paused:
+                seen.add(round(volume, 2))
+        page.wait_for_timeout(200)
     intermediate = [v for v in seen if 0 < v < max(seen)]
     # advance(true) must bump loadSeq at once: otherwise the tail is cut on its first tick.
     assert len(intermediate) >= 3, f"the tail did not fade gradually: {sorted(seen)}"
