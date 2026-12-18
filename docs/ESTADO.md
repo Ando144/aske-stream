@@ -4,7 +4,7 @@ Actualizado: 2026-12-18
 
 ## Hecho
 
-- **Hasta v0.17.0 (publicada; web, Hub, migración 0010 y tag puestos, APK compilando en CI):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube con recuperación; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; copia y «Música en otro dispositivo»; letras con LRCLIB; Android Auto; «Conectar con mi móvil» por QR. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
+- **Hasta v0.17.0 (publicada: web, Hub, migración 0010, tag y APK en GitHub Releases):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube con recuperación; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; copia y «Música en otro dispositivo»; letras con LRCLIB; Android Auto; «Conectar con mi móvil» por QR. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
 - **v0.17.0:** arreglo de fallos conocidos, motor de reserva de YouTube y enlaces de SoundCloud y Bandcamp (solo móvil).
 
 ## En curso / siguiente
