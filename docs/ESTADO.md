@@ -9,9 +9,10 @@ Actualizado: 2026-12-18
 
 ## En curso / siguiente
 
-- Ejecutar `apps/web/test/browser/v17_audio.py` (escrito, sin ejecutar: este Linux no tiene Chrome ni Playwright) y probar en Android el fundido con la pantalla apagada; después `git push`, versión y release.
+- Fase 13: `v17_audio.py` ya pasa (en Linux con un venv temporal de Playwright). Encontró y arregló la CSP, que bloqueaba medir el volumen (`connect-src` sin `blob:`). Falta probar en Android el fundido con la pantalla apagada. **No se publica sola**: va junto con la fase 14 en una sola versión; las pruebas en Android se hacen al final.
+- **Fase 14, cola «parecidas a esta» (decidida, sin código):** botón en la cola, como el de Spotify, que mezcla tus canciones con sugeridas. Las sugeridas salen de la biblioteca (artista, álbum, playlists en común, lo que se escucha seguido) y de los relacionados de YouTube, sin analizar audio. Se intercala una sugerida cada 2 o 3 canciones, **máximo 10 en total** (para no descargar de más). Las de YouTube se descargan solas al acercarse su turno (solo Android). Se marcan solo con una chispa ámbar, con portada o miniatura al lado y un consejo de pantalla que explique la chispa.
 - Probar en Android real: SoundCloud, Bandcamp, motor de reserva, Android Auto (coche o DHU), QR, «Bajar otra vez», Drive en dos dispositivos, restaurar copia, «Sin internet» con red.
-- Ideas aprobadas, **sin empezar** (antes, preguntas de aclaración): widget de Android; cola «parecidas a esta»; Cloudflare viejo (esconder lo nuevo, mover al Hub lo que no necesite el Worker); letra a pantalla completa.
+- Ideas aprobadas, **sin empezar** (antes, preguntas de aclaración): widget de Android; Cloudflare viejo (esconder lo nuevo, mover al Hub lo que no necesite el Worker); letra a pantalla completa.
 - Andoni: guardar `.secrets/admin-key` en su gestor (valorar cambiarla); subir `docs/media/social-preview.png`.
 
 ## Decisiones tomadas (y por qué)
