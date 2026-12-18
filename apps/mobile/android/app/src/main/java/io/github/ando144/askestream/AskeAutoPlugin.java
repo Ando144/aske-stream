@@ -1,10 +1,12 @@
 package io.github.ando144.askestream;
 
+import android.util.Log;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -14,11 +16,17 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "AskeAuto")
 public class AskeAutoPlugin extends Plugin {
 
+    private static final String TAG = "AskeAuto";
+
     private final AutoHub.PluginListener listener =
             new AutoHub.PluginListener() {
                 @Override
                 public void onAction(JSONObject action) {
-                    notifyListeners("action", JSObject.fromJSONObject(action));
+                    try {
+                        notifyListeners("action", JSObject.fromJSONObject(action));
+                    } catch (JSONException e) {
+                        Log.w(TAG, "Could not forward the car action to the web app", e);
+                    }
                 }
 
                 @Override
