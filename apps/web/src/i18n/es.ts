@@ -631,6 +631,15 @@ export const es: Messages = {
   'settings.dataSaver': 'Ahorro de datos',
   'settings.dataSaverHint':
     'Cuando pulsas Reproducir en una lista, primero suenan las canciones guardadas en este dispositivo y después las que necesitan internet. Si tocas una canción concreta, suena esa.',
+  'settings.normalizeVolume': 'Igualar el volumen',
+  'settings.normalizeVolumeHint':
+    'Baja las canciones que suenan mucho más fuerte que el resto, para no tener que tocar el volumen.',
+  'settings.crossfade': 'Transición entre canciones',
+  'settings.crossfadeHint':
+    'La siguiente canción empieza mientras se apaga la actual. Con 0 s, una detrás de otra como siempre.',
+  'settings.crossfadeOff': 'Sin transición',
+  'settings.crossfadeSeconds': '{n} s',
+  'settings.crossfadeSeconds.one': '{n} s',
   'radio.httpOnly':
     'Esta emisora usa una conexión antigua (http://) que los navegadores bloquean. En la app de Android sí suena.',
   'common.settings': 'Ajustes',

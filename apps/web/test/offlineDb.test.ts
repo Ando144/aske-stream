@@ -82,11 +82,12 @@ describe('offline db', () => {
       'study',
       'local-extras',
       'lyrics',
+      'loudness',
     ]);
     expect(createIndex).toHaveBeenCalledWith('by-startedAt', 'startedAt');
   });
 
-  it('only creates plays, study, local-extras and lyrics when upgrading from version 3', async () => {
+  it('only creates plays, study, local-extras lyrics and loudness when upgrading from version 3', async () => {
     const { getDb } = await loadModule();
     await getDb();
     const { db, createIndex } = fakeDb();
@@ -96,11 +97,12 @@ describe('offline db', () => {
       'study',
       'local-extras',
       'lyrics',
+      'loudness',
     ]);
     expect(createIndex).toHaveBeenCalledWith('by-startedAt', 'startedAt');
   });
 
-  it('only creates study, local-extras and lyrics when upgrading from version 4', async () => {
+  it('only creates study, local-extras lyrics and loudness when upgrading from version 4', async () => {
     const { getDb } = await loadModule();
     await getDb();
     const { db } = fakeDb();
@@ -109,6 +111,7 @@ describe('offline db', () => {
       'study',
       'local-extras',
       'lyrics',
+      'loudness',
     ]);
   });
 });

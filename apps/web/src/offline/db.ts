@@ -31,12 +31,14 @@ interface AskeDB extends DBSchema {
   study: { key: string; value: StudyRecord; indexes: { 'by-startedAt': number } };
   /** Lyrics found (or not) per song, from LRCLIB (v7). */
   lyrics: { key: string; value: CachedLyrics };
+  /** Integrated loudness (LUFS) measured when a song played from the device (v8). */
+  loudness: { key: string; value: { trackId: string; lufs: number | null; measuredAt: number } };
 }
 
 let dbPromise: Promise<IDBPDatabase<AskeDB>> | null = null;
 
 export function getDb(): Promise<IDBPDatabase<AskeDB>> {
-  dbPromise ??= openDB<AskeDB>('aske', 7, {
+  dbPromise ??= openDB<AskeDB>('aske', 8, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('kv');
@@ -62,6 +64,9 @@ export function getDb(): Promise<IDBPDatabase<AskeDB>> {
       }
       if (oldVersion < 7) {
         db.createObjectStore('lyrics', { keyPath: 'trackId' });
+      }
+      if (oldVersion < 8) {
+        db.createObjectStore('loudness', { keyPath: 'trackId' });
       }
     },
     blocked() {

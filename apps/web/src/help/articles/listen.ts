@@ -348,4 +348,48 @@ If a song shows no lyrics box, LRCLIB may not have them. Without internet they c
 Letra agertzen ez bada, litekeena da LRCLIBek ez izatea. Internetik gabe ere ezin da bilatu.`,
     },
   },
+  {
+    id: 'volume-crossfade',
+    section: 'listen',
+    title: {
+      es: 'Igualar el volumen y transición entre canciones',
+      en: 'Even volume and transition between songs',
+      eu: 'Bolumena berdindu eta abestien arteko trantsizioa',
+    },
+    body: {
+      es: `En **Ajustes → Reproducción** hay dos ajustes para que la música suene más cómoda.
+
+- **Igualar el volumen** baja las canciones que suenan mucho más fuerte que el resto, para que no tengas que tocar el volumen. Viene encendido de serie.
+- **Transición entre canciones** hace que la siguiente empiece mientras se apaga la actual. Con 0 s, una canción detrás de otra como siempre.
+
+Cosas que conviene saber:
+
+- La primera vez que suena una canción, el volumen puede cambiar a los pocos segundos: se mide una vez y se recuerda.
+- Solo se igualan las canciones que ya están en el móvil (guardadas en el dispositivo o en la caché sin conexión). Así no se gastan datos.
+- Las que suenan por internet se igualan cuando entran en la caché.
+- No se aplica a podcasts ni a la radio.`,
+      en: `In **Settings → Playback** there are two settings to make music more comfortable to listen to.
+
+- **Even out the volume** turns down songs that are much louder than the rest, so you do not have to touch the volume. It is on by default.
+- **Transition between songs** makes the next song start while the current one fades out. At 0 s, one song after another as usual.
+
+Good to know:
+
+- The first time a song plays, the volume may change after a few seconds: it is measured once and remembered.
+- Only songs already on the phone (saved on the device or in the offline cache) are evened out. This way no data is used.
+- Songs that play over the internet are evened out once they enter the cache.
+- It does not apply to podcasts or radio.`,
+      eu: `**Ezarpenak → Erreprodukzioa** atalean bi ezarpen daude musika erosoago entzuteko.
+
+- **Berdindu bolumena** ezarpenak gainerakoak baino askoz ozenago entzuten diren abestiak jaisten ditu, bolumena ukitu behar ez izateko. Hasieratik aktibatuta dator.
+- **Abestien arteko trantsizioa** ezarpenarekin, hurrengo abestia hasten da oraingoa itzaltzen ari den bitartean. 0 s-rekin, ohi bezala, bata bestearen atzetik.
+
+Jakitea komeni da:
+
+- Abesti bat lehen aldiz entzutean, bolumena aldatu daiteke segundo batzuen buruan: behin neurtzen da eta gogoratu egiten da.
+- Mugikorrean dauden abestiak bakarrik berdintzen dira (gailuan edo konexiorik gabeko cachean gordeta daudenak). Horrela ez da daturik gastatzen.
+- Internet bidez entzuten direnak cachean sartzen direnean berdintzen dira.
+- Ez da podcastetan ez irratian aplikatzen.`,
+    },
+  },
 ];

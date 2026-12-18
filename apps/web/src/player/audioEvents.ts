@@ -8,6 +8,7 @@ import { usePodcasts } from '../stores/podcasts';
 import { toast } from '../stores/ui';
 import { countError } from '../telemetry/errors';
 import { isMidSongNetworkError } from './stallWatchdog';
+import { isCrossfadeHandoverPending } from './crossfadeTail';
 import { audio, rt } from './runtime';
 
 export interface AudioEventDeps {
@@ -94,15 +95,17 @@ function attachPlayState(deps: AudioEventDeps): void {
     deps.persist();
   });
   audio.addEventListener('volumechange', () => {
-    store.setState({ volume: audio.volume, muted: audio.muted });
-    savePref('volume', { volume: audio.volume, muted: audio.muted });
+    // Volume ramps and crossfades fire this constantly; only the mute button matters here.
+    if (audio.muted === store.getState().muted) return;
+    store.setState({ muted: audio.muted });
+    savePref('volume', { volume: store.getState().volume, muted: audio.muted });
   });
 }
 
 function attachEnded(deps: AudioEventDeps): void {
   audio.addEventListener('ended', () => {
     const s = deps.store.getState();
-    if (s.mode !== 'track') return;
+    if (s.mode !== 'track' || isCrossfadeHandoverPending()) return;
     if (deps.isPodcast(s.currentId)) {
       usePodcasts.getState().save(s.currentId!, audio.duration, audio.duration);
     }

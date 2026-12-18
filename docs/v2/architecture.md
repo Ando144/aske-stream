@@ -118,9 +118,10 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 9.3 | v0.9.5: pictures everywhere, swipe preview, logo-only start, "Share → Aske Stream", "Load more"             | ✅     |
 | 9.4 | v0.9.6: known bugs fixed (safe download cancel, single share notice, narrow screens, library store split)   | ✅     |
 | 9.5 | v0.9.7: animated logo at start, pending cancel clean-ups, tolerant migrations                               | ✅     |
-| 10  | v0.12.0: import Spotify playlists (link or Exportify file). Published                                   | ✅     |
+| 10  | v0.12.0: import Spotify playlists (link or Exportify file). Published                                       | ✅     |
 | 11  | v0.16.0: lyrics with LRCLIB (synced, cached) and Android Auto. Published                                    | ✅     |
-| 12  | YouTube fallback engine (several player clients) and SoundCloud/Bandcamp single-song links. v0.17.0           | ✅     |
+| 12  | YouTube fallback engine (several player clients) and SoundCloud/Bandcamp single-song links. v0.17.0         | ✅     |
+| 13  | Volume levelling (measured on play, IndexedDB) and optional crossfade (0–12 s, off by default)              |        |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,

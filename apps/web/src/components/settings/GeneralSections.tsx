@@ -143,8 +143,53 @@ export function PlaybackSection() {
             <span />
           </span>
         </div>
+        <div className="setting">
+          <label className="grow" htmlFor="normalize-volume">
+            <div>{t('settings.normalizeVolume')}</div>
+            <div className="faint small">{t('settings.normalizeVolumeHint')}</div>
+          </label>
+          <span className="toggle">
+            <input
+              id="normalize-volume"
+              type="checkbox"
+              role="switch"
+              checked={prefs.normalizeVolume}
+              onChange={(e) => prefs.set({ normalizeVolume: e.target.checked })}
+            />
+            <span />
+          </span>
+        </div>
+        <CrossfadeSetting />
       </div>
     </>
+  );
+}
+
+function CrossfadeSetting() {
+  const t = useT();
+  const seconds = usePrefs((s) => s.crossfadeSeconds);
+  const value = Math.min(12, Math.max(0, Math.round(seconds)));
+  return (
+    <div className="setting">
+      <div className="grow">
+        <label htmlFor="crossfade-seconds">{t('settings.crossfade')}</label>
+        <div className="faint small">{t('settings.crossfadeHint')}</div>
+        <input
+          id="crossfade-seconds"
+          type="range"
+          min={0}
+          max={12}
+          step={1}
+          value={value}
+          onChange={(e) => usePrefs.getState().set({ crossfadeSeconds: Number(e.target.value) })}
+        />
+      </div>
+      <span className="muted">
+        {value === 0
+          ? t('settings.crossfadeOff')
+          : t('settings.crossfadeSeconds', { n: value, count: value })}
+      </span>
+    </div>
   );
 }
 

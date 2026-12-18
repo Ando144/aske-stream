@@ -620,6 +620,15 @@ export const en = {
   'settings.dataSaver': 'Data saver',
   'settings.dataSaverHint':
     'When you press Play on a list, songs saved on this device play first, and only then the ones that need internet. Tapping a specific song always plays that song.',
+  'settings.normalizeVolume': 'Even out the volume',
+  'settings.normalizeVolumeHint':
+    'Turns down songs that are much louder than the rest, so you do not have to touch the volume.',
+  'settings.crossfade': 'Transition between songs',
+  'settings.crossfadeHint':
+    'The next song starts while the current one fades out. At 0 s, one after another as usual.',
+  'settings.crossfadeOff': 'No transition',
+  'settings.crossfadeSeconds': '{n} s',
+  'settings.crossfadeSeconds.one': '{n} s',
   'radio.httpOnly':
     'This station uses an old kind of connection (http://) that browsers block. It does play in the Android app.',
   'common.settings': 'Settings',

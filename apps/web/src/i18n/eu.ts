@@ -632,6 +632,15 @@ export const eu: Messages = {
   'settings.dataSaver': 'Datu-aurrezpena',
   'settings.dataSaverHint':
     'Zerrenda batean Erreproduzitu sakatzean, lehenik gailu honetan gordetako abestiak entzungo dira, eta gero Internet behar dutenak. Abesti zehatz bat ukitzen baduzu, hori entzungo da.',
+  'settings.normalizeVolume': 'Berdindu bolumena',
+  'settings.normalizeVolumeHint':
+    'Gainerakoak baino askoz ozenago entzuten diren abestiak jaisten ditu, bolumena ukitu behar ez izateko.',
+  'settings.crossfade': 'Abestien arteko trantsizioa',
+  'settings.crossfadeHint':
+    'Hurrengo abestia hasten da oraingoa itzaltzen ari den bitartean. 0 s-rekin, ohi bezala, bata bestearen atzetik.',
+  'settings.crossfadeOff': 'Trantsiziorik gabe',
+  'settings.crossfadeSeconds': '{n} s',
+  'settings.crossfadeSeconds.one': '{n} s',
   'radio.httpOnly':
     'Irrati honek nabigatzaileek blokeatzen duten konexio zahar bat (http://) erabiltzen du. Android aplikazioan bai, entzuten da.',
   'common.settings': 'Ezarpenak',

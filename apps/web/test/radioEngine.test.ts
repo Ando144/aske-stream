@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/stores/radio', () => ({ catalog: { click: async () => {} } }));
+vi.mock('../src/player/normalizer', () => ({ resetNormalizer() {} }));
 vi.mock('../src/stores/ui', () => ({ toast() {} }));
 vi.mock('../src/player/runtime', () => ({
   audio: {},

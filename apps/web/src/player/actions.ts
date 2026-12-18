@@ -1,6 +1,8 @@
 import { t } from '../i18n';
+import { savePref } from '../lib/storage';
 import { toast } from '../stores/ui';
 import { insertAfter, moveItem, type RepeatMode } from './queue';
+import { setUserVolume } from './gain';
 import { audio } from './runtime';
 import type { PlayerState } from './types';
 
@@ -99,8 +101,11 @@ export function createAudioControls(
     },
 
     setVolume(volume: number) {
-      audio.volume = Math.min(1, Math.max(0, volume));
+      const v = Math.min(1, Math.max(0, volume));
+      setUserVolume(v);
       audio.muted = false;
+      set({ volume: v });
+      savePref('volume', { volume: v, muted: false });
     },
 
     toggleMute() {

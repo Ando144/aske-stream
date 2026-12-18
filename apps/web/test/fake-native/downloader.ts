@@ -318,3 +318,11 @@ export async function listPlaylistOnPhone(
     unavailable: 0,
   };
 }
+
+export async function readAudioLinkInfo(
+  url: string,
+): Promise<{ title: string; author: string } | null> {
+  log(`link-info ${url}`);
+  const info = fakeLinkInfo(url);
+  return { title: info.title, author: info.uploader };
+}

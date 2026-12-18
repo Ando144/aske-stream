@@ -9,13 +9,23 @@ interface Prefs {
   dataSaver: boolean;
   /** Look up song lyrics on LRCLIB. */
   lyricsEnabled: boolean;
+  /** Turn down songs that are much louder than the rest. */
+  normalizeVolume: boolean;
+  /** Seconds of overlap between songs; 0 means no transition. */
+  crossfadeSeconds: number;
 }
 
 interface PrefsState extends Prefs {
   set: (patch: Partial<Prefs>) => void;
 }
 
-const DEFAULTS: Prefs = { theme: 'system', dataSaver: false, lyricsEnabled: true };
+const DEFAULTS: Prefs = {
+  theme: 'system',
+  dataSaver: false,
+  lyricsEnabled: true,
+  normalizeVolume: true,
+  crossfadeSeconds: 0,
+};
 
 const media = window.matchMedia?.('(prefers-color-scheme: light)');
 
