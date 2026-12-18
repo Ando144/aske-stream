@@ -76,6 +76,7 @@ docs/             architecture.md, android.md, google-drive.md, PRIVACY.md (pol�
   - consejo de pantalla o artículo de ayuda si hace falta;
   - errores traducidos a lenguaje sencillo.
     Los enlaces entre artículos se validan en un test.
+- Los tests no dependen del idioma: el CI corre en inglés y tu máquina en español; compara con `t('clave')`, no con texto literal.
 - Lógica pura con tests unitarios, por ejemplo `storage/drive/doc.ts`, `offline/planner.ts` o `shared/youtube.ts`.
 - Cambios optimistas en `stores/library.ts`, que revierte si falla.
 - Una sola paleta de color: ámbar. No añadir temas.
