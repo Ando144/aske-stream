@@ -208,6 +208,19 @@ async function change(fn: (doc: LibraryDoc, now: number) => void) {
   schedulePush();
 }
 
+/** Like `change`, but if it fails the files just uploaded are removed so they do not stay orphaned. */
+async function changeOrTrash(
+  uploaded: (string | null)[],
+  fn: (doc: LibraryDoc, now: number) => void,
+) {
+  try {
+    await change(fn);
+  } catch (err) {
+    uploaded.forEach(trashFile);
+    throw err;
+  }
+}
+
 function snapshot(doc: LibraryDoc) {
   return {
     tracks: Object.values(doc.tracks)
@@ -336,7 +349,7 @@ export const driveHome: LibraryHome & {
       coverFileId,
       updatedAt: now,
     };
-    await change((doc) => {
+    await changeOrTrash([audioFile.id, coverFileId], (doc) => {
       doc.tracks[id] = track;
     });
     return toLocalTrack(track);
@@ -358,7 +371,7 @@ export const driveHome: LibraryHome & {
     }
     let updated: DocTrack | undefined;
     let previousFileId: string | null = null;
-    await change((doc, now) => {
+    await changeOrTrash([uploaded.id], (doc, now) => {
       const track = need(doc.tracks[trackId], 'Track');
       previousFileId = track.audioFileId;
       updated = {
@@ -661,7 +674,9 @@ export const driveHome: LibraryHome & {
 /** Sends a file to Drive's bin a moment later; nothing waits for it. */
 function trashFile(fileId: string | null) {
   if (!fileId) return;
-  void serialized(() => driveApi.remove(fileId).catch(() => undefined));
+  void serialized(() =>
+    driveApi.remove(fileId).catch((err) => console.warn('Could not remove Drive file', err)),
+  );
 }
 
 async function editPlaylist(

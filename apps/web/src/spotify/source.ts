@@ -34,6 +34,9 @@ export interface ReadPlaylist {
 type LinkResult =
   { ok: true; playlists: ReadPlaylist[] } | { ok: false; error: ReadError; what?: string };
 
+// Same cap as the Hub's EMBED_MAX_BYTES.
+const EMBED_MAX_CHARS = 2 * 1024 * 1024;
+
 class ReadFailure extends Error {
   constructor(readonly reason: ReadError) {
     super(reason);
@@ -75,6 +78,7 @@ async function readOnPhone(id: string): Promise<ReadPlaylist> {
   if (status === 404) throw new ReadFailure('private_or_missing');
   if (status === 429) throw new ReadFailure('rate_limited');
   if (status < 200 || status >= 300) throw new ReadFailure('network');
+  if (html.length > EMBED_MAX_CHARS) throw new ReadFailure('changed');
   const parsed = parseSpotifyEmbed(html, id);
   if (!parsed.ok) {
     throw new ReadFailure(parsed.reason === 'not_found' ? 'private_or_missing' : 'changed');

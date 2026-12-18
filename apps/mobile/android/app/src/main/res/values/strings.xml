@@ -6,5 +6,9 @@
     <string name="custom_url_scheme">io.github.ando144.askestream</string>
     <string name="downloads_channel">Downloads</string>
     <string name="downloads_paused">Downloads paused. Open Aske Stream to carry on</string>
-    <string name="auto_open_app">Open Aske Stream on your phone</string>
+    <string name="auto_open_app">Open Aske Stream on your phone once</string>
+    <string name="auto_open_app_hint">Then you can pick music from the car</string>
+    <string name="auto_opening">Aske Stream is opening…</string>
+    <string name="auto_channel">Car</string>
+    <string name="auto_notification">Tap here to use Aske Stream in the car</string>
 </resources>

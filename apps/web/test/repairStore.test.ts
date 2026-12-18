@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const kv = new Map<string, unknown>();
 const checkTrack = vi.fn();
 const enqueue = vi.fn(async (items: unknown[]) => items.length);
+let listener: ((s: { jobs: unknown[] }) => void) | undefined;
 const toast = vi.fn();
 const prefs = new Map<string, unknown>();
 let tracks: Record<string, unknown> = {};
@@ -15,7 +16,12 @@ vi.mock('../src/offline/db', () => ({
 vi.mock('../src/downloads/healthCheck', () => ({
   checkTrack: (...a: unknown[]) => checkTrack(...a),
 }));
-vi.mock('../src/stores/downloads', () => ({ useDownloads: { getState: () => ({ enqueue }) } }));
+vi.mock('../src/stores/downloads', () => ({
+  useDownloads: {
+    getState: () => ({ enqueue }),
+    subscribe: (fn: typeof listener) => void (listener = fn),
+  },
+}));
 vi.mock('../src/stores/library', () => ({ useLibrary: { getState: () => ({ tracks }) } }));
 vi.mock('../src/stores/setup', () => ({
   useSetup: { getState: () => ({ config: { home: 'cloudflare' } }) },
@@ -93,7 +99,26 @@ describe('repair store', () => {
     expect(enqueue.mock.calls[0]![0]).toEqual([
       { videoId: 'v0', title: 't000', author: 'a', replaceTrackId: 't000' },
     ]);
+    // Saved, but not repaired yet: the warning stays until the job is done.
+    expect(repair.getState().broken).toEqual(['t000']);
+    listener!({ jobs: [{ replaceTrackId: 't000', status: 'error' }] });
+    expect(repair.getState().broken).toEqual(['t000']);
+    listener!({ jobs: [{ replaceTrackId: 't000', status: 'done' }] });
+    await vi.runAllTimersAsync();
     expect(repair.getState().broken).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it('keeps the warning when enqueue throws', async () => {
+    tracks = make(1);
+    checkTrack.mockResolvedValue('broken');
+    const repair = await load();
+    const run = repair.getState().checkNow();
+    await vi.runAllTimersAsync();
+    await run;
+    enqueue.mockRejectedValueOnce(new Error('boom'));
+    await expect(repair.getState().repairAll()).rejects.toThrow('boom');
+    expect(repair.getState().broken).toEqual(['t000']);
     vi.useRealTimers();
   });
 });

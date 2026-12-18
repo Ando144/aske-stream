@@ -415,6 +415,10 @@ def check_playlist_pictures(page):
     print("ok playlists: pictures in the picker")
 
 
+# The consent sheet would otherwise open by itself and cover the screen.
+INIT_SCRIPT = """localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));"""
+
+
 def run(browser):
     net = Network()
     context = browser.new_context(
@@ -425,6 +429,7 @@ def run(browser):
         locale="es-ES",
         service_workers="block",
     )
+    context.add_init_script(INIT_SCRIPT)
     context.route("**/*", net.handle)
     page = context.new_page()
     errors = []

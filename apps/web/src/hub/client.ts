@@ -12,6 +12,8 @@ import type {
   SpotifyParcelRequest,
   SpotifyShortLink,
 } from '@aske/shared/hub';
+import { sanitizeHubSong, sanitizeParcelName } from '@aske/shared/hub';
+import { sanitizeParcelPlaylist, sanitizeSourcePlaylist } from '@aske/shared/spotify/text';
 import type { ParcelPlaylist, SourcePlaylist } from '@aske/shared/spotify/types';
 import type { PlaylistPage, SearchPage, SearchResult } from '@aske/shared/youtube';
 import { HUB_URL } from '../config';
@@ -93,8 +95,15 @@ export function createSharedList(name: string, songs: HubSong[]): Promise<Create
   return hubFetch('/lists', { method: 'POST', json: { name, songs } });
 }
 
-export function getSharedList(id: string): Promise<SharedList> {
-  return hubFetch(`/lists/${encodeURIComponent(id)}`);
+function cleanSongs(raw: unknown): HubSong[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(sanitizeHubSong).filter((song): song is HubSong => song !== null);
+}
+
+// Anything coming from the Hub is trimmed to our limits before the app uses it.
+export async function getSharedList(id: string): Promise<SharedList> {
+  const list = await hubFetch<SharedList>(`/lists/${encodeURIComponent(id)}`);
+  return { ...list, name: sanitizeParcelName(list.name), songs: cleanSongs(list.songs) };
 }
 
 export function deleteSharedList(id: string, deleteKey: string): Promise<void> {
@@ -151,10 +160,15 @@ export function createSpotifyParcel(playlists: ParcelPlaylist[]): Promise<Create
   return hubFetch('/parcels', { method: 'POST', json });
 }
 
-export function fetchSpotifyPlaylistViaHub(
+export async function fetchSpotifyPlaylistViaHub(
   id: string,
 ): Promise<{ playlist: SourcePlaylist; maybeTruncated: boolean }> {
-  return hubFetch(`/spotify/playlist/${encodeURIComponent(id)}`);
+  const read = await hubFetch<{ playlist: unknown; maybeTruncated: boolean }>(
+    `/spotify/playlist/${encodeURIComponent(id)}`,
+  );
+  const playlist = sanitizeSourcePlaylist(read.playlist);
+  if (!playlist) throw new HubError('spotify_unavailable', 502);
+  return { playlist, maybeTruncated: read.maybeTruncated === true };
 }
 
 export function resolveShortLinkViaHub(code: string): Promise<SpotifyShortLink> {
@@ -177,8 +191,22 @@ export function getParcelStatus(code: string, senderKey: string): Promise<Parcel
   });
 }
 
-export function claimParcel(code: string): Promise<ClaimedParcel> {
-  return hubFetch(`/parcels/${encodeURIComponent(code)}/claim?accept=spotify`, { method: 'POST' });
+export async function claimParcel(code: string): Promise<ClaimedParcel> {
+  const parcel = await hubFetch<ClaimedParcel>(
+    `/parcels/${encodeURIComponent(code)}/claim?accept=spotify`,
+    { method: 'POST' },
+  );
+  const claimed: ClaimedParcel = {
+    ...parcel,
+    name: sanitizeParcelName(parcel.name),
+    songs: cleanSongs(parcel.songs),
+  };
+  if (parcel.spotify) {
+    claimed.spotify = parcel.spotify
+      .map(sanitizeParcelPlaylist)
+      .filter((playlist): playlist is ParcelPlaylist => playlist !== null);
+  }
+  return claimed;
 }
 
 export function cancelParcel(code: string, senderKey: string): Promise<void> {

@@ -2,7 +2,7 @@ import { getDb } from '../offline/db';
 import type { LyricsResult } from './lrclib';
 
 /** Raise it when the matching rules change, so synced lyrics picked by older rules are looked up again. */
-export const LYRICS_MATCHER_VERSION = 2;
+export const LYRICS_MATCHER_VERSION = 3;
 export const LYRICS_MISS_TTL_MS = 7 * 24 * 3600 * 1000;
 
 /** `result: null` means LRCLIB had nothing for this song. */

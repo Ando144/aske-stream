@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="auto_open_app">Ireki Aske Stream mugikorrean</string>
+    <string name="auto_open_app">Ireki Aske Stream mugikorrean behin</string>
+    <string name="auto_open_app_hint">Gero autotik aukeratu ahal izango duzu musika</string>
+    <string name="auto_opening">Aske Stream irekitzen ari da…</string>
+    <string name="auto_channel">Autoa</string>
+    <string name="auto_notification">Ukitu hemen Aske Stream autoan erabiltzeko</string>
 </resources>

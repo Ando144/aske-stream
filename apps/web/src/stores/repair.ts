@@ -36,6 +36,9 @@ interface RepairState {
 let health: HealthState = INITIAL_HEALTH;
 let loaded = false;
 let started = false;
+/** Songs queued for replacement whose job has not finished yet. */
+const awaiting = new Set<string>();
+let watching = false;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const visible = () => document.visibilityState === 'visible';
@@ -78,6 +81,25 @@ export const useRepair = create<RepairState>((set, get) => {
     set({ broken: health.broken });
     announceNew(before, health.broken);
     return batch.roundDone;
+  }
+
+  async function clearReplaced(ids: string[]): Promise<void> {
+    const gone = new Set(ids);
+    await saveHealth({ ...health, broken: health.broken.filter((id) => !gone.has(id)) });
+    set({ broken: health.broken });
+  }
+
+  function watchReplacements(): void {
+    if (watching) return;
+    watching = true;
+    useDownloads.subscribe((state) => {
+      const finished = state.jobs
+        .filter((j) => j.status === 'done' && j.replaceTrackId && awaiting.has(j.replaceTrackId))
+        .map((j) => j.replaceTrackId!);
+      if (finished.length === 0) return;
+      finished.forEach((id) => awaiting.delete(id));
+      void clearReplaced(finished);
+    });
   }
 
   async function checkRound(ids: string[], suspects: string[]): Promise<void> {
@@ -143,18 +165,24 @@ export const useRepair = create<RepairState>((set, get) => {
       const tracks = Object.values(useLibrary.getState().tracks);
       const { refetch } = splitBroken(tracks, health.broken);
       if (refetch.length === 0) return 0;
-      const queued = await useDownloads.getState().enqueue(
-        refetch.map((track) => ({
-          videoId: track.sourceRef!,
-          title: track.title,
-          author: track.artist,
-          replaceTrackId: track.id,
-        })),
-        { quiet: true },
-      );
-      const done = new Set(refetch.map((track) => track.id));
-      await saveHealth({ ...health, broken: health.broken.filter((id) => !done.has(id)) });
-      set({ broken: health.broken });
+      watchReplacements();
+      // The warning stays until each replacement job ends in `done`.
+      refetch.forEach((track) => awaiting.add(track.id));
+      let queued: number;
+      try {
+        queued = await useDownloads.getState().enqueue(
+          refetch.map((track) => ({
+            videoId: track.sourceRef!,
+            title: track.title,
+            author: track.artist,
+            replaceTrackId: track.id,
+          })),
+          { quiet: true },
+        );
+      } catch (err) {
+        refetch.forEach((track) => awaiting.delete(track.id));
+        throw err;
+      }
       toast(t(queued === 1 ? 'repair.queued.one' : 'repair.queued', { count: queued }));
       return queued;
     },

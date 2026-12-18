@@ -149,11 +149,13 @@ export function parseSpotifyEmbed(html: string, id: string): EmbedParse {
   if (!data) return { ok: false, reason: 'changed' };
   const entity = findEntity(data.value);
   if (!entity) return { ok: false, reason: 'not_found' };
+  // Counted before sanitizing: dropped items must not hide that the embed hit its cap.
+  const rawCount = (entity.trackList as unknown[]).length;
   const playlist = playlistFromEntity(entity, id);
   if (!playlist) return { ok: false, reason: 'changed' };
   return {
     ok: true,
     playlist,
-    maybeTruncated: playlist.tracks.length === SPOTIFY_LIMITS.embedMaxTracks,
+    maybeTruncated: rawCount === SPOTIFY_LIMITS.embedMaxTracks,
   };
 }

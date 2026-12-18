@@ -28,11 +28,8 @@ function mockFetch(reply: () => Response | Promise<Response>) {
   return spy;
 }
 
-/** `Response.url` is read-only and empty for constructed responses. */
-function redirectedTo(url: string, body = ''): Response {
-  const res = new Response(body);
-  Object.defineProperty(res, 'url', { value: url });
-  return res;
+function redirect(location: string): Response {
+  return new Response(null, { status: 302, headers: { Location: location } });
 }
 
 function setup() {
@@ -144,26 +141,43 @@ describe('GET /playlist/:id', () => {
 });
 
 describe('GET /short/:code', () => {
-  it('finds the id in the final URL', async () => {
-    const spy = mockFetch(() => redirectedTo(`https://open.spotify.com/playlist/${ID}?si=x`));
+  it('finds the id after following redirects', async () => {
+    const replies = [
+      redirect('https://spotify.app.link/x'),
+      redirect(`https://open.spotify.com/playlist/${ID}?si=x`),
+    ];
+    const spy = mockFetch(() => replies.shift() ?? new Response('<html></html>'));
     const res = await setup().get(`/short/${CODE}`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ id: ID });
     expect(spy.mock.calls[0]![0]).toBe(`https://spotify.link/${CODE}`);
+    expect(spy.mock.calls[0]![1]).toMatchObject({ redirect: 'manual' });
   });
 
   it('finds the id in the body', async () => {
-    mockFetch(() =>
-      redirectedTo(
-        'https://spotify.app.link/x',
-        `<a href="https://open.spotify.com/playlist/${ID}">open</a>`,
-      ),
-    );
+    mockFetch(() => new Response(`<a href="https://open.spotify.com/playlist/${ID}">open</a>`));
     expect(await (await setup().get(`/short/${CODE}`)).json()).toEqual({ id: ID });
   });
 
+  it('answers 404 when a redirect leaves Spotify', async () => {
+    const spy = mockFetch(() => redirect('https://evil.example/playlist'));
+    await expectError(await setup().get(`/short/${CODE}`), 404, 'spotify_not_found');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 404 for a non-https redirect', async () => {
+    mockFetch(() => redirect('http://open.spotify.com/playlist/x'));
+    await expectError(await setup().get(`/short/${CODE}`), 404, 'spotify_not_found');
+  });
+
+  it('answers 404 after more than 5 redirects', async () => {
+    const spy = mockFetch(() => redirect('https://spotify.link/again'));
+    await expectError(await setup().get(`/short/${CODE}`), 404, 'spotify_not_found');
+    expect(spy).toHaveBeenCalledTimes(6);
+  });
+
   it('answers 404 when the link does not lead to a playlist', async () => {
-    mockFetch(() => redirectedTo('https://open.spotify.com/track/abc', '<html></html>'));
+    mockFetch(() => new Response('<html></html>'));
     await expectError(await setup().get(`/short/${CODE}`), 404, 'spotify_not_found');
   });
 
@@ -174,7 +188,7 @@ describe('GET /short/:code', () => {
 
   it('answers 502 when the body is over 512 KB', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    mockFetch(() => redirectedTo('https://spotify.app.link/x', 'a'.repeat(512 * 1024 + 1)));
+    mockFetch(() => new Response('a'.repeat(512 * 1024 + 1)));
     await expectError(await setup().get(`/short/${CODE}`), 502, 'spotify_unavailable');
   });
 

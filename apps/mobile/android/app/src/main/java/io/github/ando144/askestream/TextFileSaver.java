@@ -33,6 +33,7 @@ final class TextFileSaver {
     private static final String EXPORT_DIR = "exports";
     private static final int MAX_CHARS = 2_000_000;
     private static final int MAX_NAME_CHARS = 120;
+    private static final long EXPORT_MAX_AGE_MS = 60L * 60 * 1000;
 
     private final Context context;
 
@@ -112,11 +113,24 @@ final class TextFileSaver {
     private File writeToCache(String fileName, byte[] bytes) throws IOException {
         File dir = new File(context.getCacheDir(), EXPORT_DIR);
         if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("Cannot create " + dir);
+        deleteOldExports(dir);
         File file = new File(dir, fileName);
         try (OutputStream out = new FileOutputStream(file)) {
             out.write(bytes);
         }
         return file;
+    }
+
+    /** Shared files must outlive the share sheet, so they are removed on the next export instead. */
+    private static void deleteOldExports(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        long limit = System.currentTimeMillis() - EXPORT_MAX_AGE_MS;
+        for (File old : files) {
+            if (old.isFile() && old.lastModified() < limit && !old.delete()) {
+                Log.w(TAG, "Could not delete old export " + old.getName());
+            }
+        }
     }
 
     private void share(PluginCall call, String fileName, String mimeType, File file) {

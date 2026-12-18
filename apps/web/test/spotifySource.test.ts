@@ -188,6 +188,14 @@ function zipOf(entries: [string, string][]): Uint8Array<ArrayBuffer> {
   return new Uint8Array([...locals, ...central, ...end]);
 }
 
+describe('readSpotifyLink on the phone', () => {
+  it('rejects an embed page over 2 MiB as changed', async () => {
+    mocks.native = true;
+    mocks.fetchEmbed.mockResolvedValue({ status: 200, html: 'a'.repeat(2 * 1024 * 1024 + 1) });
+    expect(await readSpotifyLink(URL_)).toEqual({ ok: false, error: 'changed' });
+  });
+});
+
 describe('readSpotifyFiles', () => {
   it('reads a valid CSV', async () => {
     expect(await readSpotifyFiles([new File([csv('One')], 'Mi_lista.csv')])).toEqual({

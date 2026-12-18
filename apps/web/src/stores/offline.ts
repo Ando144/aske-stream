@@ -11,6 +11,7 @@ import {
 import { getDb } from '../offline/db';
 import { driveAudio } from '../storage/drive/home';
 import { planRotation, selectSwapOut, type OfflineEntry } from '../offline/planner';
+import { hiddenTrackIds } from '../lib/mainLibrary';
 import { useLibrary } from './library';
 import { toast } from './ui';
 
@@ -72,6 +73,28 @@ async function requestPersistence(): Promise<boolean | null> {
   if (!navigator.storage?.persist) return null;
   if (await navigator.storage.persisted()) return true;
   return navigator.storage.persist();
+}
+
+/**
+ * Only cloud songs rotate: songs stored on the device are always available offline.
+ * Songs that live only in hidden playlists stay out, unless the user pinned them by hand.
+ */
+export function rotationCandidates(
+  lib: Pick<ReturnType<typeof useLibrary.getState>, 'order' | 'tracks' | 'playlists'>,
+  entries: Record<string, OfflineEntry>,
+): { id: string; durationMs: number }[] {
+  const hidden = hiddenTrackIds(lib.playlists, (id) => lib.tracks[id]?.likedAt != null);
+  return lib.order
+    .map((id) => lib.tracks[id])
+    .filter(
+      (tr) =>
+        !!tr &&
+        !!(tr.locations.cloudflare || tr.locations.drive) &&
+        !tr.locations.device &&
+        tr.kind !== 'podcast' &&
+        (!hidden.has(tr.id) || entries[tr.id]?.mode === 'pinned'),
+    )
+    .map((tr) => ({ id: tr!.id, durationMs: tr!.durationMs }));
 }
 
 let runTimer: ReturnType<typeof setTimeout> | undefined;
@@ -168,17 +191,7 @@ export const useOffline = create<OfflineState>((set, get) => {
         for (const row of evictedRows) {
           if (now - row.evictedAt > COOLDOWN_MS * 2) await db.delete('evicted', row.trackId);
         }
-        // Only cloud songs rotate: songs stored on the device are always available offline.
-        const tracks = lib.order
-          .map((id) => lib.tracks[id])
-          .filter(
-            (tr) =>
-              !!tr &&
-              !!(tr.locations.cloudflare || tr.locations.drive) &&
-              !tr.locations.device &&
-              tr.kind !== 'podcast',
-          )
-          .map((tr) => ({ id: tr!.id, durationMs: tr!.durationMs }));
+        const tracks = rotationCandidates(lib, get().entries);
 
         const plan = planRotation({
           entries: Object.values(get().entries),

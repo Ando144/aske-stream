@@ -85,4 +85,17 @@ describe('splitNotices', () => {
       { name: 'Viajes', tracks: 2500, parts: 3, names: ['Viajes · 1', 'Viajes · 3'] },
     ]);
   });
+
+  it('counts the whole list for two parts (1000 + 345)', () => {
+    const [first, second] = playlist('Viajes', 1345);
+    expect(splitNotices([first!, second!])).toEqual([
+      { name: 'Viajes', tracks: 1345, parts: 2, names: ['Viajes · 1', 'Viajes · 2'] },
+    ]);
+  });
+
+  it('counts the whole list when the parts carry the split info', () => {
+    const split = { id: 's2', name: 'Viajes', tracks: 1345, parts: 2 };
+    const items = playlist('Viajes', 1345).map((item) => ({ ...item, split }));
+    expect(splitNotices(items)[0]?.tracks).toBe(1345);
+  });
 });

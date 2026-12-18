@@ -142,6 +142,13 @@ describe('parseSpotifyEmbed', () => {
     expect(result).toMatchObject({ ok: true, maybeTruncated: true });
   });
 
+  it('flags maybe truncated from the raw count, before invalid items are dropped', () => {
+    const trackList = Array.from({ length: 100 }, (_, i) => (i < 2 ? null : { title: `S${i}` }));
+    const result = parseSpotifyEmbed(page({ title: 'Mix', trackList }), ID);
+    expect(result).toMatchObject({ ok: true, maybeTruncated: true });
+    expect(result.ok && result.playlist.tracks.length).toBe(98);
+  });
+
   it('accepts an empty playlist', () => {
     expect(parseSpotifyEmbed(fixture('empty'), ID)).toEqual({
       ok: true,

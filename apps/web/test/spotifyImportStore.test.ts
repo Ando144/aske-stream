@@ -206,7 +206,7 @@ describe('spotify import store', () => {
     expect(kv.has(ORIGINS)).toBe(false);
   });
 
-  it('cuts at 1000 songs and reports the overflow', async () => {
+  it('cuts at 1000 songs and moves the rest to a new part', async () => {
     library.playlists = [
       { id: 'full', name: 'F', trackIds: Array.from({ length: 998 }, (_, i) => `t${i}`) },
     ];
@@ -216,9 +216,11 @@ describe('spotify import store', () => {
     await state().add([read(list('F', ['a', 'b', 'c', 'd', 'e'], URL))], { refreshOf: 'full' });
     await settled(['done']);
     expect(videosOf(0)).toEqual(['a', 'b']);
-    expect(state().jobs[0]!.summary).toMatchObject({ queued: 2, overflow: 3 });
+    expect(videosOf(1)).toEqual(['c', 'd', 'e']);
+    expect(state().jobs[0]!.summary).toMatchObject({ queued: 5, overflow: 0 });
     const origins = kv.get(ORIGINS) as Record<string, { handledKeys: string[] }>;
     expect(origins.full!.handledKeys).toEqual(['tx:a|band', 'tx:b|band']);
+    expect(origins.pl2!.handledKeys).toEqual(['tx:c|band', 'tx:d|band', 'tx:e|band']);
   });
 
   it('cancel aborts the search, removes the job and lets the next one run', async () => {
@@ -401,6 +403,23 @@ describe('bring the new ones', () => {
     await settled(['done']);
     expect(videosOf(0)).toEqual(['a', 'b']);
     expect(state().originIds).toEqual(['pl1']);
+  });
+
+  it('sends what does not fit the refreshed playlist to a new part', async () => {
+    library.playlists = [
+      { id: 'mine', name: 'Mine', trackIds: Array.from({ length: 990 }, (_, i) => `t${i}`) },
+    ];
+    kv.set(ORIGINS, origin(URL));
+    const titles = Array.from({ length: 30 }, (_, i) => `n${i}`);
+    await state().add([read(list('Mine', ['a', ...titles], URL))], { refreshOf: 'mine' });
+    await settled(['done']);
+    expect(videosOf(0)).toHaveLength(10);
+    expect(videosOf(1)).toHaveLength(20);
+    expect(enqueue).toHaveBeenLastCalledWith(expect.any(Array), {
+      playlistId: 'pl2',
+      quiet: true,
+    });
+    expect(library.playlists.map((p) => p.name)).toEqual(['Mine', 'Mine · 2']);
   });
 
   describe('when the playlist comes back split', () => {

@@ -169,6 +169,18 @@ describe('readZip', () => {
     },
   );
 
+  it('rejects two entries pointing at the same offset', async () => {
+    const zip = await makeZip([
+      { name: 'a.csv', text: 'x'.repeat(20) },
+      { name: 'b.csv', text: 'y'.repeat(20) },
+    ]);
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    const end = zip.length - 22;
+    const second = view.getUint32(end + 16, true) + 46 + 'a.csv'.length;
+    view.setUint32(second + 42, 0, true);
+    await expect(readZip(zip)).rejects.toMatchObject({ reason: 'not_zip' });
+  });
+
   it('rejects corrupt deflate data as not_zip', async () => {
     const zip = await makeZip([{ name: 'a.csv', text: 'hello'.repeat(100), method: 8 }]);
     zip.fill(0xff, 35, 45);

@@ -136,7 +136,12 @@ describe('hub client', () => {
 
   it('reads a Spotify playlist and resolves a short link through the hub', async () => {
     const client = await loadClient('https://hub.example');
-    fetchMock.mockResolvedValueOnce(json(200, { playlist: { name: 'Mix' }, maybeTruncated: true }));
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        playlist: { name: 'Mix', tracks: [{ title: 'Song', artists: [], durationMs: 1 }] },
+        maybeTruncated: true,
+      }),
+    );
     expect((await client.fetchSpotifyPlaylistViaHub('37i9dQZF1DXcBWIGoYBM5M')).maybeTruncated).toBe(
       true,
     );
@@ -168,6 +173,32 @@ describe('hub client', () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://hub.example/hub/v1/parcels/AB%2FCD/claim?accept=spotify');
     expect(init.method).toBe('POST');
+  });
+
+  it('trims names of 5000 characters coming from the Hub', async () => {
+    const client = await loadClient('https://hub.example');
+    const long = 'x'.repeat(5000);
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        playlist: { name: long, tracks: [{ title: long, artists: [long], durationMs: 1 }] },
+        maybeTruncated: false,
+      }),
+    );
+    const { playlist } = await client.fetchSpotifyPlaylistViaHub('37i9dQZF1DXcBWIGoYBM5M');
+    expect(playlist.name.length).toBe(120);
+    expect(playlist.tracks[0]!.title.length).toBe(300);
+    expect(playlist.tracks[0]!.artists[0]!.length).toBe(120);
+
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        id: 'x',
+        name: long,
+        songs: [{ videoId: 'dQw4w9WgXcQ', title: long, artist: long }],
+      }),
+    );
+    const list = await client.getSharedList('x');
+    expect(list.name.length).toBe(120);
+    expect(list.songs[0]!.title.length).toBe(300);
   });
 
   it('maps https to wss and http to ws for the socket', async () => {

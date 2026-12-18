@@ -1,8 +1,17 @@
 package io.github.ando144.askestream;
 
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.support.v4.media.MediaBrowserCompat.MediaItem;
 import android.support.v4.media.MediaDescriptionCompat;
 import android.support.v4.media.MediaMetadataCompat;
@@ -12,6 +21,8 @@ import android.util.Base64;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.media.MediaBrowserServiceCompat;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +52,15 @@ public class AskeAutoService extends MediaBrowserServiceCompat implements AutoHu
                     | PlaybackStateCompat.ACTION_SEEK_TO
                     | PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID;
 
+    private static final String CAR_CHANNEL = "car";
+    private static final int CAR_NOTIFICATION_ID = 4107;
+    private static final long LAUNCH_WAIT_MS = 4000;
+
     private MediaSessionCompat session;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    // One launch attempt per car connection (this service lives as long as the car is bound).
+    private boolean launchAttempted;
+    private boolean launchFailed;
 
     @Override
     public void onCreate() {
@@ -62,6 +81,7 @@ public class AskeAutoService extends MediaBrowserServiceCompat implements AutoHu
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         AutoHub hub = AutoHub.get();
         hub.setServiceListener(null);
         hub.setConnected(false);
@@ -91,6 +111,7 @@ public class AskeAutoService extends MediaBrowserServiceCompat implements AutoHu
         List<MediaItem> items = new ArrayList<>();
         JSONObject tree = AutoHub.get().getTree();
         if (!AutoHub.get().isPluginAlive() || tree == null) {
+            requestAppLaunch();
             items.add(openAppItem());
             return items;
         }
@@ -113,12 +134,68 @@ public class AskeAutoService extends MediaBrowserServiceCompat implements AutoHu
         return children == null ? null : children.optJSONArray(parentId);
     }
 
+    /** Tries once to start the app so the WebView (and the library tree) comes alive. */
+    private void requestAppLaunch() {
+        if (launchAttempted) return;
+        launchAttempted = true;
+        try {
+            startActivity(
+                    new Intent(this, MainActivity.class)
+                            .addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK
+                                            | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not start the app from the car", e);
+        }
+        handler.postDelayed(this::onLaunchTimeout, LAUNCH_WAIT_MS);
+    }
+
+    private void onLaunchTimeout() {
+        if (AutoHub.get().isPluginAlive()) return;
+        launchFailed = true;
+        notifyChildrenChanged(ROOT_ID);
+        showOpenAppNotification();
+    }
+
+    private void showOpenAppNotification() {
+        boolean allowed =
+                Build.VERSION.SDK_INT < 33
+                        || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                                == PackageManager.PERMISSION_GRANTED;
+        if (!allowed) return;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CAR_CHANNEL) == null) {
+            nm.createNotificationChannel(
+                    new NotificationChannel(
+                            CAR_CHANNEL,
+                            getString(R.string.auto_channel),
+                            NotificationManager.IMPORTANCE_HIGH));
+        }
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent tap =
+                PendingIntent.getActivity(
+                        this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        NotificationCompat.Builder builder =
+                new NotificationCompat.Builder(this, CAR_CHANNEL)
+                        .setSmallIcon(R.drawable.ic_stat_download)
+                        .setContentTitle(getString(R.string.app_name))
+                        .setContentText(getString(R.string.auto_notification))
+                        .setContentIntent(tap)
+                        .setAutoCancel(true);
+        NotificationManagerCompat.from(this).notify(CAR_NOTIFICATION_ID, builder.build());
+    }
+
     private MediaItem openAppItem() {
-        MediaDescriptionCompat description =
+        MediaDescriptionCompat.Builder builder =
                 new MediaDescriptionCompat.Builder()
                         .setMediaId(OPEN_APP_ID)
-                        .setTitle(getString(R.string.auto_open_app))
-                        .build();
+                        .setTitle(
+                                getString(
+                                        launchFailed
+                                                ? R.string.auto_open_app
+                                                : R.string.auto_opening));
+        if (launchFailed) builder.setSubtitle(getString(R.string.auto_open_app_hint));
+        MediaDescriptionCompat description = builder.build();
         // Neither browsable nor playable: it is only a message.
         return new MediaItem(description, 0);
     }

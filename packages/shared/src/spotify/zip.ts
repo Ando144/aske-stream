@@ -68,7 +68,19 @@ function readDirectory(bytes: Uint8Array, view: DataView, maxEntries: number): D
     });
     at = nameEnd + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
   }
+  rejectOverlaps(entries);
   return entries;
+}
+
+/** Entries sharing or overlapping their data are how a zip bomb reuses one payload many times. */
+function rejectOverlaps(entries: DirectoryEntry[]): void {
+  const sorted = [...entries].sort((a, b) => a.localOffset - b.localOffset);
+  for (let i = 1; i < sorted.length; i++) {
+    const previous = sorted[i - 1]!;
+    if (sorted[i]!.localOffset < previous.localOffset + LOCAL_SIZE + previous.compressedSize) {
+      throw new ZipError('not_zip');
+    }
+  }
 }
 
 function isWantedName(name: string): boolean {

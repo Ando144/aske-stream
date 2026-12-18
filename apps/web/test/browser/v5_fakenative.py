@@ -22,10 +22,15 @@ RESUME_SONGS=3  # songs the fake downloader lists for PLRESUME0001
 def resume_jobs(p): return [x for x in jobs(p) if x['videoId'].startswith('resume')]
 def summary(js): return [(x['videoId'],x['status'],x.get('error')) for x in js]
 
+# The consent sheet would otherwise open by itself and cover the screen.
+INIT_SCRIPT = """localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));"""
+
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=CHROME,headless=True,args=["--autoplay-policy=no-user-gesture-required"])
     # ---------------- A: library on the phone ----------------
     ctx=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,locale="es-ES")
+    ctx.add_init_script(INIT_SCRIPT)
     p=ctx.new_page(); p.on("pageerror",lambda e: errors.append("A "+str(e)))
     p.goto(BASE+"/"); p.wait_for_selector(".welcome-card"); p.get_by_role("button", name="Saltar").click(); p.wait_for_selector(".setup-option")
     p.locator(".setup-option").nth(0).locator("button.btn").click(); p.wait_for_selector(".tabbar")
@@ -107,6 +112,7 @@ with sync_playwright() as pw:
 
     # ---------------- B: Cloudflare library + send inbox ----------------
     ctx=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,locale="es-ES")
+    ctx.add_init_script(INIT_SCRIPT)
     p=ctx.new_page(); p.on("pageerror",lambda e: errors.append("B "+str(e)))
     p.on("response", lambda r: print("   RESP", r.status, r.url[:80]) if "/api/ingest" in r.url else None)
     p.on("console", lambda m: print("   CONSOLE", m.text[:200]) if m.type in ("error","warning") else None)

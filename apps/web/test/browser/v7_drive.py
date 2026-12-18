@@ -32,10 +32,15 @@ def wait_for(fn, timeout=15, what=""):
     raise Exception("timeout waiting for "+what)
 
 drive = FakeDrive()
+# The consent sheet would otherwise open by itself and cover the screen.
+INIT_SCRIPT = """localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));"""
+
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=CHROME,headless=True,args=["--autoplay-policy=no-user-gesture-required"])
     def new_device(name):
         ctx=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,locale="es-ES")
+        ctx.add_init_script(INIT_SCRIPT)
         ctx.route("https://www.googleapis.com/**", drive.handle)
         p=ctx.new_page(); p.on("pageerror",lambda e: errors.append(name+" "+str(e)))
         p.on("console", lambda m: m.type in ("error","warning") and "TUNNEL" not in m.text and errors.append(name+" console: "+m.text))

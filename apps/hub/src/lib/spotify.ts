@@ -11,6 +11,7 @@ import { HubHttpError } from './http';
 const TIMEOUT_MS = 8000;
 const EMBED_MAX_BYTES = 2 * 1024 * 1024;
 const SHORT_MAX_BYTES = 512 * 1024;
+const MAX_REDIRECTS = 5;
 
 // Spotify serves a different (or no) page to clients that do not look like a browser.
 const BROWSER_HEADERS = {
@@ -30,16 +31,49 @@ function unavailable(detail: unknown): HubHttpError {
   return new HubHttpError(502, 'spotify_unavailable', 'Spotify could not be read');
 }
 
-async function request(url: string): Promise<Response> {
+async function request(url: string, redirect: 'follow' | 'manual' = 'follow'): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, { headers: BROWSER_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(url, {
+      headers: BROWSER_HEADERS,
+      redirect,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
   } catch (err) {
     throw unavailable(err);
   }
-  if (res.ok) return res;
+  if (res.ok || (redirect === 'manual' && isRedirect(res))) return res;
   await res.body?.cancel();
   throw res.status === 404 ? notFound() : unavailable(`HTTP ${res.status} from ${url}`);
+}
+
+function isRedirect(res: Response): boolean {
+  return res.status >= 300 && res.status < 400 && res.headers.has('Location');
+}
+
+function isAllowedShortHost(url: URL): boolean {
+  if (url.protocol !== 'https:') return false;
+  const host = url.hostname.toLowerCase();
+  return (
+    host === 'open.spotify.com' ||
+    host === 'spotify.link' ||
+    host === 'spotify.app.link' ||
+    host.endsWith('.spotify.link')
+  );
+}
+
+/** Follows redirects by hand so a short link can never send the Hub to a foreign host. */
+async function followShortLink(start: string): Promise<{ res: Response; finalUrl: string }> {
+  let current = start;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await request(current, 'manual');
+    if (!isRedirect(res)) return { res, finalUrl: current };
+    await res.body?.cancel();
+    const next = new URL(res.headers.get('Location') ?? '', current);
+    if (!isAllowedShortHost(next)) throw notFound();
+    current = next.toString();
+  }
+  throw notFound();
 }
 
 async function readText(res: Response, maxBytes: number): Promise<string> {
@@ -74,8 +108,8 @@ export async function readSpotifyPlaylist(
 }
 
 export async function resolveShortLink(code: string): Promise<SpotifyShortLink> {
-  const res = await request(shortLinkUrl(code));
-  const fromUrl = findSpotifyPlaylistId(res.url);
+  const { res, finalUrl } = await followShortLink(shortLinkUrl(code));
+  const fromUrl = findSpotifyPlaylistId(finalUrl);
   if (fromUrl) {
     await res.body?.cancel();
     return { id: fromUrl };
