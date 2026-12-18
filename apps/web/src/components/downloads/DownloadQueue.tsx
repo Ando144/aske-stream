@@ -146,7 +146,7 @@ export function JobRow({ job }: { job: DownloadJob }) {
     <div className={`card-row dl-job ${job.status}`}>
       <SongThumb
         src={job.thumbnail}
-        videoId={job.videoId}
+        videoId={job.source ? undefined : job.videoId}
         title={job.title}
         artist={job.author}
         size={0}

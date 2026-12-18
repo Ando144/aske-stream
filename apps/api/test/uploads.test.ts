@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AUDIO_LINK_MAX } from '@aske/shared';
 import type { AppEnv } from '../src/env';
 import { HttpError } from '../src/lib/http';
 import { cancelUpload, Metadata, parseUploadId, UploadId } from '../src/lib/uploads';
@@ -79,6 +80,13 @@ function createDb() {
 describe('audio link sources', () => {
   it.each(['soundcloud', 'bandcamp'])('accepts %s as a source', (source) => {
     expect(Metadata.parse({ ...meta, source }).source).toBe(source);
+  });
+
+  it('accepts a canonical link as long as the shared limit', () => {
+    const sourceRef = `https://soundcloud.com/${'a'.repeat(AUDIO_LINK_MAX - 23)}`;
+    expect(sourceRef.length).toBe(AUDIO_LINK_MAX);
+    expect(Metadata.parse({ ...meta, source: 'soundcloud', sourceRef }).sourceRef).toBe(sourceRef);
+    expect(Metadata.safeParse({ ...meta, sourceRef: `${sourceRef}a` }).success).toBe(false);
   });
 
   it('rejects an unknown source', () => {

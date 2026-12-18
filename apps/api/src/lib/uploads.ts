@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LIMITS } from '@aske/shared';
+import { AUDIO_LINK_MAX, LIMITS } from '@aske/shared';
 import { audioKey, bumpVersion, coverKey } from './db';
 import { HttpError } from './http';
 
@@ -26,7 +26,7 @@ export const Metadata = z.object({
     .max(24 * 3600 * 1000),
   bitrateKbps: z.number().int().positive().max(2000).nullable().default(null),
   source: z.enum(['youtube', 'file', 'soundcloud', 'bandcamp']),
-  sourceRef: z.string().trim().min(1).max(200).nullable().default(null),
+  sourceRef: z.string().trim().min(1).max(AUDIO_LINK_MAX).nullable().default(null),
   kind: z.enum(['music', 'podcast']).default('music'),
   uploadId: UploadId.optional().transform((id) => id ?? null),
 });

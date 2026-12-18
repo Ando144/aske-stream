@@ -43,7 +43,7 @@ function ActiveCard(props: { job: DownloadJob; count: number; onSee: () => void 
       <div className="dlh-row">
         <SongThumb
           src={job.thumbnail}
-          videoId={job.videoId}
+          videoId={job.source ? undefined : job.videoId}
           title={job.title}
           artist={job.author}
           size={46}

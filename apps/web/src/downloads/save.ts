@@ -154,6 +154,15 @@ function checkWorkerKnowsSource(job: DownloadJob): void {
   }
 }
 
+// Only the old Worker's enum failure on meta.source means "too old"; other 400s are real errors.
+function isSourceRejection(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    err.code === 'validation_error' &&
+    err.message.startsWith('meta.source:')
+  );
+}
+
 function serverOutdated(): ApiError {
   useServerUpdate.getState().markOutdated();
   return new ApiError(400, 'server_outdated', 'The Worker is too old for this source');
@@ -195,7 +204,7 @@ async function saveToCloudflare(p: Prepared): Promise<SaveOutcome> {
     if (timeout.aborted && !p.signal?.aborted) {
       throw new ApiError(408, 'upload_timeout', 'The upload timed out');
     }
-    if (job.source && err instanceof ApiError && err.code === 'validation_error') {
+    if (job.source && isSourceRejection(err)) {
       throw serverOutdated();
     }
     if (err instanceof ApiError && err.status === 409) {

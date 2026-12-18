@@ -210,12 +210,25 @@ describe('saving a SoundCloud or Bandcamp song to Cloudflare', () => {
 
   it('asks to update the server when it rejects the source with a 400', async () => {
     const { ApiError } = await import('../src/api/client');
-    uploadTrack.mockRejectedValueOnce(new ApiError(400, 'validation_error', 'meta.source'));
+    uploadTrack.mockRejectedValueOnce(
+      new ApiError(400, 'validation_error', 'meta.source: Invalid enum value'),
+    );
     await expect(saveDownloaded(job as never, file, 'cloudflare')).rejects.toMatchObject({
       code: 'server_outdated',
     });
     expect(markOutdated).toHaveBeenCalled();
     expect(uploadTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a 400 about another field as a normal error', async () => {
+    const { ApiError } = await import('../src/api/client');
+    uploadTrack.mockRejectedValueOnce(
+      new ApiError(400, 'validation_error', 'meta.sourceRef: String must contain at most 200'),
+    );
+    await expect(saveDownloaded(job as never, file, 'cloudflare')).rejects.toMatchObject({
+      code: 'validation_error',
+    });
+    expect(markOutdated).not.toHaveBeenCalled();
   });
 });
 

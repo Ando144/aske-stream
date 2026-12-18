@@ -21,7 +21,7 @@ export function RecentArrivals({ onSeeAll }: { onSeeAll: () => void }) {
         <div key={job.id} className="dlh-card">
           <SongThumb
             src={job.thumbnail}
-            videoId={job.videoId}
+            videoId={job.source ? undefined : job.videoId}
             title={job.title}
             artist={job.author}
             size={46}

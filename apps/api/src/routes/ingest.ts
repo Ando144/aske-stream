@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { LIMITS } from '@aske/shared';
+import { AUDIO_LINK_MAX, LIMITS } from '@aske/shared';
 import type { AppEnv } from '../env';
 import { audioKey, bumpVersion, coverKey, toTrack, type TrackRow } from '../lib/db';
 import { newId } from '../lib/ids';
@@ -17,7 +17,7 @@ import {
 
 const ExistsQuery = z.object({
   source: z.enum(['youtube', 'file', 'soundcloud', 'bandcamp']),
-  ref: z.string().trim().min(1).max(200),
+  ref: z.string().trim().min(1).max(AUDIO_LINK_MAX),
 });
 
 const OGG = [[0x4f, 0x67, 0x67, 0x53]]; // "OggS"

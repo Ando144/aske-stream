@@ -80,9 +80,10 @@ final class DownloadWorker {
     private static JSObject runWithClients(Context ctx, DownloadQueue.Job job, File dir, long started,
             ProgressSink sink) throws Exception {
         // Links from other sites have no YouTube clients to fall back on: one attempt, default client.
-        List<String> clients = job.url.isEmpty()
-            ? PlayerClients.order(PlayerClients.lastGood(ctx))
-            : Collections.singletonList((String) null);
+        boolean byUrl = !job.url.isEmpty();
+        List<String> clients = byUrl
+            ? Collections.singletonList((String) null)
+            : PlayerClients.order(PlayerClients.lastGood(ctx));
         String lastLine = "";
         int tried = 0;
         for (String client : clients) {
@@ -94,7 +95,7 @@ final class DownloadWorker {
                     sink.onProgress(job.jobId, progress, eta);
                     return Unit.INSTANCE;
                 });
-                PlayerClients.saveLastGood(ctx, client);
+                if (!byUrl) PlayerClients.saveLastGood(ctx, client);
                 JSObject ok = success(job.jobId, dir, System.currentTimeMillis() - started);
                 ok.put("client", PlayerClients.label(client));
                 return ok;
@@ -102,7 +103,7 @@ final class DownloadWorker {
                 throw e;
             } catch (Exception e) {
                 lastLine = shortError(e);
-                if (isNetworkError(lastLine) || !PlayerClients.worthRetrying(lastLine)) throw e;
+                if (byUrl || isNetworkError(lastLine) || !PlayerClients.worthRetrying(lastLine)) throw e;
             }
         }
         deleteRecursive(dir);
