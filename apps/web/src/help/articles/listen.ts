@@ -327,7 +327,7 @@ Abesti zehatz bat ukitzen baduzu, hori entzuten da, dagoen tokian dagoela.`,
 - No hay letras para podcasts ni para la radio.
 - Para apagarlas: **Ajustes → Reproducción → Mostrar letras**.
 
-Si una letra no sale, puede que LRCLIB no la tenga. Sin internet tampoco se puede buscar.`,
+Si una canción no muestra la caja de letra, puede que LRCLIB no la tenga. Sin internet tampoco se puede buscar.`,
       en: `In the big player, below the buttons, you see the lyrics of the song. The line that is playing is highlighted and moves by itself.
 
 - Tap a line to jump to that moment of the song.
@@ -336,7 +336,7 @@ Si una letra no sale, puede que LRCLIB no la tenga. Sin internet tampoco se pued
 - There are no lyrics for podcasts or radio.
 - To turn them off: **Settings → Playback → Show lyrics**.
 
-If a song shows no lyrics, LRCLIB may not have them. Without internet they cannot be looked up either.`,
+If a song shows no lyrics box, LRCLIB may not have them. Without internet they cannot be looked up either.`,
       eu: `Erreproduzigailu handian, botoien azpian, abestiaren letra ikusten da. Entzuten ari den lerroa nabarmenduta dago eta bere kabuz mugitzen da.
 
 - Sakatu lerro bat abestiaren une horretara jauzi egiteko.

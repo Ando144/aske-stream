@@ -1,7 +1,7 @@
 import { parseLrc, type LrcLine } from './lrc';
 
 export const LRCLIB_BASE = 'https://lrclib.net/api';
-const DURATION_TOLERANCE_SEC = 3;
+const DURATION_TOLERANCE_SEC = 2;
 
 export interface LyricsQuery {
   title: string;

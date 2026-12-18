@@ -12,6 +12,7 @@
 .lyrics-box {
   height: 240px;
   overflow-y: auto;
+  position: relative;
   margin-top: 8px;
 }
 .lyrics-plain {

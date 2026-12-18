@@ -9,13 +9,8 @@ import { usePrefs } from '../../stores/prefs';
 import { usePlayingInfo } from './usePlayingInfo';
 import '../../lyrics.css';
 
-const MESSAGES = {
-  loading: 'lyrics.loading',
-  none: 'lyrics.none',
-  offline: 'lyrics.offline',
-  error: 'lyrics.error',
-  instrumental: 'lyrics.instrumental',
-} as const;
+/** Only these states get a card: when nothing is found the player looks as if lyrics did not exist. */
+const VISIBLE = new Set(['synced', 'plain', 'error']);
 
 /** Lyrics card of the full screen player (synced lines follow the song, plain text just shows). */
 export function LyricsPanel() {
@@ -32,7 +27,7 @@ export function LyricsPanel() {
     // `load` ignores finished songs, so coming back online only retries offline or failed ones.
   }, [active, trackId, online]);
 
-  if (!active || status === 'idle') return null;
+  if (!active || !VISIBLE.has(status)) return null;
   return (
     <section className="lyrics-card" aria-label={t('lyrics.title')}>
       <div className="row">
@@ -58,17 +53,14 @@ function LyricsBody({ trackId }: { trackId: string }) {
       </>
     );
   }
-  if (status === 'idle') return null;
   return (
     <div className="muted lyrics-message">
-      {t(MESSAGES[status])}
-      {status === 'error' && (
-        <div>
-          <button className="btn small" onClick={() => void useLyrics.getState().load(trackId)}>
-            {t('lyrics.retry')}
-          </button>
-        </div>
-      )}
+      {t('lyrics.error')}
+      <div>
+        <button className="btn small" onClick={() => void useLyrics.getState().load(trackId)}>
+          {t('lyrics.retry')}
+        </button>
+      </div>
     </div>
   );
 }
@@ -77,14 +69,20 @@ function SyncedLines() {
   const lines = useLyrics((s) => s.lines);
   const position = usePlayer((s) => s.position);
   const current = lineAt(lines, position * 1000);
+  const boxRef = useRef<HTMLDivElement>(null);
   const currentRef = useRef<HTMLButtonElement>(null);
 
+  // Scrolls only the lyrics box: scrollIntoView would also drag the whole screen down to it.
   useEffect(() => {
-    currentRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    const box = boxRef.current;
+    const line = currentRef.current;
+    if (!box || !line) return;
+    const top = line.offsetTop - (box.clientHeight - line.offsetHeight) / 2;
+    box.scrollTo?.({ top, behavior: 'smooth' });
   }, [current]);
 
   return (
-    <div className="lyrics-box">
+    <div className="lyrics-box" ref={boxRef}>
       {lines.map((line, i) => (
         <button
           key={i}

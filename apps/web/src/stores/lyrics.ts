@@ -25,11 +25,11 @@ interface LyricsState extends LyricsView {
 const EMPTY: LyricsView = { status: 'idle', lines: [], plain: null };
 
 function viewOf(result: LyricsResult | null): LyricsView {
-  if (!result) return { status: 'none', lines: [], plain: null };
-  if (result.synced?.length) return { status: 'synced', lines: result.synced, plain: null };
-  if (result.plain) return { status: 'plain', lines: [], plain: result.plain };
-  if (result.instrumental) return { status: 'instrumental', lines: [], plain: null };
-  return { status: 'none', lines: [], plain: null };
+  if (!result) return { ...EMPTY, status: 'none' };
+  if (result.synced?.length) return { ...EMPTY, status: 'synced', lines: result.synced };
+  if (result.plain) return { ...EMPTY, status: 'plain', plain: result.plain };
+  if (result.instrumental) return { ...EMPTY, status: 'instrumental' };
+  return { ...EMPTY, status: 'none' };
 }
 
 export const useLyrics = create<LyricsState>((set, get) => {
