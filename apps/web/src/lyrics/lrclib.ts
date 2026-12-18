@@ -1,7 +1,9 @@
 import { parseLrc, type LrcLine } from './lrc';
 
 export const LRCLIB_BASE = 'https://lrclib.net/api';
-const DURATION_TOLERANCE_SEC = 2;
+const DURATION_TOLERANCE_SEC = 3;
+/** Synced lines may not run past the end of the song by more than this. */
+const SYNC_OVERRUN_SEC = 3;
 
 export interface LyricsQuery {
   title: string;
@@ -49,8 +51,14 @@ export function cleanArtist(artist: string): string {
   return cleaned || artist;
 }
 
-function toResult(rec: LrclibRecord): LyricsResult | null {
-  const synced = rec.syncedLyrics ? parseLrc(rec.syncedLyrics) : [];
+/**
+ * Lines stamped after the end of the song come from a stretched or different recording:
+ * they would run behind the music, so only the plain text is kept.
+ */
+function toResult(rec: LrclibRecord, durationSec: number): LyricsResult | null {
+  let synced = rec.syncedLyrics ? parseLrc(rec.syncedLyrics) : [];
+  const last = synced[synced.length - 1];
+  if (last && durationSec > 0 && last.timeMs / 1000 > durationSec + SYNC_OVERRUN_SEC) synced = [];
   const plain = rec.plainLyrics?.trim() ? rec.plainLyrics : null;
   const instrumental = rec.instrumental === true;
   if (synced.length === 0 && !plain && !instrumental) return null;
@@ -78,21 +86,20 @@ async function request(
   }
 }
 
-function pickClosest(list: LrclibRecord[], q: LyricsQuery, artist: string): LrclibRecord | null {
+/** Candidates that could be this recording, the closest in length first. */
+function rankCandidates(list: LrclibRecord[], q: LyricsQuery, artist: string): LrclibRecord[] {
   if (!(q.durationSec > 0)) {
     const wanted = artist.toLowerCase();
-    return list.find((r) => r.artistName?.toLowerCase() === wanted) ?? null;
+    return list.filter((r) => r.artistName?.toLowerCase() === wanted);
   }
-  let best: LrclibRecord | null = null;
-  let bestGap = Infinity;
-  for (const r of list) {
-    const gap = Math.abs((r.duration ?? Infinity) - q.durationSec);
-    if (gap <= DURATION_TOLERANCE_SEC && gap < bestGap) {
-      best = r;
-      bestGap = gap;
-    }
-  }
-  return best;
+  const gap = (r: LrclibRecord) => Math.abs((r.duration ?? Infinity) - q.durationSec);
+  return list.filter((r) => gap(r) <= DURATION_TOLERANCE_SEC).sort((a, b) => gap(a) - gap(b));
+}
+
+/** Prefers a version whose lines follow the song, then any text at all. */
+function bestResult(results: (LyricsResult | null)[]): LyricsResult | null {
+  const found = results.filter((r): r is LyricsResult => r !== null);
+  return found.find((r) => r.synced) ?? found[0] ?? null;
 }
 
 export async function fetchLyrics(
@@ -107,12 +114,17 @@ export async function fetchLyrics(
   if (q.durationSec > 0) params.set('duration', String(Math.round(q.durationSec)));
 
   const res = await request(`${LRCLIB_BASE}/get?${params}`, fetchFn, signal);
-  if (res.ok) return toResult(await readJson<LrclibRecord>(res));
-  if (res.status !== 404) throw new LyricsNetworkError(`LRCLIB answered ${res.status}`);
+  let direct: LyricsResult | null = null;
+  if (res.ok) {
+    direct = toResult(await readJson<LrclibRecord>(res), q.durationSec);
+    if (direct?.synced || direct?.instrumental) return direct;
+  } else if (res.status !== 404) {
+    throw new LyricsNetworkError(`LRCLIB answered ${res.status}`);
+  }
 
   const search = new URLSearchParams({ q: `${title} ${artist}` });
   const sres = await request(`${LRCLIB_BASE}/search?${search}`, fetchFn, signal);
   if (!sres.ok) throw new LyricsNetworkError(`LRCLIB search answered ${sres.status}`);
-  const match = pickClosest(await readJson<LrclibRecord[]>(sres), q, artist);
-  return match ? toResult(match) : null;
+  const candidates = rankCandidates(await readJson<LrclibRecord[]>(sres), q, artist);
+  return bestResult([direct, ...candidates.map((r) => toResult(r, q.durationSec))]);
 }

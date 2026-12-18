@@ -12,6 +12,7 @@ vi.mock('../src/lyrics/lrclib', () => ({
   LyricsNetworkError: class LyricsNetworkError extends Error {},
 }));
 vi.mock('../src/lyrics/cache', () => ({
+  LYRICS_MATCHER_VERSION: 2,
   readLyrics: (...a: unknown[]) => readLyrics(...a),
   writeLyrics: (...a: unknown[]) => writeLyrics(...a),
   isCacheFresh: (e: { result: unknown; fetchedAt: number }, now: number) =>

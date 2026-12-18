@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { isCacheFresh, readLyrics, writeLyrics } from '../lyrics/cache';
+import { isCacheFresh, LYRICS_MATCHER_VERSION, readLyrics, writeLyrics } from '../lyrics/cache';
 import type { LrcLine } from '../lyrics/lrc';
 import { fetchLyrics, LyricsNetworkError, type LyricsResult } from '../lyrics/lrclib';
 import { canUseNetwork } from './connectivity';
@@ -47,7 +47,12 @@ export const useLyrics = create<LyricsState>((set, get) => {
         durationSec: track.durationMs / 1000,
       });
       if (!current(trackId)) return;
-      await writeLyrics({ trackId, fetchedAt: Date.now(), result });
+      await writeLyrics({
+        trackId,
+        fetchedAt: Date.now(),
+        result,
+        matcher: LYRICS_MATCHER_VERSION,
+      });
       if (current(trackId)) set(viewOf(result));
     } catch (err) {
       if (!current(trackId)) return;

@@ -109,7 +109,26 @@ describe('fetchLyrics', () => {
       json(hit({ instrumental: true, syncedLyrics: null, plainLyrics: null })),
     );
     expect((await fetchLyrics(q, inst as unknown as typeof fetch))?.instrumental).toBe(true);
-    const empty = vi.fn(async () => json(hit({ syncedLyrics: '', plainLyrics: null })));
+    const empty = vi.fn(async (u: string) =>
+      u.includes('/get?') ? json(hit({ syncedLyrics: '', plainLyrics: null })) : json([]),
+    );
     expect(await fetchLyrics(q, empty as unknown as typeof fetch)).toBeNull();
+  });
+  it('drops synced lines stamped after the end of the song', async () => {
+    const f = vi.fn(async (u: string) =>
+      u.includes('/get?') ? json(hit({ syncedLyrics: '[03:30.00]late' })) : json([]),
+    );
+    const result = await fetchLyrics(q, f as unknown as typeof fetch);
+    expect(result?.synced).toBeNull();
+    expect(result?.plain).toBe('hi');
+  });
+  it('prefers another version whose lines fit over a stretched one', async () => {
+    const f = vi.fn(async (u: string) =>
+      u.includes('/get?')
+        ? json(hit({ syncedLyrics: '[03:30.00]late' }))
+        : json([hit({ duration: 201, syncedLyrics: '[00:05.00]fits' })]),
+    );
+    const result = await fetchLyrics(q, f as unknown as typeof fetch);
+    expect(result?.synced?.[0]?.text).toBe('fits');
   });
 });
