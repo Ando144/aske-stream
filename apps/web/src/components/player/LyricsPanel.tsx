@@ -3,6 +3,7 @@ import { HelpButton } from '../HelpSheet';
 import { useT } from '../../i18n';
 import { lineAt } from '../../lyrics/lrc';
 import { useLyrics } from '../../stores/lyrics';
+import { useConnectivity } from '../../stores/connectivity';
 import { usePlayer } from '../../stores/player';
 import { usePrefs } from '../../stores/prefs';
 import { usePlayingInfo } from './usePlayingInfo';
@@ -23,11 +24,13 @@ export function LyricsPanel() {
   const info = usePlayingInfo();
   const status = useLyrics((s) => s.status);
   const trackId = info.kind === 'track' ? info.trackId : null;
+  const online = useConnectivity((s) => s.status === 'online');
   const active = enabled && trackId !== null;
 
   useEffect(() => {
     if (active) void useLyrics.getState().load(trackId);
-  }, [active, trackId]);
+    // `load` ignores finished songs, so coming back online only retries offline or failed ones.
+  }, [active, trackId, online]);
 
   if (!active || status === 'idle') return null;
   return (

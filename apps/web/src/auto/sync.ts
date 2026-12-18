@@ -170,6 +170,9 @@ export function startAutoSync(deps: Deps = {}): () => void {
     pushPlayback();
   });
 
+  // The car may already be connected before the web listens, so no `connection` event arrives.
+  pushTree();
+
   return () => {
     clearTimeout(treeTimer);
     clearInterval(ticker);

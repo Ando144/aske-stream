@@ -127,6 +127,10 @@ describe('startAutoSync', () => {
     );
   });
 
+  it('pushes the tree once on start, in case the car is already connected', () => {
+    expect(fake.bridge.setTree).toHaveBeenCalledTimes(1);
+  });
+
   it('pushes the tree when the car connects', () => {
     fake.connect(true);
     const tree = vi.mocked(fake.bridge.setTree).mock.calls[0]![0];

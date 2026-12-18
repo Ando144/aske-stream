@@ -30,7 +30,6 @@ Actualizado: 2026-12-18
 
 ## Problemas conocidos
 
-- MEDIO 0.16: la letra no se recarga sola al volver la red; JSON inválido de LRCLIB deja «Buscando…»; el coche puede quedar en «Abre Aske Stream» si se conecta antes de que la web escuche (`auto/sync.ts`).
 - 0.16: sin letra para muchas canciones de YouTube con títulos raros (LRCLIB); si Android cierra la app, el coche solo muestra «Abre Aske Stream en el móvil»; sin cabecera `Lrclib-Client` (si LRCLIB la exige, hay que añadirla con preflight CORS). La letra a pantalla completa no está hecha.
 - MEDIO fase 2: `catch {}` de `updateEngine` en `engineRecoveryRunner.ts` sin registrar; `import()` dinámico de `serverUpdate` en `save.ts` ineficaz; archivo huérfano en Drive si falla `change()` al sustituir audio; `repairAll` quita el aviso aunque el guardado falle.
 - `v5`, `v7` y `v9_095` (tests de navegador) se bloquean con el aviso de estadísticas.

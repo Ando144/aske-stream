@@ -57,6 +57,14 @@ function toResult(rec: LrclibRecord): LyricsResult | null {
   return { synced: synced.length > 0 ? synced : null, plain, instrumental };
 }
 
+async function readJson<T>(res: Response): Promise<T> {
+  try {
+    return (await res.json()) as T;
+  } catch (err) {
+    throw new LyricsNetworkError('LRCLIB sent an unreadable answer', { cause: err });
+  }
+}
+
 async function request(
   url: string,
   fetchFn: typeof fetch,
@@ -99,12 +107,12 @@ export async function fetchLyrics(
   if (q.durationSec > 0) params.set('duration', String(Math.round(q.durationSec)));
 
   const res = await request(`${LRCLIB_BASE}/get?${params}`, fetchFn, signal);
-  if (res.ok) return toResult((await res.json()) as LrclibRecord);
+  if (res.ok) return toResult(await readJson<LrclibRecord>(res));
   if (res.status !== 404) throw new LyricsNetworkError(`LRCLIB answered ${res.status}`);
 
   const search = new URLSearchParams({ q: `${title} ${artist}` });
   const sres = await request(`${LRCLIB_BASE}/search?${search}`, fetchFn, signal);
   if (!sres.ok) throw new LyricsNetworkError(`LRCLIB search answered ${sres.status}`);
-  const match = pickClosest((await sres.json()) as LrclibRecord[], q, artist);
+  const match = pickClosest(await readJson<LrclibRecord[]>(sres), q, artist);
   return match ? toResult(match) : null;
 }

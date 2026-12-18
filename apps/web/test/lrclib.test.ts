@@ -92,6 +92,18 @@ describe('fetchLyrics', () => {
       LyricsNetworkError,
     );
   });
+  it('throws LyricsNetworkError when the answer is not JSON', async () => {
+    const bad = vi.fn(async () => new Response('<html>', { status: 200 }));
+    await expect(fetchLyrics(q, bad as unknown as typeof fetch)).rejects.toBeInstanceOf(
+      LyricsNetworkError,
+    );
+    const badSearch = vi.fn(async (u: string) =>
+      u.includes('/get?') ? json({}, 404) : new Response('nope', { status: 200 }),
+    );
+    await expect(fetchLyrics(q, badSearch as unknown as typeof fetch)).rejects.toBeInstanceOf(
+      LyricsNetworkError,
+    );
+  });
   it('handles instrumental and empty results', async () => {
     const inst = vi.fn(async () =>
       json(hit({ instrumental: true, syncedLyrics: null, plainLyrics: null })),
