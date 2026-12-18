@@ -4,36 +4,35 @@ Actualizado: 2026-12-18
 
 ## Hecho
 
-- **Hasta v0.14.0:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; pasar playlists a Spotify / YT Music. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
-- **v0.16.0 etiquetada, subida y desplegada** (web y hub; sin migraciones nuevas). Incluye la 0.14.1, la 0.15 y la 0.16. `check`, `test:e2e` y `v15_youtube.py`/`v16_lyrics.py` en verde; revisor APROBADO; CI de Android compiló bien antes del tag.
-  - 0.15: copia en archivo y asistente «Música en otro dispositivo»; «Bajar otra vez» (`downloads/health.ts`, `PUT /api/ingest/tracks/:id/audio`); YouTube roto con recuperación automática (`engineRecovery*.ts`, canal nightly).
-  - 0.16: letras con LRCLIB (`lyrics/`, `stores/lyrics.ts`, ajuste «Mostrar letras», `PRIVACY.md`); Android Auto (`auto/`, `native/auto.ts`, `AskeAutoService`/`AskeAutoPlugin`/`AutoHub`, artículo «Fuentes desconocidas»).
+- **Hasta v0.14.0:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
+- **0.15 y 0.16.0:** copia en archivo y asistente «Música en otro dispositivo»; «Bajar otra vez»; YouTube roto con recuperación automática; letras con LRCLIB; Android Auto.
+- **0.16.1:** letras sin saltos de pantalla, sin caja si no hay letra, y descarta versiones con tiempos pasados del final (caché de letras con `LYRICS_MATCHER_VERSION`).
+- **0.16.2 (tag `v0.16.2`, `main` subido, Hub y web desplegados con migración 0009):** botones que caben en el móvil; se quita el panel suelto «Vincular otro dispositivo»; **«Conectar con mi móvil»** (la web muestra un QR, el móvil Android lo escanea y manda cifrado la dirección y un código de un solo uso por `/hub/v1/device-links`, 5 min). Revisor APROBADO; `check` en verde.
 
 ## En curso / siguiente
 
-- **Para la 0.16.2 (sin commitear):** arreglos de ancho en móvil (Copia de listas, «Música en otro dispositivo») y espacio de «Volver a mostrar consejos»; se quita el panel suelto «Vincular otro dispositivo» de Ajustes (queda dentro del asistente); **«Conectar con mi móvil»**: la web muestra un QR, el móvil (Android, ya en Cloudflare) lo escanea desde el asistente y le manda cifrado (ECDH P-256 + AES-GCM) la dirección y un código de un solo uso por un buzón del Hub (`/hub/v1/device-links`, migración 0009, 5 min). Falta probarlo en un móvil real. Antes de la web: `npm run hub:migrate:remote` y `npm run deploy:hub`.
-
-- Comprobar que el CI del tag `v0.16.0` (`gh run list --workflow=android.yml`) publicó el APK en la release.
-- Andoni, probar Android Auto en el coche o con el Desktop Head Unit (nadie lo ha probado de verdad; si la sesión doble falla, la alternativa es usar la del plugin `@capgo/capacitor-media-session`).
-- Andoni, probar en Android real: «Bajar otra vez» y YouTube roto; «Todo sincronizado» con Drive en dos dispositivos; restaurar copia; CSV con TuneMyMusic; enlace de Spotify con canciones desmarcadas; bucle login/profile de la llave de Cloudflare; aviso de dirección nueva.
-- Los amigos con Cloudflare deben actualizar su Worker (endpoint nuevo de «Bajar otra vez»).
-- Andoni: autorizar `https://aske-stream.pages.dev` en Google Cloud (Drive); pasar `.secrets/admin-key` a su gestor de contraseñas; subir `docs/media/social-preview.png` en GitHub.
+- Comprobar que el CI de `v0.16.2` publicó el APK (`gh run list --workflow=android.yml`).
+- Andoni, probar en Android real: el QR «Conectar con mi móvil», Android Auto, «Bajar otra vez», Drive en dos dispositivos, restaurar copia.
+- Ideas aprobadas, **sin empezar** (antes, hacer a Andoni las preguntas de aclaración):
+  - reproducción: normalización de volumen, ecualizador y transición suave; widget de Android; cola «parecidas a esta» desde la propia biblioteca;
+  - si YouTube falla: motor de reserva con varios clientes (sin avisar salvo que todos fallen) y enlaces de SoundCloud y Bandcamp;
+  - Cloudflare de los amigos: con Worker viejo la app sigue y esconde lo nuevo («Necesita actualizar tu servidor»); mover al Hub o a la app lo que no necesite el Worker.
+- Antes de más funciones: pruebas reales en móvil y limpiar «Problemas conocidos».
+- Andoni: autorizar `https://aske-stream.pages.dev` en Google Cloud (Drive); guardar `.secrets/admin-key` en su gestor (se mostró en una sesión; valorar cambiarla); subir `docs/media/social-preview.png`.
 
 ## Decisiones tomadas (y por qué)
 
-- Drive `drive.file`, yt-dlp en el móvil, Opus sin recodificar; Cloudflare tope 10 GB, playlists de 1000 — límites del plan gratuito y no perder calidad.
+- Drive `drive.file`, yt-dlp en el móvil, Opus sin recodificar; Cloudflare 10 GB, playlists de 1000 — límites del plan gratuito y no perder calidad.
 - Estadísticas con un solo Sí/No — RGPD, desactivadas por defecto.
-- Copia en archivo: solo listas, me gusta y enlaces; restaurar nunca borra — evita perder datos.
-- «Bajar otra vez» solo con prueba clara de rotura — un fallo de red no marca nada.
-- yt-dlp: estable primero, nightly solo si falla; descargas en espera y reintento cada 12 h.
-- Android Auto con sesión propia, solo para Android Auto — el plugin guarda la suya privada y solo existe mientras suena.
-- Letras: se piden solo título, artista, álbum y duración, sin cabeceras propias (CORS); nunca para podcasts ni radio.
+- QR «Conectar con mi móvil» por el Hub, cifrado de extremo a extremo, solo código de un solo uso (nunca la clave maestra), sin confirmación en el móvil, solo web — simple y sin exponer la clave.
+- Descartado: ver y controlar dónde suena (estilo Spotify Connect); actualizar el Worker solo con llave permanente — poco valor o riesgo de seguridad.
+- Letras: solo se envían título, artista, álbum y duración; nunca para podcasts ni radio.
 
 ## Problemas conocidos
 
-- 0.16: sin letra en muchas canciones de YouTube con títulos raros; con la app cerrada el coche muestra «Abre Aske Stream en el móvil»; sin cabecera `Lrclib-Client` (si LRCLIB la exige, añadirla con preflight CORS); letra a pantalla completa no hecha; el panel de letras no tiene test propio.
-- MEDIO fase 2: `catch {}` de `updateEngine` sin registrar; `import()` dinámico de `serverUpdate` en `save.ts` ineficaz; archivo huérfano en Drive si falla `change()`; `repairAll` quita el aviso aunque el guardado falle.
-- `v5`, `v7` y `v9_095` (navegador) se bloquean con el aviso de estadísticas.
-- Importador, MEDIO: `maybeTruncated` tras sanear; «Traer las nuevas» pierde lo que pasa de 1000; aviso de partición suma mal.
+- Letras: sin letra en muchas canciones de YouTube con títulos raros; una versión desfasada que cabe en la duración no se detecta; sin cabecera `Lrclib-Client`; letra a pantalla completa no hecha.
+- Android Auto: con la app cerrada el coche muestra «Abre Aske Stream en el móvil».
+- MEDIO: `catch {}` de `updateEngine` sin registrar; `import()` dinámico de `serverUpdate` en `save.ts` ineficaz; archivo huérfano en Drive si falla `change()`; `repairAll` quita el aviso aunque falle el guardado.
+- Importador: `maybeTruncated` tras sanear; «Traer las nuevas» pierde lo que pasa de 1000; aviso de partición suma mal.
 - Seguridad, BAJO: redirecciones de `spotify.link`; sanear en cliente lo del Hub; tope al HTML del embed; zip con offsets repetidos.
-- CSV compartidos en Android 7-9 no se borran de `cache/exports`; `nothingToPlay` dice «Sin internet» con red; la pista `ref`/`since` puede borrar una canción del mismo vídeo en 10 min; la caché sin conexión puede guardar canciones de playlists ocultas.
+- `v5`, `v7` y `v9_095` (navegador) se bloquean con el aviso de estadísticas; CSV en Android 7-9 no se borran de `cache/exports`; `nothingToPlay` dice «Sin internet» con red; la pista `ref`/`since` puede borrar una canción del mismo vídeo en 10 min; la caché sin conexión puede guardar canciones de playlists ocultas.
