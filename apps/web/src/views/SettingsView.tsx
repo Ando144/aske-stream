@@ -4,7 +4,6 @@ import { BackupPanel } from '../components/backup/BackupPanel';
 import { LazyOtherDeviceSheet } from '../components/otherDevice/LazyOtherDeviceSheet';
 import { useSetup } from '../stores/setup';
 import { CopyPanel } from '../components/CopyPanel';
-import { LinkDevicePanel } from '../components/LinkDevicePanel';
 import { AppUpdatePanel } from '../components/AppUpdatePanel';
 import { ServerUpdatePanel } from '../components/ServerUpdatePanel';
 import { StoragePanel } from '../components/StoragePanel';
@@ -44,7 +43,6 @@ export function SettingsView() {
 
       <DeviceSection />
 
-      {home === 'cloudflare' && <LinkDevicePanel />}
       {home === 'cloudflare' && <ServerUpdatePanel />}
 
       <h2 className="section-title">{t('otherDevice.section')}</h2>

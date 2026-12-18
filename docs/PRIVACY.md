@@ -78,6 +78,9 @@ Only if you use these optional features, the app talks to the Aske Hub, a small 
 - **Send to phone:** the list of songs (YouTube ids, titles, artists) is kept until the other
   phone receives it, and at most 24 hours. If you send a whole playlist, its name is kept too, for
   the same time. Then it is deleted. It holds no personal name, IP or device data.
+- **Connect from my phone:** when a browser shows a QR to connect with your phone, the Hub holds
+  an encrypted envelope for at most 5 minutes, until the browser picks it up. Only that browser can
+  open it: the Hub cannot read it and keeps no name or device data (as everywhere in the Hub, requests are limited with a daily-salted hash of the IP, never the IP itself).
 - **Reading a YouTube playlist:** when you paste the link of a public playlist, the Hub asks YouTube
   for it to show you its songs. It stores nothing about this.
 - **Reading a Spotify playlist:** when you paste the link of a public playlist in the web app, the

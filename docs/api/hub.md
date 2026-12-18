@@ -98,6 +98,9 @@ Reading or deleting a shared list, reading Jam information and opening a Jam soc
 | GET    | `/hub/v1/parcels/:code`                | `X-Delete-Key` | 200     |
 | POST   | `/hub/v1/parcels/:code/claim`          | none           | 200     |
 | DELETE | `/hub/v1/parcels/:code`                | `X-Delete-Key` | 204     |
+| POST   | `/hub/v1/device-links`                 | none           | 201     |
+| PUT    | `/hub/v1/device-links/:id`             | none           | 204     |
+| GET    | `/hub/v1/device-links/:id`             | none           | 200     |
 | GET    | `/hub/v1/search`                       | none           | 200     |
 | GET    | `/hub/v1/playlists/:id`                | none           | 200     |
 | GET    | `/hub/v1/spotify/playlist/:id`         | none           | 200     |
@@ -216,6 +219,23 @@ playlists add `?accept=spotify`, which also works for parcels of songs.
 Cancels a parcel.
 
 - 204. Errors: 403 (wrong `X-Delete-Key`), 404, 429.
+
+## Device links ("Connect from my phone")
+
+A browser that has no music yet connects to the Cloudflare of a phone that already has it, without
+typing anything. The Hub is only a mailbox: it never sees the content.
+
+1. The browser creates a key pair, calls `POST /hub/v1/device-links` (20 per hour per IP) and gets
+   `{ id, expiresAt }` (5 minutes). It shows a QR with `aske-link:<id>:<public key>`.
+2. The phone scans it, asks its own Worker for a one-time pairing code and seals the pairing link
+   (address and code) with the browser's public key (ECDH P-256 and AES-GCM, the `id` as
+   additional data). `PUT /hub/v1/device-links/:id` with `{ "envelope": "<base64url>" }` stores it
+   (204). Only the first envelope is kept: a second one gets 409 `already_used`.
+3. The browser polls `GET /hub/v1/device-links/:id` (900 per 10 minutes). It answers
+   `{ "status": "waiting" }` or `{ "status": "ready", "envelope": "..." }`; reading a ready
+   envelope deletes it. 404 `not_found` for an unknown id and 410 `expired` after 5 minutes.
+
+The envelope has at most 1024 characters of base64url.
 
 ## YouTube
 
@@ -662,10 +682,15 @@ erDiagram
     blob data
     integer updated_at
   }
+  device_links {
+    text id PK
+    text envelope "encrypted, null until the phone answers"
+    integer expires_at
+  }
 ```
 
 ## Scheduled cleanup
 
-A cron trigger (`17 * * * *`, hourly) deletes expired shared lists, parcels and group shares,
+A cron trigger (`17 * * * *`, hourly) deletes expired shared lists, parcels, device links and group shares,
 rate-limit rows older than a day, groups with no activity for 180 days, stats older than the kept
 months and stats of devices that are in no group.

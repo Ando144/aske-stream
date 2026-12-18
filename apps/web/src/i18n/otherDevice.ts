@@ -18,7 +18,7 @@ export const otherDeviceEn = {
   'otherDevice.role.old': 'This device already has my music',
   'otherDevice.role.new': 'This is the new one',
   'otherDevice.syncOld.cloudflare':
-    'Your music is already in Cloudflare. On your other device, tap "Already use Aske on another device?" (or Settings, "Music on another device"), then "Everything in sync", "This is the new one" and "Connect with my other device". There, scan this code or paste the link.',
+    'Your music is already in Cloudflare. On your other device, tap "Already use Aske on another device?" (or Settings, "Music on another device"), then "Everything in sync", "This is the new one" and "Connect with my other device". There, scan this code or paste the link. If the other device is a browser, use the button below to scan the QR it shows.',
   'otherDevice.syncOld.drive':
     'Your music is already in sync. On the other device, choose Google Drive and sign in with the same Google account. Nothing else is needed.',
   'otherDevice.syncOld.device':
@@ -28,7 +28,7 @@ export const otherDeviceEn = {
   'otherDevice.syncOld.afterSwitch':
     'Your songs stay on this device as a copy: you can find it in Settings, Storage.',
   'otherDevice.syncNew.intro':
-    'On your other device, open this assistant and choose "This device already has my music". It will show a code.',
+    'On your other device, open this assistant and choose "This device already has my music". It will show a code, or a QR if you are in a browser.',
   'otherDevice.syncNew.connect': 'Connect with my other device',
   'otherDevice.syncNew.driveNote':
     'Is your music in Google Drive? Choose Google Drive and sign in with the same account.',
@@ -59,7 +59,7 @@ export const otherDeviceEs: Record<keyof typeof otherDeviceEn, string> = {
   'otherDevice.role.old': 'Este dispositivo ya tiene mi música',
   'otherDevice.role.new': 'Este es el nuevo',
   'otherDevice.syncOld.cloudflare':
-    'Tu música ya está en Cloudflare. En tu otro dispositivo pulsa «¿Ya usas Aske en otro dispositivo?» (o Ajustes, «Música en otro dispositivo»), luego «Todo sincronizado», «Este es el nuevo» y «Conectar con mi otro dispositivo». Ahí escanea este código o pega el enlace.',
+    'Tu música ya está en Cloudflare. En tu otro dispositivo pulsa «¿Ya usas Aske en otro dispositivo?» (o Ajustes, «Música en otro dispositivo»), luego «Todo sincronizado», «Este es el nuevo» y «Conectar con mi otro dispositivo». Ahí escanea este código o pega el enlace. Si el otro dispositivo es un navegador, usa el botón de abajo para escanear el QR que te enseña.',
   'otherDevice.syncOld.drive':
     'Tu música ya está sincronizada. En el otro dispositivo elige Google Drive e inicia sesión con la misma cuenta de Google. No hace falta nada más.',
   'otherDevice.syncOld.device':
@@ -69,7 +69,7 @@ export const otherDeviceEs: Record<keyof typeof otherDeviceEn, string> = {
   'otherDevice.syncOld.afterSwitch':
     'Tus canciones se quedan en este dispositivo como copia: la encuentras en Ajustes, Almacenamiento.',
   'otherDevice.syncNew.intro':
-    'En tu otro dispositivo abre este asistente y elige «Este dispositivo ya tiene mi música». Te enseñará un código.',
+    'En tu otro dispositivo abre este asistente y elige «Este dispositivo ya tiene mi música». Te enseñará un código, o un QR si estás en un navegador.',
   'otherDevice.syncNew.connect': 'Conectar con mi otro dispositivo',
   'otherDevice.syncNew.driveNote':
     '¿Tu música está en Google Drive? Elige Google Drive e inicia sesión con la misma cuenta.',
@@ -101,7 +101,7 @@ export const otherDeviceEu: Record<keyof typeof otherDeviceEn, string> = {
   'otherDevice.role.old': 'Gailu honek badu nire musika',
   'otherDevice.role.new': 'Hau berria da',
   'otherDevice.syncOld.cloudflare':
-    'Zure musika Cloudflaren dago jada. Beste gailuan sakatu "Aske beste gailu batean erabiltzen duzu jada?" (edo Ezarpenak, "Musika beste gailu batean"), gero "Dena sinkronizatuta", "Hau berria da" eta "Nire beste gailuarekin konektatu". Han eskaneatu kode hau edo itsatsi esteka.',
+    'Zure musika Cloudflaren dago jada. Beste gailuan sakatu "Aske beste gailu batean erabiltzen duzu jada?" (edo Ezarpenak, "Musika beste gailu batean"), gero "Dena sinkronizatuta", "Hau berria da" eta "Nire beste gailuarekin konektatu". Han eskaneatu kode hau edo itsatsi esteka. Beste gailua nabigatzaile bat bada, erabili beheko botoia berak erakusten duen QRa eskaneatzeko.',
   'otherDevice.syncOld.drive':
     'Zure musika sinkronizatuta dago jada. Beste gailuan aukeratu Google Drive eta hasi saioa Google kontu berarekin. Ez da besterik behar.',
   'otherDevice.syncOld.device':
@@ -111,7 +111,7 @@ export const otherDeviceEu: Record<keyof typeof otherDeviceEn, string> = {
   'otherDevice.syncOld.afterSwitch':
     'Zure abestiak gailu honetan geratzen dira kopia gisa: Ezarpenak, Biltegiratzea atalean aurkituko duzu.',
   'otherDevice.syncNew.intro':
-    'Zure beste gailuan ireki laguntzaile hau eta aukeratu "Gailu honek badu nire musika". Kode bat erakutsiko dizu.',
+    'Zure beste gailuan ireki laguntzaile hau eta aukeratu "Gailu honek badu nire musika". Kode bat erakutsiko dizu, edo QR bat nabigatzailean bazaude.',
   'otherDevice.syncNew.connect': 'Nire beste gailuarekin konektatu',
   'otherDevice.syncNew.driveNote':
     'Zure musika Google Drive-n dago? Aukeratu Google Drive eta hasi saioa kontu berarekin.',

@@ -27,6 +27,7 @@ export async function cleanup(env: Pick<HubEnv, 'DB'>, now: number): Promise<voi
   await env.DB.batch([
     env.DB.prepare('DELETE FROM shared_lists WHERE expires_at < ?').bind(now),
     env.DB.prepare('DELETE FROM parcels WHERE expires_at < ?').bind(now),
+    env.DB.prepare('DELETE FROM device_links WHERE expires_at < ?').bind(now),
     env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - DAY_MS),
     ...telemetryCleanup(env.DB, now),
   ]);

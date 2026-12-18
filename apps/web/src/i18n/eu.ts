@@ -4,6 +4,7 @@ import { pairingEu } from './pairing';
 import { movedEu } from './moved';
 import { backupEu } from './backup';
 import { repairEu } from './repair';
+import { deviceLinkEu } from './deviceLink';
 import { lyricsEu } from './lyrics';
 import { autoEu } from './auto';
 import { ytEngineEu } from './ytEngine';
@@ -739,6 +740,7 @@ export const eu: Messages = {
   ...movedEu,
   ...backupEu,
   ...repairEu,
+  ...deviceLinkEu,
   ...lyricsEu,
   ...autoEu,
   ...ytEngineEu,

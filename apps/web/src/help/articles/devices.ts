@@ -16,6 +16,7 @@ export const deviceArticles: HelpArticle[] = [
 Tu música y tus listas están en la nube y se ven en los dos dispositivos.
 - Si tu música está en **Google Drive**, no hace falta nada más: en el otro dispositivo elige Google Drive e inicia sesión con **la misma cuenta de Google**. No necesitas Cloudflare. Mira [[drive-what|qué es Google Drive aquí]].
 - Si tu música está en **Cloudflare**, en el otro dispositivo conéctalo con la dirección de tu Cloudflare (por QR o por enlace). Mira [[cloudflare-connect|cómo conectar Cloudflare]].
+  - **En un navegador (ordenador):** pulsa **Conectar con mi móvil**. En el móvil abre esta misma pantalla, elige **Este dispositivo ya tiene mi música** y pulsa **Escanear un QR de un navegador**. La página se conecta sola.
 - Si tu música está solo en **este dispositivo**, primero hay que pasarla a Cloudflare. La app te guía.
 
 **Solo pasar mis listas**
@@ -29,6 +30,7 @@ Si ya usas Drive o Cloudflare, elige **Todo sincronizado**. Si solo quieres llev
 Your music and lists are in the cloud and show up on both devices.
 - If your music is in **Google Drive**, nothing else is needed: on the other device choose Google Drive and sign in with **the same Google account**. You don't need Cloudflare. See [[drive-what|what Google Drive means here]].
 - If your music is in **Cloudflare**, connect it on the other device with your Cloudflare address (by QR or link). See [[cloudflare-connect|how to connect Cloudflare]].
+  - **In a browser (computer):** tap **Connect with my phone**. On your phone open this same screen, choose **This device already has my music** and tap **Scan a QR from a browser**. The page connects by itself.
 - If your music is only on **this device**, it first has to be moved to Cloudflare. The app guides you.
 
 **Just move my lists**
@@ -42,6 +44,7 @@ If you already use Drive or Cloudflare, choose **Everything in sync**. If you on
 Zure musika eta zerrendak hodeian daude eta bi gailuetan ikusten dira.
 - Zure musika **Google Drive**-n badago, ez da besterik behar: beste gailuan aukeratu Google Drive eta hasi saioa **Google kontu berarekin**. Ez duzu Cloudflare behar. Ikusi [[drive-what|zer den Google Drive hemen]].
 - Zure musika **Cloudflare**-n badago, beste gailuan konektatu zure Cloudflare helbidearekin (QR bidez edo esteka bidez). Ikusi [[cloudflare-connect|Cloudflare nola konektatu]].
+  - **Nabigatzaile batean (ordenagailua):** sakatu **Konektatu nire telefonoarekin**. Telefonoan ireki pantaila bera, aukeratu **Gailu honek badu nire musika** eta sakatu **Eskaneatu nabigatzaile bateko QR bat**. Orria bere kabuz konektatzen da.
 - Zure musika **gailu honetan** soilik badago, lehenik Cloudflarera pasatu behar da. Aplikazioak gidatzen zaitu.
 
 **Nire zerrendak bakarrik pasatu**

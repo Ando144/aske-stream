@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, QrCode } from 'lucide-react';
 import { HelpButton } from '../components/HelpSheet';
+import { PhoneLinkPanel } from '../components/deviceLink/PhoneLinkPanel';
 import { ApiError } from '../api/client';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { useT, type Translate } from '../i18n';
@@ -134,6 +135,9 @@ export function PairView() {
         <h1>{t('pair.title')}</h1>
         <p className="muted">{t('pairing.subtitleCode')}</p>
         {pairNeedsAddress && <p className="muted">{t('otherDevice.pairHint')}</p>}
+        {!isNative && needsUrl && (
+          <PhoneLinkPanel onReceived={(base, code) => void submit(code, 'code', base)} />
+        )}
         {isNative && (
           <button className="btn primary" disabled={busy} onClick={() => void scan()}>
             <QrCode size={18} /> {t('pairing.scan')}

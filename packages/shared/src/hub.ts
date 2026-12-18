@@ -122,6 +122,7 @@ export interface JamSnapshot {
 export type HubErrorCode =
   | 'invalid_request'
   | 'not_found'
+  | 'already_used'
   | 'expired'
   | 'rate_limited'
   | 'too_many_songs'

@@ -22,6 +22,7 @@ Every endpoint, parameter and error is detailed in the [Hub API reference](api/h
 | Playlist name and song references                | 90 days (then deleted automatically)                   |
 | Nicknames and queue of a Jam                     | 12 hours at most                                       |
 | List of songs to send to a phone                 | up to 24 h or until received                           |
+| Encrypted envelope to connect a browser          | 5 minutes at most, or until the browser takes it       |
 | Name of the playlist sent to a phone             | up to 24 h or until received                           |
 | IP (only as a daily salted hash, for the limits) | One day                                                |
 | Group: name, invite code, members                | Up to 180 days without activity                        |
@@ -248,6 +249,7 @@ You need a Cloudflare account and to be logged in with `npx wrangler login`.
 
 - `apps/hub/src/routes/lists.ts`: shared playlists.
 - `apps/hub/src/routes/parcels.ts`: sends to a phone with a code.
+- `apps/hub/src/routes/deviceLinks.ts`: mailbox for "Connect from my phone" (QR from a browser).
 - `apps/hub/src/routes/playlists.ts`: reading YouTube playlists to choose songs.
 - `apps/hub/src/routes/search.ts`: YouTube search for people without Cloudflare (computer).
 - `apps/hub/src/routes/spotify.ts`: reading public Spotify playlists for the web app.

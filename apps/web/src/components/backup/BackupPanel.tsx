@@ -14,7 +14,7 @@ export function BackupPanel() {
     <section className="panel">
       <h3>{t('backup.title')}</h3>
       <p className="faint small">{t('backup.explain')}</p>
-      <div className="row">
+      <div className="row wrap backup-actions">
         <BackupSaveButton />
         <BackupOpenButton />
         <HelpButton id="backup-file" />

@@ -1,3 +1,4 @@
+import type { CreatedDeviceLink, DeviceLinkStatus } from '@aske/shared/deviceLink';
 import type {
   ClaimedParcel,
   CreatedJam,
@@ -121,6 +122,21 @@ export async function searchInJam(
     `/jams/${encodeURIComponent(code)}/search?${query}`,
   );
   return res.results;
+}
+
+export function createDeviceLink(): Promise<CreatedDeviceLink> {
+  return hubFetch('/device-links', { method: 'POST' });
+}
+
+export function readDeviceLink(id: string): Promise<DeviceLinkStatus> {
+  return hubFetch(`/device-links/${encodeURIComponent(id)}`);
+}
+
+export function sendDeviceLink(id: string, envelope: string): Promise<void> {
+  return hubFetch(`/device-links/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    json: { envelope },
+  });
 }
 
 export function createParcel(

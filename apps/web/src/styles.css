@@ -1917,6 +1917,11 @@ h2,
   cursor: pointer;
 }
 
+/* A settings row that is a button keeps the row's breathing room. */
+.setting.link-btn {
+  padding: 12px 0;
+}
+
 .setting-link {
   color: inherit;
   text-decoration: none;
@@ -2547,4 +2552,34 @@ h2,
 .dl-pick-row input {
   accent-color: var(--accent);
   flex-shrink: 0;
+}
+
+/* Buttons that hold sentences: they grow taller and wrap instead of overflowing a narrow phone. */
+.other-device-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.other-device-stack .btn,
+.backup-actions .btn {
+  height: auto;
+  min-height: 40px;
+  max-width: 100%;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  white-space: normal;
+  text-align: center;
+}
+
+.backup-actions {
+  row-gap: 12px;
+}
+
+.phone-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
 }

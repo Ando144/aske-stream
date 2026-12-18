@@ -5,6 +5,7 @@ import { savePref } from '../../lib/storage';
 import { useSetup } from '../../stores/setup';
 import { BackupOpenButton, BackupSaveButton } from '../backup/BackupButtons';
 import { HelpButton } from '../HelpSheet';
+import { ScanBrowserButton } from '../deviceLink/ScanBrowserButton';
 import { LinkDevicePanel } from '../LinkDevicePanel';
 import { OTHER_DEVICE_RESUME_KEY } from './resume';
 
@@ -28,7 +29,7 @@ function Choice(props: { title: string; desc?: string; onClick: () => void }) {
 }
 
 function Stack({ children }: { children: ReactNode }) {
-  return <div style={{ display: 'grid', gap: 12 }}>{children}</div>;
+  return <div className="other-device-stack">{children}</div>;
 }
 
 export function ChooseStep({ onPick }: { onPick: (way: Way) => void }) {
@@ -96,6 +97,7 @@ export function SyncOldStep({ onClose }: { onClose: () => void }) {
     <Stack>
       <p>{t(`otherDevice.syncOld.${home ?? 'device'}` as MessageKey)}</p>
       {home === 'cloudflare' && <LinkDevicePanel />}
+      {home === 'cloudflare' && <ScanBrowserButton />}
       {home === 'device' && <MoveToCloudflare onClose={onClose} />}
     </Stack>
   );

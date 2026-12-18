@@ -10,6 +10,7 @@ import { D1GroupRepo } from './groups/repo';
 import { createGroupRoutes } from './groups/routes';
 import { HubHttpError } from './lib/http';
 import { jamRoutes } from './jam/routes';
+import { deviceLinkRoutes } from './routes/deviceLinks';
 import { listRoutes } from './routes/lists';
 import { parcelRoutes } from './routes/parcels';
 import { playlistRoutes } from './routes/playlists';
@@ -36,6 +37,7 @@ app.use('/hub/*', async (c, next) => {
 });
 
 app.get('/hub/v1/health', (c) => c.json({ ok: true, hub: true, version: HUB_VERSION }));
+app.route('/hub/v1/device-links', deviceLinkRoutes);
 app.route('/hub/v1/lists', listRoutes);
 app.route('/hub/v1/admin', adminRoutes);
 app.route(
