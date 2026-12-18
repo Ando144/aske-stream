@@ -5,26 +5,29 @@ Actualizado: 2026-12-18
 ## Hecho
 
 - **Hasta v0.14.0 (APK, web y Hub publicados):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; pasar playlists a Spotify / YT Music. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
-- **0.15, fase 2 programada (sin commit aún; plan COMPLETADO, revisor APROBADO, `check`, `test:e2e` y `v15_youtube.py` en verde):** arreglados los 4 MEDIO de la fase 1; D1 «Bajar otra vez» (`downloads/health.ts`, `stores/repair.ts`, endpoint PUT de audio) y D2 YouTube roto (`engineRecovery*.ts`, canal nightly en `DownloaderPlugin.java`). Falta probar en Android real.
-- **0.15, fase 1 programada y commiteada en `main` (`16e7d7b`, sin push, 2026-12-18; plan en `docs/plan/PLAN.md`, revisor APROBADO, `check` y `test:e2e` en verde):** copia en archivo (`apps/web/src/backup/`, `stores/backup.ts`, `components/backup/`) y asistente «Música en otro dispositivo» (`components/otherDevice/`, `pairNeedsAddress` en `stores/setup.ts`), con ayuda eu/es/en.
+- **0.15 programada y commiteada en `main`, sin push** (fase 1 `16e7d7b`, fase 2 `6127a15`; plan COMPLETADO en `docs/plan/PLAN.md`, revisor APROBADO, `check`, `test:e2e` y `v15_youtube.py` en verde):
+  - Fase 1: copia en archivo y asistente «Música en otro dispositivo».
+  - Fase 2: arreglados los 4 MEDIO de la fase 1; «Bajar otra vez» (`downloads/health.ts`, `stores/repair.ts`, endpoint `PUT /api/ingest/tracks/:id/audio`); YouTube roto con recuperación automática (`engineRecovery*.ts`, canal nightly en `DownloaderPlugin.java`).
 
-## Siguiente
+## En curso / siguiente
 
-- Hacer push y publicar la 0.15 (la 0.14.1 con arreglos ya en `main` sigue sin publicar). Orden: `hub:migrate:remote` si hace falta, `deploy:hub` (causa `youtube_changed`), `deploy` web; antes del tag, `gh workflow run android.yml --ref main` (cambia Java: canal nightly, puede que `_NIGHTLY` no exista en youtubedl-android 0.18.1). Los amigos con Cloudflare deben actualizar su Worker (endpoint nuevo `PUT /api/ingest/tracks/:id/audio`).
-- Mejoras solo diseñadas (0.16) en `PLAN.md` (D1-D4): 5 letras con LRCLIB (actualizar `PRIVACY.md`), 6 Android Auto (+ artículo «Fuentes desconocidas»). 0.16 = 5-6.
-- MEDIO sin corregir (fase 2): `catch {}` de `updateEngine` en `engineRecoveryRunner.ts` sin registrar; `import()` dinámico de `serverUpdate` en `save.ts` ineficaz; archivo huérfano en Drive si falla `change()` al sustituir audio; `repairAll` quita el aviso aunque el guardado falle.
-- Andoni, probar: «Todo sincronizado» con Drive en dos dispositivos reales; restaurar una copia en el móvil (ahora / luego / solo wifi); CSV de la 0.14.0 con TuneMyMusic; enlace de Spotify con canciones desmarcadas; bucle login/profile de la llave de Cloudflare; aviso de dirección nueva en pantalla.
+- Publicar la 0.15: `git push`, `gh workflow run android.yml --ref main` (cambia Java; puede que `_NIGHTLY` no exista en youtubedl-android 0.18.1), `deploy:hub` (causa `youtube_changed`), `deploy` web y tag. La 0.14.1 ya en `main` sigue sin publicar. Los amigos con Cloudflare deben actualizar su Worker.
+- 0.16 (solo diseñado en `PLAN.md`, D3-D4): letras con LRCLIB (actualizar `PRIVACY.md`) y Android Auto (+ artículo «Fuentes desconocidas»).
+- Andoni, probar en Android real: «Bajar otra vez» (misma playlist y me gusta) y YouTube roto; «Todo sincronizado» con Drive en dos dispositivos; restaurar copia (ahora / luego / solo wifi); CSV de la 0.14.0 con TuneMyMusic; enlace de Spotify con canciones desmarcadas; bucle login/profile de la llave de Cloudflare; aviso de dirección nueva.
 - Andoni: autorizar `https://aske-stream.pages.dev` en Google Cloud (Drive); pasar `.secrets/admin-key` a su gestor de contraseñas; subir `docs/media/social-preview.png` en GitHub.
 
-## Decisiones tomadas
+## Decisiones tomadas (y por qué)
 
-- Drive `drive.file`, yt-dlp en el móvil, Opus sin recodificar; Cloudflare tope 10 GB, playlists de 1000. Más de 95 MB van a `local-extras`.
-- Spotify sin login ni API oficial; el enlace lee 100 canciones. Estadísticas con un solo Sí/No, solo escuchas posteriores.
-- Copia en archivo: solo listas, me gusta y enlaces; restaurar junta y nunca borra; canciones de archivos importados = «no recuperables» (sin buscar en YouTube); la web solo avisa de lo que hay que bajar en el móvil.
-- «Todo sincronizado» con Drive = misma cuenta de Google, sin Cloudflare; con Cloudflare siempre se empareja con la dirección del otro dispositivo (`pages.dev` es el Worker de Andoni).
+- Drive `drive.file`, yt-dlp en el móvil, Opus sin recodificar; Cloudflare tope 10 GB, playlists de 1000 — límites del plan gratuito y sin recodificar para no perder calidad.
+- Estadísticas con un solo Sí/No — RGPD, desactivadas por defecto.
+- Copia en archivo: solo listas, me gusta y enlaces; restaurar junta y nunca borra — evita perder datos.
+- «Todo sincronizado» con Drive = misma cuenta de Google; con Cloudflare se empareja con la dirección del otro dispositivo.
+- «Bajar otra vez» solo con prueba clara de rotura (archivo vacío, 404, papelera) — un fallo de red no marca nada.
+- yt-dlp: estable primero, nightly solo si falla; si sigue fallando, descargas en espera y reintento cada 12 h — el nightly está menos probado.
 
 ## Problemas conocidos
 
+- MEDIO fase 2: `catch {}` de `updateEngine` en `engineRecoveryRunner.ts` sin registrar; `import()` dinámico de `serverUpdate` en `save.ts` ineficaz; archivo huérfano en Drive si falla `change()` al sustituir audio; `repairAll` quita el aviso aunque el guardado falle.
 - `v5`, `v7` y `v9_095` (tests de navegador) se bloquean con el aviso de estadísticas.
 - Importador, MEDIO: `maybeTruncated` tras sanear; «Traer las nuevas» pierde lo que pasa de 1000; aviso de partición suma mal.
 - Seguridad, BAJO: redirecciones de `spotify.link` sin validar; sanear en cliente lo del Hub; tope al HTML del embed; zip con offsets repetidos.
