@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Smartphone, X } from 'lucide-react';
 import { useSearch } from 'wouter';
 import { SettingsLink } from '../components/SettingsLink';
@@ -9,6 +9,8 @@ import { isNative } from '../native/platform';
 import { useSetup } from '../stores/setup';
 import { hubAvailable } from '../hub/client';
 import { HelpButton } from '../components/HelpSheet';
+import { PendingRestoreBanner } from '../components/backup/PendingRestoreBanner';
+import { useBackup } from '../stores/backup';
 import { DownloadFooter } from '../components/downloads/DownloadFooter';
 import { DownloadSettingsSheet } from '../components/downloads/DownloadSettingsSheet';
 import { QueueSheet } from '../components/downloads/QueueSheet';
@@ -85,6 +87,9 @@ export function DownloadView() {
   const home = useSetup((s) => s.config?.home);
   const sendVia = sendViaFor(home);
   const initialQuery = new URLSearchParams(useSearch()).get('q') ?? undefined;
+  useEffect(() => {
+    void useBackup.getState().init();
+  }, []);
 
   return (
     <div className="page">
@@ -92,6 +97,7 @@ export function DownloadView() {
         <h1>{isNative ? t('dl.title') : t('send.title')}</h1>
         <SettingsLink />
       </header>
+      <PendingRestoreBanner />
       <Intro via={sendVia} />
       {isNative ? (
         <PhoneDownloads initialQuery={initialQuery} />

@@ -44,6 +44,8 @@ interface SetupState {
    * Only "Unpair" forgets it.
    */
   savedCloudflare: CloudflareConnection | null;
+  /** True while pairing must use the other device's address (QR or link), never the same origin. */
+  pairNeedsAddress: boolean;
   init: () => Promise<void>;
   chooseDevice: () => void;
   /**
@@ -62,6 +64,8 @@ interface SetupState {
   changeStorage: () => void;
   /** Leaves the storage choice and keeps everything as it was. */
   cancelChange: () => void;
+  /** Opens the pairing screen for "my music is on another device". From Settings keeps `changing`. */
+  pairFromOtherDevice: () => void;
   /** From the key screen back to the storage choice. */
   backToChoice: () => void;
   /** Opens the "set up Cloudflare for me" assistant; remembers where to come back to. */
@@ -101,7 +105,7 @@ export const useSetup = create<SetupState>((set, get) => {
       set({ savedCloudflare: config.cloudflare });
     }
     apply(config);
-    set({ config, status: 'ready', changing: false });
+    set({ config, status: 'ready', changing: false, pairNeedsAddress: false });
   }
 
   /** Pairs against `baseUrl` with the given credential and starts using it; reverts on failure. */
@@ -123,6 +127,7 @@ export const useSetup = create<SetupState>((set, get) => {
     sameOriginApi: false,
     changing: false,
     savedCloudflare: null,
+    pairNeedsAddress: false,
 
     async init() {
       const saved = loadValue<SetupConfig | null>(STORAGE_KEY, null);
@@ -249,12 +254,24 @@ export const useSetup = create<SetupState>((set, get) => {
 
     cancelChange() {
       apply(get().config);
-      set({ status: get().config ? 'ready' : 'choose', changing: false });
+      set({
+        status: get().config ? 'ready' : 'choose',
+        changing: false,
+        pairNeedsAddress: false,
+      });
     },
 
     backToChoice() {
       apply(get().config);
-      set({ status: 'choose' });
+      set({ status: 'choose', pairNeedsAddress: false });
+    },
+
+    pairFromOtherDevice() {
+      set({
+        status: 'pair',
+        pairNeedsAddress: true,
+        changing: get().changing || get().status === 'ready',
+      });
     },
 
     openCloudflareSetup() {

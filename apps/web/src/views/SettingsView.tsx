@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { useT } from '../i18n';
+import { BackupPanel } from '../components/backup/BackupPanel';
+import { OtherDeviceSheet } from '../components/otherDevice/OtherDeviceSheet';
 import { useSetup } from '../stores/setup';
 import { CopyPanel } from '../components/CopyPanel';
 import { LinkDevicePanel } from '../components/LinkDevicePanel';
@@ -18,6 +21,7 @@ import { AboutSection, HelpSection } from '../components/settings/HelpAboutSecti
 export function SettingsView() {
   const t = useT();
   const home = useSetup((s) => s.config?.home);
+  const [otherOpen, setOtherOpen] = useState(false);
 
   return (
     <div className="page">
@@ -42,6 +46,15 @@ export function SettingsView() {
 
       {home === 'cloudflare' && <LinkDevicePanel />}
       {home === 'cloudflare' && <ServerUpdatePanel />}
+
+      <h2 className="section-title">{t('otherDevice.section')}</h2>
+      <section className="panel">
+        <button type="button" className="btn" onClick={() => setOtherOpen(true)}>
+          {t('otherDevice.open')}
+        </button>
+      </section>
+      <BackupPanel />
+      <OtherDeviceSheet open={otherOpen} onClose={() => setOtherOpen(false)} context="settings" />
 
       <h2 className="section-title">{t('settings.app')}</h2>
       <AppUpdatePanel />

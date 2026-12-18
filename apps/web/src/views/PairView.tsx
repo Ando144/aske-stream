@@ -119,7 +119,8 @@ export function PairView() {
   const [url, setUrl] = useState(savedUrl);
   const [key, setKey] = useState('');
   const [code, setCode] = useState('');
-  const needsUrl = !sameOrigin;
+  const pairNeedsAddress = useSetup((s) => s.pairNeedsAddress);
+  const needsUrl = !sameOrigin || pairNeedsAddress;
   const { error, detail, busy, submit, scan } = usePairing(url, setUrl, needsUrl);
   useHashCredentials(needsUrl, submit, setCode, setKey);
 
@@ -132,6 +133,7 @@ export function PairView() {
         <img src="/icons/icon-192.png" alt="" />
         <h1>{t('pair.title')}</h1>
         <p className="muted">{t('pairing.subtitleCode')}</p>
+        {pairNeedsAddress && <p className="muted">{t('otherDevice.pairHint')}</p>}
         {isNative && (
           <button className="btn primary" disabled={busy} onClick={() => void scan()}>
             <QrCode size={18} /> {t('pairing.scan')}

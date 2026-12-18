@@ -1,407 +1,589 @@
-# PLAN: Pasar playlists a Spotify / YouTube Music y aviso de las 100 canciones (0.14.0)
+# PLAN: 6 mejoras (0.15 = 1-4, 0.16 = 5-6). Ahora se programan la 1 y la 2
 
-Fecha: 2026-12-16 · Estado: EN CURSO
+Fecha: 2026-12-18 · Estado: COMPLETADO
 
 Fuera de este plan: subir versión, tag, APK y despliegues (los hace el orquestador cuando Andoni lo pida).
+Las decisiones de Andoni están en `docs/ESTADO.md` → «En curso / siguiente». No se vuelven a preguntar.
+
+| Fase | Mejoras                                           | Versión | Estado                        |
+| ---- | ------------------------------------------------- | ------- | ----------------------------- |
+| 1    | 1 música en otro dispositivo · 2 copia en archivo | 0.15    | **SE PROGRAMA AHORA** (T1-T6) |
+| 2    | 3 descargas rotas · 4 YouTube roto                | 0.15    | SOLO DISEÑO (D1-D2)           |
+| 3    | 5 letras con LRCLIB · 6 Android Auto              | 0.16    | SOLO DISEÑO (D3-D4)           |
 
 ## Objetivo
 
-1. Desde el menú «…» de cualquier playlist (Android y web), **«Pasar a Spotify o YouTube Music»**: una hoja con
-   logos donde eliges destino; la app guarda (Android) o descarga (web) un archivo CSV que se puede
-   subir en TuneMyMusic, ofrece abrir tunemymusic.com y explica 3 pasos sin jerga. Antes avisa «Se pasan N de M»
-   y enseña, con imagen, las que se quedan fuera. Segundo método separable: «Abrir en YouTube» (`watch_videos`).
-2. Rehacer el **aviso de las 100 canciones** al leer una playlist de Spotify por enlace: dos caminos guiados,
-   primero «Por YouTube Music» (TuneMyMusic → playlist de YT Music → compartirla con Aske) y debajo
-   Exportify (flujo `/spotify`) para «Me gusta», privadas o muy largas.
+Que un amigo sin perfil técnico pueda tener su música en otro dispositivo con un asistente
+(en Ajustes y en la primera pantalla) que ofrece dos caminos: «Todo sincronizado» (Cloudflare +
+copiar + QR) o «Solo pasar mis listas», que usa una copia en archivo (listas, me gusta y enlaces,
+sin audio). Restaurar junta y nunca borra; en el móvil pregunta cuándo bajar las canciones.
 
 ## Decisiones de arquitectura
 
-- **Sin APIs oficiales ni Hub**: todo pasa en el cliente; el archivo se genera con lógica pura en
-  `apps/web/src/export/` — fácil de testear y sin cupos.
-- **Formato del archivo: CSV con cabecera estilo Exportify** (`Track Name,Artist Name(s),Album Name,Duration (ms)`)
-  — el lector de Aske (`parseExportifyCsv`) ya lo entiende (ida y vuelta testeable) y es el CSV que la gente
-  sube habitualmente a TuneMyMusic. **A VERIFICAR** que TuneMyMusic lo acepta en su opción de subir archivo; la
-  cabecera es una constante (`EXPORT_CSV_HEADER`) para cambiarla sin tocar nada más. UTF-8 sin BOM, CRLF.
-- **Inyección de fórmulas**: un campo que empieza por `=`, `+`, `-`, `@`, tabulador o retorno de carro se prefija
-  con `'` (recomendación OWASP). Todos los campos van entre comillas con `"` duplicadas; los saltos de línea
-  internos se cambian por espacio. Coste asumido: un título que empiece por `-` llega como `'-…`.
-- **Qué entra**: canciones (`kind !== 'podcast'`) con título no vacío, en el orden de la playlist, con títulos
-  limpios de coletillas de YouTube («(Official Video)», «[Lyrics]», « - Topic» en el artista…). Las que faltan en
-  la biblioteca solo se cuentan. Sin partir: más de `EXPORT_LIMITS.largeOver` (500) solo activa un aviso.
-- **Textos sin cifras de TuneMyMusic**: «Es una lista muy larga: puede que TuneMyMusic te pida pagar para pasarla
-  entera». El 500 es solo un umbral interno.
-- **Android, guardar el archivo: hace falta Java (comprobado)**. Hoy la app no guarda ni comparte archivos: el
-  WebView de Capacitor no tiene `DownloadListener` (un `<a download>` con `blob:` no hace nada) y `navigator.share`
-  no existe en el WebView de Android (por eso `SharePlaylistSheet` cae a copiar). No hay `@capacitor/filesystem`
-  ni `@capacitor/share`. Se añade **un método a `AskeNative`** (`saveTextFile`), sin plugins nuevos: en
-  Android 10+ guarda en **Descargas** con MediaStore (sin permisos); en Android 7-9 lo pasa al menú «Compartir» del
-  sistema con el `FileProvider` que ya existe. Ver duda 1 si Andoni prefiere evitar Java.
-- **Abrir enlaces externos en Android: no hace falta nada nativo**. Un `<a href target="_blank" rel="noreferrer">`
-  pulsado por el usuario navega dentro del WebView, `BridgeWebViewClient.shouldOverrideUrlLoading` →
-  `Bridge.launchIntent` lanza `ACTION_VIEW` y se abre el navegador (o la app que reclame el enlace). Es lo que ya
-  usa «Abrir Exportify» en `SpotifyGuide.tsx`. Regla: **enlaces reales `<a>`, nunca `window.open`**.
-- **Web**: `Blob` + `<a download>` + `URL.revokeObjectURL` (diferido).
-- **Aviso de las 100**: componente inline `TruncatedHelp` (no una hoja anidada, porque `SpotifyPicker` ya vive
-  dentro de una hoja) + nuevo tema de guía ilustrada `viaYtMusic` en `SpotifyGuide`, accesible por
-  `/spotify?guide=viaYtMusic`. Aske ya lee enlaces `music.youtube.com/playlist?list=…` (`isYoutubeUrl`).
-- **`watch_videos` separable**: vive en sus propios archivos y en una sola línea de `ExportSheet.tsx`; quitarlo es
-  borrar esa línea, sus archivos, sus claves `exp.yt.*` y su párrafo de ayuda.
+- Copia = un `.json` compacto (`aske-stream-backup-AAAA-MM-DD.json`) generado y leído en el
+  cliente; no pasa por ningún servidor — privacidad y cero coste.
+- Se guarda con `deliverTextFile` (`export/deliver.ts`): Descargas en Android, descarga en la web.
+  Tope 2 000 000 caracteres (≈ 15-20 000 canciones); no se toca Java — ya existe y está probado.
+- Las canciones se identifican en la copia por su vídeo de YouTube (`sourceRef`); las de archivo
+  (sin enlace) solo por título y artista — es lo único que se puede volver a conseguir.
+- Canciones de archivos importados que faltan al restaurar: se listan como «no recuperables» con
+  su nombre; no se buscan en YouTube (decidido por Andoni; se podría añadir más tarde sin
+  cambiar el formato de la copia).
+- Restaurar se divide en lógica pura (`backup/restorePlan.ts`, con tests) y orquestación
+  (`stores/backup.ts`) — regla del proyecto: lógica pura con tests unitarios.
+- Lo que falta en la biblioteca se baja con `useDownloads.enqueue(items, { playlistName,
+playlistMode: 'merge', quiet: true })`: ya salta las que existen, crea/junta la playlist por
+  nombre y mantiene el orden (`downloads/imports.ts`). No se crea otra cola.
+- «Luego» y «Solo con wifi» guardan lo pendiente en IndexedDB (`kvSet('backup-pending', …)`);
+  «wifi» arranca solo cuando `navigator.connection.type === 'wifi'` (si no se sabe, no arranca y
+  el aviso ofrece «Bajar ahora»).
+- Los «me gusta» de canciones que aún no están se guardan como vídeos pendientes y se aplican
+  cuando la canción aparece en la biblioteca (suscripción a `useLibrary`).
+- En la web no hay descargador: se restaura lo que ya está y se dice cuántas canciones necesitan
+  abrir la copia en la app de Android. No se guarda pendiente en la web.
+- Asistente «Todo sincronizado» en el dispositivo nuevo: siempre empareja con la **dirección del
+  otro** (QR o enlace, que llevan `baseUrl`), aunque la web tenga API en el mismo origen, porque
+  `pages.dev` es el Worker de Andoni y cada amigo tiene el suyo. Nuevo estado
+  `pairNeedsAddress` en `stores/setup.ts`.
+- Con Google Drive como sitio, «Todo sincronizado» explica que basta con elegir Drive con la misma
+  cuenta de Google en el otro dispositivo, sin Cloudflare (decidido por Andoni); con «este dispositivo» lleva a Cloudflare (asistente
+  de Cloudflare en Android o conexión guardada), y la copia a Cloudflare ya se ofrece sola
+  (`stores/copy.ts` se suscribe al cambio de sitio).
+- El asistente es una hoja (`Sheet`) reutilizada en `SetupView` y `SettingsView`; como `Shell` se
+  vuelve a montar al cambiar de sitio, el paso siguiente se recuerda en `localStorage`
+  (`other-device-resume`) y un «host» en `App.tsx` lo reabre.
+- Textos en módulos propios `i18n/backup.ts` e `i18n/otherDevice.ts` (patrón de `i18n/moved.ts`);
+  artículos de ayuda nuevos en `help/articles/devices.ts`, sección `start`.
 
 ## Contratos (interfaces compartidas)
 
-### Lógica pura — `apps/web/src/export/playlistExport.ts` (T1)
+### `apps/web/src/backup/types.ts` (lo crea T1, exactamente así)
 
 ```ts
-import type { Playlist, Track } from '@aske/shared';
+export const BACKUP_APP = 'aske-stream';
+export const BACKUP_KIND = 'library-backup';
+export const BACKUP_VERSION = 1;
+export const BACKUP_MIME = 'application/json';
+/** Larger files are refused before parsing. */
+export const BACKUP_MAX_CHARS = 5_000_000;
 
-export const EXPORT_LIMITS = { largeOver: 500 } as const;
-export const EXPORT_CSV_HEADER = [
-  'Track Name',
-  'Artist Name(s)',
-  'Album Name',
-  'Duration (ms)',
-] as const;
-export const EXPORT_MIME = 'text/csv';
-
-export type ExportExclusion = 'podcast' | 'noTitle';
-export interface ExportRow {
-  trackId: string;
+export interface BackupSong {
   title: string;
   artist: string;
-  album: string;
-  durationMs: number;
+  album?: string;
+  /** YouTube video id; absent for imported files (they cannot be fetched again). */
+  videoId?: string;
+  kind?: 'podcast';
+  liked?: boolean;
+  durationMs?: number;
 }
-export interface ExportPlan {
-  total: number; // playlist.trackIds.length
-  included: ExportRow[]; // playlist order, cleaned
-  excluded: { trackId: string; reason: ExportExclusion }[]; // playlist order
-  missing: number; // ids not found in `tracks`
-  large: boolean; // included.length > EXPORT_LIMITS.largeOver
+export interface BackupPlaylist {
+  name: string;
+  folder?: string;
+  hidden?: boolean;
+  /** Indexes into BackupFile.songs, in playlist order. */
+  songs: number[];
 }
-export function planExport(
-  playlist: Pick<Playlist, 'trackIds'>,
-  tracks: Readonly<Record<string, Track>>,
-): ExportPlan;
-export function cleanTitle(title: string): string;
-export function cleanArtist(artist: string): string;
-export function csvField(value: string): string; // neutralised + quoted
-export function toExportCsv(rows: readonly ExportRow[]): string; // header + rows, CRLF, ends with CRLF
-export function exportFileName(playlistName: string): string; // "<safe name>.csv"
+export interface BackupStation {
+  name: string;
+  streamUrl: string;
+  homepage?: string;
+  favicon?: string;
+  countryCode?: string;
+  tags?: string[];
+  rbUuid?: string | null;
+  liked: boolean;
+}
+export interface BackupFile {
+  app: typeof BACKUP_APP;
+  kind: typeof BACKUP_KIND;
+  version: number;
+  createdAt: number;
+  songs: BackupSong[];
+  playlists: BackupPlaylist[];
+  stations: BackupStation[];
+}
+export type BackupParseError = 'not_json' | 'not_backup' | 'newer_version' | 'too_big';
+export type BackupParse = { ok: true; file: BackupFile } | { ok: false; reason: BackupParseError };
+
+/** A YouTube song that is not in the library yet. */
+export interface PendingSong {
+  videoId: string;
+  title: string;
+  artist: string;
+  liked: boolean;
+}
+export interface PlaylistRestore {
+  name: string;
+  /** Playlist with the same name (trim + lower case) already here, or null = create it. */
+  existingId: string | null;
+  folder: string | null;
+  hidden: boolean;
+  /** Songs already in the library to add now (not already in it, respecting 1000). */
+  addTrackIds: string[];
+}
+export interface PendingPlaylist {
+  name: string;
+  /** ALL its YouTube songs in order (present and missing), so `enqueue` keeps the order. */
+  items: PendingSong[];
+}
+export interface RestorePlan {
+  playlists: PlaylistRestore[];
+  /** Folder names to create (none with that name, case-insensitive). */
+  folders: string[];
+  /** Present songs liked in the copy and not liked here. */
+  likeTrackIds: string[];
+  /** Stations whose streamUrl is not saved here yet. */
+  stations: BackupStation[];
+  /** Missing YouTube songs, unique by videoId. */
+  pending: PendingSong[];
+  /** Only playlists with at least one missing song. */
+  pendingPlaylists: PendingPlaylist[];
+  /** Imported files not found here: cannot be fetched again. */
+  lost: { title: string; artist: string }[];
+  counts: {
+    songsPresent: number;
+    songsToDownload: number;
+    songsLost: number;
+    playlistsNew: number;
+    playlistsMerged: number;
+    stationsNew: number;
+    likes: number;
+    /** Songs left out because a playlist would pass 1000. */
+    overflow: number;
+  };
+}
 ```
 
-### Entrega del archivo — `apps/web/src/export/deliver.ts` (T2)
+### Funciones puras (T1)
 
 ```ts
-export interface DeliveredFile {
-  where: 'downloads' | 'shared' | 'browser';
-  fileName: string;
+// backup/format.ts
+export function buildBackup(input: {
+  tracks: readonly LocalTrack[];
+  playlists: readonly Playlist[];
+  folders: readonly Folder[];
+  stations: readonly Station[];
+  now: number;
+}): BackupFile;
+export function serializeBackup(file: BackupFile): string; // JSON.stringify sin espacios
+export function parseBackup(text: string): BackupParse;
+export function backupFileName(now: Date): string; // 'aske-stream-backup-2026-12-18.json'
+
+// backup/restorePlan.ts
+export interface RestoreLibrary {
+  tracks: readonly LocalTrack[];
+  playlists: readonly Playlist[];
+  folders: readonly Folder[];
+  stations: readonly Station[];
 }
-/** Android: AskeNative.saveTextFile. Web: blob download. Throws on failure (the caller shows the error). */
-export async function deliverTextFile(file: {
-  fileName: string;
-  mimeType: string;
-  text: string;
-}): Promise<DeliveredFile>;
-export const EXPORT_MAX_CHARS = 2_000_000; // rejects bigger texts with Error('too_big')
+export function buildRestorePlan(backup: BackupFile, lib: RestoreLibrary): RestorePlan;
 ```
 
-### Puente nativo — `apps/web/src/native/askeNative.ts` (T2)
+### `stores/setup.ts` (T2)
 
 ```ts
-saveTextFile(options: { fileName: string; mimeType: string; text: string }):
-  Promise<{ where: 'downloads' | 'shared'; fileName: string }>; // fileName = final name (Android may add " (1)")
+/** True while pairing must use the other device's address (QR or link), never the same origin. */
+pairNeedsAddress: boolean;
+/** Opens the pairing screen for "my music is on another device". From Settings keeps `changing`. */
+pairFromOtherDevice: () => void;
 ```
 
-El falso (`apps/web/test/fake-native/askeNative.ts`) guarda cada llamada en `window.__savedFiles` (array de
-`{ fileName, mimeType, text }`) y responde `{ where: 'downloads', fileName }`.
+`backToChoice`, `cancelChange` y un emparejamiento correcto ponen `pairNeedsAddress = false`.
+`PairView`: `needsUrl = !sameOriginApi || pairNeedsAddress`.
 
-### Constantes y rutas
+### `stores/backup.ts` (T4)
 
-- `TUNEMYMUSIC_URL = 'https://www.tunemymusic.com/'`, exportada desde
-  `apps/web/src/components/spotify/guide/SpotifyGuide.tsx` junto a `EXPORTIFY_URL` (T3). T4 la importa de ahí.
-- Guía nueva: `GuideTopic` incluye `'viaYtMusic'`; ruta `/spotify?guide=viaYtMusic` (T3).
-- Componente `TruncatedHelp` en `apps/web/src/components/spotify/TruncatedHelp.tsx` (T3):
-  `export function TruncatedHelp(props: { onLeave?(): void; onFile?(): void }): JSX.Element`.
-- Hoja de exportar `apps/web/src/components/export/ExportSheet.tsx` (T4):
-  `export function ExportSheet(props: { playlist: Playlist; onClose(): void })`. Calcula
-  `const plan = useMemo(() => planExport(playlist, tracks), …)` y deja en su vista principal, al final, la línea
-  `{/* youtube-watch */}` donde T6 inserta `<YoutubeWatchOption trackIds={plan.included.map((r) => r.trackId)} />`.
-- Opción de YouTube (T6): `apps/web/src/export/youtubeWatch.ts`
-  ```ts
-  export const WATCH_VIDEOS_MAX = 50; // unofficial, a verificar
-  export interface WatchLinks {
-    links: { url: string; from: number; to: number }[];
-    withoutId: number;
-    duplicates: number;
-  }
-  export function watchVideosLinks(
-    trackIds: readonly string[],
-    tracks: Readonly<Record<string, Track>>,
-  ): WatchLinks;
-  ```
-  Vídeo conocido = `track.source === 'youtube' && track.sourceRef && isVideoId(track.sourceRef)`
-  (`isVideoId` de `@aske/shared/hub`). `sourceRef` lo rellena `downloads/save.ts` con `job.videoId` (YouTube y las
-  traídas de Spotify, que se bajan de YouTube); en archivos importados es un hash y en Cloudflare/ingest puede ser `null`.
-- Ayuda: artículo nuevo `playlist-export` (sección `music`) en `apps/web/src/help/articles/export.ts`, y artículo
-  nuevo `spotify-long` («Playlists de más de 100 canciones») en `apps/web/src/help/articles/spotify.ts` (T5).
-- i18n: claves de exportar con prefijo `exp.` en el archivo nuevo `apps/web/src/i18n/exportOut.ts`
-  (`exportOutEn`, `exportOutEs: Record<keyof typeof exportOutEn, string>`, `exportOutEu`), enganchado en
-  `en.ts`/`es.ts`/`eu.ts` (T4). Claves del aviso de las 100: `imp.trunc.*` en `i18n/importHub.ts` (T3) y
-  `spGuide.viaYtMusic.*` en `i18n/spotifyGuide.ts` (T3). Singulares en `clave.one`.
+```ts
+export type RestoreWhen = 'now' | 'later' | 'wifi';
+export type BackupError = BackupParseError | 'read_failed' | 'save_failed' | 'apply_failed';
+export interface PendingRestore {
+  createdAt: number;
+  mode: 'later' | 'wifi';
+  playlists: PendingPlaylist[];
+  /** Missing songs that are in no playlist. */
+  loose: PendingSong[];
+  /** videoIds to like once they reach the library. */
+  likes: string[];
+}
+export interface RestoreResult {
+  added: number;
+  playlistsNew: number;
+  playlistsMerged: number;
+  stationsNew: number;
+  likes: number;
+  queued: number;
+  lost: number;
+  /** Web only: songs that need the Android app. */
+  needsPhone: number;
+}
+interface BackupState {
+  saving: boolean;
+  applying: boolean;
+  preview: { plan: RestorePlan; fileName: string } | null;
+  pending: PendingRestore | null;
+  error: BackupError | null;
+  init(): Promise<void>; // lee pendiente, vigila wifi y la biblioteca
+  save(): Promise<DeliveredFile | null>; // null = error (queda en `error`)
+  open(file: File): Promise<boolean>; // lee, valida y prepara `preview`
+  apply(when: RestoreWhen): Promise<RestoreResult | null>;
+  downloadPending(): Promise<number>; // encola lo pendiente ya
+  setPendingMode(mode: 'later' | 'wifi'): Promise<void>;
+  forgetPending(): Promise<void>;
+  closePreview(): void;
+  clearError(): void;
+}
+export const useBackup: UseBoundStore<StoreApi<BackupState>>;
+```
 
-## Tareas
+`lib/power.ts` exporta `isOnWifi(): boolean | undefined` (el actual `onWifi`, renombrado).
 
-### T1 · Lógica pura del archivo de exportación · Grupo A · Estado: HECHA
+### Componentes (T5 los exporta, T6 los usa)
 
-- Archivos (exclusivos): `apps/web/src/export/playlistExport.ts`, `apps/web/test/playlistExport.test.ts`
-- Leer como contexto: `packages/shared/src/index.ts` (`Track`, `Playlist`), `packages/shared/src/spotify/csv.ts`
-  (`parseExportifyCsv`, para el test de ida y vuelta)
-- Qué hacer: implementar exactamente el contrato «Lógica pura».
-  - `planExport`: recorre `trackIds` en orden; id ausente → `missing++`; `kind === 'podcast'` → excluida `podcast`;
-    título limpio vacío → excluida `noTitle`; si no, fila con `cleanTitle`, `cleanArtist`, `album` recortado y
-    `durationMs` (0 si no es número finito positivo). Duplicados se mantienen (la playlist los tiene).
-  - `cleanTitle`: recorta, quita al final grupos `(...)`/`[...]` que contengan (sin mayúsculas) `official`,
-    `video`, `lyric`, `letra`, `audio`, `visualizer`, `hd`, `4k`, `mv`; colapsa espacios. Si quedara vacío, devuelve
-    el original recortado.
-  - `cleanArtist`: recorta, quita sufijos ` - Topic` y `VEVO` final; colapsa espacios.
-  - `csvField`: saltos `\r\n|\r|\n` → espacio; si empieza por `= + - @ \t \r` → prefijo `'`; comillas → `""`;
-    siempre entre comillas.
-  - `toExportCsv`: cabecera `EXPORT_CSV_HEADER` (también con `csvField`), una fila por `ExportRow`, duración vacía
-    si es 0, separador CRLF y CRLF final.
-  - `exportFileName`: quita `\ / : * ? " < > |` y caracteres de control, colapsa espacios, recorta, máx. 80
-    caracteres, sin punto inicial; vacío → `Aske Stream`; añade `.csv`.
-  - Comentarios en inglés, funciones < 50 líneas.
+```tsx
+// components/backup/BackupButtons.tsx
+export function BackupSaveButton(props: { primary?: boolean }): JSX.Element;
+export function BackupOpenButton(props: { primary?: boolean }): JSX.Element; // input file + RestoreSheet
+// components/backup/BackupPanel.tsx
+export function BackupPanel(): JSX.Element; // panel de Ajustes: guardar, abrir y pendiente
+// components/backup/PendingRestoreBanner.tsx
+export function PendingRestoreBanner(): JSX.Element | null;
+```
+
+### Asistente (T6)
+
+```tsx
+// components/otherDevice/OtherDeviceSheet.tsx
+export type OtherDeviceStep = 'choose' | 'role' | 'syncOld' | 'syncNew' | 'listsOld' | 'listsNew';
+export function OtherDeviceSheet(props: {
+  open: boolean;
+  onClose(): void;
+  context: 'setup' | 'settings';
+  initialStep?: OtherDeviceStep;
+}): JSX.Element | null;
+export const OTHER_DEVICE_RESUME_KEY = 'other-device-resume'; // valor: OtherDeviceStep
+```
+
+### Ayuda (T3): ids de artículo
+
+`other-device` (los dos caminos), `backup-file` (guardar y mandarse el archivo),
+`backup-restore` (abrir la copia, ahora/luego/solo con wifi, qué no se recupera).
+
+## Tareas — FASE 1 (se programan ahora)
+
+### T1 · Lógica pura de la copia (formato y plan de restauración) · Grupo A · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/backup/types.ts`, `apps/web/src/backup/format.ts`,
+  `apps/web/src/backup/restorePlan.ts`, `apps/web/test/backupFormat.test.ts`,
+  `apps/web/test/backupRestorePlan.test.ts`
+- Leer como contexto: `apps/web/src/storage/types.ts`, `packages/shared/src/index.ts` (Track,
+  Playlist, Folder, Station, LIMITS), `packages/shared/src/hub.ts` (`isVideoId`),
+  `packages/shared/src/spotify/text.ts` (`normalizeText`), `apps/web/src/downloads/imports.ts`
+  (cómo se compara el nombre de playlist)
+- Qué hacer:
+  - `types.ts`: copiar el contrato tal cual.
+  - `buildBackup`: todas las canciones en el orden recibido; `videoId` solo si
+    `source === 'youtube' && sourceRef`; `liked` si `likedAt !== null`; `kind` solo si es
+    podcast; omitir campos vacíos. Playlists en orden `sortPlaylists`, con `folder` = nombre de
+    su carpeta y `hidden` si `hiddenFromLibrary`; ids que no existan se saltan. Emisoras con
+    `liked = likedAt !== null`.
+  - `parseBackup`: `too_big` si `text.length > BACKUP_MAX_CHARS`; `not_json` si no parsea;
+    `not_backup` si `app`/`kind` no cuadran o faltan arrays; `newer_version` si
+    `version > BACKUP_VERSION`. Sanear: strings recortados con tope (`LIMITS.titleMax` para
+    título/artista/álbum, `LIMITS.nameMax` para nombres de playlist/carpeta/emisora,
+    `LIMITS.urlMax` para URLs); `videoId` válido con `isVideoId` o se quita; `streamUrl`,
+    `homepage` y `favicon` solo `http(s)://`; canciones sin título se descartan (y se reindexan
+    las playlists); en playlists, índices fuera de rango y repetidos fuera y como mucho
+    `LIMITS.playlistMaxTracks`; playlists sin nombre fuera; topes 50 000 canciones, 2000 playlists,
+    500 emisoras.
+  - `buildRestorePlan`: casar canción por `videoId` con `source === 'youtube' && sourceRef`; si no
+    tiene vídeo, por `normalizeText(title)+'|'+normalizeText(artist)`. Playlist por nombre
+    `trim().toLowerCase()`. `addTrackIds` sin las que ya tiene y respetando 1000 (el resto suma a
+    `overflow`). `pendingPlaylists[].items` = todas sus canciones con vídeo, en orden. Canciones
+    sin vídeo que no están → `lost` (sin repetir; nunca se buscan en YouTube ni van a `pending`). Emisoras nuevas por `streamUrl` exacto.
+    Carpetas nuevas por nombre sin mayúsculas. Nunca propone borrar nada.
+  - Funciones de menos de 50 líneas (separar sanear canción / playlist / emisora).
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] `planExport` cuenta `total`, `missing`, excluye podcasts y sin título y respeta el orden.
-  - [ ] `large` es `false` con 500 incluidas y `true` con 501.
-  - [ ] `csvField` neutraliza `=1+1`, `+34`, `-x`, `@SUM`, tabulador y CR; escapa comillas y comas; quita saltos.
-  - [ ] Ida y vuelta: `parseExportifyCsv(toExportCsv(rows), 'x.csv')` devuelve los mismos títulos y artistas
-        (con artistas sin coma) y duraciones.
-  - [ ] `cleanTitle('Song (Official Video)') === 'Song'`, `cleanTitle('Live (2004)')` intacto,
-        `cleanArtist('Queen - Topic') === 'Queen'`.
-  - [ ] `exportFileName('a/b:c*')` sin caracteres prohibidos y acaba en `.csv`; nombre vacío → `Aske Stream.csv`.
-- Verificación: `npx vitest run test/playlistExport.test.ts --root apps/web`
+  - [ ] `parseBackup(serializeBackup(buildBackup(x)))` devuelve el mismo contenido.
+  - [ ] Rechaza JSON roto, otro tipo de archivo, versión 2 y textos demasiado largos con su motivo.
+  - [ ] Quita vídeos inválidos, URLs `javascript:` y índices fuera de rango; recorta nombres largos.
+  - [ ] El plan junta con una playlist del mismo nombre (sin mayúsculas) sin duplicar canciones.
+  - [ ] Canción de YouTube que falta → `pending` una sola vez aunque esté en varias playlists.
+  - [ ] Canción de archivo que falta → `lost`; una que ya está (mismo título/artista) se usa.
+  - [ ] Respeta el tope de 1000 y cuenta `overflow`.
+- Verificación: `npx vitest run test/backupFormat.test.ts test/backupRestorePlan.test.ts --root apps/web`
 
-### T2 · Guardar el archivo en Android y descargarlo en la web · Grupo A · Estado: HECHA
+### T2 · Emparejar con la dirección del otro dispositivo + registrar textos · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/AskeNativePlugin.java`,
-  `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/TextFileSaver.java` (nuevo),
-  `apps/mobile/android/app/src/main/res/xml/file_paths.xml`, `apps/web/src/native/askeNative.ts`,
-  `apps/web/test/fake-native/askeNative.ts`, `apps/web/src/export/deliver.ts`, `apps/web/test/exportDeliver.test.ts`
-- Leer como contexto: `AskeNativePlugin.java` (patrón `downloadUpdate`/`installUpdate`: `executor`, `FileProvider`),
-  `apps/mobile/android/app/src/main/AndroidManifest.xml` (proveedor `${applicationId}.fileprovider`),
-  `apps/web/src/native/platform.ts` (`isNative`)
+- Archivos (exclusivos): `apps/web/src/stores/setup.ts`, `apps/web/src/views/PairView.tsx`,
+  `apps/web/src/i18n/backup.ts`, `apps/web/src/i18n/otherDevice.ts`, `apps/web/src/i18n/en.ts`,
+  `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/eu.ts`, `apps/web/test/setupOtherDevice.test.ts`
+- Leer como contexto: `apps/web/src/i18n/moved.ts` (patrón de módulo), `apps/web/test/pairView.test.ts`
 - Qué hacer:
-  - Java: `TextFileSaver` con la lógica; `AskeNativePlugin.saveTextFile(PluginCall)` valida `fileName` (no vacío,
-    sin `/`, ≤ 120), `mimeType` y `text` (≤ 2 000 000 caracteres; si no, `call.reject("too_big")`) y lo ejecuta en
-    `executor`.
-    - API ≥ 29: `MediaStore.Downloads.EXTERNAL_CONTENT_URI` con `DISPLAY_NAME`, `MIME_TYPE`,
-      `RELATIVE_PATH = Environment.DIRECTORY_DOWNLOADS`, `IS_PENDING` 1 → escribir UTF-8 → `IS_PENDING` 0; leer el
-      `DISPLAY_NAME` final y resolver `{ where: "downloads", fileName }`. Si falla, borrar la fila a medias.
-    - API 24-28: escribir en `cacheDir/exports/<fileName>`, URI de `FileProvider`, `Intent.ACTION_SEND` con
-      `EXTRA_STREAM`, `FLAG_GRANT_READ_URI_PERMISSION`, `Intent.createChooser`, `startActivity` en el hilo principal;
-      resolver `{ where: "shared", fileName }`.
-    - Errores: `call.reject` con mensaje corto en inglés y `Log.e` con el detalle. Sin permisos nuevos en el manifiesto.
-  - `file_paths.xml`: añadir `<cache-path name="exports" path="exports/" />`.
-  - `askeNative.ts`: añadir `saveTextFile` al interfaz (contrato). Falso: guarda en `window.__savedFiles` (declara
-    el tipo global en el propio archivo falso).
-  - `deliver.ts`: contrato «Entrega del archivo». Nativo → `AskeNative.saveTextFile`. Web → `Blob`
-    (`${mimeType};charset=utf-8`), `<a download>` añadido al `body`, `click()`, quitarlo y `revokeObjectURL` a los
-    60 s; resuelve `{ where: 'browser', fileName }`. Texto mayor que `EXPORT_MAX_CHARS` → `Error('too_big')` sin llamar a nada.
-  - Test `exportDeliver.test.ts` (con `vi.mock` de `../src/native/platform` y de `askeNative`): rama web crea y
-    pulsa el enlace con el nombre correcto; rama nativa llama a `saveTextFile` y devuelve su resultado; `too_big`.
-- TDD: no (Java sin tests; el test de `deliver.ts` se escribe junto al código)
-- Criterios de aceptación:
-  - [ ] Ningún plugin de Capacitor nuevo ni cambios en `apps/mobile/package.json` ni en `package-lock.json`.
-  - [ ] `npm run check` pasa (tipos del interfaz, falso y `deliver.ts`).
-  - [ ] El APK compila: `gh workflow run android.yml --ref main` en verde (en el Linux de Andoni no hay SDK; lo lanza
-        el orquestador cuando todo el plan esté en `main`).
-- Verificación: `npx vitest run test/exportDeliver.test.ts --root apps/web` y `npm run check`
-
-### T3 · Aviso de las 100 canciones con dos caminos guiados · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/components/spotify/TruncatedHelp.tsx` (nuevo),
-  `apps/web/src/components/spotify/guide/SpotifyGuide.tsx`, `apps/web/src/components/spotify/guide/illustrations.tsx`,
-  `apps/web/src/views/SpotifyImportView.tsx`, `apps/web/src/components/share/SpotifyPicker.tsx`,
-  `apps/web/src/components/spotify/steps/CheckStep.tsx`, `apps/web/src/components/importHelp/MoreOptions.tsx`,
-  `apps/web/src/i18n/importHub.ts`, `apps/web/src/i18n/spotifyStart.ts`, `apps/web/src/i18n/spotifyGuide.ts`,
-  `apps/web/src/importHelp.css` (estilos del aviso, reutilizando `.imp-option`)
-- Leer como contexto: `apps/web/src/components/importHelp/ImportHelpSheet.tsx`, `apps/web/src/native/platform.ts`
-- Qué hacer:
-  - `SpotifyGuide.tsx`: exportar `TUNEMYMUSIC_URL`; cambiar `exportifyLink?: boolean` por
-    `link?: 'exportify' | 'tunemymusic'` (adaptar las diapositivas existentes); añadir `textWeb?: MessageKey`
-    (se usa si `!isNative`). Tema `viaYtMusic` con 5 diapositivas:
-    1. web de TuneMyMusic (gratuita, no es nuestra, pasa playlists de una app a otra) + botón «Abrir TuneMyMusic»;
-    2. como origen, Spotify: inicia sesión y elige la playlist;
-    3. como destino, YouTube Music: inicia sesión y empieza; si es muy larga puede pedir pagar → usa el archivo (sin cifras);
-    4. abre la playlist nueva en YouTube Music → Compartir → Aske Stream (web: Compartir → Copiar enlace y pégalo en
-       «Traer tu música»);
-    5. si Aske no puede leerla, en YouTube Music cámbiala a «Pública» o «No listada».
-  - `illustrations.tsx`: el dibujo `website` hoy pinta «exportify.app»; añadir `tmmWebsite` (igual, con
-    «tunemymusic.com») y, si hace falta, `transfer` (dos círculos de color genéricos con flecha, sin logos ajenos).
-    Resto de diapositivas: reutilizar `login`, `shareSheet`, `public`.
-  - `SpotifyImportView.tsx`: añadir `'viaYtMusic'` a `GUIDE_TOPICS`.
-  - `TruncatedHelp.tsx` (contrato): plegado muestra «Puede que falten canciones: con el enlace llegan 100 como
-    mucho.» y un botón «Cómo traerlas todas» (`aria-expanded`); desplegado, dos filas estilo `.imp-option`:
-    1. «Por YouTube Music» + «Recomendado» + pista «Gratis con TuneMyMusic. Luego la compartes con Aske Stream.» →
-       `onLeave?.()` y `navigate('/spotify?guide=viaYtMusic')`;
-    2. «Con un archivo de Exportify» + pista «Para tus «Me gusta», listas privadas o muy largas.» → `onFile` si
-       existe; si no, `onLeave?.()` y `navigate('/spotify')`.
-  - `SpotifyPicker.tsx` (`SelectionHeader`): cambiar la barra actual por `<TruncatedHelp onLeave={onClose} />`.
-  - `CheckStep.tsx`: cambiar la nota `spStart.truncated.note` por `<TruncatedHelp onFile={onBack} />` (una sola vez
-    bajo la lista si alguna fila trae `maybeTruncated`, no en cada fila). Borrar `spStart.truncated.note` si queda sin uso.
-  - `MoreOptions.tsx`: fila nueva «Más de 100 canciones» / «Pasándola por YouTube Music» → `go('/spotify?guide=viaYtMusic')`
-    antes de la de archivo; la de archivo pasa a «Mis «Me gusta» o listas muy largas» con la pista actual.
-  - Textos en es/en/eu (claves `imp.trunc.*`, `imp.more.long*`, `spGuide.viaYtMusic.*`, `spGuide.openTuneMyMusic`);
-    quitar las claves `imp.pick.truncated*` que queden sin uso en los tres idiomas.
-- TDD: no (interfaz; la paridad de i18n y los tipos lo cubren)
-- Criterios de aceptación:
-  - [ ] Con `maybeTruncated` en el selector de compartir se ve el aviso; al desplegar, las dos opciones en ese orden.
-  - [ ] `/spotify?guide=viaYtMusic` muestra 5 pasos con dibujo; el paso 1 tiene un `<a target="_blank">` a TuneMyMusic.
-  - [ ] Ningún texto nuevo da cifras de TuneMyMusic; ninguno tiene jerga (CSV, URL, API…).
-  - [ ] Las guías `exportify` y `liked` siguen mostrando «Abrir Exportify».
-  - [ ] `npm run check` pasa (paridad i18n incluida).
-- Verificación: `npm run check`
-
-### T4 · Hoja «Pasar a Spotify o YouTube Music» y entrada en el menú · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/components/export/ExportSheet.tsx`,
-  `apps/web/src/components/export/ExportSummary.tsx`, `apps/web/src/components/export/ExportSteps.tsx`,
-  `apps/web/src/exportSheet.css`, `apps/web/src/components/PlaylistMenu.tsx`, `apps/web/src/i18n/exportOut.ts`,
-  `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/eu.ts`
-- Leer como contexto: `apps/web/src/export/playlistExport.ts`, `apps/web/src/export/deliver.ts`,
-  `apps/web/src/components/importHelp/ImportHelpSheet.tsx` (estilo de pasos y logos), `apps/web/src/importHelp.css`,
-  `apps/web/src/components/art/AppLogos.tsx`, `apps/web/src/components/Cover.tsx`, `apps/web/src/components/Sheet.tsx`,
-  `apps/web/src/components/HelpSheet.tsx` (`HelpButton`), `apps/web/src/components/spotify/guide/SpotifyGuide.tsx`
-  (`TUNEMYMUSIC_URL`), `apps/web/src/stores/ui.ts` (`toast`)
-- Qué hacer:
-  - `PlaylistMenu.tsx`: `Step` gana `'export'`; entrada «Pasar a Spotify o YouTube Music» (icono `ArrowRightLeft`)
-    justo antes de `CoverItems`, solo si `playlist.trackIds.length > 0`, en Android y web (no depende del Hub).
-    `step === 'export'` → `<ExportSheet playlist={playlist} onClose={onClose} />`.
-  - `ExportSheet.tsx` (vista `choose` → `done`):
-    - `choose`: logos (`AppLogos` 52), título, `<ExportSummary plan={plan} />`, dos botones grandes con
-      `SpotifyLogo`/`YtMusicLogo` («A Spotify», «A YouTube Music»), botón deshabilitado y mensaje si
-      `plan.included.length === 0`, `HelpButton id="playlist-export"`, y la línea `{/* youtube-watch */}` al final.
-    - Al elegir: `deliverTextFile({ fileName: exportFileName(name), mimeType: EXPORT_MIME, text: toExportCsv(plan.included) })`;
-      evitar doble pulsación; error → `console.error` + `toast(t('exp.err.save'), 'error')` (`too_big` con su texto).
-    - `done`: `<ExportSteps destination where fileName />`.
-  - `ExportSummary.tsx`: «Se pasan {count} de {total} canciones» (con `.one`); si hay excluidas, «Se quedan fuera»
-    con cada canción en fila con `<Cover trackId hasCover size={40} />`, título y motivo («Es un podcast» / «No tiene
-    título»); si son más de 20, enseñar 20 y «y {count} más». `missing > 0` → «{count} ya no están en tu
-    biblioteca». `plan.large` → aviso «Es una lista muy larga: puede que TuneMyMusic te pida pagar para pasarla
-    entera.»
-  - `ExportSteps.tsx`: frase de dónde está el archivo según `where` («Lo hemos guardado en Descargas como «X».» /
-    «Guárdalo donde quieras, por ejemplo en Archivos.» / «Se ha descargado «X».»), y 3 pasos numerados (clases
-    `imp-step*`): 1) abre TuneMyMusic y elige subir un archivo; escoge «X»; 2) elige {Spotify|YouTube Music} e inicia
-    sesión; 3) empieza; al acabar la playlist aparece en tu app. Botón-enlace `<a className="btn primary"
-href={TUNEMYMUSIC_URL} target="_blank" rel="noreferrer">` «Abrir TuneMyMusic» y nota «TuneMyMusic es una web
-    gratuita que no es nuestra». No nombrar botones exactos de TuneMyMusic (a verificar).
-  - `exportOut.ts` con todas las claves `exp.*` (es/en/eu) y engancharlo en `en.ts`, `es.ts`, `eu.ts`.
-  - `exportSheet.css`: solo lo que no cubra `importHelp.css`; paleta ámbar, sin colores nuevos salvo los logos.
-- TDD: no (interfaz; la lógica está en T1/T2)
-- Criterios de aceptación:
-  - [ ] La entrada sale en el menú de una playlist con canciones (web y fakenative) y abre la hoja con logos.
-  - [ ] Con un podcast en la playlist se ve «Se pasan N de M» y el podcast con su imagen en «Se quedan fuera».
-  - [ ] En fakenative, pulsar «A Spotify» deja un CSV en `window.__savedFiles` y muestra los 3 pasos con el enlace.
-  - [ ] En la web se descarga `<nombre>.csv`.
-  - [ ] Archivos < 200 líneas, funciones < 50; `npm run check` pasa.
-- Verificación: `npm run check`
-
-### T5 · Ayuda: pasar playlists y playlists de más de 100 · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/help/articles/export.ts` (nuevo), `apps/web/src/help/articles.ts`,
-  `apps/web/src/help/articles/spotify.ts`
-- Leer como contexto: `apps/web/src/help/articles/types.ts`, `apps/web/src/i18n/importHub.ts` y
-  `apps/web/src/i18n/spotifyGuide.ts` (nombres de botones que dejó T3), `docs/plan/PLAN.md` (textos de T4)
-- Qué hacer:
-  - `export.ts`: `exportArticles` con `playlist-export` (sección `music`), es/en/eu: qué hace, qué entra (sin
-    podcasts ni canciones sin título), dónde queda el archivo (Android: Descargas; móviles antiguos: menú Compartir;
-    web: descargas del navegador), los 3 pasos en TuneMyMusic sin nombres exactos de sus botones, aviso de listas
-    muy largas (sin cifras) y que TuneMyMusic no es nuestra. Engancharlo en `articles.ts` tras `spotifyArticles`.
-  - `spotify.ts`: artículo nuevo `spotify-long` (sección `music`): por qué llegan 100 como mucho con el enlace y los
-    dos caminos (YouTube Music con TuneMyMusic; Exportify para «Me gusta», privadas o muy largas). Cambiar en
-    `spotify-import` y `spotify-missing` las menciones a «Traerlas todas» por el nombre nuevo del botón
-    («Cómo traerlas todas») y un enlace `[[spotify-long|…]]`.
-- TDD: no
-- Criterios de aceptación:
-  - [ ] Los tres idiomas tienen el mismo contenido; el test de enlaces entre artículos pasa.
-  - [ ] Ningún texto de ayuda menciona «Traerlas todas» ni cifras de TuneMyMusic.
-- Verificación: `npm run check`
-
-### T6 · «Abrir en YouTube» con `watch_videos` (separable) · Grupo C · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/export/youtubeWatch.ts`, `apps/web/test/youtubeWatch.test.ts`,
-  `apps/web/src/components/export/YoutubeWatchOption.tsx`, `apps/web/src/components/export/ExportSheet.tsx` (solo la
-  línea `{/* youtube-watch */}` y su import), `apps/web/src/i18n/exportOut.ts` (solo añadir claves `exp.yt.*`),
-  `apps/web/src/help/articles/export.ts` (solo añadir un párrafo al final de cada idioma)
-- Leer como contexto: `packages/shared/src/hub.ts` (`isVideoId`), `apps/web/src/downloads/save.ts` (origen de `sourceRef`)
-- Qué hacer:
-  - `youtubeWatch.ts` (contrato): toma los vídeos conocidos en orden, quita repetidos (cuenta `duplicates`), cuenta
-    `withoutId`, y parte en bloques de `WATCH_VIDEOS_MAX`; cada enlace
-    `https://www.youtube.com/watch_videos?video_ids=<id1>,<id2>,…` con `from`/`to` (1-based sobre los vídeos usados).
-  - `YoutubeWatchOption.tsx`: sección secundaria «O escúchala en YouTube» con una línea que diga que es un atajo
-    para escucharla allí, no una playlist guardada; un `<a className="btn" target="_blank" rel="noreferrer">` por
-    bloque («Abrir en YouTube» si hay uno; «Canciones {from}–{to}» si hay varios) y, si `withoutId > 0`, «{count}
-    canciones no se pueden abrir así porque no vienen de YouTube». Si no hay ningún vídeo, no se pinta nada. Icono
-    `YtMusicLogo` u otro de YouTube junto al texto.
-  - Párrafo de ayuda en `export.ts` (es/en/eu).
-  - Para quitarla si no funciona: borrar estos archivos, la línea del `ExportSheet`, las claves `exp.yt.*` y el párrafo.
+  - `setup.ts`: añadir `pairNeedsAddress` (false por defecto) y `pairFromOtherDevice()`:
+    `set({ status: 'pair', pairNeedsAddress: true, changing: get().changing || get().status === 'ready' })`.
+    Ponerlo a false en `backToChoice`, `cancelChange` y al conectar bien (`connect`).
+  - `PairView.tsx`: `needsUrl = !sameOrigin || pairNeedsAddress`. Cuando `pairNeedsAddress`,
+    mostrar bajo el subtítulo el texto `otherDevice.pairHint` («Escanea el código QR que sale en
+    tu otro dispositivo, o pega el enlace que te mandaste.»).
+  - Crear `i18n/otherDevice.ts` (exports `otherDeviceEn/Es/Eu`) con la clave `otherDevice.pairHint`
+    en los 3 idiomas, e `i18n/backup.ts` (exports `backupEn/Es/Eu`) con
+    `backup.title` («Copia de tus listas»). Registrar ambos con `...` en `en.ts`, `es.ts`, `eu.ts`.
+    T5 y T6 añadirán más claves en estos módulos.
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] Sin vídeos → `links` vacío; 0 < n ≤ 50 → un enlace; 120 → tres enlaces (1–50, 51–100, 101–120).
-  - [ ] Ignora `source !== 'youtube'`, `sourceRef` nulo o con forma de hash y cuenta `withoutId`; quita repetidos.
-  - [ ] La URL solo lleva ids válidos separados por comas, sin espacios ni codificar las comas.
-  - [ ] Comprobación manual (Andoni): en el navegador y en el móvil el enlace abre una lista con esos vídeos. Si no,
-        se quita la tarea entera.
-- Verificación: `npx vitest run test/youtubeWatch.test.ts --root apps/web` y `npm run check`
+  - [ ] Test: `pairFromOtherDevice()` desde `ready` deja `status 'pair'`, `pairNeedsAddress` y `changing` a true.
+  - [ ] Test: `backToChoice()` y `cancelChange()` ponen `pairNeedsAddress` a false.
+  - [ ] Con `sameOriginApi` y `pairNeedsAddress`, `PairView` muestra el campo de dirección.
+  - [ ] Test de paridad de idiomas en verde.
+- Verificación: `npx vitest run test/setupOtherDevice.test.ts test/pairView.test.ts --root apps/web` y `npm run check`
 
-### T7 · Test de navegador con capturas · Grupo D · Estado: HECHA
+### T3 · Artículos de ayuda · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/test/browser/v14_export.py`
-- Leer como contexto: `apps/web/test/browser/README.md`, `apps/web/test/browser/v13_import.py`,
-  `apps/web/test/browser/v9_095.py` (`Network`, `set_up_phone_library`, `share`), `apps/web/test/fake-native/askeNative.ts`
-- Qué hacer (mismo estilo que `v13_import.py`, capturas en `shots/shots14` o `SHOTS`):
-  - Fakenative: biblioteca con una playlist que tenga canciones de YouTube y un podcast. Menú «…» → «Pasar a
-    Spotify o YouTube Music» → captura; comprobar «N de M» y que cada fila de «Se quedan fuera» tiene `img` o
-    `.gen-art`; pulsar «A Spotify» → leer `window.__savedFiles`: cabecera `Track Name`, una fila por canción, sin
-    podcast → captura de los pasos y `href` del enlace a TuneMyMusic (no navegar). Si T6 sigue en el plan: comprobar
-    el `href` de «Abrir en YouTube» con `watch_videos?video_ids=`.
-  - Aviso de las 100: compartir un enlace de Spotify cuya respuesta falsa traiga `maybeTruncated: true` (ajustar el
-    falso del Hub de `Network` desde este script con una ruta propia si no existe) → captura del aviso desplegado;
-    «Por YouTube Music» lleva a la guía (captura del paso 1 con el enlace); en «Más opciones» de la hoja de traer
-    música aparecen las filas nuevas (captura).
-  - `--web` (build normal): la hoja de exportar descarga el CSV (`page.expect_download()`), y se comprueba el nombre
-    y el contenido.
-  - Bloquear cualquier petición a tunemymusic.com y youtube.com; nada sale de la máquina.
+- Archivos (exclusivos): `apps/web/src/help/articles/devices.ts`, `apps/web/src/help/articles.ts`
+- Leer como contexto: `apps/web/src/help/articles/types.ts`, `apps/web/src/help/articles/export.ts`
+  (ejemplo), sección «Decisiones de arquitectura» de este plan
+- Qué hacer: crear `deviceArticles` (sección `start`) con los 3 artículos del contrato en es/en/eu,
+  frases cortas, nombres exactos de botones: «Música en otro dispositivo», «Todo sincronizado»,
+  «Solo pasar mis listas», «Guardar copia», «Abrir copia», «Bajar ahora», «Más tarde», «Solo con
+  wifi». Explicar: qué lleva la copia (listas, me gusta, emisoras y enlaces, nunca el audio), que
+  no sale del dispositivo salvo que la mandes, cómo mandártela (WhatsApp a ti mismo, correo, cable),
+  que restaurar junta y nunca borra, que las canciones de archivos importados no se pueden bajar
+  otra vez (salen en una lista de «no se pueden recuperar» y hay que volver a importarlas a mano),
+  que con Google Drive no hace falta nada más que iniciar sesión con la misma cuenta de Google en
+  el otro dispositivo (sin Cloudflare), que en el ordenador se restaura lo que ya está y lo demás se baja abriendo la copia en
+  el móvil. Enlazar `[[cloudflare-connect|…]]` y `[[drive-what|…]]`. Registrar en `articles.ts`.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Pasa en fakenative y en `--web`; capturas revisadas a ojo (ámbar, imágenes junto a cada canción, sin textos cortados).
-- Verificación: build fakenative según el README, `python apps/web/test/browser/v14_export.py`; después build normal y
-  `python apps/web/test/browser/v14_export.py --web`; al final reconstruir el dist normal.
+  - [ ] Los 3 ids existen en los 3 idiomas y el test de enlaces entre artículos pasa.
+- Verificación: `npx vitest run --root apps/web test/help` (o el test de artículos existente) y `npm run check`
+
+### T4 · Store de la copia (guardar, abrir, restaurar, pendiente y wifi) · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stores/backup.ts`, `apps/web/src/backup/pending.ts`,
+  `apps/web/src/lib/power.ts`, `apps/web/test/backupPending.test.ts`, `apps/web/test/power.test.ts`
+- Leer como contexto: `apps/web/src/backup/*` (T1), `apps/web/src/stores/copy.ts` (patrón kv),
+  `apps/web/src/stores/libraryState.ts`, `apps/web/src/stores/radio.ts`,
+  `apps/web/src/downloads/jobsStore.ts` (`enqueue`), `apps/web/src/downloads/imports.ts`
+  (`findInLibrary`), `apps/web/src/export/deliver.ts`, `apps/web/src/native/platform.ts`
+- Qué hacer:
+  - `power.ts`: exportar `isOnWifi()` (renombrar `onWifi`); ajustar `power.test.ts` si hace falta.
+  - `backup/pending.ts` (puro): `pendingFromPlan(plan, mode): PendingRestore`
+    (`loose` = pendientes que no están en ninguna playlist; `likes` = videoIds con `liked`);
+    `remainingLikes(likes, has: (videoId) => boolean): { apply: string[]; keep: string[] }`;
+    `shouldAutoStart(pending, onWifi: boolean | undefined): boolean` (solo `mode 'wifi'` y `onWifi === true`).
+  - `stores/backup.ts` según el contrato:
+    - `save`: datos de `useLibrary` (tracks, playlists, folders) + `useRadio` (cargar si hace
+      falta) → `buildBackup` → `deliverTextFile({ fileName, mimeType: BACKUP_MIME, text })`.
+    - `open`: `file.text()` → `parseBackup` → `buildRestorePlan` → `preview`.
+    - `apply(when)`: crear carpetas, crear/juntar playlists (`createPlaylist`/`addToPlaylist`
+      silencioso, `movePlaylist`, `setPlaylistHidden` solo si es nueva), `likeMany`, emisoras con
+      `getHome().saveStation`. Después: en la web `needsPhone = pending.length`; en Android
+      `now` → `downloadPending` con lo recién calculado; `later`/`wifi` → guardar
+      `PendingRestore` en kv `backup-pending`. Si algo falla, `error = 'apply_failed'`,
+      `console.error` con el detalle, y devolver null. Nunca borrar nada.
+    - `downloadPending`: por cada `PendingPlaylist`, `enqueue(items, { playlistName, playlistMode:
+'merge', quiet: true })`; `loose` con `enqueue(items, { quiet: true })`; mantener solo los
+      `likes` y borrar el resto del pendiente.
+    - `init`: leer kv; suscribirse a `useLibrary` para aplicar `likes` con `findInLibrary`;
+      escuchar `navigator.connection` `change`, `online` y `visibilitychange` y arrancar si
+      `shouldAutoStart`. Idempotente (no suscribirse dos veces).
+  - Funciones < 50 líneas; separar «aplicar ya» y «pendiente» en funciones internas.
+- TDD: sí (lo puro de `pending.ts`; el store, al menos un test de `apply` con la biblioteca
+  simulada si el patrón de tests existentes lo permite)
+- Criterios de aceptación:
+  - [ ] `pendingFromPlan` separa playlists y sueltas y recoge los me gusta.
+  - [ ] `shouldAutoStart` solo da true con modo wifi y wifi confirmado.
+  - [ ] `remainingLikes` aplica los que ya están y conserva los demás.
+  - [ ] `npm run check` en verde.
+- Verificación: `npx vitest run test/backupPending.test.ts test/power.test.ts --root apps/web`
+
+### T5 · Interfaz de la copia · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/components/backup/BackupButtons.tsx`,
+  `apps/web/src/components/backup/RestoreSheet.tsx`, `apps/web/src/components/backup/BackupPanel.tsx`,
+  `apps/web/src/components/backup/PendingRestoreBanner.tsx`, `apps/web/src/views/DownloadView.tsx`,
+  `apps/web/src/i18n/backup.ts`
+- Leer como contexto: `apps/web/src/stores/backup.ts` (T4), `apps/web/src/components/Sheet.tsx`,
+  `apps/web/src/components/export/ExportSheet.tsx`, `apps/web/src/components/spotify/steps/FileStep.tsx`
+  (input de archivo), `apps/web/src/components/CopyPanel.tsx` (estilo de panel)
+- Qué hacer:
+  - `BackupSaveButton`: llama a `save`; al terminar, toast según `where` («Guardada en Descargas»,
+    «Elige dónde guardarla», «Descargada»); error en lenguaje sencillo.
+  - `BackupOpenButton`: `<input type="file" accept=".json,application/json">` oculto → `open`; si
+    hay `preview`, abre `RestoreSheet`. Errores: `not_json`/`not_backup` → «Este archivo no es una
+    copia de Aske Stream»; `newer_version` → «Esta copia es de una versión más nueva. Actualiza la
+    app»; `too_big`; `read_failed`.
+  - `RestoreSheet`: resumen con números (`counts`) y frase «No se borra nada: lo que ya tienes se
+    queda». Si hay `lost`, desplegable «No se pueden recuperar (N)» con sus nombres y por qué
+    («venían de archivos que importaste; vuelve a importarlos a mano»). Sin botón de buscar en YouTube. En Android con
+    `songsToDownload > 0`: tres botones «Bajar ahora» (principal), «Más tarde», «Solo con wifi»;
+    sin canciones que bajar o en la web: un botón «Restaurar» (en la web, texto «N canciones se
+    bajarán cuando abras esta copia en la app del móvil»). `HelpButton id="backup-restore"`.
+  - `BackupPanel`: título, explicación de una línea, los dos botones, estado del pendiente
+    (`PendingRestoreBanner`) y `HelpButton id="backup-file"`.
+  - `PendingRestoreBanner`: si hay pendiente: «Te quedan N canciones de tu copia por bajar» +
+    «Bajar ahora», cambiar a «Solo con wifi»/«Más tarde» y «Olvidar». Montarlo arriba en
+    `DownloadView`.
+  - Todas las claves nuevas en `i18n/backup.ts` en es/en/eu, singulares en `.one`.
+  - Las listas nombradas en el resumen llevan imagen al lado (dibujo ámbar de `components/art/`).
+- TDD: no
+- Criterios de aceptación:
+  - [ ] Se puede guardar y abrir una copia desde el panel; los errores salen traducidos.
+  - [ ] En Android aparecen las tres opciones; en la web, solo «Restaurar» con el aviso del móvil.
+  - [ ] `npm run check` en verde (paridad de idiomas incluida).
+- Verificación: `npm run check`
+
+### T6 · Asistente «Música en otro dispositivo» · Grupo D · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/components/otherDevice/OtherDeviceSheet.tsx`,
+  `apps/web/src/components/otherDevice/OtherDeviceSteps.tsx`,
+  `apps/web/src/components/otherDevice/OtherDeviceResume.tsx`, `apps/web/src/views/SettingsView.tsx`,
+  `apps/web/src/views/SetupView.tsx`, `apps/web/src/App.tsx`, `apps/web/src/i18n/otherDevice.ts`
+- Leer como contexto: `apps/web/src/stores/setup.ts`, `apps/web/src/components/LinkDevicePanel.tsx`,
+  `apps/web/src/stores/copy.ts`, `apps/web/src/components/backup/*` (T5), `apps/web/src/native/platform.ts`
+- Qué hacer:
+  - Pasos (`OtherDeviceStep`):
+    - `choose`: «Todo sincronizado» (lo mismo en los dos, siempre al día; usa tu Cloudflare) y
+      «Solo pasar mis listas» (una copia en archivo, sin audio; el otro baja las canciones).
+    - `role` (solo en `settings`): «Este dispositivo ya tiene mi música» / «Este es el nuevo».
+      En `setup` se da por hecho que es el nuevo.
+    - `syncOld`: si `home === 'cloudflare'` → `<LinkDevicePanel />` y qué hacer en el otro. Si
+      `'drive'` → explicar que ya está sincronizado: en el otro dispositivo basta elegir Google
+      Drive e iniciar sesión con la misma cuenta de Google; no se ofrece Cloudflare ni copiar. Si `'device'` →
+      botón «Pasar mi música a Cloudflare»: con `savedCloudflare` → `chooseCloudflare()`; en
+      Android sin conexión → `openCloudflareSetup()`; en la web sin conexión → texto «Prepara
+      Cloudflare desde la app de Android» + `HelpButton id="cloudflare-connect"`. Antes de cambiar,
+      guardar `OTHER_DEVICE_RESUME_KEY = 'syncOld'` con `savePref`, para que al volver enseñe el
+      QR y recuerde que la copia de canciones está en Ajustes → Almacenamiento.
+    - `syncNew`: botón «Conectar con mi otro dispositivo» → `useSetup.getState().pairFromOtherDevice()`.
+      Debajo, nota «¿Tu música está en Google Drive? Elige Google Drive e inicia sesión con la misma
+      cuenta» (en `setup`, cierra la hoja para elegir sitio; en `settings`, lleva a cambiar de sitio).
+    - `listsOld`: `<BackupSaveButton primary />` + cómo mandárselo.
+    - `listsNew`: en `settings` → `<BackupOpenButton primary />`. En `setup` → guardar
+      `OTHER_DEVICE_RESUME_KEY = 'listsNew'`, cerrar y decir «Elige ahora dónde guardar tu música;
+      después te pediremos el archivo».
+  - `OtherDeviceResume`: lee la clave al montar; si hay paso, lo borra y abre la hoja en ese paso
+    con `context 'settings'`.
+  - `App.tsx` (`Shell`): montar `<OtherDeviceResume />` y llamar una vez a
+    `useBackup.getState().init()` en un `useEffect`.
+  - `SettingsView`: sección nueva «Otro dispositivo» tras Almacenamiento con botón «Música en otro
+    dispositivo» y `<BackupPanel />`.
+  - `SetupView`: bajo el subtítulo, si no es `changing`, botón-enlace «¿Ya usas Aske en otro
+    dispositivo?» que abre la hoja con `context 'setup'`.
+  - `HelpButton id="other-device"` en el primer paso. Claves nuevas en `i18n/otherDevice.ts` (3 idiomas).
+  - Archivos < 400 líneas: un componente por paso en `OtherDeviceSteps.tsx`.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] Desde Ajustes y desde la primera pantalla se abre el asistente.
+  - [ ] «Todo sincronizado» en el nuevo lleva a emparejar pidiendo la dirección (también en `pages.dev`).
+  - [ ] Con Drive como sitio, «Todo sincronizado» solo explica usar la misma cuenta de Google, sin Cloudflare.
+  - [ ] Tras pasar a Cloudflare, al volver a la app se reabre el asistente mostrando el QR.
+  - [ ] «Solo pasar mis listas» en la primera pantalla pide el archivo después de elegir sitio.
+  - [ ] `npm run check` y `npm run test:e2e` en verde.
+- Verificación: `npm run check` y después `npm run test:e2e` (reiniciar wrangler tras el build)
+
+## Tareas — FASE 2 (0.15, SOLO DISEÑO: no programar todavía)
+
+### D1 · Descargas rotas: revisión automática y «¿bajarlas otra vez?» · Estado: SOLO DISEÑO
+
+- Archivos previstos: `downloads/health.ts` (puro, TDD), `stores/repair.ts`,
+  `components/downloads/RepairBanner.tsx`, cambios en `downloads/jobsStore.ts`, `stores/downloads.ts`,
+  `downloads/save.ts`, `i18n/repair.ts`, artículo en `help/articles/problems.ts`.
+- Diseño:
+  - Comprobación por sitio: dispositivo → `getDeviceFile('audio', id)` nulo o de 0 bytes;
+    Cloudflare → `GET` con `Range: bytes=0-0` al audio (404 = roto); Drive → `files.get`
+    (`trashed`, `size`). También marcar como sospechosa una canción cuando el reproductor no
+    puede abrirla (el aviso del commit 37ff170) y comprobar esa primero.
+  - Cuándo: una vez por semana, app visible y con wifi, en tandas de 50; recordar el punto en kv.
+  - Resultado: aviso «N canciones no se pueden abrir. ¿Bajarlas otra vez?» → solo las de YouTube;
+    las de archivo se listan con «vuelve a importarlas».
+  - Volver a bajar sin perder playlists ni me gusta: `enqueue` con opción nueva
+    `replaceTrackId`, y el guardado sustituye el audio de esa canción (mismo id) en vez de saltarla.
+- TDD: sí en `health.ts` y en la opción `replaceTrackId` de la cola.
+
+### D2 · YouTube roto: actualizar yt-dlp solo, reintentar y avisar · Estado: SOLO DISEÑO
+
+- Archivos previstos: `downloads/errors.ts` (clasificar), `downloads/engineRecovery.ts` (puro, TDD),
+  `stores/downloads.ts`, `components/downloads/YoutubeBrokenBanner.tsx`, `i18n/downloads.ts`;
+  Java en `Downloader` (canal nightly, decidido por Andoni).
+- Diseño:
+  - Clasificar fallos de yt-dlp como `youtube_changed` (p. ej. «Unable to extract», «nsig»,
+    «Sign in to confirm», HTTP 403 repetido) frente a red o vídeo no disponible.
+  - Primer `youtube_changed` y motor actualizado hace más de 6 h → `updateEngine(false)` y
+    reintentar una sola vez esos trabajos (marca `engineRetried` en el trabajo).
+  - Si sigue fallando tras actualizar al estable: actualizar al canal nightly de yt-dlp
+    (`updateEngine` con canal `NIGHTLY` de youtubedl-android; cambio pequeño en `Downloader.java`
+    y en su puente `native/`) y reintentar una vez más. Recordar el canal en kv para no volver al
+    estable en cada arranque; volver al estable cuando haya una versión estable más nueva. Cambia
+    Java: compilar con `gh workflow run android.yml --ref main` antes del tag.
+  - Si vuelve a fallar también con nightly: aviso «YouTube ha cambiado algo y la app aún no tiene el arreglo. Lo
+    intentaremos sola cada 12 horas»; las descargas quedan en espera, no como error.
+  - Estadísticas (solo con permiso): nueva causa `youtube_changed` en `TELEMETRY_ERROR_CAUSES`
+    (shared) y en el saneado del hub → desplegar hub antes que la web.
+- TDD: sí en la clasificación y en `engineRecovery.ts` (cuándo actualizar, cuándo reintentar).
+
+## Tareas — FASE 3 (0.16, SOLO DISEÑO: no programar todavía)
+
+### D3 · Letras con LRCLIB · Estado: SOLO DISEÑO
+
+- Archivos previstos: `lyrics/lrc.ts` (parser LRC, TDD), `lyrics/lrclib.ts` (cliente, TDD con
+  fetch simulado), `stores/lyrics.ts`, `offline/db.ts` (almacén `lyrics`, subir versión de la BD),
+  `stores/prefs.ts` (`lyricsEnabled`, **true** de serie), `components/player/LyricsPanel.tsx`,
+  interruptor en `components/settings/GeneralSections.tsx`, `i18n/lyrics.ts`, `docs/PRIVACY.md`,
+  `help/articles/privacy.ts` y `help/articles/listen.ts`.
+- Diseño:
+  - `GET https://lrclib.net/api/get?track_name&artist_name&album_name&duration` (segundos) con
+    título/artista limpiados (`cleanTitle`/`cleanArtist`); si 404, `/api/search?q=` y elegir la de
+    duración más cercana (±3 s). Sin login, sin servidor propio.
+  - Caché en IndexedDB por canción (también «no hay letra», 7 días). Sin internet: solo caché.
+  - Panel en el reproductor grande: letra sincronizada con la línea actual resaltada y desplazamiento
+    automático; si solo hay texto plano, sin sincronizar. Nunca para podcasts ni radio.
+  - Apagables en Ajustes → Reproducción: «Buscar letras (manda el título y el artista a LRCLIB)».
+  - `PRIVACY.md`: qué se envía (título, artista, álbum, duración), a quién (lrclib.net) y cómo
+    apagarlo.
+- TDD: sí en `lrc.ts`, `lrclib.ts` y la lógica de caché.
+
+### D4 · Android Auto, alcance mínimo · Estado: SOLO DISEÑO
+
+- Alcance propuesto (mínimo):
+  1. «Ahora suena» en el coche: título, artista, portada y botones reproducir/pausa, anterior,
+     siguiente y avanzar/retroceder, usando la sesión multimedia que ya existe.
+  2. Un único nivel para elegir: «Seguir escuchando», «Me gusta» y hasta 5 playlists fijadas.
+     Al tocar una, el móvil la reproduce. Sin búsqueda, sin radio, sin podcasts, sin voz.
+- Archivos previstos: `AskeAutoService.java` (`MediaBrowserServiceCompat`), `res/xml/automotive_app_desc.xml`,
+  `AndroidManifest.xml` (meta-data `com.google.android.gms.car.application`), puente
+  `native/auto.ts` (la web manda el catálogo pequeño; el nativo avisa con `playFromMediaId`),
+  `stores/player.ts` para atender esa orden, artículo en `help/articles/android.ts`.
+- Artículo de ayuda obligatorio (decidido por Andoni: se hace aunque no estemos en Play Store):
+  «Usar Aske Stream en el coche», paso a paso y sin jerga: abrir Android Auto en el móvil, tocar
+  la versión varias veces para activar los ajustes de desarrollador, activar «Fuentes
+  desconocidas», y reiniciar la conexión con el coche. Enlazarlo desde Ajustes (Android) y en es/en/eu.
+- Riesgos: hay que comprobar si `@capgo/capacitor-media-session` deja usar su token de sesión;
+  si no, el servicio necesita su propia `MediaSessionCompat` sincronizada con la del plugin.
+  Android Auto oculta las apps que no vienen de Play Store: se resuelve con el artículo de arriba
+  (sin Play Store). Cambia Java: compilar
+  con `gh workflow run android.yml --ref main` antes del tag.
+- TDD: sí en el puente (catálogo y órdenes); no en la parte Java (prueba manual en el coche o DHU).
 
 ## Riesgos / dudas abiertas
 
-- **A VERIFICAR (TuneMyMusic):** que su opción de subir archivo acepta este CSV (cabecera estilo Exportify, UTF-8 sin
-  BOM) y en qué paso se elige; que las playlists que crea en YouTube Music son legibles por Aske o hay que
-  hacerlas públicas/no listadas; y a partir de cuántas canciones pide pagar (por eso ningún texto da cifras). Si no
-  acepta el CSV, cambiar `EXPORT_CSV_HEADER` (T1) y probar otra vez; no hay que tocar la interfaz.
-- **A VERIFICAR (`watch_videos`):** es no oficial; el tope de ~50 vídeos no está documentado; en Android el enlace
-  puede abrirlo la app de YouTube y quizá no lo entienda. Por eso T6 es separable.
-- **Java:** T2 cambia código nativo → antes del tag, `gh workflow run android.yml --ref main`. En Android 7-9 no hay
-  Descargas sin permiso y se usa el menú Compartir (el usuario elige dónde guardarlo).
-- **Limpieza de títulos:** quitar coletillas de YouTube mejora la búsqueda en TuneMyMusic, pero una regla demasiado
-  amplia podría cortar títulos reales; los tests fijan los casos.
-- **Duda 1 — cómo guardar el archivo en Android:**
-  - **Un método nuevo en `AskeNative` que lo guarda en Descargas (Recomendada).** Sin plugins nuevos ni permisos; el
-    usuario lo encuentra al subirlo en TuneMyMusic. Inconveniente: toca Java y obliga a compilar el APK en CI.
-  - **Añadir `@capacitor/filesystem` + `@capacitor/share`.** Plugins oficiales y mantenidos; pero son dependencias
-    nuevas, también requieren APK nuevo y guardar en Descargas en Android 10+ tiene sus pegas.
-  - **Sin archivo en Android: copiar la lista y pegarla en TuneMyMusic.** Cero Java; pero no sabemos si TuneMyMusic
-    tiene opción de pegar texto (a verificar) y es más torpe para gente no técnica.
-  - Por qué la primera: es lo más sencillo para el usuario y el cambio nativo es pequeño y aislado.
-- **Duda 2 — `watch_videos` con más de 50 canciones:**
-  - **Varios botones de 50 en 50 («Canciones 1–50», «51–100»…) (Recomendada).** Toda la playlist llega a YouTube;
-    con listas de 1000 son hasta 20 botones.
-  - **Solo las 50 primeras, con aviso.** Más simple de ver; el resto se pierde.
-  - Por qué la primera: no deja canciones fuera sin que el usuario pueda llegar a ellas.
+- Riesgo: copias de más de ≈ 15-20 000 canciones superan el tope de 2 M caracteres de
+  `saveTextFile`; se avisa con `exp.err.tooBig`-equivalente. Subirlo exige tocar Java (aplazado).
+- Riesgo: `navigator.connection.type` puede no existir en algún WebView; entonces «Solo con wifi»
+  no arranca solo y el aviso ofrece «Bajar ahora».
+- Riesgo: al juntar en una playlist existente, `syncImport` reordena según la copia las canciones
+  que vienen de ella; las propias del dispositivo se conservan.
+
+- Riesgo: «Todo sincronizado» con Drive depende de que Google deje ver los archivos a la app en
+  los dos dispositivos (mismo proyecto de Google Cloud y permiso `drive.file`); debería funcionar,
+  pero hay que probarlo con dos dispositivos reales.
+- Riesgo: el canal nightly de yt-dlp está menos probado; por eso solo se usa cuando el estable falla.
+
+### Dudas abiertas (para Andoni)
+
+Ninguna. Las 4 dudas se resolvieron el 2026-12-18 (todas con la opción recomendada) y están
+reflejadas en las decisiones, T3, T5, T6, D2 y D4.
+
+Al cerrar la fase 1: actualizar `docs/ESTADO.md` y la tabla de fases de `docs/v2/architecture.md`.

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isStreamingSource, mayDoBackgroundWork, mayRotateOffline } from '../src/lib/power';
+import {
+  isOnWifi,
+  isStreamingSource,
+  mayDoBackgroundWork,
+  mayRotateOffline,
+} from '../src/lib/power';
 
 describe('isStreamingSource', () => {
   it('is false for local sources', () => {
@@ -62,5 +67,11 @@ describe('mayRotateOffline', () => {
   it('blocks it hidden when the data is unknown', () => {
     expect(mayRotateOffline({ ...hiddenPlaying, power: {} })).toBe(false);
     expect(mayRotateOffline({ ...hiddenPlaying, power: { wifi: true } })).toBe(false);
+  });
+});
+
+describe('isOnWifi', () => {
+  it('is unknown without the connection API', () => {
+    expect(isOnWifi()).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -13,6 +13,13 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { useT, type MessageKey } from '../i18n';
 import { driveAvailable, driveProblem, type DriveProblem } from '../storage/drive/auth';
 import { useSetup } from '../stores/setup';
+
+// Lazy: the assistant pulls in the whole library store, which tests of this file's helpers skip.
+const OtherDeviceSheet = lazy(() =>
+  import('../components/otherDevice/OtherDeviceSheet').then((m) => ({
+    default: m.OtherDeviceSheet,
+  })),
+);
 
 /** Average song ≈ 4 MB (3.5 min of YouTube's Opus audio, stored without re-encoding). */
 export const MB_PER_SONG = 4;
@@ -42,6 +49,7 @@ export function SetupView() {
   const t = useT();
   const changing = useSetup((s) => s.changing);
   const current = useSetup((s) => s.config?.home);
+  const [otherOpen, setOtherOpen] = useState(false);
   const [busy, setBusy] = useState<Option['id'] | null>(null);
   const [driveError, setDriveError] = useState<{ kind: DriveProblem; detail: string } | null>(null);
   const options: Option[] = [
@@ -94,6 +102,18 @@ export function SetupView() {
         <h1>{changing ? t('setup.changeTitle') : t('setup.title')}</h1>
         <p className="muted">{changing ? t('setup.changeSubtitle') : t('setup.subtitle')}</p>
         <HelpButton id="storage-options" label={t('setup.helpChoose')} />
+        {!changing && (
+          <>
+            <button type="button" className="btn" onClick={() => setOtherOpen(true)}>
+              {t('otherDevice.setupLink')}
+            </button>
+            {otherOpen && (
+              <Suspense fallback={null}>
+                <OtherDeviceSheet open onClose={() => setOtherOpen(false)} context="setup" />
+              </Suspense>
+            )}
+          </>
+        )}
         {changing && (
           <button className="btn" onClick={() => useSetup.getState().cancelChange()}>
             <ArrowLeft size={16} /> {t('setup.cancel')}

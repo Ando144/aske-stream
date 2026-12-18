@@ -35,7 +35,7 @@ export function mayRotateOffline(s: {
   return s.power.wifi === true && s.power.powerSave === false;
 }
 
-function onWifi(): boolean | undefined {
+export function isOnWifi(): boolean | undefined {
   const type = (navigator as { connection?: { type?: string } }).connection?.type;
   return type === undefined ? undefined : type === 'wifi';
 }
@@ -43,7 +43,7 @@ function onWifi(): boolean | undefined {
 async function readPowerContext(): Promise<PowerContext> {
   try {
     const { charging, powerSave } = await AskeNative.batteryStatus();
-    return { charging, powerSave, wifi: onWifi() };
+    return { charging, powerSave, wifi: isOnWifi() };
   } catch {
     return {}; // no reliable data: stay conservative
   }

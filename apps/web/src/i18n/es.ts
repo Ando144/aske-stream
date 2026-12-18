@@ -2,6 +2,8 @@ import type { Messages } from './en';
 import { cloudflareSetupEs } from './cloudflareSetup';
 import { pairingEs } from './pairing';
 import { movedEs } from './moved';
+import { backupEs } from './backup';
+import { otherDeviceEs } from './otherDevice';
 import { shareEs } from './share';
 import { parcelEs } from './parcel';
 import { pickEs } from './pick';
@@ -732,6 +734,8 @@ export const es: Messages = {
   'sleep.minutesLabel': 'Minutos',
   ...pairingEs,
   ...movedEs,
+  ...backupEs,
+  ...otherDeviceEs,
   ...shareEs,
   ...parcelEs,
   ...pickEs,

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
 import { parseHubHash } from '@aske/shared/hub';
 import { AddToPlaylistSheet } from './components/AddToPlaylistSheet';
+import { OtherDeviceResume } from './components/otherDevice/OtherDeviceResume';
+import { useBackup } from './stores/backup';
 import { Dialogs } from './components/Dialogs';
 import { Sidebar, TabBar } from './components/Nav';
 import { MiniPlayer, PlayerBar } from './components/player/MiniPlayer';
@@ -297,6 +299,9 @@ function useBackgroundSync() {
 function Shell() {
   useBackgroundSync();
   useEffect(() => {
+    void useBackup.getState().init();
+  }, []);
+  useEffect(() => {
     const warn = (err: unknown) => console.warn('Startup check skipped', err);
     withTimeout(useServerUpdate.getState().check(), BOOT_TIMEOUT_MS).catch(warn);
     withTimeout(useJam.getState().resume(), BOOT_TIMEOUT_MS).catch(warn);
@@ -435,6 +440,7 @@ function Shell() {
       <ShareInSheet />
       <ImportHelpSheet />
       <StatsPromptCard />
+      <OtherDeviceResume />
       <Toasts />
     </div>
   );

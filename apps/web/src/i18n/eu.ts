@@ -2,6 +2,8 @@ import type { Messages } from './en';
 import { cloudflareSetupEu } from './cloudflareSetup';
 import { pairingEu } from './pairing';
 import { movedEu } from './moved';
+import { backupEu } from './backup';
+import { otherDeviceEu } from './otherDevice';
 import { shareEu } from './share';
 import { parcelEu } from './parcel';
 import { pickEu } from './pick';
@@ -731,6 +733,8 @@ export const eu: Messages = {
   'sleep.minutesLabel': 'Minutuak',
   ...pairingEu,
   ...movedEu,
+  ...backupEu,
+  ...otherDeviceEu,
   ...shareEu,
   ...parcelEu,
   ...pickEu,
