@@ -16,6 +16,8 @@ export const backupEn = {
   'backup.error.too_big': 'This file is too big to be a copy of your lists',
   'backup.error.read_failed': 'The file could not be read. Try choosing it again',
   'backup.error.save_failed': 'The copy could not be saved. Try again',
+  'backup.error.save_too_big':
+    'You have too many songs for a single copy (the maximum is about 15,000). Use "Everything in sync" to move your music.',
   'backup.error.apply_failed': 'The copy could not be restored. Nothing was lost; try again',
   'backup.sheet.title': 'Open copy',
   'backup.sheet.file': 'File: {name}',
@@ -81,6 +83,8 @@ export const backupEs: Record<keyof typeof backupEn, string> = {
   'backup.error.too_big': 'Este archivo es demasiado grande para ser una copia de tus listas',
   'backup.error.read_failed': 'No se pudo leer el archivo. Prueba a elegirlo otra vez',
   'backup.error.save_failed': 'No se pudo guardar la copia. Inténtalo otra vez',
+  'backup.error.save_too_big':
+    'Tienes demasiadas canciones para una sola copia (el máximo son unas 15 000). Usa «Todo sincronizado» para pasar tu música.',
   'backup.error.apply_failed':
     'No se pudo restaurar la copia. No se perdió nada; inténtalo otra vez',
   'backup.sheet.title': 'Abrir copia',
@@ -146,6 +150,8 @@ export const backupEu: Record<keyof typeof backupEn, string> = {
   'backup.error.too_big': 'Fitxategi hau handiegia da zure zerrenden kopia izateko',
   'backup.error.read_failed': 'Ezin izan da fitxategia irakurri. Saiatu berriro aukeratzen',
   'backup.error.save_failed': 'Ezin izan da kopia gorde. Saiatu berriro',
+  'backup.error.save_too_big':
+    'Abesti gehiegi dituzu kopia bakarrerako (gehienez 15 000 inguru). Erabili «Dena sinkronizatuta» zure musika pasatzeko.',
   'backup.error.apply_failed': 'Ezin izan da kopia leheneratu. Ez da ezer galdu; saiatu berriro',
   'backup.sheet.title': 'Kopia ireki',
   'backup.sheet.file': 'Fitxategia: {name}',

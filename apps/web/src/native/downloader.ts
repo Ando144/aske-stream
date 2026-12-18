@@ -29,7 +29,9 @@ import {
 /** apps/mobile/android/.../DownloaderPlugin.java (yt-dlp on the phone). */
 export interface DownloaderPlugin {
   init(): Promise<{ version: string }>;
-  updateEngine(): Promise<{ updated: boolean; version: string }>;
+  updateEngine(options?: {
+    channel?: 'stable' | 'nightly';
+  }): Promise<{ updated: boolean; version: string }>;
   list(options: { url: string }): Promise<{
     title: string;
     uploader: string;
@@ -73,6 +75,23 @@ export interface DownloaderPlugin {
 }
 
 export const Downloader = registerPlugin<DownloaderPlugin>('Downloader');
+
+/** Newest official yt-dlp release tag (e.g. "2025.11.20.232945"); null if it can't be read. */
+export async function latestStableEngineVersion(): Promise<string | null> {
+  try {
+    const res = await CapacitorHttp.get({
+      url: 'https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest',
+      headers: { Accept: 'application/vnd.github+json' },
+      responseType: 'json',
+      connectTimeout: 10_000,
+      readTimeout: 10_000,
+    });
+    const tag = (res.data as { tag_name?: unknown } | null)?.tag_name;
+    return res.status === 200 && typeof tag === 'string' && tag ? tag : null;
+  } catch {
+    return null;
+  }
+}
 
 /** One page of results from YouTube's own search API. */
 async function searchViaInnerTube(

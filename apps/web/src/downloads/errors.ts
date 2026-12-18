@@ -1,9 +1,42 @@
 import { t } from '../i18n';
 import { DriveAuthRequired } from '../storage/drive/auth';
 
+export type DownloadFailure = 'youtube_changed' | 'network' | 'unavailable' | 'other';
+
+const CHANGED_HINTS = [
+  'unable to extract',
+  'nsig',
+  'signature',
+  'sign in to confirm',
+  'http error 403',
+  'requested format is not available',
+  'failed to extract any player response',
+  'po token',
+];
+const NETWORK_HINTS = ['network', 'timed out', 'unable to download', 'connection', 'no connection'];
+const UNAVAILABLE_HINTS = [
+  'private video',
+  'unavailable',
+  'removed',
+  'copyright',
+  'not available in your country',
+];
+
+/** Sorts a yt-dlp error: a broken video, a changed YouTube or a bad connection. */
+export function classifyDownloadError(raw: string): DownloadFailure {
+  const m = raw.toLowerCase();
+  if (UNAVAILABLE_HINTS.some((h) => m.includes(h))) return 'unavailable';
+  if (m.includes('age') && m.includes('sign in')) return 'unavailable';
+  if (CHANGED_HINTS.some((h) => m.includes(h))) return 'youtube_changed';
+  if (NETWORK_HINTS.some((h) => m.includes(h))) return 'network';
+  return 'other';
+}
+
 /** Turns yt-dlp's English errors into something the user can act on. */
 export function friendlyError(raw: string): string {
   const m = raw.toLowerCase();
+  if (m === 'youtube_changed') return t('ytEngine.err.changed');
+  if (m === 'server_outdated') return t('repair.err.serverOutdated');
   if (m.includes('upload_timeout')) return t('dl.err.saveTooSlow');
   if (m.includes('local_failed')) return t('dl.err.localFailed');
   if (m.includes('storage is full') || m.includes('storage_full')) return t('dl.err.cloudFull');
@@ -17,6 +50,7 @@ export function friendlyError(raw: string): string {
   if (m.includes('age') && m.includes('sign in')) return t('dl.err.age');
   if (m.includes('copyright') || m.includes('not available in your country'))
     return t('dl.err.blocked');
+  if (classifyDownloadError(raw) === 'youtube_changed') return t('ytEngine.err.changed');
   if (
     m.includes('network') ||
     m.includes('timed out') ||
@@ -32,7 +66,12 @@ export function friendlyError(raw: string): string {
 /** Raw text that `friendlyError` understands for a failed save. */
 export function saveErrorText(err: unknown): string {
   const code = (err as { code?: string }).code;
-  if (code === 'drive_full' || code === 'upload_timeout' || err instanceof DriveAuthRequired) {
+  if (
+    code === 'drive_full' ||
+    code === 'upload_timeout' ||
+    code === 'server_outdated' ||
+    err instanceof DriveAuthRequired
+  ) {
     return code ?? 'drive_auth';
   }
   return String((err as Error)?.message ?? err);

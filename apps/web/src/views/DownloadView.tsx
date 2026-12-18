@@ -9,6 +9,7 @@ import { isNative } from '../native/platform';
 import { useSetup } from '../stores/setup';
 import { hubAvailable } from '../hub/client';
 import { HelpButton } from '../components/HelpSheet';
+import { RepairBanner } from '../components/downloads/RepairBanner';
 import { PendingRestoreBanner } from '../components/backup/PendingRestoreBanner';
 import { useBackup } from '../stores/backup';
 import { DownloadFooter } from '../components/downloads/DownloadFooter';
@@ -98,6 +99,7 @@ export function DownloadView() {
         <SettingsLink />
       </header>
       <PendingRestoreBanner />
+      <RepairBanner />
       <Intro via={sendVia} />
       {isNative ? (
         <PhoneDownloads initialQuery={initialQuery} />

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DownloadJob, JobStatus } from '../src/downloads/types';
 
 vi.mock('../src/downloads/imports', () => ({ findInLibrary: () => undefined }));
+vi.mock('../src/stores/library', () => ({ useLibrary: { getState: () => ({ tracks: {} }) } }));
 
 const { sharedNoticeKey } = await import('../src/share/sharedNotice');
 

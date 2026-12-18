@@ -27,7 +27,8 @@ vi.mock('../src/offline/db', () => ({
   kvGet: vi.fn(async (k: string) => h.kv.get(k)),
   kvSet: vi.fn(async (k: string, v: unknown) => void h.kv.set(k, v)),
 }));
-vi.mock('../src/export/deliver', () => ({ deliverTextFile: vi.fn() }));
+const deliver = vi.hoisted(() => vi.fn());
+vi.mock('../src/export/deliver', () => ({ deliverTextFile: deliver }));
 vi.mock('../src/stores/setup', () => ({ getHome: () => ({ saveStation: h.saveStation }) }));
 vi.mock('../src/stores/radio', () => ({
   useRadio: { getState: () => ({ stations: [], loaded: true, load: h.radioLoad }) },
@@ -386,5 +387,36 @@ describe('init', () => {
     });
     await useBackup.getState().init();
     expect(useBackup.getState().pending?.createdAt).toBe(2);
+  });
+});
+
+describe('apply: keeps an earlier pending list', () => {
+  it("'later' adds the new songs to the previous pending list", async () => {
+    h.native = true;
+    const { useBackup } = await load();
+    useBackup.setState({
+      pending: {
+        createdAt: 1,
+        mode: 'later',
+        playlists: [],
+        loose: [song('old')],
+        likes: ['old'],
+      },
+    });
+    const plan = planWith({ pending: [song('new', true)] });
+    useBackup.setState({ preview: { plan, fileName: 'f.json' } });
+    await useBackup.getState().apply('later');
+    const pending = useBackup.getState().pending;
+    expect(pending?.loose.map((s) => s.videoId)).toEqual(['old', 'new']);
+    expect(pending?.likes).toEqual(['old', 'new']);
+  });
+});
+
+describe('save', () => {
+  it('reports save_too_big when the copy is too large', async () => {
+    const { useBackup } = await load();
+    deliver.mockRejectedValueOnce(new Error('too_big'));
+    expect(await useBackup.getState().save()).toBeNull();
+    expect(useBackup.getState().error).toBe('save_too_big');
   });
 });

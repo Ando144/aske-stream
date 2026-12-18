@@ -6,6 +6,7 @@ import { SongThumb } from '../SongThumb';
 import { BatteryHint } from './BatteryHint';
 import { statusText } from './DownloadQueue';
 import { NetworkBanner } from './NetworkBanner';
+import { YoutubeBrokenNotice } from './YoutubeBrokenNotice';
 
 interface Actions {
   onSeeQueue: () => void;
@@ -104,6 +105,7 @@ export function QueueSummaryCard({ onSeeQueue, onOpenSettings }: Actions) {
       {active.length > 0 && <NetworkBanner />}
       {active.length > 0 && <BatteryHint />}
       <EngineNotice onOpenSettings={onOpenSettings} />
+      <YoutubeBrokenNotice />
       {current && <ActiveCard job={current} count={active.length} onSee={onSeeQueue} />}
       {failed.length > 0 && <FailedLine count={failed.length} onSee={onSeeQueue} />}
       <OtherFinished summary={summary} total={jobs.length} onSee={onSeeQueue} />

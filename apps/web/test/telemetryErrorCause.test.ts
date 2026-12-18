@@ -17,6 +17,7 @@ describe('classifyError', () => {
     [new ApiError(404, 'not_found', ''), 'not_found'],
     [new ApiError(507, 'storage_full', ''), 'storage_full'],
     [{ code: 'drive_full' }, 'storage_full'],
+    [{ code: 'youtube_changed' }, 'youtube_changed'],
     [new DOMException('full', 'QuotaExceededError'), 'storage_full'],
     [new ApiError(500, 'http_error', ''), 'other'],
     [undefined, 'other'],

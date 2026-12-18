@@ -135,3 +135,22 @@ describe('fetchMedia', () => {
     ).rejects.toMatchObject({ status: 404, code: 'not_found' });
   });
 });
+
+describe('replaceAudio', () => {
+  const put = () => api.replaceAudio('t1', new FormData());
+  const notFound = (message: string) => () =>
+    new Response(JSON.stringify({ error: 'not_found', message }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  it('turns the real 404 of an old Worker into server_outdated', async () => {
+    stubFetch(notFound('Unknown endpoint'));
+    await expect(put()).rejects.toMatchObject({ code: 'server_outdated' });
+  });
+
+  it('keeps the 404 of a missing track', async () => {
+    stubFetch(notFound('Track not found'));
+    await expect(put()).rejects.toMatchObject({ code: 'not_found' });
+  });
+});

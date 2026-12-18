@@ -23,7 +23,14 @@ export const TELEMETRY_FEATURES: readonly TelemetryFeature[] = [
   'youtube_download',
 ];
 export type TelemetryErrorCause =
-  'offline' | 'network' | 'auth' | 'not_found' | 'storage_full' | 'format' | 'other';
+  | 'offline'
+  | 'network'
+  | 'auth'
+  | 'not_found'
+  | 'storage_full'
+  | 'format'
+  | 'youtube_changed'
+  | 'other';
 export const TELEMETRY_ERROR_CAUSES: readonly TelemetryErrorCause[] = [
   'offline',
   'network',
@@ -31,6 +38,7 @@ export const TELEMETRY_ERROR_CAUSES: readonly TelemetryErrorCause[] = [
   'not_found',
   'storage_full',
   'format',
+  'youtube_changed',
   'other',
 ];
 export type TelemetryHome = 'device' | 'drive' | 'cloudflare';

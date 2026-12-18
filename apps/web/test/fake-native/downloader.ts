@@ -16,6 +16,7 @@ let nativeCurrent: string | null = null;
 const nativeResults: NativeResult[] = [];
 let pumping = false;
 const canceled = new Set<string>();
+let installedChannel: 'stable' | 'nightly' = 'stable';
 const w = window as unknown as { __fakeNative: { calls: string[]; notification: unknown } };
 w.__fakeNative = { calls: [], notification: null };
 const log = (s: string) => w.__fakeNative.calls.push(s);
@@ -30,6 +31,16 @@ async function fakeDownload(jobId: string, videoId: string) {
     await sleep(stepMs);
     if (canceled.has(jobId)) throw Object.assign(new Error('Canceled'), { code: 'canceled' });
     listeners.forEach((l) => l({ jobId, progress, eta: 1 }));
+  }
+  // "ytchg" never works; "ytfix" works only after the nightly engine is installed.
+  if (
+    videoId.startsWith('ytchg') ||
+    (videoId.startsWith('ytfix') && installedChannel !== 'nightly')
+  ) {
+    throw Object.assign(
+      new Error(`ERROR: [youtube] ${videoId}: Unable to extract nsig function code`),
+      { code: 'download_failed' },
+    );
   }
   if (videoId.startsWith('fail')) {
     throw Object.assign(new Error('ERROR: [youtube] fail: Video unavailable'), {
@@ -117,7 +128,14 @@ export const Downloader: DownloaderPlugin = {
     if (i >= 0) nativeResults.splice(i, 1);
   },
   init: async () => (log('init'), { version: '2025.11.12' }),
-  updateEngine: async () => (log('update'), { updated: true, version: '2026.11.01' }),
+  updateEngine: async (options) => {
+    installedChannel = options?.channel === 'nightly' ? 'nightly' : 'stable';
+    log(`update ${installedChannel}`);
+    return {
+      updated: true,
+      version: installedChannel === 'nightly' ? '2026.12.10.120000' : '2026.11.01',
+    };
+  },
   list: async ({ url }) => {
     log(`list ${url}`);
     // "PLbig" is a long playlist (like the 168-song one that showed an empty panel).
@@ -164,6 +182,10 @@ export const Downloader: DownloaderPlugin = {
     return { remove: async () => void set.delete(listener) };
   }) as DownloaderPlugin['addListener'],
 };
+
+export async function latestStableEngineVersion(): Promise<string | null> {
+  return '2026.11.01';
+}
 
 function fakePlaylist(id: string, title: string, count: number): SearchResult {
   return {

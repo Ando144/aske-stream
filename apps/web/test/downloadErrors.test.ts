@@ -5,7 +5,8 @@ class FakeDriveAuthRequired extends Error {}
 vi.mock('../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../src/storage/drive/auth', () => ({ DriveAuthRequired: FakeDriveAuthRequired }));
 
-const { friendlyError, localErrorText, saveErrorText } = await import('../src/downloads/errors');
+const { classifyDownloadError, friendlyError, localErrorText, saveErrorText } =
+  await import('../src/downloads/errors');
 
 describe('friendlyError', () => {
   it.each([
@@ -37,7 +38,33 @@ describe('friendlyError', () => {
   });
 });
 
+describe('classifyDownloadError', () => {
+  it.each([
+    ['Unable to extract nsig function code', 'youtube_changed'],
+    ['HTTP Error 403: Forbidden', 'youtube_changed'],
+    ['Video unavailable', 'unavailable'],
+    ['Sign in to confirm your age', 'unavailable'],
+    ['Read timed out', 'network'],
+    ['whatever', 'other'],
+  ])('classifies "%s" as %s', (raw, kind) => {
+    expect(classifyDownloadError(raw)).toBe(kind);
+  });
+
+  it('maps the changed-YouTube cases to the friendly text', () => {
+    expect(friendlyError('youtube_changed')).toBe('ytEngine.err.changed');
+    expect(friendlyError('Unable to extract nsig')).toBe('ytEngine.err.changed');
+    expect(friendlyError('server_outdated')).toBe('repair.err.serverOutdated');
+  });
+});
+
 describe('saveErrorText', () => {
+  it('keeps the outdated server code so the user sees the repair message', () => {
+    const err = Object.assign(new Error('The Worker does not know this endpoint'), {
+      code: 'server_outdated',
+    });
+    expect(friendlyError(saveErrorText(err))).toBe('repair.err.serverOutdated');
+  });
+
   it('keeps the Drive full code', () => {
     expect(saveErrorText(Object.assign(new Error('x'), { code: 'drive_full' }))).toBe('drive_full');
   });

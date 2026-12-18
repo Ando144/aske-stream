@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n';
 import { BackupPanel } from '../components/backup/BackupPanel';
-import { OtherDeviceSheet } from '../components/otherDevice/OtherDeviceSheet';
+import { LazyOtherDeviceSheet } from '../components/otherDevice/LazyOtherDeviceSheet';
 import { useSetup } from '../stores/setup';
 import { CopyPanel } from '../components/CopyPanel';
 import { LinkDevicePanel } from '../components/LinkDevicePanel';
@@ -54,7 +54,11 @@ export function SettingsView() {
         </button>
       </section>
       <BackupPanel />
-      <OtherDeviceSheet open={otherOpen} onClose={() => setOtherOpen(false)} context="settings" />
+      <LazyOtherDeviceSheet
+        open={otherOpen}
+        onClose={() => setOtherOpen(false)}
+        context="settings"
+      />
 
       <h2 className="section-title">{t('settings.app')}</h2>
       <AppUpdatePanel />

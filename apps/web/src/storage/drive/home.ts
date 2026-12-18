@@ -261,6 +261,13 @@ export const driveHome: LibraryHome & {
     keep?: { likedAt: number | null; createdAt: number },
     upload?: UploadOptions,
   ) => Promise<LocalTrack>;
+  /** Swaps the audio of a song, keeping its id; the old file goes to the bin afterwards. */
+  replaceAudio: (
+    trackId: string,
+    audio: Blob,
+    mime: string,
+    upload?: UploadOptions,
+  ) => Promise<LocalTrack>;
   findBySource: (source: string, ref: string) => Promise<LocalTrack | undefined>;
   /** Drive files that some song of the library uses. */
   referencedFileIds: () => Promise<Set<string>>;
@@ -333,6 +340,38 @@ export const driveHome: LibraryHome & {
       doc.tracks[id] = track;
     });
     return toLocalTrack(track);
+  },
+
+  async replaceAudio(trackId, audio, mime, upload) {
+    const st = await getState();
+    if (!(st.rootId && st.audioId && st.coversId)) await serialized(() => ensureFolders(st));
+    const current = need(st.doc.tracks[trackId], 'Track');
+    const base = safeName(current.artist ? `${current.artist} - ${current.title}` : current.title);
+    const uploaded = await driveApi.upload(
+      { name: `${base || trackId}.${EXT[mime] ?? 'audio'}`, mimeType: mime, parentId: st.audioId! },
+      audio,
+      upload,
+    );
+    if (upload?.signal?.aborted) {
+      trashFile(uploaded.id);
+      upload.signal.throwIfAborted();
+    }
+    let updated: DocTrack | undefined;
+    let previousFileId: string | null = null;
+    await change((doc, now) => {
+      const track = need(doc.tracks[trackId], 'Track');
+      previousFileId = track.audioFileId;
+      updated = {
+        ...track,
+        audioFileId: uploaded.id,
+        sizeBytes: audio.size,
+        mime,
+        updatedAt: now,
+      };
+      doc.tracks[trackId] = updated;
+    });
+    trashFile(previousFileId);
+    return toLocalTrack(updated!);
   },
 
   async findBySource(source, ref) {

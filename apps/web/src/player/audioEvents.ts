@@ -1,3 +1,4 @@
+import { markSuspect } from '../downloads/suspects';
 import { t } from '../i18n';
 import { savePref } from '../lib/storage';
 import { isNative } from '../native/platform';
@@ -143,6 +144,7 @@ function attachError(deps: AudioEventDeps): void {
     }
     store.setState({ isPlaying: false, buffering: false });
     countError('play', audio.error);
+    if (s.mode === 'track' && s.currentId) markSuspect(s.currentId);
     toast(t('toast.playbackError'), 'error');
     // Skip broken songs, but never loop forever over a fully broken list.
     if (++rt.consecutiveErrors < MAX_CONSECUTIVE_ERRORS && s.context.length + s.queue.length > 1) {

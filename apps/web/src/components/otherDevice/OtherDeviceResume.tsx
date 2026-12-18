@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadValue, savePref } from '../../lib/storage';
-import {
-  OTHER_DEVICE_RESUME_KEY,
-  OtherDeviceSheet,
-  type OtherDeviceStep,
-} from './OtherDeviceSheet';
+import { LazyOtherDeviceSheet } from './LazyOtherDeviceSheet';
+import { OTHER_DEVICE_RESUME_KEY, type OtherDeviceStep } from './resume';
 
 /** Reopens the assistant where it was left, once, after the storage was changed. */
 export function OtherDeviceResume() {
@@ -15,6 +12,11 @@ export function OtherDeviceResume() {
   useEffect(() => savePref(OTHER_DEVICE_RESUME_KEY, null), []);
   if (!step) return null;
   return (
-    <OtherDeviceSheet open context="settings" initialStep={step} onClose={() => setStep(null)} />
+    <LazyOtherDeviceSheet
+      open
+      context="settings"
+      initialStep={step}
+      onClose={() => setStep(null)}
+    />
   );
 }

@@ -13,6 +13,7 @@ import { useLibrary } from '../stores/library';
 import { useOffline } from '../stores/offline';
 import { findInLibrary } from './imports';
 import { uploadTimeoutMs, type HomeKind } from './pipeline';
+import { replaceAudioIn } from './replace';
 import type { DownloadedFile, DownloadJob, JobTimings } from './types';
 
 export type SaveOutcome =
@@ -252,6 +253,34 @@ const SAVERS: Record<HomeKind, (p: Prepared) => Promise<SaveOutcome>> = {
   device: (p) => writeToPhone(p, (track) => deviceHome.addTrack(track)),
 };
 
+/** Swaps the audio of a song already in the library (the "Download again" repair). */
+async function replaceSaved(p: Prepared, home: HomeKind, trackId: string): Promise<SaveOutcome> {
+  if (home === 'cloudflare' && p.mime === 'audio/mp4') {
+    throw new Error('Only Opus audio can be stored in Cloudflare');
+  }
+  if (home !== 'device' && !navigator.onLine)
+    throw new ApiError(0, 'network_error', 'No connection');
+  try {
+    const saved = await timed(() =>
+      replaceAudioIn(home, trackId, {
+        audio: p.audio,
+        cover: p.cover,
+        mime: p.mime,
+        bitrateKbps: p.bitrateKbps,
+        timeoutMs: uploadTimeoutMs(p.audio.size),
+        signal: p.signal,
+      }),
+    );
+    return await finish(p, saved.value, saved.ms, home !== 'device');
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'server_outdated') {
+      // Loaded on demand: the store pulls in the whole setup chain.
+      (await import('../stores/serverUpdate')).useServerUpdate.getState().markOutdated();
+    }
+    throw err;
+  }
+}
+
 async function withPrepared(
   job: DownloadJob,
   file: DownloadedFile,
@@ -274,7 +303,9 @@ export function saveDownloaded(
   home: HomeKind,
   signal?: AbortSignal,
 ): Promise<SaveOutcome> {
-  return withPrepared(job, file, signal, SAVERS[home]);
+  const trackId = job.replaceTrackId;
+  const save = trackId ? (p: Prepared) => replaceSaved(p, home, trackId) : SAVERS[home];
+  return withPrepared(job, file, signal, save);
 }
 
 /** Keeps a file only on this phone while the library stays in the cloud. */

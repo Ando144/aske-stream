@@ -78,15 +78,18 @@ public class DownloaderPlugin extends Plugin {
         });
     }
 
-    /** Downloads the latest stable yt-dlp from its official GitHub releases. */
+    /** Downloads the latest yt-dlp ("stable" by default, or "nightly") from its official GitHub releases. */
     @PluginMethod
     public void updateEngine(PluginCall call) {
+        YoutubeDL.UpdateChannel channel = "nightly".equals(call.getString("channel", "stable"))
+            ? YoutubeDL.UpdateChannel._NIGHTLY
+            : YoutubeDL.UpdateChannel._STABLE;
         // Same thread as the downloads, so an update never runs while a song downloads.
         DownloadWorker.EXEC.execute(() -> {
             try {
                 ensureReady();
                 YoutubeDL.UpdateStatus status = YoutubeDL.getInstance()
-                    .updateYoutubeDL(getContext().getApplicationContext(), YoutubeDL.UpdateChannel._STABLE);
+                    .updateYoutubeDL(getContext().getApplicationContext(), channel);
                 JSObject ret = new JSObject();
                 ret.put("updated", status == YoutubeDL.UpdateStatus.DONE);
                 ret.put("version", engineVersion());

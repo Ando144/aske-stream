@@ -18,6 +18,7 @@ npm run db:migrate:local
 | `v13_import.py --web`                   | `npm run build -w @aske/web` (no `media/` copy)                                             |
 | `v14_export.py`                         | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v14_export.py --web`                   | `npm run build -w @aske/web` (no `media/` copy)                                             |
+| `v15_youtube.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -25,7 +26,9 @@ its helpers. `v11_097.py` checks the opening animation and saves videos and scre
 `shots/shots97/`. `v13_import.py` also reuses them: it checks the Download screen and bringing
 playlists from Spotify (with `--web`, the paste field), and saves screenshots to `shots/shots13/`.
 `v14_export.py` checks moving playlists to Spotify / YouTube Music and saves screenshots to
-`shots/shots14/`. Rebuild the normal `dist` afterwards.
+`shots/shots14/`. `v15_youtube.py` checks that a broken YouTube download fixes itself with the
+stable and then the nightly yt-dlp, and the waiting notice when nothing fixes it; it saves screenshots
+to `shots/shots15/`. Rebuild the normal `dist` afterwards.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

@@ -4,6 +4,8 @@ import { youtubePlaylistId, youtubeVideoId } from '@aske/shared/youtube';
 import { api } from '../api/client';
 import { batchForRetry } from '../downloads/batch';
 import { createJobControls, discardSaved } from '../downloads/cancel';
+import { isStableNewer } from '../downloads/engineRecovery';
+import { ENGINE_KEY, createEngineRecovery } from '../downloads/engineRecoveryRunner';
 import { friendlyError, localErrorText, saveErrorText } from '../downloads/errors';
 import {
   flushImportSync,
@@ -46,7 +48,7 @@ import type { DownloadJob, JobStatus, NativePending, NativeResult } from '../dow
 import { t, useI18n } from '../i18n';
 import { formatBytes } from '../lib/format';
 import { loadValue, savePref } from '../lib/storage';
-import { Downloader, listPlaylistOnPhone } from '../native/downloader';
+import { Downloader, latestStableEngineVersion, listPlaylistOnPhone } from '../native/downloader';
 import { isNative } from '../native/platform';
 import { countError } from '../telemetry/errors';
 import { useLibrary } from './library';
@@ -77,7 +79,6 @@ async function targetPlaylistId(opts: EnqueueOptions): Promise<string | null> {
   return playlistName ? resolvePlaylist(playlistName, opts.playlistMode ?? 'merge') : null;
 }
 
-const ENGINE_KEY = 'downloader-engine';
 const ENGINE_MAX_AGE = 7 * 24 * 3600 * 1000;
 /** How often running saves are checked for being stuck. */
 const WATCHDOG_MS = 60_000;
@@ -118,7 +119,15 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     if (Date.now() - get().engine.updatedAt > ENGINE_MAX_AGE) await get().updateEngine(false);
   }
 
+  /** Stays on nightly until the official release catches up, then goes back to stable. */
+  async function channelToUpdate(installed: string | null) {
+    if (recovery.channel() !== 'nightly' || !installed) return 'stable' as const;
+    const stable = await latestStableEngineVersion();
+    return stable && isStableNewer(stable, installed) ? ('stable' as const) : ('nightly' as const);
+  }
+
   const controls = createJobControls({ get, set, update });
+  const recovery = createEngineRecovery({ get, set, update, resume: () => get().resume() });
   const { reportSend } = controls;
 
   const warn = (what: string) => (err: unknown) => console.warn(what, err);
@@ -159,15 +168,20 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       return;
     }
     if (result.ok && result.path && result.info) {
+      recovery.onSuccess();
       update(job.id, downloadedPatch(job, result, result.path, result.info));
       return;
     }
     const canceled = result.code === 'canceled';
+    const raw = result.code === 'network' ? 'network' : (result.error ?? '');
+    if (!canceled && recovery.onFailure(job, raw)) {
+      if (job.sendId) void reportSend(job.sendId);
+      return;
+    }
     if (!canceled) countError('download', result);
     if (result.code === 'init_failed') {
       set({ engine: { ...get().engine, status: 'error', error: result.error } });
     }
-    const raw = result.code === 'network' ? 'network' : (result.error ?? '');
     update(job.id, endedPatch(canceled, raw));
     void Downloader.ack({ jobId: result.jobId }).catch(() => undefined);
     if (job.sendId) void reportSend(job.sendId);
@@ -353,6 +367,9 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     keepOffline: loadValue<boolean>('downloads-keep-offline', true),
     waitingNetwork: false,
     saving: [],
+    youtubeBroken: null,
+    engineRecovering: false,
+    tryEngineNow: () => recovery.tryNow(),
 
     async init() {
       if (!isNative) return;
@@ -366,6 +383,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       const { jobs, finished, orphans } = reconcile(currentJobs(), native, homeKind());
       set({ jobs, waitingNetwork: native.waitingNetwork });
       nativeWaiting = native.waitingNetwork;
+      recovery.init();
       pruneImports(jobs);
       for (const jobId of orphans) void Downloader.ack({ jobId }).catch(() => undefined);
       for (const result of finished) {
@@ -488,7 +506,9 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       set({ engine: { ...prev, status: 'updating', error: undefined } });
       try {
         if (prev.status !== 'ready') await Downloader.init();
-        const { updated, version } = await Downloader.updateEngine();
+        const channel = await channelToUpdate(prev.version);
+        const { updated, version } = await Downloader.updateEngine({ channel });
+        recovery.setChannel(channel);
         const now = Date.now();
         savePref(ENGINE_KEY, now);
         set({ engine: { status: 'ready', version, updatedAt: now } });

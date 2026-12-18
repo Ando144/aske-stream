@@ -6,9 +6,7 @@ import { useSetup } from '../../stores/setup';
 import { BackupOpenButton, BackupSaveButton } from '../backup/BackupButtons';
 import { HelpButton } from '../HelpSheet';
 import { LinkDevicePanel } from '../LinkDevicePanel';
-
-export type OtherDeviceStep = 'choose' | 'role' | 'syncOld' | 'syncNew' | 'listsOld' | 'listsNew';
-export const OTHER_DEVICE_RESUME_KEY = 'other-device-resume';
+import { OTHER_DEVICE_RESUME_KEY } from './resume';
 
 export type Way = 'sync' | 'lists';
 export type Context = 'setup' | 'settings';

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { backupFileName, buildBackup, parseBackup, serializeBackup } from '../backup/format';
 import {
+  mergePending,
   pendingFromPlan,
   remainingLikes,
   shouldAutoStart,
@@ -26,7 +27,8 @@ import { getHome } from './setup';
 export type { PendingRestore } from '../backup/pending';
 
 export type RestoreWhen = 'now' | 'later' | 'wifi';
-export type BackupError = BackupParseError | 'read_failed' | 'save_failed' | 'apply_failed';
+export type BackupError =
+  BackupParseError | 'read_failed' | 'save_failed' | 'save_too_big' | 'apply_failed';
 
 export interface RestoreResult {
   added: number;
@@ -224,6 +226,10 @@ export const useBackup = create<BackupState>((set, get) => ({
         text: serializeBackup(file),
       });
     } catch (err) {
+      if (err instanceof Error && err.message === 'too_big') {
+        set({ error: 'save_too_big' });
+        return null;
+      }
       console.error('Could not save the backup', err);
       set({ error: 'save_failed' });
       return null;
@@ -296,7 +302,7 @@ async function finishRestore(plan: RestorePlan, when: RestoreWhen): Promise<Rest
   if (!waiting) return resultFor(plan, 0, 0);
   if (!isNative) return resultFor(plan, 0, plan.pending.length);
   const mode = when === 'now' ? 'later' : when;
-  const pending = pendingFromPlan(plan, mode);
+  const pending = mergePending(useBackup.getState().pending, pendingFromPlan(plan, mode));
   await savePending(pending);
   useBackup.setState({ pending });
   if (when !== 'now') return resultFor(plan, 0, 0);

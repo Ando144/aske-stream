@@ -97,6 +97,14 @@ describe('jobsForNative', () => {
   });
 });
 
+describe('jobsForNative with held jobs', () => {
+  it('skips jobs held until a later time', () => {
+    const jobs = [job('a', 'queued', { heldUntil: 100 }), job('b', 'queued')];
+    expect(jobsForNative(jobs, new Set(), 50).map((j) => j.jobId)).toEqual(['b']);
+    expect(jobsForNative(jobs, new Set(), 100).map((j) => j.jobId)).toEqual(['a', 'b']);
+  });
+});
+
 describe('reconcile', () => {
   it('turns saving into downloaded when it has a file, else queued', () => {
     const { jobs } = reconcile([job('a', 'saving', { file }), job('b', 'saving')], pending());

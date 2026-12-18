@@ -3,6 +3,8 @@ import { cloudflareSetupEs } from './cloudflareSetup';
 import { pairingEs } from './pairing';
 import { movedEs } from './moved';
 import { backupEs } from './backup';
+import { repairEs } from './repair';
+import { ytEngineEs } from './ytEngine';
 import { otherDeviceEs } from './otherDevice';
 import { shareEs } from './share';
 import { parcelEs } from './parcel';
@@ -735,6 +737,8 @@ export const es: Messages = {
   ...pairingEs,
   ...movedEs,
   ...backupEs,
+  ...repairEs,
+  ...ytEngineEs,
   ...otherDeviceEs,
   ...shareEs,
   ...parcelEs,

@@ -3,7 +3,6 @@ import { FileDown, FileUp } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useBackup } from '../../stores/backup';
 import { toast } from '../../stores/ui';
-import { RestoreSheet } from './RestoreSheet';
 
 export function BackupSaveButton({ primary }: { primary?: boolean }) {
   const t = useT();
@@ -33,7 +32,6 @@ export function BackupSaveButton({ primary }: { primary?: boolean }) {
 export function BackupOpenButton({ primary }: { primary?: boolean }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
-  const hasPreview = useBackup((s) => s.preview !== null);
 
   async function onPicked(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -63,7 +61,6 @@ export function BackupOpenButton({ primary }: { primary?: boolean }) {
       >
         <FileUp size={18} aria-hidden /> {t('backup.open')}
       </button>
-      {hasPreview && <RestoreSheet />}
     </>
   );
 }

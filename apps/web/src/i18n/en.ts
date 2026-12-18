@@ -2,6 +2,8 @@ import { cloudflareSetupEn } from './cloudflareSetup';
 import { pairingEn } from './pairing';
 import { movedEn } from './moved';
 import { backupEn } from './backup';
+import { repairEn } from './repair';
+import { ytEngineEn } from './ytEngine';
 import { otherDeviceEn } from './otherDevice';
 import { shareEn } from './share';
 import { parcelEn } from './parcel';
@@ -720,6 +722,8 @@ export const en = {
   ...pairingEn,
   ...movedEn,
   ...backupEn,
+  ...repairEn,
+  ...ytEngineEn,
   ...otherDeviceEn,
   ...shareEn,
   ...parcelEn,

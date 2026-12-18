@@ -64,6 +64,12 @@ export interface DownloadJob {
   /** Set when status becomes 'downloaded'. */
   file?: DownloadedFile;
   timings?: JobTimings;
+  /** Re-download the audio of this library song instead of adding a new one. */
+  replaceTrackId?: string;
+  /** Epoch ms; keep the job waiting (queued) until then. */
+  heldUntil?: number;
+  /** Engine failures on this job (YouTube changed), to tell a bad video from a broken engine. */
+  engineRetries?: number;
 }
 
 export interface NativeJob {

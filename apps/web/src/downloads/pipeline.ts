@@ -87,13 +87,14 @@ export function nextWakeAt(jobs: readonly DownloadJob[], now: number): number | 
   return wake;
 }
 
-/** Queued jobs the native side does not know yet. */
+/** Queued jobs the native side does not know yet, except those held back until later. */
 export function jobsForNative(
   jobs: readonly DownloadJob[],
   known: ReadonlySet<string>,
+  now: number = Date.now(),
 ): NativeJob[] {
   return jobs
-    .filter((j) => j.status === 'queued' && !known.has(j.id))
+    .filter((j) => j.status === 'queued' && !known.has(j.id) && (j.heldUntil ?? 0) <= now)
     .map((j) => ({ jobId: j.id, videoId: j.videoId, title: j.title.slice(0, 200) }));
 }
 

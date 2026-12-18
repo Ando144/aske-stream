@@ -1,4 +1,5 @@
-import { Suspense, lazy, useState } from 'react';
+import { useState } from 'react';
+import { LazyOtherDeviceSheet } from '../components/otherDevice/LazyOtherDeviceSheet';
 import {
   ArrowLeft,
   Check,
@@ -13,13 +14,6 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { useT, type MessageKey } from '../i18n';
 import { driveAvailable, driveProblem, type DriveProblem } from '../storage/drive/auth';
 import { useSetup } from '../stores/setup';
-
-// Lazy: the assistant pulls in the whole library store, which tests of this file's helpers skip.
-const OtherDeviceSheet = lazy(() =>
-  import('../components/otherDevice/OtherDeviceSheet').then((m) => ({
-    default: m.OtherDeviceSheet,
-  })),
-);
 
 /** Average song ≈ 4 MB (3.5 min of YouTube's Opus audio, stored without re-encoding). */
 export const MB_PER_SONG = 4;
@@ -107,11 +101,11 @@ export function SetupView() {
             <button type="button" className="btn" onClick={() => setOtherOpen(true)}>
               {t('otherDevice.setupLink')}
             </button>
-            {otherOpen && (
-              <Suspense fallback={null}>
-                <OtherDeviceSheet open onClose={() => setOtherOpen(false)} context="setup" />
-              </Suspense>
-            )}
+            <LazyOtherDeviceSheet
+              open={otherOpen}
+              onClose={() => setOtherOpen(false)}
+              context="setup"
+            />
           </>
         )}
         {changing && (

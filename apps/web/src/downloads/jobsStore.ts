@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { friendlyError } from './errors';
 import { savePref } from '../lib/storage';
+import { useLibrary } from '../stores/library';
 import { findInLibrary } from './imports';
 import type { DownloadJob, JobStatus, NativePending, NativeResult } from './types';
 
@@ -9,6 +10,8 @@ export interface NewDownload {
   title: string;
   author: string;
   thumbnail?: string;
+  /** Re-download the audio of this library song, keeping its id, playlists and like. */
+  replaceTrackId?: string;
 }
 
 export type EngineStatus = 'idle' | 'starting' | 'updating' | 'ready' | 'error';
@@ -21,6 +24,12 @@ export interface DownloadsState {
   waitingNetwork: boolean;
   /** jobIds being saved right now. */
   saving: string[];
+  /** Set while YouTube downloads wait for an engine fix (parked until that time). */
+  youtubeBroken: { parkedUntil: number } | null;
+  /** True while the yt-dlp update that tries to fix the downloads runs. */
+  engineRecovering: boolean;
+  /** "Try now" from the notice: update to the nightly engine and retry the held songs. */
+  tryEngineNow: () => Promise<void>;
   init: () => Promise<void>;
   /** Returns how many songs were really queued (songs already in the library are skipped). */
   enqueue: (
@@ -107,7 +116,10 @@ export function buildJobs(items: NewDownload[], ctx: BuildContext): DownloadJob[
   for (const [i, item] of items.entries()) {
     if (seen.has(item.videoId)) continue;
     seen.add(item.videoId);
-    const inLibrary = findInLibrary(item.videoId);
+    const replacing = item.replaceTrackId
+      ? useLibrary.getState().tracks[item.replaceTrackId]
+      : null;
+    const inLibrary = replacing ? undefined : findInLibrary(item.videoId);
     fresh.push({
       id: `${now.toString(36)}-${i}-${item.videoId}`.replace(/[^\w-]/g, ''),
       videoId: item.videoId,
@@ -120,7 +132,8 @@ export function buildJobs(items: NewDownload[], ctx: BuildContext): DownloadJob[
       batchId,
       sendId: ctx.sendId,
       keepOffline: ctx.keepOffline,
-      trackId: inLibrary?.id,
+      trackId: replacing?.id ?? inLibrary?.id,
+      replaceTrackId: replacing?.id,
       createdAt: now + i,
       finishedAt: inLibrary ? now : undefined,
     });

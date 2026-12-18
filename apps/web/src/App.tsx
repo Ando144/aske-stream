@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
 import { parseHubHash } from '@aske/shared/hub';
 import { AddToPlaylistSheet } from './components/AddToPlaylistSheet';
+import { RestoreSheet } from './components/backup/RestoreSheet';
 import { OtherDeviceResume } from './components/otherDevice/OtherDeviceResume';
+import { useRepair } from './stores/repair';
 import { useBackup } from './stores/backup';
 import { Dialogs } from './components/Dialogs';
 import { Sidebar, TabBar } from './components/Nav';
@@ -299,6 +301,9 @@ function useBackgroundSync() {
 function Shell() {
   useBackgroundSync();
   useEffect(() => {
+    void useRepair.getState().init();
+  }, []);
+  useEffect(() => {
     void useBackup.getState().init();
   }, []);
   useEffect(() => {
@@ -441,6 +446,7 @@ function Shell() {
       <ImportHelpSheet />
       <StatsPromptCard />
       <OtherDeviceResume />
+      <RestoreSheet />
       <Toasts />
     </div>
   );

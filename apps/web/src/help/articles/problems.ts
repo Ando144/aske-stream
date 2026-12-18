@@ -34,6 +34,58 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
     },
   },
   {
+    id: 'repair-songs',
+    section: 'problems',
+    title: {
+      es: 'Canciones que no se pueden abrir',
+      en: 'Songs that cannot be opened',
+      eu: 'Ireki ezin diren abestiak',
+    },
+    body: {
+      es: `Una vez por semana, con wifi, la app comprueba que tus canciones se pueden abrir.
+- Si alguna falla, sale un aviso en **Descargar** con **Bajar otra vez**.
+- Las de YouTube se bajan de nuevo y se quedan en sus listas y con su me gusta.
+- Las de archivos que importaste hay que importarlas otra vez desde Biblioteca.
+- Si usas Cloudflare, puede pedirte que actualices el servidor desde Ajustes.`,
+      en: `Once a week, on wifi, the app checks that your songs can be opened.
+- If any fails, a notice appears in **Download** with **Download again**.
+- YouTube songs are downloaded again and stay in their playlists and keep their like.
+- Songs from files you imported must be imported again from Library.
+- If you use Cloudflare, it may ask you to update the server from Settings.`,
+      eu: `Astean behin, wifiarekin, aplikazioak zure abestiak ireki daitezkeela egiaztatzen du.
+- Batek huts egiten badu, **Deskargatu** atalean abisu bat agertzen da, **Deskargatu berriro** botoiarekin.
+- YouTubeko abestiak berriro deskargatzen dira, eta euren zerretan eta gogokoetan jarraitzen dute.
+- Inportatutako fitxategietatik zetozenak berriro inportatu behar dira Liburutegitik.
+- Cloudflare erabiltzen baduzu, zerbitzaria Ezarpenetatik eguneratzeko eska diezazuke.`,
+    },
+  },
+  {
+    id: 'youtube-changed',
+    section: 'problems',
+    title: {
+      es: 'Las descargas de YouTube fallan',
+      en: 'YouTube downloads fail',
+      eu: 'YouTubeko deskargek huts egiten dute',
+    },
+    body: {
+      es: `YouTube cambia cosas de vez en cuando y las descargas pueden fallar.
+- La app actualiza sola el descargador y vuelve a intentarlo.
+- Si aún no hay arreglo, tus canciones esperan en la cola.
+- Se reintenta sola cada 12 horas, o cuando tú pulses **Probar ahora**.
+- No tienes que hacer nada más.`,
+      en: `YouTube changes things from time to time and downloads can fail.
+- The app updates the downloader by itself and tries again.
+- If there is no fix yet, your songs wait in the queue.
+- It retries by itself every 12 hours, or when you tap **Try now**.
+- You do not have to do anything else.`,
+      eu: `YouTubek noizean behin gauzak aldatzen ditu eta deskargek huts egin dezakete.
+- Aplikazioak berez eguneratzen du deskargatzailea eta berriro saiatzen da.
+- Oraindik konponbiderik ez badago, zure abestiak ilaran itxaroten dute.
+- Berez saiatzen da 12 orduro, edo **Probatu orain** sakatzen duzunean.
+- Ez duzu besterik egin beharrik.`,
+    },
+  },
+  {
     id: 'radio-no-sound',
     section: 'problems',
     title: {

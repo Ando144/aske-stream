@@ -25,6 +25,40 @@ export function pendingFromPlan(
   };
 }
 
+const normalizeName = (name: string) => name.trim().toLowerCase();
+
+function mergeSongs(a: readonly PendingSong[], b: readonly PendingSong[]): PendingSong[] {
+  const seen = new Set<string>();
+  return [...a, ...b].filter((s) => !seen.has(s.videoId) && !!seen.add(s.videoId));
+}
+
+function mergePlaylists(
+  prev: readonly PendingPlaylist[],
+  next: readonly PendingPlaylist[],
+): PendingPlaylist[] {
+  const byName = new Map<string, PendingPlaylist>();
+  for (const list of [...prev, ...next]) {
+    const key = normalizeName(list.name);
+    const known = byName.get(key);
+    byName.set(key, known ? { ...known, items: mergeSongs(known.items, list.items) } : list);
+  }
+  return [...byName.values()];
+}
+
+/** Joins a new pending list with one that was still waiting, so nothing is lost. */
+export function mergePending(prev: PendingRestore | null, next: PendingRestore): PendingRestore {
+  if (!prev) return next;
+  const playlists = mergePlaylists(prev.playlists, next.playlists);
+  const inPlaylist = new Set(playlists.flatMap((p) => p.items.map((i) => i.videoId)));
+  return {
+    createdAt: next.createdAt,
+    mode: next.mode,
+    playlists,
+    loose: mergeSongs(prev.loose, next.loose).filter((s) => !inPlaylist.has(s.videoId)),
+    likes: [...new Set([...prev.likes, ...next.likes])],
+  };
+}
+
 /** Splits likes into those whose song is already in the library and those still to wait for. */
 export function remainingLikes(
   likes: readonly string[],

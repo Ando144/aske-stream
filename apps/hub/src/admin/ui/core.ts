@@ -19,7 +19,7 @@ const BASE = String.raw`'use strict';
     jam_join: 'Unirse a Jam', study: 'Modo estudio', youtube_download: 'Descargas de YouTube' };
   const AREAS = { play: 'Reproducir', download: 'Descargar', save: 'Guardar' };
   const CAUSES = { offline: 'Sin conexión', network: 'Red', auth: 'Permiso',
-    not_found: 'No encontrado', storage_full: 'Almacenamiento lleno', format: 'Formato', other: 'Otro' };
+    not_found: 'No encontrado', storage_full: 'Almacenamiento lleno', format: 'Formato', youtube_changed: 'YouTube cambió', other: 'Otro' };
   const VALUES = { android: 'Android', web: 'Web', windows: 'Windows', macos: 'macOS', linux: 'Linux',
     ios: 'iOS', chromeos: 'ChromeOS', other: 'Otro', webview: 'App (WebView)', chrome: 'Chrome',
     firefox: 'Firefox', safari: 'Safari', edge: 'Edge', samsung: 'Samsung Internet',

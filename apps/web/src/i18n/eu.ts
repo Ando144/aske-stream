@@ -3,6 +3,8 @@ import { cloudflareSetupEu } from './cloudflareSetup';
 import { pairingEu } from './pairing';
 import { movedEu } from './moved';
 import { backupEu } from './backup';
+import { repairEu } from './repair';
+import { ytEngineEu } from './ytEngine';
 import { otherDeviceEu } from './otherDevice';
 import { shareEu } from './share';
 import { parcelEu } from './parcel';
@@ -734,6 +736,8 @@ export const eu: Messages = {
   ...pairingEu,
   ...movedEu,
   ...backupEu,
+  ...repairEu,
+  ...ytEngineEu,
   ...otherDeviceEu,
   ...shareEu,
   ...parcelEu,

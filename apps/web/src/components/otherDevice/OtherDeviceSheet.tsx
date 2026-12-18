@@ -1,19 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useT } from '../../i18n';
+import { useBackup } from '../../stores/backup';
 import { Sheet } from '../Sheet';
 import {
   ChooseStep,
   ListsNewStep,
   ListsOldStep,
-  OTHER_DEVICE_RESUME_KEY,
   RoleStep,
   SyncNewStep,
   SyncOldStep,
   type Context,
-  type OtherDeviceStep,
   type Way,
 } from './OtherDeviceSteps';
+import { OTHER_DEVICE_RESUME_KEY, type OtherDeviceStep } from './resume';
 
 export { OTHER_DEVICE_RESUME_KEY };
 export type { OtherDeviceStep };
@@ -33,6 +33,11 @@ export function OtherDeviceSheet({ open, onClose, context, initialStep }: Props)
   const t = useT();
   const [step, setStep] = useState<OtherDeviceStep>(initialStep ?? 'choose');
   const [way, setWay] = useState<Way>('sync');
+  const hasPreview = useBackup((s) => s.preview !== null);
+  // The restore sheet is mounted once in the app shell; this one must not stay underneath it.
+  useEffect(() => {
+    if (open && hasPreview) onClose();
+  }, [open, hasPreview, onClose]);
   if (!open) return null;
 
   const pickWay = (picked: Way) => {

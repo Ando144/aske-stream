@@ -133,6 +133,12 @@ function folderMethods(json: JsonFn, call: CallFn) {
   };
 }
 
+function isUnknownEndpoint(err: ApiError): boolean {
+  return (
+    err.code === 'http_error' || (err.code === 'not_found' && err.message === 'Unknown endpoint')
+  );
+}
+
 function createApi(
   getTarget: () => ApiTarget,
   { notifyUnauthorized }: { notifyUnauthorized: boolean },
@@ -203,6 +209,22 @@ function createApi(
     /** multipart: meta (JSON), audio (Opus in Ogg/WebM), cover (JPEG, optional). */
     uploadTrack: (form: FormData, signal?: AbortSignal) =>
       json<Track>('/api/ingest/tracks', { method: 'POST', form, signal }),
+    /** PUT multipart: audio (Opus), cover (JPEG, optional). An old Worker has no such route. */
+    replaceAudio: async (trackId: string, form: FormData, signal?: AbortSignal) => {
+      try {
+        return await json<Track>(`/api/ingest/tracks/${encodeURIComponent(trackId)}/audio`, {
+          method: 'PUT',
+          form,
+          signal,
+        });
+      } catch (err) {
+        // An old Worker answers 404 "Unknown endpoint" (or a non-JSON 404); ours says "Track not found".
+        if (err instanceof ApiError && err.status === 404 && isUnknownEndpoint(err)) {
+          throw new ApiError(404, 'server_outdated', 'The Worker does not know this endpoint');
+        }
+        throw err;
+      }
+    },
     /**
      * Deletes the song of that upload, if stored, and blocks it if it arrives later. `legacy`
      * also finds the song an old Worker stored without noting its upload id.

@@ -16,6 +16,7 @@ export interface DriveFile {
   size?: string;
   version?: string;
   modifiedTime?: string;
+  trashed?: boolean;
 }
 
 export interface DriveQuota {
@@ -160,7 +161,9 @@ export const driveApi = {
   },
 
   async get(fileId: string): Promise<DriveFile> {
-    const res = await call(`${API}/files/${fileId}?fields=id,name,size,version,modifiedTime`);
+    const res = await call(
+      `${API}/files/${fileId}?fields=id,name,size,version,modifiedTime,trashed`,
+    );
     return (await res.json()) as DriveFile;
   },
 

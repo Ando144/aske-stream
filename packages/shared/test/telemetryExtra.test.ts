@@ -63,6 +63,7 @@ describe('sanitizeTelemetryExtra', () => {
       'not_found',
       'storage_full',
       'format',
+      'youtube_changed',
       'other',
     ]);
   });
