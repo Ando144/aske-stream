@@ -97,7 +97,8 @@ export function createEngineRecovery({ get, set, update, resume }: Deps) {
       set({ engine: { status: 'ready', version, updatedAt: now }, youtubeBroken: null });
       save(afterUpdate(state, channel));
       return true;
-    } catch {
+    } catch (err) {
+      console.warn('yt-dlp update failed', err);
       return false;
     } finally {
       updating = false;
@@ -125,7 +126,7 @@ export function createEngineRecovery({ get, set, update, resume }: Deps) {
     const ctx = { now, engineUpdatedAt: get().engine.updatedAt, updating };
     const decision = decideFailure(state, job, ctx);
     if (decision.kind === 'give-up') {
-      update(job.id, endedPatch(false, 'youtube_changed'));
+      update(job.id, endedPatch(false, raw));
     } else if (decision.kind === 'hold') {
       hold(job.id, decision.until);
       park(decision.until);

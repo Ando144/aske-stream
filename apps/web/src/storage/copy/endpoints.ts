@@ -150,7 +150,7 @@ function cloudflareEndpoint(conn: ApiTarget): CopyEndpoint {
 
   async function existingId(t: LocalTrack): Promise<string | null> {
     if (!t.sourceRef) return null;
-    const found = await api.ingestExists((t.source ?? 'file') as 'youtube' | 'file', t.sourceRef);
+    const found = await api.ingestExists(t.source ?? 'file', t.sourceRef);
     return found.id;
   }
 

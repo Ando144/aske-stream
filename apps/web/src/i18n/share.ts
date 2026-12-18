@@ -1,5 +1,7 @@
 /** Texts for shared playlists (links through the Hub). English is the source. */
 export const shareEn = {
+  'shareIn.audioList':
+    'Aske Stream only downloads single songs from SoundCloud and Bandcamp, not playlists or albums. Open one song and share its link.',
   'hub.err.invalid_request': 'Something went wrong with that request. Try again.',
   'hub.err.not_found':
     'This link does not exist. Maybe it was deleted. Ask your friend for a new one.',
@@ -73,6 +75,8 @@ export const shareEn = {
 } as const;
 
 export const shareEs: Record<keyof typeof shareEn, string> = {
+  'shareIn.audioList':
+    'Aske Stream solo baja canciones sueltas de SoundCloud y Bandcamp, no listas ni álbumes. Abre una canción y comparte su enlace.',
   'hub.err.invalid_request': 'Algo ha ido mal con esa petición. Inténtalo otra vez.',
   'hub.err.not_found': 'Este enlace no existe. Quizá lo han borrado. Pide a tu amigo uno nuevo.',
   'hub.err.expired':
@@ -150,6 +154,8 @@ export const shareEs: Record<keyof typeof shareEn, string> = {
 };
 
 export const shareEu: Record<keyof typeof shareEn, string> = {
+  'shareIn.audioList':
+    'Aske Stream-ek SoundCloud eta Bandcamp-eko kanta bakarrak soilik jaisten ditu, ez zerrendak ezta albumak ere. Ireki kanta bat eta partekatu bere esteka.',
   'hub.err.invalid_request': 'Zerbait gaizki atera da eskaerarekin. Saiatu berriro.',
   'hub.err.not_found':
     'Esteka hau ez da existitzen. Agian ezabatu dute. Eskatu zure lagunari berri bat.',

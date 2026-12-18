@@ -1,4 +1,5 @@
 // Shared types for the download queue (no stores, no Capacitor).
+import type { AudioSite } from '@aske/shared/audioLinks';
 import type { YtInfo } from '@aske/shared/youtube';
 
 export type JobStatus =
@@ -11,7 +12,14 @@ export type JobStatus =
   | 'error'
   | 'canceled';
 
-export type NativeInfo = YtInfo & { duration?: number; abr?: number; acodec?: string };
+export type NativeInfo = YtInfo & {
+  duration?: number;
+  abr?: number;
+  acodec?: string;
+  thumbnail?: string;
+  webpage_url?: string;
+  extractor_key?: string;
+};
 
 export interface DownloadedFile {
   path: string;
@@ -70,6 +78,9 @@ export interface DownloadJob {
   heldUntil?: number;
   /** Engine failures on this job (YouTube changed), to tell a bad video from a broken engine. */
   engineRetries?: number;
+  /** Set for SoundCloud/Bandcamp links; then `videoId` is the canonical URL, not a YouTube id. */
+  source?: AudioSite;
+  url?: string;
 }
 
 export interface NativeJob {
@@ -77,6 +88,8 @@ export interface NativeJob {
   videoId: string;
   /** At most 200 characters; shown by the phone when the app is closed. */
   title?: string;
+  /** SoundCloud/Bandcamp link: the phone downloads it and ignores `videoId`. */
+  url?: string;
 }
 
 export interface NativeResult {
@@ -88,7 +101,11 @@ export interface NativeResult {
   info?: NativeInfo; // when ok
   elapsedMs?: number; // when ok
   error?: string; // when !ok (short yt-dlp line)
-  code?: 'download_failed' | 'network' | 'canceled' | 'init_failed';
+  code?: 'download_failed' | 'network' | 'canceled' | 'init_failed' | 'all_clients_failed';
+  /** With `all_clients_failed`: how many YouTube clients the phone tried. */
+  clientsTried?: number;
+  /** When ok: the YouTube client that worked ("default" is yt-dlp's own). */
+  client?: string;
 }
 
 export interface NativePending {

@@ -7,6 +7,10 @@ import com.yausername.youtubedl_android.YoutubeDLRequest;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import kotlin.Unit;
@@ -56,19 +60,13 @@ final class DownloadWorker {
         deleteRecursive(jobDir(ctx, jobId));
     }
 
-    /** Downloads the audio of one video (Opus kept as-is) and returns the result to report. */
+    /** Downloads the audio of one video, trying fallback player clients when YouTube changed. */
     static JSObject run(Context ctx, DownloadQueue.Job job, ProgressSink sink) {
         File dir = jobDir(ctx, job.jobId);
         long started = System.currentTimeMillis();
         try {
             ensureReady(ctx);
-            deleteRecursive(dir);
-            dir.mkdirs();
-            YoutubeDL.getInstance().execute(buildRequest(job.videoId, dir), job.jobId, (progress, eta, line) -> {
-                sink.onProgress(job.jobId, progress, eta);
-                return Unit.INSTANCE;
-            });
-            return success(job.jobId, dir, System.currentTimeMillis() - started);
+            return runWithClients(ctx, job, dir, started, sink);
         } catch (YoutubeDL.CanceledException e) {
             deleteRecursive(dir);
             return failure(job.jobId, "Canceled", "canceled");
@@ -79,9 +77,60 @@ final class DownloadWorker {
         }
     }
 
-    private static YoutubeDLRequest buildRequest(String videoId, File dir) {
-        YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
-        req.addOption("-f", "bestaudio[ext=webm]/bestaudio[acodec=opus]/bestaudio");
+    private static JSObject runWithClients(Context ctx, DownloadQueue.Job job, File dir, long started,
+            ProgressSink sink) throws Exception {
+        // Links from other sites have no YouTube clients to fall back on: one attempt, default client.
+        List<String> clients = job.url.isEmpty()
+            ? PlayerClients.order(PlayerClients.lastGood(ctx))
+            : Collections.singletonList((String) null);
+        String lastLine = "";
+        int tried = 0;
+        for (String client : clients) {
+            deleteRecursive(dir);
+            dir.mkdirs();
+            tried++;
+            try {
+                YoutubeDL.getInstance().execute(buildRequest(job, dir, client), job.jobId, (progress, eta, line) -> {
+                    sink.onProgress(job.jobId, progress, eta);
+                    return Unit.INSTANCE;
+                });
+                PlayerClients.saveLastGood(ctx, client);
+                JSObject ok = success(job.jobId, dir, System.currentTimeMillis() - started);
+                ok.put("client", PlayerClients.label(client));
+                return ok;
+            } catch (YoutubeDL.CanceledException e) {
+                throw e;
+            } catch (Exception e) {
+                lastLine = shortError(e);
+                if (isNetworkError(lastLine) || !PlayerClients.worthRetrying(lastLine)) throw e;
+            }
+        }
+        deleteRecursive(dir);
+        JSObject r = failure(job.jobId, lastLine, "all_clients_failed");
+        r.put("clientsTried", tried);
+        return r;
+    }
+
+    /** Only SoundCloud and Bandcamp links (https, exact hosts) may be downloaded by URL. */
+    static boolean isAllowedAudioUrl(String url) {
+        if (url == null || url.isEmpty() || url.length() > 300) return false;
+        try {
+            URI uri = new URI(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getUserInfo() != null) return false;
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+            return host.equals("soundcloud.com") || host.equals("www.soundcloud.com")
+                || host.equals("m.soundcloud.com") || host.equals("on.soundcloud.com")
+                || host.matches("[a-z0-9-]+\\.bandcamp\\.com");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static YoutubeDLRequest buildRequest(DownloadQueue.Job job, File dir, String client) {
+        boolean byUrl = !job.url.isEmpty();
+        YoutubeDLRequest req = new YoutubeDLRequest(byUrl ? job.url : "https://www.youtube.com/watch?v=" + job.videoId);
+        if (client != null) req.addOption("--extractor-args", "youtube:player_client=" + client);
+        req.addOption("-f", byUrl ? "bestaudio[acodec=opus]/bestaudio" : "bestaudio[ext=webm]/bestaudio[acodec=opus]/bestaudio");
         req.addOption("-o", dir.getAbsolutePath() + "/audio.%(ext)s");
         req.addOption("--no-playlist");
         req.addOption("--no-mtime");
@@ -128,7 +177,7 @@ final class DownloadWorker {
     private static JSObject summary(File info) throws Exception {
         JSONObject j = new JSONObject(readText(info));
         JSObject s = new JSObject();
-        for (String key : new String[] { "id", "title", "track", "artist", "creator", "album", "uploader", "channel", "acodec", "ext" }) {
+        for (String key : new String[] { "id", "title", "track", "artist", "creator", "album", "uploader", "channel", "acodec", "ext", "thumbnail", "webpage_url", "extractor_key" }) {
             if (j.has(key) && !j.isNull(key)) s.put(key, j.optString(key));
         }
         JSONArray artists = j.optJSONArray("artists");

@@ -25,7 +25,7 @@ export const Metadata = z.object({
     .positive()
     .max(24 * 3600 * 1000),
   bitrateKbps: z.number().int().positive().max(2000).nullable().default(null),
-  source: z.enum(['youtube', 'file']),
+  source: z.enum(['youtube', 'file', 'soundcloud', 'bandcamp']),
   sourceRef: z.string().trim().min(1).max(200).nullable().default(null),
   kind: z.enum(['music', 'podcast']).default('music'),
   uploadId: UploadId.optional().transform((id) => id ?? null),
@@ -93,6 +93,9 @@ export function parseLegacyHint(query: Record<string, string>): LegacyHint | und
   return parsed.data;
 }
 
+/** An old Worker saved the track right after the download began; never look further than this. */
+const LEGACY_WINDOW_MS = 10 * 60_000;
+
 function deleteUploadedTracks(
   db: D1Database,
   uploadId: string,
@@ -103,10 +106,15 @@ function deleteUploadedTracks(
   const old = db
     .prepare(
       `DELETE FROM tracks
-       WHERE upload_id IS NULL AND source = 'youtube' AND source_ref = ? AND created_at >= ?
+       WHERE id = (
+         SELECT id FROM tracks
+         WHERE upload_id IS NULL AND source = 'youtube' AND source_ref = ?
+           AND created_at >= ? AND created_at <= ?
+         ORDER BY created_at ASC LIMIT 1
+       )
        RETURNING id`,
     )
-    .bind(legacy.ref, legacy.since);
+    .bind(legacy.ref, legacy.since, legacy.since + LEGACY_WINDOW_MS);
   return [own, old];
 }
 

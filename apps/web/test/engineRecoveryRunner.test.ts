@@ -126,12 +126,32 @@ describe('engine recovery runner', () => {
     expect(get().engineRecovering).toBe(false);
   });
 
+  it('logs a failed engine update and keeps going without crashing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    native.updateEngine.mockRejectedValueOnce(new Error('offline'));
+    const { recovery, get } = setup([job('a')]);
+    recovery.onFailure(get().jobs[0]!, CHANGED);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(warn).toHaveBeenCalledWith('yt-dlp update failed', expect.any(Error));
+    expect(get().engineRecovering).toBe(false);
+    warn.mockRestore();
+  });
+
   it('gives up on a video that fails twice while others download fine', () => {
     const { recovery, get } = setup([job('a', { engineRetries: 2 })]);
     expect(recovery.onFailure(get().jobs[0]!, CHANGED)).toBe(true);
     expect(get().jobs[0]).toMatchObject({ status: 'error' });
     expect(native.updateEngine).not.toHaveBeenCalled();
     expect(native.ack).toHaveBeenCalledWith({ jobId: 'a' });
+  });
+
+  it('shows the all-clients message when it gives up on such a failure', () => {
+    const { recovery, get } = setup([job('a', { engineRetries: 2 })]);
+    recovery.onFailure(get().jobs[0]!, 'all_clients_failed');
+    expect(get().jobs[0]).toMatchObject({
+      status: 'error',
+      error: expect.stringContaining('Hemos probado varias formas'),
+    });
   });
 
   it('keeps held jobs away from the phone until their time, and a success clears the notice', async () => {

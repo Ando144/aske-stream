@@ -26,6 +26,11 @@ vi.mock('../src/stores/offline', () => ({ useOffline: { getState: () => ({ adopt
 vi.mock('../src/storage/localExtras', () => ({ putLocalExtra }));
 vi.mock('../src/lib/cover', () => ({ squareJpeg: vi.fn(async () => null) }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { convertFileSrc: (p: string) => p } }));
+const markOutdated = vi.fn();
+const server = { version: null as string | null };
+vi.mock('../src/stores/serverUpdate', () => ({
+  useServerUpdate: { getState: () => ({ markOutdated, serverVersion: server.version }) },
+}));
 vi.mock('../src/storage/drive/home', () => ({ driveHome: {} }));
 vi.mock('../src/storage/homes', () => ({
   deviceHome: {},
@@ -41,7 +46,15 @@ vi.mock('../src/native/downloader', () => ({
 }));
 vi.mock('../src/api/client', () => ({
   api: { uploadTrack },
-  ApiError: class extends Error {},
+  ApiError: class extends Error {
+    constructor(
+      readonly status: number,
+      readonly code: string,
+      message: string,
+    ) {
+      super(message);
+    }
+  },
 }));
 vi.mock('../src/lib/storage', () => ({
   loadValue: (_key: string, fallback: unknown) => fallback,
@@ -137,6 +150,72 @@ describe('saving a downloaded file', () => {
     const signal = AbortSignal.abort();
     await expect(saveDownloaded(job as never, file, 'cloudflare', signal)).rejects.toThrow();
     expect(uploadTrack).not.toHaveBeenCalled();
+  });
+});
+
+describe('saving a SoundCloud or Bandcamp song to Cloudflare', () => {
+  const job = {
+    id: 'j',
+    videoId: 'https://soundcloud.com/a/b',
+    source: 'soundcloud',
+    url: 'https://soundcloud.com/a/b',
+    title: 'T',
+    author: 'A',
+    keepOffline: false,
+  };
+  const file = {
+    path: '/a.webm',
+    bytes: 1024,
+    ext: 'webm',
+    info: {
+      id: 'x',
+      title: 'Night Drive',
+      uploader: 'A',
+      duration: 200,
+      thumbnail: 'https://i/c.jpg',
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    server.version = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('audio')),
+    );
+    vi.stubGlobal('navigator', { onLine: true });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('uploads with the right source and the link as reference', async () => {
+    server.version = '0.17.0';
+    await saveDownloaded(job as never, file, 'cloudflare');
+    const [form] = uploadTrack.mock.calls[0] as unknown as [FormData];
+    expect(JSON.parse(form.get('meta') as string)).toMatchObject({
+      source: 'soundcloud',
+      sourceRef: job.url,
+    });
+  });
+
+  it('asks to update the server when it is older, without uploading', async () => {
+    server.version = '0.16.2';
+    await expect(saveDownloaded(job as never, file, 'cloudflare')).rejects.toMatchObject({
+      code: 'server_outdated',
+    });
+    expect(markOutdated).toHaveBeenCalled();
+    expect(uploadTrack).not.toHaveBeenCalled();
+  });
+
+  it('asks to update the server when it rejects the source with a 400', async () => {
+    const { ApiError } = await import('../src/api/client');
+    uploadTrack.mockRejectedValueOnce(new ApiError(400, 'validation_error', 'meta.source'));
+    await expect(saveDownloaded(job as never, file, 'cloudflare')).rejects.toMatchObject({
+      code: 'server_outdated',
+    });
+    expect(markOutdated).toHaveBeenCalled();
+    expect(uploadTrack).toHaveBeenCalledTimes(1);
   });
 });
 

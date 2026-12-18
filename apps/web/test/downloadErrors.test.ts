@@ -42,6 +42,7 @@ describe('classifyDownloadError', () => {
   it.each([
     ['Unable to extract nsig function code', 'youtube_changed'],
     ['HTTP Error 403: Forbidden', 'youtube_changed'],
+    ['all_clients_failed', 'youtube_changed'],
     ['Video unavailable', 'unavailable'],
     ['Sign in to confirm your age', 'unavailable'],
     ['Read timed out', 'network'],
@@ -52,6 +53,7 @@ describe('classifyDownloadError', () => {
 
   it('maps the changed-YouTube cases to the friendly text', () => {
     expect(friendlyError('youtube_changed')).toBe('ytEngine.err.changed');
+    expect(friendlyError('all_clients_failed')).toBe('ytEngine.err.allClients');
     expect(friendlyError('Unable to extract nsig')).toBe('ytEngine.err.changed');
     expect(friendlyError('server_outdated')).toBe('repair.err.serverOutdated');
   });

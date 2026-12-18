@@ -100,6 +100,13 @@ public class DownloaderPlugin extends Plugin {
         });
     }
 
+    /** Searches, YouTube links and SoundCloud/Bandcamp links; anything else is refused. */
+    private static boolean isListable(String url) {
+        if (url.startsWith("ytsearch")) return true;
+        if (url.startsWith("https://") && DownloadWorker.isAllowedAudioUrl(url)) return true;
+        return !url.startsWith("http") || url.matches("(?i)^https?://([\\w-]+\\.)?(youtube\\.com|youtu\\.be)/.*");
+    }
+
     /**
      * Lists a playlist or runs a search ("ytsearch20:…") without downloading.
      * Returns a small JSON: {title, uploader, entries:[{id,title,uploader,duration}]}.
@@ -109,6 +116,10 @@ public class DownloaderPlugin extends Plugin {
         String url = call.getString("url");
         if (url == null || url.isEmpty()) {
             call.reject("url is required");
+            return;
+        }
+        if (!isListable(url)) {
+            call.reject("this link is not allowed", "list_failed");
             return;
         }
         lookups.execute(() -> {
@@ -145,6 +156,30 @@ public class DownloaderPlugin extends Plugin {
         });
     }
 
+    /** Asks yt-dlp for the stream URL, trying at most 3 player clients so listening stays quick. */
+    private String resolveAudioUrl(String videoId) throws Exception {
+        List<String> clients = PlayerClients.order(PlayerClients.lastGood(getContext()));
+        Exception last = null;
+        for (String client : clients.subList(0, Math.min(3, clients.size()))) {
+            YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
+            if (client != null) req.addOption("--extractor-args", "youtube:player_client=" + client);
+            req.addOption("-f", "bestaudio");
+            req.addOption("-g");
+            req.addOption("--no-warnings");
+            try {
+                YoutubeDLResponse res = YoutubeDL.getInstance().execute(req, null, null);
+                String url = res.getOut().trim().split("\\R", 2)[0].trim();
+                if (!url.startsWith("https://")) throw new Exception("yt-dlp returned no audio URL");
+                return url;
+            } catch (Exception e) {
+                last = e;
+                String line = DownloadWorker.shortError(e);
+                if (DownloadWorker.isNetworkError(line) || !PlayerClients.worthRetrying(line)) throw e;
+            }
+        }
+        throw last;
+    }
+
     /** Direct URL of a video's audio (it expires after a while), to listen before downloading. */
     @PluginMethod
     public void audioUrl(PluginCall call) {
@@ -156,13 +191,7 @@ public class DownloaderPlugin extends Plugin {
         lookups.execute(() -> {
             try {
                 ensureReady();
-                YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
-                req.addOption("-f", "bestaudio");
-                req.addOption("-g");
-                req.addOption("--no-warnings");
-                YoutubeDLResponse res = YoutubeDL.getInstance().execute(req, null, null);
-                String url = res.getOut().trim().split("\\R", 2)[0].trim();
-                if (!url.startsWith("https://")) throw new Exception("yt-dlp returned no audio URL");
+                String url = resolveAudioUrl(videoId);
                 JSObject ret = new JSObject();
                 ret.put("url", url);
                 call.resolve(ret);
@@ -189,14 +218,17 @@ public class DownloaderPlugin extends Plugin {
         for (int i = 0; i < jobs.length(); i++) {
             JSONObject j = jobs.optJSONObject(i);
             String jobId = j == null ? "" : j.optString("jobId");
+            String url = j == null ? "" : j.optString("url", "");
             String videoId = j == null ? "" : j.optString("videoId");
-            if (!DownloadWorker.isValidJobId(jobId) || !videoId.matches("[\\w-]{6,20}")) {
-                call.reject("jobId and a valid videoId are required");
+            // With a url the videoId is only the web's duplicate key; the url is what gets downloaded.
+            boolean valid = url.isEmpty() ? videoId.matches("[\\w-]{6,20}") : DownloadWorker.isAllowedAudioUrl(url);
+            if (!DownloadWorker.isValidJobId(jobId) || !valid) {
+                call.reject("jobId and a valid videoId or an allowed url are required");
                 return;
             }
             String title = j.optString("title", "");
             if (title.length() > 200) title = title.substring(0, 200);
-            parsed.add(new DownloadQueue.Job(jobId, videoId, title, 0));
+            parsed.add(new DownloadQueue.Job(jobId, url.isEmpty() ? videoId : "", title, url, 0));
         }
         DownloadQueue.get(getContext()).add(parsed, texts);
         startService(null);

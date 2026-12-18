@@ -10,6 +10,7 @@ import type {
   StorageStats,
   Station,
   Track,
+  TrackSource,
 } from '@aske/shared';
 
 export class ApiError extends Error {
@@ -239,7 +240,7 @@ function createApi(
       );
     },
 
-    ingestExists: (source: 'youtube' | 'file', ref: string) =>
+    ingestExists: (source: TrackSource, ref: string) =>
       json<{ exists: boolean; id: string | null }>(
         `/api/ingest/exists?${new URLSearchParams({ source, ref })}`,
       ),

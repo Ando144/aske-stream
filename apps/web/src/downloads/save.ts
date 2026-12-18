@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { LIMITS } from '@aske/shared';
+import { AUDIO_SITES_MIN_SERVER } from '@aske/shared/audioLinks';
 import { metadataFromYoutube } from '@aske/shared/youtube';
+import { isServerOutdated } from '@aske/shared/version';
 import { api, ApiError } from '../api/client';
 import { squareJpeg } from '../lib/cover';
 import { Downloader } from '../native/downloader';
@@ -11,10 +13,11 @@ import { putLocalExtra } from '../storage/localExtras';
 import type { LocalTrack } from '../storage/types';
 import { useLibrary } from '../stores/library';
 import { useOffline } from '../stores/offline';
+import { useServerUpdate } from '../stores/serverUpdate';
 import { findInLibrary } from './imports';
 import { uploadTimeoutMs, type HomeKind } from './pipeline';
 import { replaceAudioIn } from './replace';
-import type { DownloadedFile, DownloadJob, JobTimings } from './types';
+import type { DownloadedFile, DownloadJob, JobTimings, NativeInfo } from './types';
 
 export type SaveOutcome =
   | { kind: 'saved'; track: LocalTrack; timings: JobTimings }
@@ -34,14 +37,22 @@ async function readNativeFile(path: string, signal?: AbortSignal): Promise<Blob>
   return res.blob();
 }
 
-async function fetchCover(job: DownloadJob): Promise<{ blob: Blob | null; paths: string[] }> {
+/** Cover addresses to try, best first: the site's own picture, or YouTube's sizes. */
+function coverUrls(job: DownloadJob, info: NativeInfo): string[] {
+  if (job.source) return info.thumbnail ? [info.thumbnail] : [];
+  return ['maxresdefault', 'hqdefault'].map(
+    (n) => `https://i.ytimg.com/vi/${job.videoId}/${n}.jpg`,
+  );
+}
+
+async function fetchCover(
+  job: DownloadJob,
+  info: NativeInfo,
+): Promise<{ blob: Blob | null; paths: string[] }> {
   const paths: string[] = [];
-  for (const name of ['maxresdefault', 'hqdefault']) {
+  for (const url of coverUrls(job, info)) {
     try {
-      const { path } = await Downloader.fetchImage({
-        url: `https://i.ytimg.com/vi/${job.videoId}/${name}.jpg`,
-        jobId: job.id,
-      });
+      const { path } = await Downloader.fetchImage({ url, jobId: job.id });
       paths.push(path);
       const square = await squareJpeg(await readNativeFile(path));
       if (square && square.size <= LIMITS.coverMaxBytes) return { blob: square, paths };
@@ -90,9 +101,9 @@ async function prepare(
   const [read, cover] = await Promise.all([
     timed(async () => {
       const data = await readNativeFile(file.path, signal);
-      return new File([data], `${job.videoId}.${file.ext}`, { type: mime });
+      return new File([data], `${job.source ? job.id : job.videoId}.${file.ext}`, { type: mime });
     }),
-    timed(() => fetchCover(job)),
+    timed(() => fetchCover(job, file.info)),
   ]);
   const audio = read.value;
   const bitrateKbps =
@@ -131,6 +142,23 @@ async function finish(
   return { kind: 'saved', track, timings: { ...p.timings, uploadMs, libraryMs: library.ms } };
 }
 
+const sourceOf = (job: DownloadJob) => job.source ?? 'youtube';
+
+/** An old Worker rejects `soundcloud`/`bandcamp` as a source: ask to update it, never save as a file. */
+function checkWorkerKnowsSource(job: DownloadJob): void {
+  if (!job.source) return;
+  const { serverVersion } = useServerUpdate.getState();
+  // Unknown version (not checked yet): the Worker's own 400 will tell.
+  if (serverVersion && isServerOutdated(serverVersion, AUDIO_SITES_MIN_SERVER)) {
+    throw serverOutdated();
+  }
+}
+
+function serverOutdated(): ApiError {
+  useServerUpdate.getState().markOutdated();
+  return new ApiError(400, 'server_outdated', 'The Worker is too old for this source');
+}
+
 function uploadForm({ job, meta, ...p }: Prepared): FormData {
   const form = new FormData();
   form.append(
@@ -141,7 +169,7 @@ function uploadForm({ job, meta, ...p }: Prepared): FormData {
       album: meta.album.slice(0, LIMITS.titleMax),
       durationMs: p.durationMs,
       bitrateKbps: p.bitrateKbps,
-      source: 'youtube',
+      source: sourceOf(job),
       sourceRef: job.videoId,
       kind: 'music',
       uploadId: job.uploadId ?? job.id,
@@ -156,6 +184,7 @@ async function saveToCloudflare(p: Prepared): Promise<SaveOutcome> {
   if (p.mime === 'audio/mp4') throw new Error('Only Opus audio can be stored in Cloudflare');
   if (!navigator.onLine) throw new ApiError(0, 'network_error', 'No connection');
   const { job } = p;
+  checkWorkerKnowsSource(job);
   const form = uploadForm(p);
   const timeout = AbortSignal.timeout(uploadTimeoutMs(p.audio.size));
   const signal = p.signal ? AbortSignal.any([p.signal, timeout]) : timeout;
@@ -165,6 +194,9 @@ async function saveToCloudflare(p: Prepared): Promise<SaveOutcome> {
   } catch (err) {
     if (timeout.aborted && !p.signal?.aborted) {
       throw new ApiError(408, 'upload_timeout', 'The upload timed out');
+    }
+    if (job.source && err instanceof ApiError && err.code === 'validation_error') {
+      throw serverOutdated();
     }
     if (err instanceof ApiError && err.status === 409) {
       await useLibrary.getState().load();
@@ -188,7 +220,7 @@ async function saveToDrive(p: Prepared): Promise<SaveOutcome> {
         bitrateKbps: p.bitrateKbps,
         hasCover: !!p.cover,
         kind: 'music',
-        source: 'youtube',
+        source: sourceOf(job),
         sourceRef: job.videoId,
         mime: p.mime,
       },
@@ -217,7 +249,7 @@ function phoneTrack(p: Prepared, id: string): LocalTrack {
     bitrateKbps: p.bitrateKbps,
     hasCover: !!p.cover,
     kind: 'music',
-    source: 'youtube',
+    source: sourceOf(job),
     sourceRef: job.videoId,
     likedAt: null,
     createdAt: Date.now(),
@@ -274,8 +306,7 @@ async function replaceSaved(p: Prepared, home: HomeKind, trackId: string): Promi
     return await finish(p, saved.value, saved.ms, home !== 'device');
   } catch (err) {
     if (err instanceof ApiError && err.code === 'server_outdated') {
-      // Loaded on demand: the store pulls in the whole setup chain.
-      (await import('../stores/serverUpdate')).useServerUpdate.getState().markOutdated();
+      useServerUpdate.getState().markOutdated();
     }
     throw err;
   }

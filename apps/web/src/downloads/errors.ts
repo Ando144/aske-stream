@@ -27,6 +27,7 @@ export function classifyDownloadError(raw: string): DownloadFailure {
   const m = raw.toLowerCase();
   if (UNAVAILABLE_HINTS.some((h) => m.includes(h))) return 'unavailable';
   if (m.includes('age') && m.includes('sign in')) return 'unavailable';
+  if (m === 'all_clients_failed') return 'youtube_changed';
   if (CHANGED_HINTS.some((h) => m.includes(h))) return 'youtube_changed';
   if (NETWORK_HINTS.some((h) => m.includes(h))) return 'network';
   return 'other';
@@ -35,6 +36,7 @@ export function classifyDownloadError(raw: string): DownloadFailure {
 /** Turns yt-dlp's English errors into something the user can act on. */
 export function friendlyError(raw: string): string {
   const m = raw.toLowerCase();
+  if (m === 'all_clients_failed') return t('ytEngine.err.allClients');
   if (m === 'youtube_changed') return t('ytEngine.err.changed');
   if (m === 'server_outdated') return t('repair.err.serverOutdated');
   if (m.includes('upload_timeout')) return t('dl.err.saveTooSlow');

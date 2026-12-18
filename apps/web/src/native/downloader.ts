@@ -32,6 +32,7 @@ export interface DownloaderPlugin {
   updateEngine(options?: {
     channel?: 'stable' | 'nightly';
   }): Promise<{ updated: boolean; version: string }>;
+  /** `url` may also be a SoundCloud/Bandcamp track: then title and uploader describe that track. */
   list(options: { url: string }): Promise<{
     title: string;
     uploader: string;
@@ -144,6 +145,19 @@ export async function searchOnPhone(
     url: `https://www.youtube.com/watch?v=${e.id}`,
   }));
   return { results, continuation: null };
+}
+
+/** Title and uploader of a SoundCloud/Bandcamp track; null if the phone cannot read them. */
+export async function readAudioLinkInfo(
+  url: string,
+): Promise<{ title: string; author: string } | null> {
+  try {
+    const info = await withTimeout(Downloader.list({ url }), YTDLP_LIST_TIMEOUT_MS);
+    return info.title ? { title: info.title, author: info.uploader } : null;
+  } catch (err) {
+    console.warn('Could not read the link', err);
+    return null;
+  }
 }
 
 export type { PlaylistListing } from '../downloads/playlistReader';

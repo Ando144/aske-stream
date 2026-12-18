@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { LIMITS } from '@aske/shared';
+import { parseAudioLink } from '@aske/shared/audioLinks';
 import { youtubePlaylistId, youtubeVideoId } from '@aske/shared/youtube';
 import { api } from '../api/client';
 import { batchForRetry } from '../downloads/batch';
@@ -67,6 +68,13 @@ import { toast } from './ui';
 
 export type { DownloadJob, JobStatus, NewDownload };
 export { friendlyError };
+
+/** Text that the recovery and `friendlyError` understand for a failed native result. */
+function rawFailure(result: NativeResult): string {
+  if (result.code === 'network') return 'network';
+  if (result.code === 'all_clients_failed') return 'all_clients_failed';
+  return result.error ?? '';
+}
 
 type EnqueueOptions = NonNullable<Parameters<DownloadsState['enqueue']>[1]>;
 
@@ -173,7 +181,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       return;
     }
     const canceled = result.code === 'canceled';
-    const raw = result.code === 'network' ? 'network' : (result.error ?? '');
+    const raw = rawFailure(result);
     if (!canceled && recovery.onFailure(job, raw)) {
       if (job.sendId) void reportSend(job.sendId);
       return;
@@ -434,6 +442,17 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     },
 
     async enqueueUrl(url, sendId = null) {
+      const audio = parseAudioLink(url);
+      if (audio?.kind === 'track') {
+        const item = {
+          videoId: audio.url,
+          title: '',
+          author: '',
+          source: audio.site,
+          url: audio.url,
+        };
+        return get().enqueue([item], { sendId });
+      }
       const videoId = youtubeVideoId(url);
       if (videoId) {
         return get().enqueue([{ videoId, title: videoId, author: '' }], { sendId });

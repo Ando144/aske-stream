@@ -9,7 +9,7 @@
 /** Unix epoch in milliseconds. */
 export type EpochMs = number;
 
-export type TrackSource = 'youtube' | 'file';
+export type TrackSource = 'youtube' | 'file' | 'soundcloud' | 'bandcamp';
 
 /** Music goes to the library; podcasts (talk, long videos) get their own section. */
 export type TrackKind = 'music' | 'podcast';
@@ -66,6 +66,14 @@ export interface Folder {
   pinnedAt?: EpochMs | null;
 }
 
+export {
+  AUDIO_LINK_MAX,
+  AUDIO_SITES_MIN_SERVER,
+  isAudioSiteUrl,
+  parseAudioLink,
+  type AudioLink,
+  type AudioSite,
+} from './audioLinks';
 export { sortFolders, nextFolderPosition, reorderFolders, type FolderReorder } from './folders';
 export {
   sortPlaylists,

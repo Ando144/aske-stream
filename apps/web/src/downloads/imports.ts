@@ -37,7 +37,8 @@ export function findInLibrary(videoId: string): LocalTrack | undefined {
     indexedTracks = tracks;
     index = new Map();
     for (const tr of Object.values(tracks)) {
-      if (tr.source === 'youtube' && tr.sourceRef) index.set(tr.sourceRef, tr);
+      // YouTube ids and SoundCloud/Bandcamp URLs never collide, so one index serves all.
+      if (tr.source && tr.source !== 'file' && tr.sourceRef) index.set(tr.sourceRef, tr);
     }
   }
   return index.get(videoId);

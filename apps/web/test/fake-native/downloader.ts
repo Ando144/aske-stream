@@ -11,7 +11,7 @@ type Listener = (p: { jobId: string; progress: number; eta: number }) => void;
 const listeners = new Set<Listener>();
 const finishedListeners = new Set<(r: NativeResult) => void>();
 const networkListeners = new Set<(p: { waiting: boolean }) => void>();
-const nativeQueue: { jobId: string; videoId: string }[] = [];
+const nativeQueue: { jobId: string; videoId: string; url?: string }[] = [];
 let nativeCurrent: string | null = null;
 const nativeResults: NativeResult[] = [];
 let pumping = false;
@@ -23,14 +23,38 @@ const log = (s: string) => w.__fakeNative.calls.push(s);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fakeDownload(jobId: string, videoId: string) {
-  log(`download ${videoId}`);
+const ALLOWED_AUDIO_URL =
+  /^https:\/\/((www\.|m\.|on\.)?soundcloud\.com|[a-z0-9-]+\.bandcamp\.com)(\/|$)/i;
+
+/** Like the phone: a link job downloads the link, never with YouTube clients. */
+function fakeLinkInfo(url: string) {
+  const site = url.includes('bandcamp') ? 'Bandcamp' : 'Soundcloud';
+  return {
+    id: url,
+    title: 'Linked Song',
+    uploader: 'Linked Artist',
+    duration: 4,
+    abr: 64,
+    thumbnail: '/test-media/thumb.jpg',
+    webpage_url: url,
+    extractor_key: site,
+  };
+}
+
+async function fakeDownload(jobId: string, videoId: string, url?: string) {
+  log(`download ${url ?? videoId}`);
   // "resume" songs are slow so a test can reload the app while they are still downloading.
   const stepMs = videoId.startsWith('resume') ? 600 : 80;
   for (const progress of [10, 45, 80, 100]) {
     await sleep(stepMs);
     if (canceled.has(jobId)) throw Object.assign(new Error('Canceled'), { code: 'canceled' });
     listeners.forEach((l) => l({ jobId, progress, eta: 1 }));
+  }
+  const linkFails = url !== undefined && /fail/.test(url);
+  if (linkFails) {
+    throw Object.assign(new Error('ERROR: [soundcloud] Unable to download JSON metadata'), {
+      code: 'download_failed',
+    });
   }
   // "ytchg" never works; "ytfix" works only after the nightly engine is installed.
   if (
@@ -42,6 +66,13 @@ async function fakeDownload(jobId: string, videoId: string) {
       { code: 'download_failed' },
     );
   }
+  // "allfail" tries every client like the phone does and gives up.
+  if (videoId.startsWith('allfail')) {
+    throw Object.assign(new Error('ERROR: [youtube] Unable to extract player response'), {
+      code: 'all_clients_failed',
+      clientsTried: 5,
+    });
+  }
   if (videoId.startsWith('fail')) {
     throw Object.assign(new Error('ERROR: [youtube] fail: Video unavailable'), {
       code: 'download_failed',
@@ -51,24 +82,27 @@ async function fakeDownload(jobId: string, videoId: string) {
     path: '/test-media/song.webm',
     bytes: 38931,
     ext: 'webm',
-    info: {
-      id: videoId,
-      title: `Band - Song ${videoId} (Official Video)`,
-      uploader: 'BandVEVO',
-      duration: 4,
-      abr: 64,
-    },
+    info: url
+      ? fakeLinkInfo(url)
+      : {
+          id: videoId,
+          title: `Band - Song ${videoId} (Official Video)`,
+          uploader: 'BandVEVO',
+          duration: 4,
+          abr: 64,
+        },
   };
 }
 
-async function runNativeJob(jobId: string, videoId: string): Promise<NativeResult> {
+async function runNativeJob(jobId: string, videoId: string, url?: string): Promise<NativeResult> {
   try {
-    const done = await fakeDownload(jobId, videoId);
+    const done = await fakeDownload(jobId, videoId, url);
     return { jobId, ok: true, ...done, elapsedMs: 320 };
   } catch (e) {
-    const err = e as { code?: string; message?: string };
-    const code = err.code === 'canceled' ? 'canceled' : 'download_failed';
-    return { jobId, ok: false, error: err.message, code };
+    const err = e as { code?: string; message?: string; clientsTried?: number };
+    const code =
+      err.code === 'canceled' || err.code === 'all_clients_failed' ? err.code : 'download_failed';
+    return { jobId, ok: false, error: err.message, code, clientsTried: err.clientsTried };
   }
 }
 
@@ -78,7 +112,7 @@ async function pump(): Promise<void> {
   pumping = true;
   for (let next = nativeQueue.shift(); next; next = nativeQueue.shift()) {
     nativeCurrent = next.jobId;
-    const result = await runNativeJob(next.jobId, next.videoId);
+    const result = await runNativeJob(next.jobId, next.videoId, next.url);
     nativeCurrent = null;
     nativeResults.push(result);
     finishedListeners.forEach((l) => l(result));
@@ -108,7 +142,9 @@ function silentWavUrl(): string {
 
 export const Downloader: DownloaderPlugin = {
   queue: async ({ jobs }) => {
-    log(`queue ${jobs.map((j) => j.videoId).join(',')}`);
+    const bad = jobs.find((j) => j.url !== undefined && !ALLOWED_AUDIO_URL.test(j.url));
+    if (bad) throw new Error('jobId and a valid videoId or an allowed url are required');
+    log(`queue ${jobs.map((j) => j.url ?? j.videoId).join(',')}`);
     const known = new Set<string | null>([
       ...nativeQueue.map((j) => j.jobId),
       ...nativeResults.map((r) => r.jobId),

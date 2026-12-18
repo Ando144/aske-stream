@@ -6,6 +6,8 @@ export const ytEngineEn = {
   'ytEngine.recovering': 'Updating the downloader to fix the downloads…',
   'ytEngine.err.changed':
     'YouTube has changed something and this song cannot be downloaded now. Try later.',
+  'ytEngine.err.allClients':
+    'YouTube is not letting this song download right now. We have tried several ways. Try again later.',
 };
 
 export const ytEngineEs: Record<keyof typeof ytEngineEn, string> = {
@@ -15,6 +17,8 @@ export const ytEngineEs: Record<keyof typeof ytEngineEn, string> = {
   'ytEngine.recovering': 'Actualizando el descargador para arreglar las descargas…',
   'ytEngine.err.changed':
     'YouTube ha cambiado algo y esta canción no se puede bajar ahora. Prueba más tarde.',
+  'ytEngine.err.allClients':
+    'YouTube no deja bajar esta canción ahora mismo. Hemos probado varias formas. Prueba de nuevo más tarde.',
 };
 
 export const ytEngineEu: Record<keyof typeof ytEngineEn, string> = {
@@ -24,4 +28,6 @@ export const ytEngineEu: Record<keyof typeof ytEngineEn, string> = {
   'ytEngine.recovering': 'Deskargatzailea eguneratzen, deskargak konpontzeko…',
   'ytEngine.err.changed':
     'YouTubek zerbait aldatu du eta abesti hau ezin da orain deskargatu. Saiatu geroago.',
+  'ytEngine.err.allClients':
+    'YouTubek ez du uzten abesti hau orain deskargatzen. Hainbat modu probatu ditugu. Saiatu berriro geroago.',
 };

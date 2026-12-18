@@ -1,5 +1,7 @@
 /** Texts for long downloads and songs kept only on this phone. English is the source. */
 export const downloadsEn = {
+  'downloads.audioLink.phoneOnly':
+    'SoundCloud and Bandcamp songs are downloaded from the app on your phone. Open Aske Stream on your phone and paste this link there.',
   'dl.st.canceling': 'Cancelling…',
   'dl.toast.canceledSaving': 'Cancelled. That download has not been saved to your library.',
   'dl.st.savingBig':
@@ -24,6 +26,8 @@ export const downloadsEn = {
 };
 
 export const downloadsEs: Record<keyof typeof downloadsEn, string> = {
+  'downloads.audioLink.phoneOnly':
+    'Las canciones de SoundCloud y Bandcamp se bajan desde la app del móvil. Abre Aske Stream en tu móvil y pega allí este enlace.',
   'dl.st.canceling': 'Cancelando…',
   'dl.toast.canceledSaving': 'Cancelado. Esa descarga no se ha guardado en tu biblioteca.',
   'dl.st.savingBig':
@@ -49,6 +53,8 @@ export const downloadsEs: Record<keyof typeof downloadsEn, string> = {
 };
 
 export const downloadsEu: Record<keyof typeof downloadsEn, string> = {
+  'downloads.audioLink.phoneOnly':
+    'SoundCloud eta Bandcamp-eko kantak mugikorreko aplikaziotik jaisten dira. Ireki Aske Stream zure mugikorrean eta itsatsi han esteka hau.',
   'dl.st.canceling': 'Uzten…',
   'dl.toast.canceledSaving': 'Utzita. Deskarga hori ez da zure liburutegian gorde.',
   'dl.st.savingBig':

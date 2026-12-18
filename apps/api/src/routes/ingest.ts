@@ -16,7 +16,7 @@ import {
 } from '../lib/uploads';
 
 const ExistsQuery = z.object({
-  source: z.enum(['youtube', 'file']),
+  source: z.enum(['youtube', 'file', 'soundcloud', 'bandcamp']),
   ref: z.string().trim().min(1).max(200),
 });
 

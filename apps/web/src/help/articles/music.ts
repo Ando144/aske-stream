@@ -20,6 +20,8 @@ Al final de los resultados, **Cargar más** trae los siguientes. Si sale «No ha
 
 **Desde YouTube:** también puedes empezar en la app de YouTube o de YouTube Music: mira [[share-to-aske|Compartir → Aske Stream]].
 
+**SoundCloud y Bandcamp:** pega el enlace de una canción suelta (o compártela desde la app de SoundCloud) y pulsa **Bajar**. No se aceptan listas, álbumes ni perfiles. Solo se baja desde el móvil; en la web verás un aviso. Si guardas tu música en tu propio Cloudflare, puede que te pida actualizar el servidor.
+
 Puedes cerrar la app mientras descarga: las canciones seguirán bajando y verás el progreso en las notificaciones. Si te quedas sin cobertura, las descargas se pausan y siguen solas cuando vuelva; no tienes que hacer nada. Si descargas durante muchas horas seguidas con la app cerrada, Android puede pausarlas; verás un aviso y seguirán solas al abrir Aske Stream. Lo que se baje con la app cerrada se guarda en tu biblioteca cuando la vuelvas a abrir.
 
 La primera descarga tarda un poco más porque la app prepara el descargador.
@@ -41,6 +43,8 @@ At the end of the results, **Load more** brings the next ones. When it says “T
 
 **From YouTube:** you can also start in the YouTube or YouTube Music app: see [[share-to-aske|Share → Aske Stream]].
 
+**SoundCloud and Bandcamp:** paste the link of a single song (or share it from the SoundCloud app) and tap **Download**. Playlists, albums and profiles are not accepted. They can only be downloaded from the phone; on the web you will see a note. If you keep your music in your own Cloudflare, it may ask you to update the server.
+
 You can close the app while it downloads: the songs keep coming and progress shows in your notifications. If you lose signal, downloads pause and carry on by themselves when it comes back; you do not need to do anything. If you download for many hours in a row with the app closed, Android may pause them; you will see a notice and they will carry on by themselves when you open Aske Stream. Whatever downloads while the app is closed is saved to your library when you open it again.
 
 The first download takes a bit longer because the app gets the downloader ready.
@@ -61,6 +65,8 @@ If you paste a playlist link on the phone, you can untick songs before downloadi
 Emaitzen amaieran, **Kargatu gehiago** botoiak hurrengoak ekartzen ditu. «Ez dago emaitza gehiago» agertzen bada, denak ikusi dituzu. Batzuetan huts egin dezake, YouTube maiz aldatzen delako: ikusten dituzunak pantailan geratzen dira; saiatu berriro une batean edo aldatu bilaketa.
 
 **YouTubetik:** YouTube edo YouTube Music aplikazioan ere has zaitezke: ikusi [[share-to-aske|Partekatu → Aske Stream]].
+
+**SoundCloud eta Bandcamp:** itsatsi kanta bakar baten esteka (edo partekatu SoundCloud aplikaziotik) eta sakatu **Jaitsi**. Ez dira onartzen zerrendak, albumak ez profilak. Mugikorretik soilik jaisten dira; webean ohar bat ikusiko duzu. Zure Cloudflare propioan gordetzen baduzu musika, baliteke zerbitzaria eguneratzeko eskatzea.
 
 Deskargatzen ari den bitartean aplikazioa itxi dezakezu: abestiak jaisten jarraituko dute eta aurrerapena jakinarazpenetan ikusiko duzu. Estaldurarik gabe geratzen bazara, deskargak pausatu egiten dira eta bere kabuz jarraitzen dute estaldura itzultzean; ez duzu ezer egin beharrik. Aplikazioa itxita ordu askotan jarraian deskargatzen baduzu, Androidek pausatu ditzake; abisu bat ikusiko duzu eta bere kabuz jarraituko dute Aske Stream irekitzean. Aplikazioa itxita deskargatutakoa zure liburutegian gordetzen da berriro irekitzean.
 

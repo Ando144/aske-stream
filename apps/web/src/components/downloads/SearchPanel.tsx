@@ -9,6 +9,7 @@ import {
   type SearchPage,
   type SearchResult,
 } from '@aske/shared/youtube';
+import { isAudioSiteUrl, parseAudioLink } from '@aske/shared/audioLinks';
 import { api } from '../../api/client';
 import { withNextPage, type PagedResults } from '../../downloads/searchPages';
 import { searchViaHub } from '../../hub/client';
@@ -19,6 +20,7 @@ import { useDownloads } from '../../stores/downloads';
 import { useParcel } from '../../stores/parcel';
 import { useSend } from '../../stores/send';
 import { toast } from '../../stores/ui';
+import { AudioLinkCard } from './AudioLinkCard';
 import { PlaylistPicker } from './PlaylistPicker';
 import { SearchResultRow, type SendVia } from './SearchResultRow';
 
@@ -222,7 +224,7 @@ function useInitialSearch(query: string | undefined, run: (q: string) => void) {
     if (done.current) return;
     done.current = true;
     const q = query?.trim();
-    if (q && !isYoutubeUrl(q)) run(q);
+    if (q && !isYoutubeUrl(q) && !isAudioSiteUrl(q)) run(q);
   }, [query, run]);
 }
 
@@ -243,10 +245,12 @@ export function SearchPanel({ via, initialQuery, children }: SearchPanelProps) {
   useInitialSearch(initialQuery, (q) => void run(q, 'songs'));
 
   const link = isYoutubeUrl(query.trim()) ? query.trim() : null;
+  const audioLink = parseAudioLink(query.trim());
+  const isLink = !!link || isAudioSiteUrl(query.trim());
 
   const search = (k = kind) => {
     const q = query.trim();
-    if (q && !link) void run(q, k);
+    if (q && !isLink) void run(q, k);
   };
 
   const handleChange = (value: string) => {
@@ -276,7 +280,7 @@ export function SearchPanel({ via, initialQuery, children }: SearchPanelProps) {
           onChange={(e) => handleChange(e.target.value)}
         />
       </form>
-      {!link && (
+      {!isLink && (
         <KindPicker
           via={via}
           kind={kind}
@@ -295,6 +299,7 @@ export function SearchPanel({ via, initialQuery, children }: SearchPanelProps) {
           onOpenPlaylist={setOpenPlaylist}
         />
       )}
+      {audioLink && <AudioLinkPanel link={audioLink} onDone={() => setQuery('')} />}
       {busy && (
         <div className="row muted dl-status">
           <LoaderCircle className="spin" size={18} /> {t('dl.searching')}
@@ -309,6 +314,28 @@ export function SearchPanel({ via, initialQuery, children }: SearchPanelProps) {
         <PlaylistPicker result={openPlaylist} via={via} onClose={() => setOpenPlaylist(null)} />
       )}
     </section>
+  );
+}
+
+/** A pasted SoundCloud/Bandcamp link: one song, or why a list or album is not accepted. */
+function AudioLinkPanel({
+  link,
+  onDone,
+}: {
+  link: NonNullable<ReturnType<typeof parseAudioLink>>;
+  onDone: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="panel dl-link">
+      {link.kind === 'track' ? (
+        <div className="grow">
+          <AudioLinkCard link={link} onQueued={onDone} />
+        </div>
+      ) : (
+        <div className="error-text small">{t('shareIn.audioList')}</div>
+      )}
+    </div>
   );
 }
 

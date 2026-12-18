@@ -123,3 +123,54 @@ describe('parseSharedText with Spotify links', () => {
     expect(parseSharedText(text)).toEqual({ kind: 'spotify', text: text.slice(0, 2000) });
   });
 });
+
+describe('parseSharedText with SoundCloud and Bandcamp', () => {
+  it('reads the text the SoundCloud app shares', () => {
+    const text =
+      'Listen to Night Drive by Some Artist on #SoundCloud\nhttps://on.soundcloud.com/AbC123xyz';
+    expect(parseSharedText(text)).toEqual({
+      kind: 'audio',
+      site: 'soundcloud',
+      url: 'https://on.soundcloud.com/AbC123xyz',
+    });
+  });
+
+  it('reads a SoundCloud track link and drops the tracking query', () => {
+    expect(
+      parseSharedText('https://soundcloud.com/some-artist/night-drive?si=abc&utm_source=clipboard'),
+    ).toEqual({
+      kind: 'audio',
+      site: 'soundcloud',
+      url: 'https://soundcloud.com/some-artist/night-drive',
+    });
+  });
+
+  it('reads a Bandcamp track link inside a sentence', () => {
+    expect(
+      parseSharedText('Escucha esto: https://someband.bandcamp.com/track/first-light.'),
+    ).toEqual({
+      kind: 'audio',
+      site: 'bandcamp',
+      url: 'https://someband.bandcamp.com/track/first-light',
+    });
+  });
+
+  it('blocks sets and albums with their own reason', () => {
+    for (const text of [
+      'https://soundcloud.com/some-artist/sets/summer-mix',
+      'https://someband.bandcamp.com/album/first-album',
+    ]) {
+      expect(parseSharedText(text)).toEqual({ kind: 'blocked', reason: 'audioList' });
+    }
+  });
+
+  it('does not trust look-alike hosts', () => {
+    expect(parseSharedText('https://soundcloud.com.evil.io/a/b').kind).toBe('invalid');
+    expect(parseSharedText('https://bandcamp.com@evil.io/track/x').kind).toBe('invalid');
+  });
+
+  it('still prefers a YouTube link when the text has both', () => {
+    const text = 'https://youtu.be/abc123def45 https://soundcloud.com/a/b';
+    expect(parseSharedText(text).kind).toBe('video');
+  });
+});

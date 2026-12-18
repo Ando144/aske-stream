@@ -8,6 +8,7 @@ import { useDownloads } from '../../stores/downloads';
 import { useLibrary } from '../../stores/library';
 import { useShareIn } from '../../stores/shareIn';
 import { toast } from '../../stores/ui';
+import { AudioLinkCard } from '../downloads/AudioLinkCard';
 import { PlaylistPicker } from '../downloads/PlaylistPicker';
 import { Sheet } from '../Sheet';
 import { SongThumb, youtubeThumb } from '../SongThumb';
@@ -21,6 +22,7 @@ const REJECTED_MESSAGES = {
   mix: 'pick.err.mix',
   personal: 'pick.err.personal',
   spotifyOther: 'spAccess.share.onlyPlaylists',
+  audioList: 'shareIn.audioList',
 } as const;
 type VideoInfo = Awaited<ReturnType<typeof fetchVideoInfo>>;
 
@@ -32,6 +34,7 @@ export function ShareInSheet() {
   if (!link) return null;
   if (link.kind === 'spotify')
     return <SpotifyPicker key={link.text} text={link.text} onClose={clear} />;
+  if (link.kind === 'audio') return <AudioSheet key={link.url} link={link} />;
   if (link.kind === 'video') return <VideoSheet key={link.videoId} link={link} />;
   if (link.kind === 'playlist') {
     const result = {
@@ -125,6 +128,21 @@ function VideoSheet({ link }: { link: VideoLink }) {
             {t('shareIn.download')}
           </button>
         )}
+      </div>
+    </ShareFrame>
+  );
+}
+
+function AudioSheet({ link }: { link: Extract<SharedLink, { kind: 'audio' }> }) {
+  const t = useT();
+  const clear = useShareIn((s) => s.clear);
+  return (
+    <ShareFrame onClose={clear}>
+      <AudioLinkCard link={link} size={96} onQueued={clear} />
+      <div className="share-in-actions">
+        <button type="button" className="btn" onClick={clear}>
+          {t('common.cancel')}
+        </button>
       </div>
     </ShareFrame>
   );

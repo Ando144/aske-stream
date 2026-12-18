@@ -119,6 +119,36 @@ afterEach(() => {
 });
 
 describe('downloads store', () => {
+  it('sends all_clients_failed through the YouTube-changed recovery', async () => {
+    await queueSongs(1);
+    h.listeners.finished!({
+      jobId: job(0).id,
+      ok: false,
+      code: 'all_clients_failed',
+      error: 'ERROR: something odd',
+      clientsTried: 5,
+    } as never);
+    await vi.waitFor(() => expect(Downloader.updateEngine).toHaveBeenCalled());
+    expect(job(0).error).toBeUndefined();
+    expect(job(0).heldUntil).toBeDefined();
+  });
+
+  it('queues a SoundCloud link with its url and no YouTube address', async () => {
+    const url = 'https://soundcloud.com/some-artist/night-drive';
+    await useDownloads.getState().enqueueUrl(`${url}?si=abc`);
+    const arg = Downloader.queue.mock.calls[0]![0] as { jobs: Record<string, unknown>[] };
+    expect(arg.jobs).toEqual([expect.objectContaining({ videoId: url, url })]);
+    expect(job(0)).toMatchObject({ source: 'soundcloud', url, videoId: url, thumbnail: '' });
+    expect(JSON.stringify(arg)).not.toMatch(/youtube|ytimg/);
+  });
+
+  it('does not queue the same link twice', async () => {
+    const url = 'https://someband.bandcamp.com/track/first-light';
+    await useDownloads.getState().enqueueUrl(url);
+    await useDownloads.getState().enqueueUrl(url);
+    expect(useDownloads.getState().jobs).toHaveLength(1);
+  });
+
   it('saves a finished download and acknowledges it', async () => {
     saveDownloaded.mockResolvedValue(saved);
     await queueSongs(1);

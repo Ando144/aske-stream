@@ -76,6 +76,42 @@ function createDb() {
   return { sqlite, d1: { prepare, batch } as unknown as D1Database };
 }
 
+describe('audio link sources', () => {
+  it.each(['soundcloud', 'bandcamp'])('accepts %s as a source', (source) => {
+    expect(Metadata.parse({ ...meta, source }).source).toBe(source);
+  });
+
+  it('rejects an unknown source', () => {
+    expect(Metadata.safeParse({ ...meta, source: 'spotify' }).success).toBe(false);
+  });
+
+  it('migration 0010 keeps tracks and playlist rows and allows the new sources', () => {
+    const sqlite = new DatabaseSync(':memory:');
+    const dir = join(import.meta.dirname, '..', 'migrations');
+    const files = readdirSync(dir).sort();
+    const last = files.findIndex((f) => f.startsWith('0010_'));
+    for (const file of files.slice(0, last)) sqlite.exec(readFileSync(join(dir, file), 'utf8'));
+    sqlite.exec(
+      `INSERT INTO tracks (id, title, duration_ms, size_bytes, audio_key, source, source_ref, created_at, updated_at)
+         VALUES ('t1', 'Song', 1, 1, 'k', 'youtube', 'v1', 1, 1);
+       INSERT INTO playlists (id, name, created_at, updated_at) VALUES ('p1', 'P', 1, 1);
+       INSERT INTO playlist_tracks (playlist_id, track_id, position, added_at) VALUES ('p1', 't1', 0, 1);`,
+    );
+    sqlite.exec(readFileSync(join(dir, files[last]!), 'utf8'));
+    expect(sqlite.prepare('SELECT track_id FROM playlist_tracks').all()).toEqual([
+      { track_id: 't1' },
+    ]);
+    const insert = (id: string, source: string) =>
+      sqlite.exec(
+        `INSERT INTO tracks (id, title, duration_ms, size_bytes, audio_key, source, source_ref, created_at, updated_at)
+         VALUES ('${id}', 'Song', 1, 1, 'k', '${source}', 'r-${id}', 1, 1)`,
+      );
+    insert('t2', 'soundcloud');
+    insert('t3', 'bandcamp');
+    expect(() => insert('t4', 'spotify')).toThrow();
+  });
+});
+
 describe('canceling an upload', () => {
   const SINCE = 5000;
   const legacy = { ref: 'video-1', since: SINCE };
@@ -122,6 +158,12 @@ describe('canceling an upload', () => {
       'tracks/legacy/audio.opus',
       'tracks/legacy/cover.jpg',
     ]);
+  });
+
+  it('keeps a track saved more than ten minutes after the start', async () => {
+    addTrack('late', 'video-1', SINCE + 10 * 60_000 + 1);
+    expect(await cancelUpload(db.d1, bucket, 'job-1', legacy)).toEqual([]);
+    expect(trackIds()).toEqual(['late']);
   });
 
   it.each([

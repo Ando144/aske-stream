@@ -1,3 +1,4 @@
+import type { AudioSite } from '@aske/shared/audioLinks';
 import { t } from '../i18n';
 import { friendlyError } from './errors';
 import { savePref } from '../lib/storage';
@@ -12,6 +13,9 @@ export interface NewDownload {
   thumbnail?: string;
   /** Re-download the audio of this library song, keeping its id, playlists and like. */
   replaceTrackId?: string;
+  /** SoundCloud/Bandcamp link: `videoId` is then its canonical URL, also given as `url`. */
+  source?: AudioSite;
+  url?: string;
 }
 
 export type EngineStatus = 'idle' | 'starting' | 'updating' | 'ready' | 'error';
@@ -107,6 +111,10 @@ interface BuildContext {
   keepOffline: boolean;
 }
 
+/** Only YouTube ids have a picture we can guess; links of other sites bring theirs or none. */
+const defaultThumbnail = (item: NewDownload): string =>
+  item.source ? '' : `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`;
+
 /** Jobs for new songs: queued, or already skipped when the library has them. */
 export function buildJobs(items: NewDownload[], ctx: BuildContext): DownloadJob[] {
   const seen = new Set(ctx.existing.filter(isActive).map((j) => j.videoId));
@@ -125,7 +133,7 @@ export function buildJobs(items: NewDownload[], ctx: BuildContext): DownloadJob[
       videoId: item.videoId,
       title: item.title || item.videoId,
       author: item.author,
-      thumbnail: item.thumbnail ?? `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`,
+      thumbnail: item.thumbnail ?? defaultThumbnail(item),
       status: inLibrary ? 'skipped' : 'queued',
       progress: 0,
       playlistId: ctx.playlistId,
@@ -136,6 +144,7 @@ export function buildJobs(items: NewDownload[], ctx: BuildContext): DownloadJob[
       replaceTrackId: replacing?.id,
       createdAt: now + i,
       finishedAt: inLibrary ? now : undefined,
+      ...(item.source && item.url ? { source: item.source, url: item.url } : null),
     });
   }
   return fresh;

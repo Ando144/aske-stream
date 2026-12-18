@@ -1,3 +1,4 @@
+import { parseAudioLink, type AudioSite } from '@aske/shared/audioLinks';
 import { parseSpotifyLink } from '@aske/shared/spotify/link';
 import { classifyPlaylistLink, isYoutubeUrl, youtubeVideoId } from '@aske/shared/youtube';
 
@@ -6,7 +7,8 @@ export type SharedLink =
   | { kind: 'video'; videoId: string; url: string }
   | { kind: 'playlist'; playlistId: string; url: string }
   | { kind: 'spotify'; text: string }
-  | { kind: 'blocked'; reason: 'mix' | 'personal' | 'spotifyOther' }
+  | { kind: 'audio'; site: AudioSite; url: string }
+  | { kind: 'blocked'; reason: 'mix' | 'personal' | 'spotifyOther' | 'audioList' }
   | { kind: 'invalid' };
 
 const MAX_TEXT_LENGTH = 2000;
@@ -23,8 +25,18 @@ export function parseSharedText(text: string): SharedLink {
   if (spotify) return { kind: 'spotify', text: read };
 
   const found = read.match(URL_IN_TEXT) ?? [];
-  const url = found.map((u) => u.replace(TRAILING_PUNCTUATION, '')).find(isYoutubeUrl);
-  return url ? readYoutubeLink(url) : { kind: 'invalid' };
+  const urls = found.map((u) => u.replace(TRAILING_PUNCTUATION, ''));
+  const youtube = urls.find(isYoutubeUrl);
+  return youtube ? readYoutubeLink(youtube) : readAudioLink(urls);
+}
+
+function readAudioLink(urls: string[]): SharedLink {
+  for (const url of urls) {
+    const link = parseAudioLink(url);
+    if (link?.kind === 'track') return { kind: 'audio', site: link.site, url: link.url };
+    if (link) return { kind: 'blocked', reason: 'audioList' };
+  }
+  return { kind: 'invalid' };
 }
 
 function readYoutubeLink(url: string): SharedLink {

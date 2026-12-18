@@ -24,12 +24,15 @@ final class DownloadQueue {
         final String videoId;
         /** Song title for the notification when the app is closed; may be empty. */
         final String title;
+        /** Canonical SoundCloud/Bandcamp link; empty for YouTube jobs (and for jobs saved before it existed). */
+        final String url;
         int attempts;
 
-        Job(String jobId, String videoId, String title, int attempts) {
+        Job(String jobId, String videoId, String title, String url, int attempts) {
             this.jobId = jobId;
             this.videoId = videoId;
             this.title = title == null ? "" : title;
+            this.url = url == null ? "" : url;
             this.attempts = attempts;
         }
     }
@@ -69,7 +72,7 @@ final class DownloadQueue {
     }
 
     private static boolean isUsable(Job j) {
-        return DownloadWorker.isValidJobId(j.jobId) && !j.videoId.isEmpty();
+        return DownloadWorker.isValidJobId(j.jobId) && (!j.videoId.isEmpty() || !j.url.isEmpty());
     }
 
     private boolean isKnown(String jobId) {
@@ -191,12 +194,13 @@ final class DownloadQueue {
     }
 
     private static Job readJob(JSONObject o) {
-        return new Job(o.optString("jobId"), o.optString("videoId"), o.optString("title", ""), o.optInt("attempts", 0));
+        return new Job(o.optString("jobId"), o.optString("videoId"), o.optString("title", ""),
+            o.optString("url", ""), o.optInt("attempts", 0));
     }
 
     private JSONObject writeJob(Job j) throws Exception {
         return new JSONObject().put("jobId", j.jobId).put("videoId", j.videoId).put("title", j.title)
-            .put("attempts", j.attempts);
+            .put("url", j.url).put("attempts", j.attempts);
     }
 
     private void save() {

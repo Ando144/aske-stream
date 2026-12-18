@@ -95,7 +95,12 @@ export function jobsForNative(
 ): NativeJob[] {
   return jobs
     .filter((j) => j.status === 'queued' && !known.has(j.id) && (j.heldUntil ?? 0) <= now)
-    .map((j) => ({ jobId: j.id, videoId: j.videoId, title: j.title.slice(0, 200) }));
+    .map((j) => ({
+      jobId: j.id,
+      videoId: j.videoId,
+      title: j.title.slice(0, 200),
+      ...(j.url ? { url: j.url } : null),
+    }));
 }
 
 const isActive = (job: DownloadJob) => job.status === 'queued' || job.status === 'downloading';

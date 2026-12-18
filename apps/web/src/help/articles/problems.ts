@@ -72,16 +72,19 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
 - La app actualiza sola el descargador y vuelve a intentarlo.
 - Si aún no hay arreglo, tus canciones esperan en la cola.
 - Se reintenta sola cada 12 horas, o cuando tú pulses **Probar ahora**.
+- Antes de rendirse, la app prueba otras formas de bajar la canción sin que tengas que hacer nada. Solo te avisa si no funciona ninguna.
 - No tienes que hacer nada más.`,
       en: `YouTube changes things from time to time and downloads can fail.
 - The app updates the downloader by itself and tries again.
 - If there is no fix yet, your songs wait in the queue.
 - It retries by itself every 12 hours, or when you tap **Try now**.
+- Before giving up, the app tries other ways to download the song without you doing anything. It only warns you if none of them works.
 - You do not have to do anything else.`,
       eu: `YouTubek noizean behin gauzak aldatzen ditu eta deskargek huts egin dezakete.
 - Aplikazioak berez eguneratzen du deskargatzailea eta berriro saiatzen da.
 - Oraindik konponbiderik ez badago, zure abestiak ilaran itxaroten dute.
 - Berez saiatzen da 12 orduro, edo **Probatu orain** sakatzen duzunean.
+- Amore eman aurretik, aplikazioak abestia deskargatzeko beste modu batzuk probatzen ditu, ezer egin gabe. Bat ere ez badabil bakarrik abisatzen dizu.
 - Ez duzu besterik egin beharrik.`,
     },
   },
