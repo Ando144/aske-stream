@@ -4,16 +4,14 @@ Actualizado: 2026-12-18
 
 ## Hecho
 
-- **Hasta v0.16.2 (publicada):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube con recuperación; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; copia y «Música en otro dispositivo»; letras con LRCLIB; Android Auto; «Conectar con mi móvil» por QR. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
-- **Sin publicar (en `main`, subido; CI de Android compila y firma el APK, sin tag):** arreglo de todos los fallos conocidos (letras con consenso y cabecera `Lrclib-Client`, Android Auto que intenta abrir la app o avisa, MEDIO, importador con desborde a «Nombre · N+1», seguridad BAJO, tests de navegador); motor de reserva de YouTube con varios clientes (silencioso; si fallan todos, texto claro); enlaces de SoundCloud y Bandcamp (pegar o compartir; solo en el móvil; con Worker viejo pide actualizar el servidor). Revisor APROBADO, MEDIO corregidos; `check` y CI en verde (`1063a27`).
+- **Hasta v0.17.0 (publicada; web, Hub, migración 0010 y tag puestos, APK compilando en CI):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube con recuperación; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; copia y «Música en otro dispositivo»; letras con LRCLIB; Android Auto; «Conectar con mi móvil» por QR. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
+- **v0.17.0:** arreglo de fallos conocidos, motor de reserva de YouTube y enlaces de SoundCloud y Bandcamp (solo móvil).
 
 ## En curso / siguiente
 
-- v0.17.0 publicada (ver abajo).
-- Al publicar: `npm run db:migrate:remote` (migración 0010, tabla `tracks`) antes de desplegar; `AUDIO_SITES_MIN_SERVER` = 0.17.0 exige esa versión.
 - Probar en Android real: SoundCloud, Bandcamp, motor de reserva, Android Auto (coche o DHU), QR, «Bajar otra vez», Drive en dos dispositivos, restaurar copia, «Sin internet» con red.
 - Ideas aprobadas, **sin empezar** (antes, preguntas de aclaración): normalización de volumen, ecualizador y transición suave; widget de Android; cola «parecidas a esta»; Cloudflare viejo (esconder lo nuevo, mover al Hub lo que no necesite el Worker); letra a pantalla completa.
-- Andoni: autorizar `https://aske-stream.pages.dev` en Google Cloud (Drive); guardar `.secrets/admin-key` en su gestor (valorar cambiarla); subir `docs/media/social-preview.png`.
+- Andoni: guardar `.secrets/admin-key` en su gestor (valorar cambiarla); subir `docs/media/social-preview.png`.
 
 ## Decisiones tomadas (y por qué)
 
