@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-16
+Actualizado: 2026-12-17
 
 ## Hecho
 
@@ -9,6 +9,14 @@ Actualizado: 2026-12-16
 - **Web y Hub en la 0.14.0 desplegados** en `aske-stream.pages.dev` / `aske-hub.pages.dev` (proyectos de Pages en `deploy/`; no renombrar el subdominio workers.dev, lo usan las apps antiguas).
 
 ## En curso / siguiente
+
+- **AQUÍ SE QUEDÓ (2026-12-17): `/equipo` para diseñar 6 mejoras, parado por Andoni antes de que el arquitecto escribiera nada.** Para seguir: lanzar el `arquitecto` con esto, sin volver a preguntar; `docs/plan/PLAN.md` aún es el de la 0.14.0 y se sustituye.
+  - Alcance: diseñar las 6, programar solo 1 y 2 (tras visto bueno del plan). 0.15 = 1-4, 0.16 = 5-6. TDD por tarea. Verificar solo con `check` y `test:e2e`.
+  - 1, música en otro dispositivo: asistente en Ajustes y en la primera pantalla; «Todo sincronizado» (Cloudflare + copiar + QR) o «Solo pasar mis listas» (la 2). Ojo: `pages.dev` es el Worker de Andoni, los amigos tienen el suyo.
+  - 2, copia en archivo: solo listas, me gusta y enlaces, sin audio. Restaurar junta, nunca borra; en el móvil pregunta antes de descargar (ahora / luego / solo wifi).
+  - 3, descargas rotas: revisión automática y pregunta si bajarlas otra vez. 4, YouTube roto: actualiza yt-dlp solo, reintenta y avisa si sigue mal.
+  - 5, letras con LRCLIB: activadas de serie, apagables, actualizar `PRIVACY.md`. 6, Android Auto: proponer alcance mínimo.
+  - La 0.14.1 (arreglos ya en `main`) sigue sin publicar.
 
 - **Aviso de dirección nueva** en el link viejo de la web (`lib/movedAddress.ts`, host comparado por hash porque lleva parte del email): desplegado el 2026-12-17 junto con los arreglos de Spotify. Falta verlo en pantalla.
 - **Andoni, probar la 0.14.0:** que el CSV se guarde en Descargas, que TuneMyMusic lo acepte y que Aske lea la playlist que TuneMyMusic crea en YT Music.
