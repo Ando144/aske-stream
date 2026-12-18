@@ -63,6 +63,7 @@ import { useImportHelp } from './stores/importHelp';
 import { StatsPromptCard } from './components/stats/StatsPromptCard';
 import { startShareIn } from './stores/shareIn';
 import { useParcel } from './stores/parcel';
+import { startAutoSync } from './auto/sync';
 import { isNative } from './native/platform';
 import { DriveReconnect } from './components/DriveReconnect';
 import { toast, useUi } from './stores/ui';
@@ -313,6 +314,8 @@ function Shell() {
   }, []);
   // Android app: links shared from YouTube wait here until the app is set up.
   useEffect(() => (isNative ? startShareIn() : undefined), []);
+  // Android app: mirror the library and player into Android Auto.
+  useEffect(() => startAutoSync(), []);
   const playerActive = usePlayer((s) => s.mode !== 'idle');
   const jamBarShown = useJamBarVisible();
   const hasPlayer = playerActive || jamBarShown;

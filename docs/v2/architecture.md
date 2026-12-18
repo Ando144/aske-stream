@@ -119,6 +119,7 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 9.4 | v0.9.6: known bugs fixed (safe download cancel, single share notice, narrow screens, library store split)   | ✅     |
 | 9.5 | v0.9.7: animated logo at start, pending cancel clean-ups, tolerant migrations                               | ✅     |
 | 10  | v0.12.0: import Spotify playlists (link or Exportify file). Done locally, not published yet                 |        |
+| 11  | v0.16.0: lyrics with LRCLIB (synced, cached) and Android Auto. Done locally, not published yet              |        |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,

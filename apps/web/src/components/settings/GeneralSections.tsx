@@ -9,6 +9,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Link } from 'wouter';
+import { clearLyrics } from '../../lyrics/cache';
+import { useLyrics } from '../../stores/lyrics';
 import { usePlayer } from '../../stores/player';
 import { usePrefs } from '../../stores/prefs';
 import { LANGUAGES, useI18n, useT, type Language } from '../../i18n';
@@ -125,7 +127,30 @@ export function PlaybackSection() {
             <span />
           </span>
         </div>
+        <div className="setting">
+          <label className="grow" htmlFor="lyrics-enabled">
+            <div>{t('lyrics.setting')}</div>
+            <div className="faint small">{t('lyrics.settingHint')}</div>
+          </label>
+          <span className="toggle">
+            <input
+              id="lyrics-enabled"
+              type="checkbox"
+              role="switch"
+              checked={prefs.lyricsEnabled}
+              onChange={(e) => toggleLyrics(prefs, e.target.checked)}
+            />
+            <span />
+          </span>
+        </div>
       </div>
     </>
   );
+}
+
+function toggleLyrics(prefs: ReturnType<typeof usePrefs.getState>, enabled: boolean) {
+  prefs.set({ lyricsEnabled: enabled });
+  if (enabled) return;
+  void clearLyrics();
+  useLyrics.getState().reset();
 }

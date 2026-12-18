@@ -12,7 +12,10 @@ Actualizado: 2026-12-18
 ## En curso / siguiente
 
 - Publicar la 0.15: `git push`, `gh workflow run android.yml --ref main` (cambia Java; puede que `_NIGHTLY` no exista en youtubedl-android 0.18.1), `deploy:hub` (causa `youtube_changed`), `deploy` web y tag. La 0.14.1 ya en `main` sigue sin publicar. Los amigos con Cloudflare deben actualizar su Worker.
-- 0.16 (solo diseñado en `PLAN.md`, D3-D4): letras con LRCLIB (actualizar `PRIVACY.md`) y Android Auto (+ artículo «Fuentes desconocidas»).
+- **0.16 programada, sin commit ni push** (plan COMPLETADO en `docs/plan/PLAN.md`; `check`, `test:e2e` y `v16_lyrics.py` en verde):
+  - Letras con LRCLIB: `lyrics/` (lrc, lrclib, cache), `stores/lyrics.ts`, panel en el reproductor grande, ajuste «Mostrar letras», `PRIVACY.md` al día.
+  - Android Auto: `native/auto.ts`, `auto/` (árbol y sincronización), `AskeAutoPlugin`/`AskeAutoService`/`AutoHub` en Java, artículo de ayuda con «Fuentes desconocidas».
+  - Revisor: APROBADO tras formatear el plan. Pendiente: `gh workflow run android.yml --ref main` (el Java no se compila en local) y prueba de Andoni en coche o DHU.
 - Andoni, probar en Android real: «Bajar otra vez» (misma playlist y me gusta) y YouTube roto; «Todo sincronizado» con Drive en dos dispositivos; restaurar copia (ahora / luego / solo wifi); CSV de la 0.14.0 con TuneMyMusic; enlace de Spotify con canciones desmarcadas; bucle login/profile de la llave de Cloudflare; aviso de dirección nueva.
 - Andoni: autorizar `https://aske-stream.pages.dev` en Google Cloud (Drive); pasar `.secrets/admin-key` a su gestor de contraseñas; subir `docs/media/social-preview.png` en GitHub.
 
@@ -27,6 +30,8 @@ Actualizado: 2026-12-18
 
 ## Problemas conocidos
 
+- MEDIO 0.16: la letra no se recarga sola al volver la red; JSON inválido de LRCLIB deja «Buscando…»; el coche puede quedar en «Abre Aske Stream» si se conecta antes de que la web escuche (`auto/sync.ts`).
+- 0.16: sin letra para muchas canciones de YouTube con títulos raros (LRCLIB); si Android cierra la app, el coche solo muestra «Abre Aske Stream en el móvil»; sin cabecera `Lrclib-Client` (si LRCLIB la exige, hay que añadirla con preflight CORS). La letra a pantalla completa no está hecha.
 - MEDIO fase 2: `catch {}` de `updateEngine` en `engineRecoveryRunner.ts` sin registrar; `import()` dinámico de `serverUpdate` en `save.ts` ineficaz; archivo huérfano en Drive si falla `change()` al sustituir audio; `repairAll` quita el aviso aunque el guardado falle.
 - `v5`, `v7` y `v9_095` (tests de navegador) se bloquean con el aviso de estadísticas.
 - Importador, MEDIO: `maybeTruncated` tras sanear; «Traer las nuevas» pierde lo que pasa de 1000; aviso de partición suma mal.

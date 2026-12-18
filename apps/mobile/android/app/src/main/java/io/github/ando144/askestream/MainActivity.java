@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(QrScannerPlugin.class);
         registerPlugin(CloudflareApiPlugin.class);
         registerPlugin(StudyLockPlugin.class);
+        registerPlugin(AskeAutoPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

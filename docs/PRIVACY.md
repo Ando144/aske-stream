@@ -43,6 +43,18 @@ If you choose Google Drive, the app asks for a single permission:
 Only to do what you ask: YouTube (to search and download), the public radio catalogue, GitHub (to
 check for updates), and your own Google Drive or Cloudflare account.
 
+### Lyrics (LRCLIB)
+
+If "Show lyrics" is on (Settings → Playback), when you open a song in the big player the app asks
+LRCLIB (lrclib.net), a free lyrics service, for its lyrics. It receives the title, artist, album and
+length of the song, and your IP address, as with any web request. Nothing from your account or
+library is sent. Lyrics are kept in a local cache on your device. You can turn this off at any time
+in Settings.
+
+### Android Auto
+
+Android Auto sends nothing to third parties: everything stays between your phone and your car.
+
 ### YouTube thumbnails and titles
 
 - Pictures of songs that are **not in your library** (Jam, shared lists, "Send", search results and
@@ -186,6 +198,12 @@ aceptas, estadísticas de uso anónimas.**
   quitar el acceso cuando quieras en <https://myaccount.google.com/permissions>.
 - **Otros servicios:** YouTube (para buscar y descargar), el catálogo público de radios, GitHub
   (para buscar actualizaciones) y tu propio Drive o Cloudflare.
+- **Letras (LRCLIB):** si «Mostrar letras» está activado (Ajustes → Reproducción), al abrir una
+  canción en el reproductor grande la app pide la letra a LRCLIB (lrclib.net), un servicio gratuito
+  de letras. Recibe el título, el artista, el álbum y la duración, y tu IP, como en toda petición
+  web. No se envía nada de tu cuenta ni de tu biblioteca. Las letras se guardan en una caché local
+  de tu aparato. Puedes apagarlo cuando quieras en Ajustes.
+- **Android Auto:** no envía nada a terceros: todo queda entre tu móvil y tu coche.
 - **Miniaturas y títulos de YouTube:** las imágenes de canciones que **no están en tu biblioteca**
   (Jam, listas compartidas, «Enviar», resultados de búsqueda y la ficha de «Compartir → Aske
   Stream») las pide tu aparato **directamente a los servidores de imágenes de YouTube** (como

@@ -38,6 +38,19 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Android Auto: browse and control the library from the car. Only the car (or this app) may connect. -->
+        <service
+            android:name=".AskeAutoService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <!-- Study mode: plays the end-of-session chime even if the app is asleep. -->
         <receiver
             android:name=".StudyChimeReceiver"

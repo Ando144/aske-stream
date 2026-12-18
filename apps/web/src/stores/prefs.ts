@@ -7,13 +7,15 @@ interface Prefs {
   theme: ThemeMode;
   /** Play button plays songs available offline first, then streams the rest. */
   dataSaver: boolean;
+  /** Look up song lyrics on LRCLIB. */
+  lyricsEnabled: boolean;
 }
 
 interface PrefsState extends Prefs {
   set: (patch: Partial<Prefs>) => void;
 }
 
-const DEFAULTS: Prefs = { theme: 'system', dataSaver: false };
+const DEFAULTS: Prefs = { theme: 'system', dataSaver: false, lyricsEnabled: true };
 
 const media = window.matchMedia?.('(prefers-color-scheme: light)');
 

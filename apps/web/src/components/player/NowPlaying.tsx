@@ -11,6 +11,7 @@ import { Artwork } from './Artwork';
 import { SeekBar, TransportControls, VolumeControl } from './Controls';
 import { LikeButton } from './MiniPlayer';
 import { canChangeSong, changeSong, NeighbourCard } from './Neighbour';
+import { LyricsPanel } from './LyricsPanel';
 import { QueuePanel } from './QueuePanel';
 import { usePlayingInfo, type PlayingInfo } from './usePlayingInfo';
 
@@ -85,6 +86,7 @@ export function NowPlaying() {
         <SeekBar />
         <TransportControls big />
         <VolumeControl />
+        <LyricsPanel />
         {info.kind === 'track' && <QueuePanel />}
       </div>
       {sleepOpen && (

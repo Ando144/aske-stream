@@ -4,6 +4,7 @@ import type { LocalTrack, LibrarySnapshot } from '../storage/types';
 import type { PlayRecord } from '../stats/recap';
 import type { StudyRecord } from '../study/records';
 import type { OfflineEntry } from './planner';
+import type { CachedLyrics } from '../lyrics/cache';
 
 export interface CachedLibrary {
   etag: string;
@@ -28,12 +29,14 @@ interface AskeDB extends DBSchema {
   plays: { key: string; value: PlayRecord; indexes: { 'by-startedAt': number } };
   /** Study-mode sessions (opt-in with the same consent as the history). */
   study: { key: string; value: StudyRecord; indexes: { 'by-startedAt': number } };
+  /** Lyrics found (or not) per song, from LRCLIB (v7). */
+  lyrics: { key: string; value: CachedLyrics };
 }
 
 let dbPromise: Promise<IDBPDatabase<AskeDB>> | null = null;
 
 export function getDb(): Promise<IDBPDatabase<AskeDB>> {
-  dbPromise ??= openDB<AskeDB>('aske', 6, {
+  dbPromise ??= openDB<AskeDB>('aske', 7, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('kv');
@@ -56,6 +59,9 @@ export function getDb(): Promise<IDBPDatabase<AskeDB>> {
       }
       if (oldVersion < 6) {
         db.createObjectStore('local-extras', { keyPath: 'id' });
+      }
+      if (oldVersion < 7) {
+        db.createObjectStore('lyrics', { keyPath: 'trackId' });
       }
     },
     blocked() {

@@ -1,0 +1,43 @@
+.lyrics-card {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.lyrics-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.lyrics-box {
+  height: 240px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.lyrics-plain {
+  white-space: pre-wrap;
+}
+.lyrics-line {
+  display: block;
+  width: 100%;
+  padding: 6px 4px;
+  background: none;
+  border: 0;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 1.05rem;
+  text-align: center;
+  cursor: pointer;
+}
+.lyrics-line.current {
+  color: var(--accent);
+  font-weight: 700;
+}
+.lyrics-message {
+  padding: 12px 0;
+  text-align: center;
+}
+.lyrics-credit {
+  margin-top: 8px;
+  font-size: 0.7rem;
+}

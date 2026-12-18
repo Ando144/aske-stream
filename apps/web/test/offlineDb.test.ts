@@ -81,11 +81,12 @@ describe('offline db', () => {
       'plays',
       'study',
       'local-extras',
+      'lyrics',
     ]);
     expect(createIndex).toHaveBeenCalledWith('by-startedAt', 'startedAt');
   });
 
-  it('only creates plays, study and local-extras when upgrading from version 3', async () => {
+  it('only creates plays, study, local-extras and lyrics when upgrading from version 3', async () => {
     const { getDb } = await loadModule();
     await getDb();
     const { db, createIndex } = fakeDb();
@@ -94,15 +95,20 @@ describe('offline db', () => {
       'plays',
       'study',
       'local-extras',
+      'lyrics',
     ]);
     expect(createIndex).toHaveBeenCalledWith('by-startedAt', 'startedAt');
   });
 
-  it('only creates study and local-extras when upgrading from version 4', async () => {
+  it('only creates study, local-extras and lyrics when upgrading from version 4', async () => {
     const { getDb } = await loadModule();
     await getDb();
     const { db } = fakeDb();
     (state.options as OpenOptions).upgrade(db, 4);
-    expect(db.createObjectStore.mock.calls.map((c) => c[0])).toEqual(['study', 'local-extras']);
+    expect(db.createObjectStore.mock.calls.map((c) => c[0])).toEqual([
+      'study',
+      'local-extras',
+      'lyrics',
+    ]);
   });
 });

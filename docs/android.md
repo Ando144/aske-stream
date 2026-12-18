@@ -34,6 +34,26 @@ device files, podcasts and radio share one code path with the web app.
 `apps/web/src/native/mediaControls.ts` hides the difference: the browser uses
 the standard Media Session API, the app uses the native plugin.
 
+## Android Auto
+
+`AskeAutoService` (a `MediaBrowserServiceCompat`) lets the car browse the library and control
+playback. The audio still plays in the WebView; the service only mirrors it.
+
+- It has its own `MediaSessionCompat`. It does not reuse the one of
+  `@capgo/capacitor-media-session`: that token is private and its service only exists while music
+  plays, while ours exists as long as Android Auto is connected.
+- `AskeAutoPlugin` (JS `native/auto.ts`) and the service talk through the `AutoHub` singleton
+  (same process, no AIDL). The web app pushes the tree, the current song and the playback state;
+  the car's buttons come back as `action` events.
+- `onGetRoot` only answers Android Auto (`com.google.android.projection.gearhead`) and the app
+  itself, so other media browsers do not list a second player.
+- If the app is not open the car shows one item, "Open Aske Stream on your phone": Android does
+  not let a service open the activity from the background.
+- The tree has text only (no per-song covers); "Now playing" does carry the cover.
+- Because the APK is not installed from Google Play, Android Auto hides it until the user turns
+  on developer settings in Android Auto (tap the version 10 times) and enables
+  **Unknown sources**. Test with the Desktop Head Unit (DHU) or a real car.
+
 ## YouTube downloads
 
 The phone downloads; the Worker never touches YouTube audio (datacenter IPs

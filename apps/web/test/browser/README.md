@@ -19,6 +19,7 @@ npm run db:migrate:local
 | `v14_export.py`                         | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v14_export.py --web`                   | `npm run build -w @aske/web` (no `media/` copy)                                             |
 | `v15_youtube.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v16_lyrics.py`                         | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -28,7 +29,9 @@ playlists from Spotify (with `--web`, the paste field), and saves screenshots to
 `v14_export.py` checks moving playlists to Spotify / YouTube Music and saves screenshots to
 `shots/shots14/`. `v15_youtube.py` checks that a broken YouTube download fixes itself with the
 stable and then the nightly yt-dlp, and the waiting notice when nothing fixes it; it saves screenshots
-to `shots/shots15/`. Rebuild the normal `dist` afterwards.
+to `shots/shots15/`. `v16_lyrics.py` answers LRCLIB itself and checks the synced lyrics, the jump
+when tapping a line, the cache after a reload and the setting that turns them off; it saves screenshots
+to `shots/shots16/`. Rebuild the normal `dist` afterwards.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

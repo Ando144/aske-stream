@@ -310,4 +310,42 @@ If you tap a specific song, that one plays wherever it is.`,
 Abesti zehatz bat ukitzen baduzu, hori entzuten da, dagoen tokian dagoela.`,
     },
   },
+  {
+    id: 'lyrics',
+    section: 'listen',
+    title: {
+      es: 'Letras de las canciones',
+      en: 'Song lyrics',
+      eu: 'Abestien letrak',
+    },
+    body: {
+      es: `En el reproductor grande, debajo de los botones, sale la letra de la canción. La línea que suena va marcada y se mueve sola.
+
+- Toca una línea para saltar a ese momento de la canción.
+- Las letras vienen de LRCLIB, un servicio gratuito. Solo se envía el título, el artista, el álbum y la duración de la canción.
+- Se guardan en el móvil para no pedirlas otra vez.
+- No hay letras para podcasts ni para la radio.
+- Para apagarlas: **Ajustes → Reproducción → Mostrar letras**.
+
+Si una letra no sale, puede que LRCLIB no la tenga. Sin internet tampoco se puede buscar.`,
+      en: `In the big player, below the buttons, you see the lyrics of the song. The line that is playing is highlighted and moves by itself.
+
+- Tap a line to jump to that moment of the song.
+- Lyrics come from LRCLIB, a free service. Only the song title, artist, album and length are sent.
+- They are saved on the phone so they are not asked for again.
+- There are no lyrics for podcasts or radio.
+- To turn them off: **Settings → Playback → Show lyrics**.
+
+If a song shows no lyrics, LRCLIB may not have them. Without internet they cannot be looked up either.`,
+      eu: `Erreproduzigailu handian, botoien azpian, abestiaren letra ikusten da. Entzuten ari den lerroa nabarmenduta dago eta bere kabuz mugitzen da.
+
+- Sakatu lerro bat abestiaren une horretara jauzi egiteko.
+- Letrak LRCLIBetik datoz, doako zerbitzu batetik. Abestiaren izenburua, artista, albuma eta iraupena bakarrik bidaltzen dira.
+- Mugikorrean gordetzen dira, berriro ez eskatzeko.
+- Podcastentzat eta irratiarentzat ez dago letrarik.
+- Itzaltzeko: **Ezarpenak → Erreprodukzioa → Erakutsi letrak**.
+
+Letra agertzen ez bada, litekeena da LRCLIBek ez izatea. Internetik gabe ere ezin da bilatu.`,
+    },
+  },
 ];

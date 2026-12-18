@@ -3,6 +3,8 @@ import { pairingEn } from './pairing';
 import { movedEn } from './moved';
 import { backupEn } from './backup';
 import { repairEn } from './repair';
+import { lyricsEn } from './lyrics';
+import { autoEn } from './auto';
 import { ytEngineEn } from './ytEngine';
 import { otherDeviceEn } from './otherDevice';
 import { shareEn } from './share';
@@ -723,6 +725,8 @@ export const en = {
   ...movedEn,
   ...backupEn,
   ...repairEn,
+  ...lyricsEn,
+  ...autoEn,
   ...ytEngineEn,
   ...otherDeviceEn,
   ...shareEn,

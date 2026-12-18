@@ -138,4 +138,48 @@ On iPhone you cannot download from YouTube, but you can listen to your library, 
 iPhonean ezin da YouTubetik deskargatu, baina zure liburutegia, zerrendak eta irratia entzun ditzakezu. Pantaila blokeatzean musika gelditu daiteke: Safariren muga bat da.`,
     },
   },
+  {
+    id: 'android-auto',
+    section: 'android',
+    title: {
+      es: 'Usar Aske Stream en el coche',
+      en: 'Using Aske Stream in the car',
+      eu: 'Aske Stream autoan erabili',
+    },
+    body: {
+      es: `Aske Stream funciona con Android Auto. Solo en la app de Android.
+
+1. Abre Aske Stream en el móvil antes de conectarlo al coche.
+2. Android Auto esconde las apps que no vienen de Google Play. Para verla: en el móvil abre los ajustes de Android Auto, toca muchas veces **Versión** hasta activar el modo desarrollador, pulsa el menú ⋮ → **Ajustes para desarrolladores** y activa **Fuentes desconocidas**.
+3. En el coche, abre el menú de apps y elige **Aske Stream**.
+
+**Qué puedes hacer:** ver **Ahora suena**, pausar, pasar a la siguiente, **Seguir escuchando**, **Me gusta** y tus 5 primeras playlists fijadas (fíjalas con **Fijar arriba**).
+
+**Qué no:** buscar, radio, podcasts ni control por voz.
+
+Si sale «Abre Aske Stream en el móvil», ábrela y vuelve a mirar. Si el móvil cierra la app sola, mira [[background|cómo evitarlo]].`,
+      en: `Aske Stream works with Android Auto. Only in the Android app.
+
+1. Open Aske Stream on the phone before connecting it to the car.
+2. Android Auto hides apps that do not come from Google Play. To see it: on the phone open the Android Auto settings, tap **Version** many times until developer mode turns on, tap the ⋮ menu → **Developer settings** and turn on **Unknown sources**.
+3. In the car, open the app menu and choose **Aske Stream**.
+
+**What you can do:** see **Now playing**, pause, skip to the next song, **Keep listening**, **Liked** and your first 5 pinned playlists (pin them with **Pin to top**).
+
+**What you cannot:** search, radio, podcasts or voice control.
+
+If it says “Open Aske Stream on your phone”, open it and look again. If the phone closes the app by itself, see [[background|how to avoid it]].`,
+      eu: `Aske Streamek Android Autorekin funtzionatzen du. Android aplikazioan bakarrik.
+
+1. Ireki Aske Stream mugikorrean autoarekin konektatu aurretik.
+2. Android Autok Google Playtik ez datozen aplikazioak ezkutatzen ditu. Ikusteko: mugikorrean ireki Android Autoren ezarpenak, sakatu askotan **Bertsioa** garatzaile modua aktibatu arte, sakatu ⋮ menua → **Garatzaileen ezarpenak** eta aktibatu **Iturburu ezezagunak**.
+3. Autoan, ireki aplikazioen menua eta aukeratu **Aske Stream**.
+
+**Zer egin dezakezun:** **Orain entzuten** ikusi, pausatu, hurrengora pasatu, **Entzuten jarraitu**, **Gogokoak** eta finkatutako lehen 5 zerrendak (finkatzeko erabili **Finkatu goian**).
+
+**Zer ez:** bilatu, irratia, podcastak edo ahots bidezko kontrola.
+
+«Ireki Aske Stream mugikorrean» ateratzen bada, ireki eta begiratu berriro. Mugikorrak aplikazioa bere kabuz ixten badu, ikusi [[background|nola saihestu]].`,
+    },
+  },
 ];

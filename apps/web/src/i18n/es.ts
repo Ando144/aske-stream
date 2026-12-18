@@ -4,6 +4,8 @@ import { pairingEs } from './pairing';
 import { movedEs } from './moved';
 import { backupEs } from './backup';
 import { repairEs } from './repair';
+import { lyricsEs } from './lyrics';
+import { autoEs } from './auto';
 import { ytEngineEs } from './ytEngine';
 import { otherDeviceEs } from './otherDevice';
 import { shareEs } from './share';
@@ -738,6 +740,8 @@ export const es: Messages = {
   ...movedEs,
   ...backupEs,
   ...repairEs,
+  ...lyricsEs,
+  ...autoEs,
   ...ytEngineEs,
   ...otherDeviceEs,
   ...shareEs,
