@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../src/i18n';
 import type { DownloadsState } from '../src/downloads/jobsStore';
 import type { DownloadJob } from '../src/downloads/types';
 
@@ -150,7 +151,7 @@ describe('engine recovery runner', () => {
     recovery.onFailure(get().jobs[0]!, 'all_clients_failed');
     expect(get().jobs[0]).toMatchObject({
       status: 'error',
-      error: expect.stringContaining('Hemos probado varias formas'),
+      error: t('ytEngine.err.allClients'),
     });
   });
 
