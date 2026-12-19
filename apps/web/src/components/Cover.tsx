@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { resolveCoverUrl } from '../storage/media';
-import { useLibrary } from '../stores/library';
+import { useTrackById } from '../lib/trackLookup';
+import { isSuggestionId } from '../similar/types';
+import { SongThumb } from './SongThumb';
 import { GeneratedArt } from './art/GeneratedArt';
 
 interface Props {
@@ -12,7 +14,7 @@ interface Props {
 
 /** Cover art from wherever the song is stored (device or cloud), with an amber drawing as fallback. */
 export function Cover({ trackId, hasCover, size = 48, className = 'cover' }: Props) {
-  const track = useLibrary((s) => (trackId ? s.tracks[trackId] : undefined));
+  const track = useTrackById(trackId);
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -34,6 +36,17 @@ export function Cover({ trackId, hasCover, size = 48, className = 'cover' }: Pro
     };
   }, [track, hasCover]);
 
+  if (track && isSuggestionId(track.id)) {
+    return (
+      <SongThumb
+        videoId={track.sourceRef}
+        title={track.title}
+        artist={track.artist}
+        size={size}
+        className={className}
+      />
+    );
+  }
   const style = size ? { width: size, height: size } : undefined;
   if (!src || failed) {
     return (

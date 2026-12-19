@@ -1113,6 +1113,20 @@ input[type='range'] {
   }
 }
 
+.queue-spark {
+  color: var(--accent);
+  flex: none;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
+.similar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* ---------- Sheets, dialogs, toasts ---------- */
 
 .backdrop {

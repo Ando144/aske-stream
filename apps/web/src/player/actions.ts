@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { savePref } from '../lib/storage';
 import { toast } from '../stores/ui';
+import { stripSuggestions } from '../similar/mix';
 import { insertAfter, moveItem, type RepeatMode } from './queue';
 import { setUserVolume } from './gain';
 import { audio } from './runtime';
@@ -60,7 +61,8 @@ export function createListActions(get: Get, set: Set, persist: () => void) {
       const s = get();
       const base = s.index + 1;
       const context = moveItem(s.context, base + from, base + to);
-      set(s.contextShuffled ? { context } : { context, original: [...context] });
+      const original = stripSuggestions(context, new Set(s.suggested));
+      set(s.contextShuffled ? { context } : { context, original });
       persist();
     },
 

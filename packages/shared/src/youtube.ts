@@ -181,7 +181,8 @@ export interface InnerTubeRequest {
 }
 
 const WEB_CLIENT = { clientName: 'WEB', clientVersion: '2.20260601.01.00' };
-const MUSIC_CLIENT = { clientName: 'WEB_REMIX', clientVersion: '1.20260601.01.00' };
+/** Shared with youtubeRelated.ts. */
+export const MUSIC_CLIENT = { clientName: 'WEB_REMIX', clientVersion: '1.20260601.01.00' };
 
 /** Search filters ("params") used by youtube.com / music.youtube.com themselves. */
 const PARAMS: Record<SearchKind, string> = {
@@ -217,7 +218,8 @@ export function buildSearchRequest(
 type Json = Record<string, unknown>;
 
 /** Every value stored under `key`, anywhere in the tree (YouTube moves things around). */
-function findAll(node: unknown, key: string, out: Json[] = []): Json[] {
+/** Shared with youtubeRelated.ts. */
+export function findAll(node: unknown, key: string, out: Json[] = []): Json[] {
   if (Array.isArray(node)) for (const n of node) findAll(n, key, out);
   else if (node && typeof node === 'object') {
     for (const [k, v] of Object.entries(node as Json)) {
@@ -228,7 +230,8 @@ function findAll(node: unknown, key: string, out: Json[] = []): Json[] {
   return out;
 }
 
-function get(node: unknown, ...path: (string | number)[]): unknown {
+/** Shared with youtubeRelated.ts. */
+export function get(node: unknown, ...path: (string | number)[]): unknown {
   let cur = node;
   for (const p of path) {
     if (cur === null || typeof cur !== 'object') return undefined;
@@ -238,7 +241,8 @@ function get(node: unknown, ...path: (string | number)[]): unknown {
 }
 
 /** Text from {simpleText} or {runs:[{text}]} or {content}. */
-function text(node: unknown): string {
+/** Shared with youtubeRelated.ts. */
+export function text(node: unknown): string {
   if (!node || typeof node !== 'object') return typeof node === 'string' ? node : '';
   const n = node as Json;
   if (typeof n.simpleText === 'string') return n.simpleText;

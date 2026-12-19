@@ -13,6 +13,8 @@ import {
   reseedAll,
   roundOrder,
 } from '../player/shuffleCycle';
+import { pendingSuggestions } from '../similar/mix';
+import { arrangeWithSuggestions } from '../player/reorder';
 import { createAudioControls, createListActions } from '../player/actions';
 import { initVolume } from '../player/gain';
 import { normalizeFor, watchNormalizePref } from '../player/normalizer';
@@ -28,6 +30,7 @@ import type { PlayContext, PlayerState, RadioItem, SavedPlayer } from '../player
 import { resolveAudio } from '../storage/media';
 import { canUseNetwork } from './connectivity';
 import { mainLibraryIds } from '../lib/mainLibrary';
+import { findTrack } from '../lib/trackLookup';
 import { useLibrary } from './library';
 import { useOffline } from './offline';
 import { resumePosition, usePodcasts } from './podcasts';
@@ -71,15 +74,14 @@ initVolume(savedVolume.volume);
 watchNormalizePref();
 audio.muted = savedVolume.muted;
 
-const isPodcast = (id: string | null) =>
-  !!id && useLibrary.getState().tracks[id]?.kind === 'podcast';
+const isPodcast = (id: string | null) => findTrack(id)?.kind === 'podcast';
 
 const availableOffline = (id: string) =>
-  !!useLibrary.getState().tracks[id]?.locations.device || !!useOffline.getState().entries[id];
+  !!findTrack(id)?.locations.device || !!useOffline.getState().entries[id];
 
 const canPlayNow = (id: string) => {
   if (availableOffline(id)) return true;
-  const locations = useLibrary.getState().tracks[id]?.locations;
+  const locations = findTrack(id)?.locations;
   return canUseNetwork() && !!(locations?.cloudflare || locations?.drive);
 };
 
@@ -110,7 +112,7 @@ const POSITION_SAVE_MS = 2000;
 
 /** Device file → offline cache → cloud stream (see storage/media.ts). */
 async function sourceFor(trackId: string): Promise<string | null> {
-  const track = useLibrary.getState().tracks[trackId];
+  const track = findTrack(trackId);
   if (!track) return null;
   return resolveAudio(track, !!useOffline.getState().entries[trackId]);
 }
@@ -216,6 +218,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       position: currentPosition(s),
       contextInfo: s.contextInfo,
       shuffleCycles: s.shuffleCycles,
+      suggested: s.suggested,
     } satisfies SavedPlayer);
     savePosition(s);
   }
@@ -266,11 +269,20 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   /** Sorts the playing list by its round, keeping the song at the cursor first. */
   function reorderFromCursor() {
-    const s = get();
-    const anchor = s.context[s.index] ?? null;
-    const context = shuffledOrder(s.original, anchor, s.contextInfo);
-    const index = anchor ? Math.max(0, context.indexOf(anchor)) : 0;
-    set({ contextShuffled: true, context, index });
+    const arranged = arrangeWithSuggestions(get(), (anchor) => {
+      const context = shuffledOrder(get().original, anchor, get().contextInfo);
+      return { context, index: anchor ? Math.max(0, context.indexOf(anchor)) : 0 };
+    });
+    set({ ...arranged, contextShuffled: true });
+  }
+
+  /** Back to the original order, keeping the pending suggestions. */
+  function restoreOriginal() {
+    const arranged = arrangeWithSuggestions(get(), (anchor) => ({
+      context: [...get().original],
+      index: anchor ? Math.max(0, get().original.indexOf(anchor)) : 0,
+    }));
+    set({ ...arranged, contextShuffled: false });
   }
 
   /** persist() saves nothing in radio mode, so there only the rounds are patched. */
@@ -290,7 +302,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   function commitSkip(move: CursorMove, takenAt?: number) {
     const skipped = get().currentId;
-    const title = (skipped && useLibrary.getState().tracks[skipped]?.title) || '';
+    const title = (skipped && findTrack(skipped)?.title) || '';
     set({ ...skippedTo(get(), move, takenAt), position: 0 });
     toast(
       t(canUseNetwork() ? 'playback.skippedUnavailable' : 'playback.skippedOffline', { title }),
@@ -383,11 +395,25 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (ni === null) return false;
     if (ni === 0 && s.contextShuffled && s.context.length > 1) {
       const context = shuffledOrder(s.original, null, s.contextInfo);
-      set({ context, index: 0, currentId: context[0]!, fromQueue: false, position: 0 });
+      set({
+        context,
+        index: 0,
+        currentId: context[0]!,
+        fromQueue: false,
+        position: 0,
+        suggested: [],
+      });
       return true;
     }
     set({ index: ni, currentId: s.context[ni]!, fromQueue: false, position: 0 });
     return true;
+  }
+
+  /** Empties `suggested`; warns the user if some were still waiting in the list. */
+  function dropSuggestions(): Pick<PlayerState, 'suggested'> {
+    const s = get();
+    if (pendingSuggestions(s.context, s.index, s.suggested).length) toast(t('similar.removed'));
+    return { suggested: [] };
   }
 
   const startRadio = (item: RadioItem, forceUrl?: string) =>
@@ -457,6 +483,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     index: saved?.index ?? 0,
     contextInfo: saved?.contextInfo ?? null,
     shuffleCycles: saved?.shuffleCycles ?? {},
+    suggested: saved?.suggested ?? [],
     shuffle: loadValue<boolean>('shuffle', saved?.shuffle ?? false),
     contextShuffled: saved?.shuffle ?? false,
     repeat: saved?.repeat ?? 'off',
@@ -484,6 +511,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const index = startId ? Math.max(0, context.indexOf(startId)) : 0;
       rt.consecutiveErrors = 0;
       set({
+        ...dropSuggestions(),
         context,
         original: [...ids],
         index,
@@ -567,9 +595,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (shuffle) {
         reorderFromCursor();
       } else {
-        const anchor = s.context[s.index] ?? null;
-        const index = anchor ? Math.max(0, s.original.indexOf(anchor)) : 0;
-        set({ contextShuffled: false, context: [...s.original], index });
+        restoreOriginal();
       }
       persist();
     },
@@ -582,9 +608,19 @@ export const usePlayer = create<PlayerState>((set, get) => {
     },
 
     ...createListActions(get, set, persist),
+    setUpcoming(upcoming, suggested) {
+      const s = get();
+      const placed = new Set(upcoming);
+      set({
+        context: [...s.context.slice(0, s.index + 1), ...upcoming],
+        suggested: suggested.filter((id) => placed.has(id)),
+      });
+      persist();
+    },
+
     playStation(station, list) {
       persist();
-      set({ stationList: list ?? [station] });
+      set({ ...dropSuggestions(), stationList: list ?? [station] });
       void startRadio(station);
     },
   };

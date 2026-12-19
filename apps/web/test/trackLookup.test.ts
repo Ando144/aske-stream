@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { findTrackByTitle } from '../src/lib/trackLookup';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/stores/library', async () => {
+  const { create } = await import('zustand');
+  return { useLibrary: create(() => ({ tracks: {} })) };
+});
+vi.mock('../src/stores/similar', async () => {
+  const { create } = await import('zustand');
+  const useSimilar = create(() => ({ tracks: {} as Record<string, unknown> }));
+  return { useSimilar, findSuggestion: (id: string) => useSimilar.getState().tracks[id] };
+});
+
+import { findTrack, findTrackByTitle } from '../src/lib/trackLookup';
+import { useLibrary } from '../src/stores/library';
+import { useSimilar } from '../src/stores/similar';
 import type { LocalTrack } from '../src/storage/types';
 
 function library(...songs: [string, string, string][]): Record<string, LocalTrack> {
@@ -35,5 +48,21 @@ describe('findTrackByTitle', () => {
     expect(findTrackByTitle(before, 'Away', 'Two')).toBeNull();
     const after = { ...before, ...library(['b', 'Away', 'Two']) };
     expect(findTrackByTitle(after, 'Away', 'Two')?.id).toBe('b');
+  });
+});
+
+describe('findTrack', () => {
+  it('looks in the library first, then in the suggestions', () => {
+    const own = { id: 'a', title: 'Own' } as LocalTrack;
+    const dup = { id: 'sg-x', title: 'Library copy' } as LocalTrack;
+    const suggested = { id: 'sg-x', title: 'Suggested' } as LocalTrack;
+    const other = { id: 'sg-y', title: 'Other' } as LocalTrack;
+    useLibrary.setState({ tracks: { a: own, 'sg-x': dup } });
+    useSimilar.setState({ tracks: { 'sg-x': suggested, 'sg-y': other } as never });
+    expect(findTrack('a')).toBe(own);
+    expect(findTrack('sg-x')).toBe(dup);
+    expect(findTrack('sg-y')).toBe(other);
+    expect(findTrack('nope')).toBeUndefined();
+    expect(findTrack(null)).toBeUndefined();
   });
 });

@@ -1,8 +1,10 @@
-import { Heart } from 'lucide-react';
+import { BookmarkPlus, Heart } from 'lucide-react';
 import { useJamBarVisible } from '../../hub/jamRemote';
 import { useT } from '../../i18n';
 import { useLibrary } from '../../stores/library';
 import { usePlayer } from '../../stores/player';
+import { useSimilar } from '../../stores/similar';
+import { isSuggestionId } from '../../similar/types';
 import { useUi } from '../../stores/ui';
 import { SwipeTrack } from '../gestures/SwipeTrack';
 import { useSwipe } from '../gestures/useSwipe';
@@ -104,6 +106,7 @@ export function LikeButton({
 }) {
   const t = useT();
   const toggleLike = useLibrary((s) => s.toggleLike);
+  if (isSuggestionId(trackId)) return <KeepButton trackId={trackId} size={size} />;
   return (
     <button
       className={`icon-btn${liked ? ' on' : ''}`}
@@ -115,6 +118,26 @@ export function LikeButton({
       aria-pressed={liked}
     >
       <Heart size={size} fill={liked ? 'currentColor' : 'none'} />
+    </button>
+  );
+}
+
+/** A YouTube suggestion is not in the library yet, so the heart becomes "Save to my music". */
+function KeepButton({ trackId, size }: { trackId: string; size: number }) {
+  const t = useT();
+  const kept = useSimilar((s) => s.tracks[trackId]?.suggestion.keptAt != null);
+  return (
+    <button
+      className={`icon-btn${kept ? ' on' : ''}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        void useSimilar.getState().keep(trackId);
+      }}
+      disabled={kept}
+      aria-label={t('similar.keep')}
+      title={t('similar.keep')}
+    >
+      <BookmarkPlus size={size} />
     </button>
   );
 }

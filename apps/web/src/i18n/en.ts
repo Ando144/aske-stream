@@ -589,6 +589,22 @@ export const en = {
   'toast.movedToMusic': 'Moved to Music',
   'queue.title': 'Queue',
   'queue.clear': 'Clear',
+  'similar.button': 'Add similar songs',
+  'similar.buttonAgain': 'Change similar songs',
+  'similar.working': 'Looking for similar songs…',
+  'similar.added': 'Added {count} similar songs',
+  'similar.added.one': 'Added 1 similar song',
+  'similar.none': 'We could not find similar songs. Try another song.',
+  'similar.offline': 'You need internet to look for similar songs. Connect and try again.',
+  'similar.youtubeFailed':
+    'YouTube is not responding right now. We have not added anything; try again in a while.',
+  'similar.nothingPlaying': 'Play a song and then tap “Add similar songs”.',
+  'similar.sparkLabel': 'Suggested',
+  'similar.removed': 'We removed the suggested songs because you changed list',
+  'similar.keep': 'Save to my music',
+  'similar.kept': 'Saving to your music…',
+  'similar.tip':
+    'The spark marks suggested songs. The ones from YouTube download by themselves and are deleted 15 minutes after they play, unless you tap “Save to my music”.',
   'queue.nextFrom': 'Next from: {name}',
   'queue.next': 'Next up',
   'queue.empty':

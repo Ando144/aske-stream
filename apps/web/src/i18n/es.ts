@@ -599,6 +599,22 @@ export const es: Messages = {
   'toast.movedToMusic': 'Movido a Música',
   'queue.title': 'Cola',
   'queue.clear': 'Vaciar',
+  'similar.button': 'Añadir parecidas',
+  'similar.buttonAgain': 'Cambiar parecidas',
+  'similar.working': 'Buscando canciones parecidas…',
+  'similar.added': 'Añadidas {count} canciones parecidas',
+  'similar.added.one': 'Añadida 1 canción parecida',
+  'similar.none': 'No encontramos canciones parecidas. Prueba con otra canción.',
+  'similar.offline': 'Para buscar parecidas hace falta internet. Conéctate y vuelve a probar.',
+  'similar.youtubeFailed':
+    'YouTube no responde ahora mismo. No hemos añadido nada; prueba en un rato.',
+  'similar.nothingPlaying': 'Pon una canción y después pulsa «Añadir parecidas».',
+  'similar.sparkLabel': 'Sugerida',
+  'similar.removed': 'Hemos quitado las sugeridas al cambiar de lista',
+  'similar.keep': 'Guardar en mi música',
+  'similar.kept': 'Guardando en tu música…',
+  'similar.tip':
+    'La chispa marca las canciones sugeridas. Las que vienen de YouTube se descargan solas y se borran 15 minutos después de sonar, salvo que pulses «Guardar en mi música».',
   'queue.nextFrom': 'A continuación de: {name}',
   'queue.next': 'A continuación',
   'queue.empty':

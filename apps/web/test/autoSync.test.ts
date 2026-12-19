@@ -54,6 +54,10 @@ const lib = vi.hoisted(() => {
 
 vi.mock('../src/stores/player', () => ({ usePlayer: player.store }));
 vi.mock('../src/stores/library', () => ({ useLibrary: lib.store }));
+vi.mock('../src/stores/similar', () => ({
+  findSuggestion: () => undefined,
+  useSimilar: () => undefined,
+}));
 vi.mock('../src/storage/media', () => ({ resolveCoverDataUrl: vi.fn() }));
 vi.mock('../src/native/platform', () => ({ isNative: false }));
 

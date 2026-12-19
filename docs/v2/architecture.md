@@ -122,6 +122,7 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 11  | v0.16.0: lyrics with LRCLIB (synced, cached) and Android Auto. Published                                    | ✅     |
 | 12  | YouTube fallback engine (several player clients) and SoundCloud/Bandcamp single-song links. v0.17.0         | ✅     |
 | 13  | Volume levelling (measured on play, IndexedDB) and optional crossfade (0–12 s, off by default)              |        |
+| 14  | "Add similar songs" in the queue: library and YouTube suggestions with a spark, max 10, Android only        |        |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,

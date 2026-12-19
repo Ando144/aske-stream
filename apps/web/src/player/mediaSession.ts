@@ -5,7 +5,7 @@ import { mediaControls } from '../native/mediaControls';
 import { isNative } from '../native/platform';
 import { resolveCoverDataUrl } from '../storage/media';
 import { rt } from './runtime';
-import { useLibrary } from '../stores/library';
+import { findTrack } from '../lib/trackLookup';
 import type { usePlayer } from '../stores/player';
 
 /** Lock screen / notification controls and Android wake locks for the playback engine. */
@@ -117,7 +117,7 @@ export function createMediaSession(audio: HTMLAudioElement, player: () => Player
       }
       return;
     }
-    const track = s.currentId ? useLibrary.getState().tracks[s.currentId] : undefined;
+    const track = findTrack(s.currentId);
     if (!track) return;
     const info = { title: track.title, artist: track.artist, album: track.album };
     controls.setMetadata({ ...info, artwork: FALLBACK_ART });

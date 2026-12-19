@@ -53,6 +53,7 @@ import { useJam } from './stores/jam';
 import { useJamBarVisible } from './hub/jamRemote';
 import { useTips } from './stores/tips';
 import { useDownloads } from './stores/downloads';
+import { useSimilar } from './stores/similar';
 import { useSend } from './stores/send';
 import { SelectionBar } from './components/SelectionBar';
 import { PlaylistSelectionBar } from './components/PlaylistSelectionBar';
@@ -243,6 +244,7 @@ function useBackgroundSync() {
       void useRadio.getState().load();
       // Android app: resume unfinished downloads, then pick up songs sent from the computer.
       await useDownloads.getState().init();
+      await useSimilar.getState().init();
       resumeSpotifyImport();
       checkInbox();
     })();

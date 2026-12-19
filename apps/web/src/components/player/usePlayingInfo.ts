@@ -1,5 +1,5 @@
 import { useT } from '../../i18n';
-import { useLibrary } from '../../stores/library';
+import { useTrackById } from '../../lib/trackLookup';
 import { useCurrentTrackId, usePlayer } from '../../stores/player';
 
 export interface PlayingInfo {
@@ -18,7 +18,7 @@ export function usePlayingInfo(): PlayingInfo {
   const mode = usePlayer((s) => s.mode);
   const station = usePlayer((s) => s.station);
   const trackId = useCurrentTrackId();
-  const track = useLibrary((s) => (trackId ? s.tracks[trackId] : undefined));
+  const track = useTrackById(trackId);
 
   if (mode === 'radio' && station) {
     return {

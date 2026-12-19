@@ -392,4 +392,45 @@ Jakitea komeni da:
 - Ez da podcastetan ez irratian aplikatzen.`,
     },
   },
+  {
+    id: 'similar-songs',
+    section: 'listen',
+    title: {
+      es: `Canciones parecidas`,
+      en: `Similar songs`,
+      eu: `Antzeko abestiak`,
+    },
+    body: {
+      es: `Con el botón **Añadir parecidas** de la cola, la app mezcla entre tus canciones otras que van bien con lo que escuchas. Solo está en la app de Android; en la web no aparece.
+
+- Salen de **tu música** (mismo artista, mismas playlists, canciones que sueles escuchar seguidas) y de **YouTube**.
+- Se parte de la canción que suena y las 5 siguientes de la cola. Se intercala una sugerida cada 2 o 3 de tus canciones, hasta 10 en total.
+- Si pulsas el botón otra vez, cambia las sugeridas por otras nuevas.
+- Con el **aleatorio** puesto, las sugeridas siguen en la cola y se recolocan al mezclar. Solo se quitan si pones otra lista.
+- Las sugeridas llevan una **chispa**.
+- Las de YouTube se descargan solas cuando se acerca su turno y se borran **15 minutos después de sonar**. Si te gusta una, pulsa **Guardar en mi música**: se descarga a tu música como cualquier descarga y sustituye al corazón mientras suena.
+
+¿Sale un aviso? Si dice que no hay internet, conéctate y prueba otra vez. Si dice que YouTube no responde, no se ha añadido nada: espera un rato y vuelve a pulsar.`,
+      en: `With the **Add similar songs** button in the queue, the app mixes in songs that go well with what you are listening to. It is only in the Android app; it does not show on the web.
+
+- They come from **your music** (same artist, same playlists, songs you often listen to back to back) and from **YouTube**.
+- It starts from the song playing and the next 5 in the queue. One suggested song is mixed in every 2 or 3 of your songs, up to 10 in total.
+- If you tap the button again, it swaps the suggested songs for new ones.
+- With **shuffle** on, suggested songs stay in the queue and are moved around when it mixes. They are only removed if you play another list.
+- Suggested songs have a **spark**.
+- The ones from YouTube download by themselves when their turn gets close and are deleted **15 minutes after they play**. If you like one, tap **Save to my music**: it downloads to your music like any download and replaces the heart while it plays.
+
+Got a warning? If it says there is no internet, connect and try again. If it says YouTube is not responding, nothing was added: wait a while and tap again.`,
+      eu: `Ilarako **Gehitu antzekoak** botoiarekin, aplikazioak zure abestien artean entzuten ari zarenarekin ondo doazen beste batzuk sartzen ditu. Androideko aplikazioan bakarrik dago; webean ez da agertzen.
+
+- **Zure musikatik** (artista bera, playlist berak, jarraian entzuten dituzun abestiak) eta **YouTubetik** datoz.
+- Entzuten ari zaren abestitik eta ilarako hurrengo 5etatik abiatzen da. Zure 2 edo 3 abestiro iradokitako bat sartzen da, guztira 10 arte.
+- Botoia berriro sakatzen baduzu, iradokitakoak berriekin ordezkatzen ditu.
+- **Ausazkoa** aktibatuta dagoenean, iradokitakoak ilaran jarraitzen dute eta nahastean lekuz aldatzen dira. Beste zerrenda bat jartzen baduzu bakarrik kentzen dira.
+- Iradokitakoek **txinparta** bat dute.
+- YouTubekoak beren txanda hurbiltzean bere kabuz deskargatzen dira eta **entzun eta 15 minutura** ezabatzen dira. Bat gustatzen bazaizu, sakatu **Gorde nire musikan**: zure musikara deskargatzen da edozein deskarga bezala eta entzuten ari den bitartean bihotzaren ordez agertzen da.
+
+Oharrik agertu da? Internet ez dagoela esaten badu, konektatu eta saiatu berriro. YouTube ez dela erantzuten esaten badu, ez da ezer gehitu: itxaron pixka bat eta sakatu berriro.`,
+    },
+  },
 ];

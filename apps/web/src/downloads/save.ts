@@ -31,7 +31,7 @@ function mimeFor(ext: string): string {
   return 'audio/ogg';
 }
 
-async function readNativeFile(path: string, signal?: AbortSignal): Promise<Blob> {
+export async function readNativeFile(path: string, signal?: AbortSignal): Promise<Blob> {
   const res = await fetch(Capacitor.convertFileSrc(path), { signal });
   if (!res.ok) throw new Error(`Could not read the downloaded file (${res.status})`);
   return res.blob();

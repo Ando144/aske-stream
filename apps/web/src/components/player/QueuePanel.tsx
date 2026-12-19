@@ -1,11 +1,15 @@
-import { Send, X } from 'lucide-react';
+import { Send, Sparkles, X } from 'lucide-react';
 import { hubAvailable } from '../../hub/client';
 import { useT } from '../../i18n';
+import { findTrack } from '../../lib/trackLookup';
 import { useLibrary } from '../../stores/library';
 import { useParcel } from '../../stores/parcel';
 import { usePlayer } from '../../stores/player';
+import { useSimilar } from '../../stores/similar';
 import { Cover } from '../Cover';
+import { ScreenTip } from '../ScreenTip';
 import { SortableList } from '../Sortable';
+import { SimilarButton } from './SimilarButton';
 
 /** How many upcoming songs to render (long libraries would make the sheet heavy). */
 const UPCOMING_LIMIT = 80;
@@ -22,12 +26,15 @@ export function QueuePanel() {
   const context = usePlayer((s) => s.context);
   const index = usePlayer((s) => s.index);
   const contextInfo = usePlayer((s) => s.contextInfo);
-  const tracks = useLibrary((s) => s.tracks);
+  const suggested = usePlayer((s) => s.suggested);
+  // Subscribing keeps rows fresh when the library or the suggestions change.
+  useLibrary((s) => s.tracks);
+  useSimilar((s) => s.tracks);
   const p = usePlayer.getState();
   const upcoming = context.slice(index + 1, index + 1 + UPCOMING_LIMIT);
 
   const row = (id: string, handle: React.ReactNode, onPlay: () => void, onRemove: () => void) => {
-    const track = tracks[id];
+    const track = findTrack(id);
     if (!track) return null;
     return (
       <div className="queue-item">
@@ -35,7 +42,17 @@ export function QueuePanel() {
         <button className="row grow" style={{ gap: 10, textAlign: 'left' }} onClick={onPlay}>
           <Cover trackId={id} hasCover={track.hasCover} size={40} />
           <div className="grow">
-            <div className="track-title small">{track.title}</div>
+            <div className="track-title small">
+              {suggested.includes(id) && (
+                <Sparkles
+                  size={13}
+                  className="queue-spark"
+                  role="img"
+                  aria-label={t('similar.sparkLabel')}
+                />
+              )}
+              {track.title}
+            </div>
             <div className="muted small ellipsis">{track.artist}</div>
           </div>
         </button>
@@ -75,9 +92,15 @@ export function QueuePanel() {
         </>
       )}
 
-      <h2 className="section-title" style={{ margin: '14px 0 8px' }}>
-        {contextInfo ? t('queue.nextFrom', { name: contextInfo.label }) : t('queue.next')}
-      </h2>
+      <div className="similar-row">
+        <h2 className="section-title" style={{ margin: '14px 0 8px' }}>
+          {contextInfo ? t('queue.nextFrom', { name: contextInfo.label }) : t('queue.next')}
+        </h2>
+        <SimilarButton />
+      </div>
+      {suggested.length > 0 && (
+        <ScreenTip id="similar-spark" text="similar.tip" helpId="similar-songs" />
+      )}
       {upcoming.length === 0 && queue.length === 0 && (
         <p className="muted small">{t('queue.empty')}</p>
       )}

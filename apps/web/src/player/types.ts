@@ -39,6 +39,8 @@ export interface PlayerState {
   /** Whether the list that is playing is shuffled (podcasts and study mode leave `shuffle` alone). */
   contextShuffled: boolean;
   repeat: RepeatMode;
+  /** Ids in "Next from…" added by the "similar songs" button; they show a spark. */
+  suggested: string[];
   isPlaying: boolean;
   buffering: boolean;
   position: number;
@@ -81,6 +83,8 @@ export interface PlayerState {
   /** Indices relative to the "Next from…" list (context after the current song). */
   moveUpcoming: (from: number, to: number) => void;
   removeUpcoming: (upcomingIndex: number) => void;
+  /** Replaces what comes after the current song in the list; `suggested` marks the added ones. */
+  setUpcoming: (upcoming: string[], suggested: string[]) => void;
   playStation: (station: RadioItem, list?: RadioItem[]) => void;
 }
 
@@ -98,4 +102,5 @@ export interface SavedPlayer {
   position: number;
   contextInfo: PlayContext | null;
   shuffleCycles?: ShuffleCycles;
+  suggested?: string[];
 }

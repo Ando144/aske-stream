@@ -55,6 +55,7 @@ import { countError } from '../telemetry/errors';
 import { useLibrary } from './library';
 import { useServerUpdate } from './serverUpdate';
 import { useSetup } from './setup';
+import { isSuggestionId } from '../similar/types';
 import { toast } from './ui';
 
 /**
@@ -85,6 +86,14 @@ async function targetPlaylistId(opts: EnqueueOptions): Promise<string | null> {
     return playlistId;
   }
   return playlistName ? resolvePlaylist(playlistName, opts.playlistMode ?? 'merge') : null;
+}
+
+/** Temporary suggestions have their own jobs: the downloads list neither shows nor acks them. */
+function withoutSuggestions(native: NativePending): NativePending {
+  return {
+    ...native,
+    results: native.results.filter((r) => !isSuggestionId(r.jobId)),
+  };
 }
 
 const ENGINE_MAX_AGE = 7 * 24 * 3600 * 1000;
@@ -318,6 +327,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
   /** Results the phone holds that the app has not applied (e.g. the event was missed). */
   function applyPendingResults(pending: NativePending) {
     for (const result of pending.results) {
+      if (isSuggestionId(result.jobId)) continue;
       const job = get().jobs.find((j) => j.id === result.jobId);
       if (!job) void Downloader.ack({ jobId: result.jobId }).catch(() => undefined);
       else if (job.status === 'queued' || job.status === 'downloading') applyResult(result);
@@ -359,6 +369,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       void notify();
     });
     void Downloader.addListener('finished', (result) => {
+      if (isSuggestionId(result.jobId)) return; // temporary suggestions: stores/similar.ts
       applyResult(result);
       pump();
       void notify();
@@ -388,7 +399,11 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       const pending = await Downloader.pending().catch(() => null);
       const native = pending ?? { queued: [], current: null, results: [], waitingNetwork: false };
       // Read after the await: `enqueue` may have added songs meanwhile.
-      const { jobs, finished, orphans } = reconcile(currentJobs(), native, homeKind());
+      const { jobs, finished, orphans } = reconcile(
+        currentJobs(),
+        withoutSuggestions(native),
+        homeKind(),
+      );
       set({ jobs, waitingNetwork: native.waitingNetwork });
       nativeWaiting = native.waitingNetwork;
       recovery.init();

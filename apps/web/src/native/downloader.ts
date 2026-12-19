@@ -15,6 +15,11 @@ import {
 } from '../downloads/playlistReader';
 import { withTimeout } from '../lib/timeout';
 import {
+  buildRelatedRequest,
+  parseRelatedResponse,
+  type RelatedVideo,
+} from '@aske/shared/youtubeRelated';
+import {
   buildBrowseRequest,
   buildSearchRequest,
   isPlaylistComplete,
@@ -145,6 +150,21 @@ export async function searchOnPhone(
     url: `https://www.youtube.com/watch?v=${e.id}`,
   }));
   return { results, continuation: null };
+}
+
+/** Songs YouTube Music suggests after `videoId`. Throws on network errors or HTTP other than 200. */
+export async function relatedOnPhone(videoId: string, lang: string): Promise<RelatedVideo[]> {
+  const req = buildRelatedRequest(videoId, lang);
+  const res = await CapacitorHttp.post({
+    url: req.url,
+    headers: req.headers,
+    data: JSON.parse(req.body),
+    responseType: 'json',
+    connectTimeout: 10_000,
+    readTimeout: 15_000,
+  });
+  if (res.status !== 200) throw new Error(`YouTube related answered ${res.status}`);
+  return parseRelatedResponse(res.data, videoId);
 }
 
 /** Title and uploader of a SoundCloud/Bandcamp track; null if the phone cannot read them. */

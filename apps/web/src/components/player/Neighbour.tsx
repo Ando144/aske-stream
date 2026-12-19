@@ -2,10 +2,10 @@
 import { jamSongPlaying } from '../../hub/jamFromLibrary';
 import { useT } from '../../i18n';
 import type { SwipeDirection } from '../../lib/swipe';
+import { useTrackById } from '../../lib/trackLookup';
 import { nextTrackId, previousTrackId } from '../../player/neighbours';
 import { stationAt } from '../../player/radioEngine';
 import { useJam } from '../../stores/jam';
-import { useLibrary } from '../../stores/library';
 import { usePlayer } from '../../stores/player';
 import { SongThumb } from '../SongThumb';
 import { Artwork } from './Artwork';
@@ -41,7 +41,7 @@ export function useNeighbour(direction: SwipeDirection): NeighbourSong | null {
       : null,
   );
   const trackId = usePlayer((s) => (direction === 'left' ? nextTrackId(s) : previousTrackId(s)));
-  const track = useLibrary((s) => (trackId ? s.tracks[trackId] : undefined));
+  const track = useTrackById(trackId);
   const jamNext = useJam((s) => s.snapshot?.queue[0]?.song);
 
   if (jamSongPlaying()) {

@@ -1,5 +1,6 @@
 import type { SearchKind, SearchPage, SearchResult } from '@aske/shared/youtube';
 import type { DownloaderPlugin, PlaylistListing } from '../../src/native/downloader';
+import type { RelatedVideo } from '@aske/shared/youtubeRelated';
 import type { NativeResult } from '../../src/downloads/types';
 
 /**
@@ -325,4 +326,19 @@ export async function readAudioLinkInfo(
   log(`link-info ${url}`);
   const info = fakeLinkInfo(url);
   return { title: info.title, author: info.uploader };
+}
+
+/** Six fixed videos; `aske:test-related-fail` = "1" makes the call fail like a network error. */
+export async function relatedOnPhone(videoId: string, _lang?: string): Promise<RelatedVideo[]> {
+  log(`related ${videoId}`);
+  if (localStorage.getItem('aske:test-related-fail') === '1') {
+    throw new Error('YouTube related answered 500');
+  }
+  return [1, 2, 3, 4, 5, 6].map((n) => ({
+    id: `rel0000000${n}`,
+    title: `Related ${n}`,
+    author: `Band ${n % 3}`,
+    duration: 200,
+    thumbnail: '/test-media/thumb.jpg',
+  }));
 }

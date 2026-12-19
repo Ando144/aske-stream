@@ -1,320 +1,525 @@
-# PLAN: Volumen igualado y transición suave entre canciones (fase 13)
+# PLAN: Cola «parecidas a esta» (fase 14)
 
 Fecha: 2026-12-18 · Estado: COMPLETADO
 
 ## Objetivo
 
-Que todas las canciones suenen a un volumen parecido (normalización medida al reproducir, sin tocar
-el almacenamiento ni Java) y que, si el usuario quiere, la siguiente canción empiece mientras se
-apaga la actual (fundido cruzado de 0 a 12 s, desactivado por defecto). Ajustes en
-**Ajustes → Reproducción**, traducidos (es/en/eu) y con artículo de ayuda. El ecualizador queda fuera.
+Un botón en la cola (solo Android), como el «mezcla inteligente» de Spotify, que intercala entre las
+próximas canciones hasta 10 sugeridas: de la biblioteca (artista, álbum, playlists en común, lo que se
+escucha seguido) y de los relacionados de YouTube. Las de YouTube se descargan solas cuando se acerca
+su turno, se marcan con una chispa ámbar y se borran 15 minutos después de sonar si no se guardan.
+Se publica junto con la fase 13 en una sola versión.
 
 ## Decisiones de arquitectura
 
-- **El `<audio>` principal NUNCA pasa por un grafo Web Audio** (no `createMediaElementSource`) — rompería
-  el sonido en segundo plano en Android y dejaría en silencio la radio y los streams sin CORS
-  (ver el comentario de `stores/player.ts`).
-- **Medición con Web Audio sobre una copia, SOLO de canciones que ya están en el móvil**: únicamente si la
-  fuente es un `blob:` (canción del dispositivo o de la caché sin conexión; `player.ts` ya las sirve así).
-  **Nunca** se descarga nada solo para medir: los streams de Cloudflare/Drive por internet no se miden y
-  suenan con ganancia 1; se medirán la próxima vez que suenen desde la caché. Se lee el blob y se decodifica con
-  `OfflineAudioContext` a **16 000 Hz** (poca memoria: ~20 MB para 5 min) y se calcula la sonoridad
-  integrada (ITU-R BS.1770 simplificada) — sin tocar el reproductor ni el almacenamiento.
-- **La ganancia se aplica con `audio.volume`**: `volumenEfectivo = volumenUsuario × ganancia × fundido`.
-  Solo **baja** las canciones fuertes (tope 1, mínimo −12 dB) — `volume` no puede pasar de 1.
-  Objetivo −18 LUFS.
-- **Resultado guardado en IndexedDB** (almacén nuevo `loudness`, BD v8) — no se mide dos veces; sirve
-  para toda la biblioteca existente.
-- **No se mide**: podcasts, radio, archivos > 40 MB y cualquier fuente que no sea `blob:` (streams por
-  internet). Cero datos extra. Si la medición falla, ganancia 1 (sin cambios) y sin aviso al usuario.
-- **Fundido cruzado con un segundo elemento «cola» (`tail`) solo para la canción que se va**: el
-  `<audio>` principal salta a la siguiente canción como ahora (misma lógica de `advance`, Media Session,
-  watchdog, caché), solo que unos segundos antes; la cola sigue sonando la canción vieja y baja.
-  Así no cambia nada del motor actual cuando el fundido está a 0 s.
-- **La cola hereda el blob** (`rt.objectUrl`) para que `resetSource()` no lo revoque; lo revoca ella al terminar.
-- **Sin fundido** con: podcast, radio, repetir una, sin siguiente canción, stream sin red, canción
-  más corta que 3× el fundido (se acorta a duración/3; si queda < 1 s, no hay fundido).
-- Pausa del usuario, «siguiente» o cualquier carga nueva durante el fundido → la cola se para al instante.
-- Curvas de igual potencia (sin/cos); el ticker es un `setInterval` de 50 ms (las páginas que suenan
-  no se ralentizan en segundo plano).
-- Preferencias en `stores/prefs.ts`: `normalizeVolume` (por defecto `true`, decidido por el usuario) y
-  `crossfadeSeconds` (por defecto `0` = desactivado).
+- **Las sugeridas de YouTube NO entran en la biblioteca** — viven en su propio store
+  (`stores/similar.ts`, persistido con `kvSet` en IndexedDB) y el player las encuentra con
+  `findTrack(id)`. Así no aparecen en Canciones/Artistas/Búsqueda, ni en la caché de la biblioteca,
+  ni en Drive/Cloudflare, y `watchRemovals` (libraryLinks) no las toca.
+- **Id de una sugerida de YouTube: `sg-<videoId>`** — no choca con los ids locales (16 alfanuméricos)
+  ni con los de Cloudflare/Drive; el audio se guarda con ese id en `storage/deviceFiles` (`audio`).
+- **Antes de descargarse es una pista sin `locations`** — el player ya salta lo que no se puede
+  reproducir (`canPlayNow` falso), así que si no llegó a tiempo se salta sola; al terminar la
+  descarga pasa a `locations: { device: true }` y `resolveAudio` la lee como cualquier canción del móvil.
+- **Descarga directa con el plugin `Downloader`, jobId `sg-<videoId>`** — fuera de la pantalla
+  Descargas; `stores/downloads.ts` ignora (no aplica ni hace `ack`) los jobId con prefijo `sg-`.
+  Sin Java nuevo.
+- **Se intercalan solo en «Siguiente de …»** (el `context` tras `index`); la cola que añadió el
+  usuario (`queue`) no se toca.
+- **El aleatorio NO quita las sugeridas** (decisión de Andoni) — `original` nunca contiene sugeridas.
+  Al activar/desactivar el aleatorio, al pulsar «Volver a mezclar» (`reshuffle`) o al reordenar, el
+  player reordena solo las canciones propias como hoy y después vuelve a intercalar las sugeridas
+  pendientes (las que aún no han sonado) con la misma regla: una cada 2 o 3, tope 10
+  (`reapplySuggestions`). Con el aleatorio puesto, el botón usa como semillas el orden aleatorio que
+  va a sonar. Al dar la vuelta a una ronda aleatoria (fin de lista con repetir), `suggested = []`.
+- **Solo cambiar de lista quita las sugeridas** (`playTracks`, `playStation`): `suggested = []`, la
+  limpieza borra sus archivos y, si había sugeridas pendientes, toast `similar.removed`
+  («He quitado las sugeridas al cambiar de lista»).
+- **Guardar una sugerida = descarga normal** (decisión de Andoni, `useDownloads.enqueue`) a la
+  biblioteca del usuario (dispositivo, Drive o Cloudflare) con el código de siempre; la copia temporal
+  se borra con su regla de 15 minutos. Vuelve a descargar unos MB, pero no duplica la lógica de guardar.
+- **Corazón**: mientras suena una sugerida de YouTube, el corazón se cambia por «Guardar en mi
+  música» (decisión de Andoni). Las sugeridas de la biblioteca mantienen su corazón normal.
+- **Relacionados de YouTube con el cliente de YouTube Music** (`/youtubei/v1/next`, `WEB_REMIX`,
+  `playlistId: RDAMVM<videoId>`): devuelve la «radio» de la canción en `playlistPanelVideoRenderer`.
+  Semillas sin videoId: primero `searchOnPhone("<artista> <título>", 'songs')` y se usa el primer resultado.
+- **Si YouTube falla del todo o no hay internet: no se añade nada** (ni de la biblioteca) y se avisa.
+- **Limpieza sin alarmas**: al abrir la app y cada 60 s mientras está abierta.
+- **Web/PWA**: el botón no se pinta (`isNative` falso); el resto del código no se ejecuta.
 
 ## Contratos (interfaces compartidas)
 
-### `apps/web/src/audio/loudness.ts` (T1, lógica pura)
+### packages/shared — `@aske/shared/youtubeRelated` (T1)
 
 ```ts
-export const TARGET_LUFS = -18;
-export const MAX_CUT_DB = 12;
-export interface Biquad {
-  b0: number;
-  b1: number;
-  b2: number;
-  a1: number;
-  a2: number;
+export interface RelatedVideo {
+  id: string; // 11-char YouTube video id
+  title: string;
+  author: string; // artist / channel
+  duration?: number; // seconds
+  thumbnail: string;
 }
-/** Two K-weighting stages (shelf, high-pass) for any sample rate (libebur128 formulas). */
-export function kWeighting(sampleRate: number): [Biquad, Biquad];
-/** Integrated loudness in LUFS; null when everything is gated out (silence). */
-export function integratedLoudness(channels: Float32Array[], sampleRate: number): number | null;
-/** Linear factor for audio.volume: 10^((TARGET-lufs)/20) clamped to [10^(-MAX_CUT_DB/20), 1]; null → 1. */
-export function normalizationGain(lufs: number | null): number;
+/** POST https://music.youtube.com/youtubei/v1/next?prettyPrint=false (WEB_REMIX). */
+export function buildRelatedRequest(videoId: string, lang?: string): InnerTubeRequest;
+/** Without the seed itself, deduplicated, only valid 11-char ids. [] if nothing is understood. */
+export function parseRelatedResponse(json: unknown, seedId?: string): RelatedVideo[];
 ```
 
-Fórmulas K (libebur128), con `K = tan(π·f0/fs)`:
-
-- Etapa 1 (shelf): `f0=1681.974450955533, G=3.999843853973347, Q=0.7071752369554196`,
-  `Vh=10^(G/20)`, `Vb=Vh^0.4996667741545416`, `a0=1+K/Q+K²`;
-  `b0=(Vh+Vb·K/Q+K²)/a0, b1=2(K²−Vh)/a0, b2=(Vh−Vb·K/Q+K²)/a0, a1=2(K²−1)/a0, a2=(1−K/Q+K²)/a0`.
-- Etapa 2 (paso alto): `f0=38.13547087602444, Q=0.5003270373238773`, `d=1+K/Q+K²`;
-  `b0=1, b1=−2, b2=1, a1=2(K²−1)/d, a2=(1−K/Q+K²)/d`.
-- Bloques de 400 ms con paso de 100 ms; potencia del bloque = Σ canales (peso 1) de la media de
-  cuadrados filtrados; `L = −0.691 + 10·log10(potencia)`. Puerta absoluta −70 LUFS; puerta relativa
-  10 LU por debajo de la media de los bloques que pasan la absoluta. Integrada = −0.691 + 10·log10(media
-  de potencias de los bloques que pasan ambas puertas).
-
-### `apps/web/src/audio/crossfade.ts` (T2, lógica pura)
+### apps/web/src/similar/types.ts (T2)
 
 ```ts
-import type { RepeatMode } from '../player/types'; // o donde esté definido RepeatMode hoy
-export const MAX_CROSSFADE_S = 12;
-export const MIN_CROSSFADE_S = 1;
-/** Integer seconds in [0, 12]; NaN/negative → 0. */
-export function clampCrossfade(seconds: number): number;
-/** min(seconds, duration / 3); 0 if the result is < MIN_CROSSFADE_S or duration is not finite/positive. */
-export function effectiveCrossfade(seconds: number, duration: number): number;
-export interface CrossfadeCheck {
-  seconds: number; // preference
-  currentTime: number;
-  duration: number;
-  isPodcast: boolean;
-  repeat: RepeatMode;
-  hasNext: boolean;
-  offline: boolean; // !canUseNetwork()
-  streamed: boolean; // source is not a blob: URL
-  alreadyStarted: boolean;
+import type { LocalTrack } from '../storage/types';
+export const SUGGESTION_PREFIX = 'sg-';
+export const isSuggestionId = (id: string | null | undefined): boolean => !!id?.startsWith('sg-');
+export const suggestionIdFor = (videoId: string) => `sg-${videoId}`;
+export interface SuggestionInfo {
+  videoId: string;
+  thumbnail: string;
+  addedAt: number; // epoch ms
+  playedAt: number | null; // first time it started playing
+  keptAt: number | null; // user pressed "Save"
+  failed?: boolean; // download failed: the player will skip it
 }
-/** True when the remaining time is ≤ effectiveCrossfade and > 0.25 s, and nothing forbids it. */
-export function shouldStartCrossfade(c: CrossfadeCheck): boolean;
-/** Equal-power curves, progress clamped to [0, 1]: fadeIn = sin(p·π/2), fadeOut = cos(p·π/2). */
-export function fadeIn(progress: number): number;
-export function fadeOut(progress: number): number;
-/** Automatic advance would find a next song: queue not empty or nextIndex(context.length, index, repeat) !== null. */
-export function hasNextSong(s: {
-  queue: string[];
-  context: string[];
-  index: number;
-  repeat: RepeatMode;
-}): boolean;
+/** A YouTube suggestion: LocalTrack shape (source 'youtube', sourceRef videoId, hasCover false,
+ *  likedAt null, locations {} until downloaded, then { device: true }). */
+export interface EphemeralTrack extends LocalTrack {
+  suggestion: SuggestionInfo;
+}
+export interface PlayMark {
+  trackId: string;
+  startedAt: number;
+}
 ```
 
-### `apps/web/src/player/gain.ts` (T4)
+### Lógica pura (T2)
 
 ```ts
-/** Single place that writes audio.volume. */
-export function initVolume(userVolume: number): void;
-export function setUserVolume(volume: number): void; // clamps 0..1, applies
-export function setNormGain(gain: number, rampMs?: number): void; // default ramp 1500 ms
-export function setFadeGain(gain: number): void; // used by the crossfade, no ramp
-export function currentNormGain(): number;
-export function userVolume(): number;
-/** Pure: userVolume × normGain × fadeGain clamped to [0, 1]. */
-export function effectiveVolume(user: number, norm: number, fade: number): number;
+// similar/pick.ts
+export interface LibraryContext {
+  tracks: readonly LocalTrack[]; // main library (no podcasts)
+  playlists: readonly { trackIds: readonly string[] }[];
+  plays: readonly PlayMark[]; // last 90 days, any order
+}
+export function pickFromLibrary(
+  seeds: readonly LocalTrack[],
+  ctx: LibraryContext,
+  exclude: ReadonlySet<string>,
+  limit: number,
+): string[];
+export function filterYoutube(
+  candidates: readonly RelatedVideo[],
+  library: readonly LocalTrack[],
+  exclude: ReadonlySet<string> /* videoIds */,
+  limit: number,
+): RelatedVideo[];
+// similar/mix.ts
+export const MAX_SUGGESTIONS = 10;
+export function suggestionCount(ownUpcoming: number): number;
+export function stripSuggestions(
+  upcoming: readonly string[],
+  suggested: ReadonlySet<string>,
+): string[];
+export function mergePicks(
+  library: readonly string[],
+  youtube: readonly string[],
+  total: number,
+): string[];
+export function interleave(
+  own: readonly string[],
+  picks: readonly string[],
+  rng: () => number,
+): string[];
+/** After the player reorders its own tracks (shuffle on/off, reshuffle). `context` has no pending
+ *  suggestions except possibly the current one at `index`. Returns the new context and the new
+ *  `suggested`: played ones (before index) are dropped from `suggested`, pending ones keep their
+ *  relative order and are interleaved after `index` with `interleave` (max 10). */
+export function reapplySuggestions(
+  context: readonly string[],
+  index: number,
+  pending: readonly string[],
+  rng: () => number,
+): { context: string[]; suggested: string[] };
+/** Pending = ids of `suggested` that are in `context` after `index` (in context order). */
+export function pendingSuggestions(
+  context: readonly string[],
+  index: number,
+  suggested: readonly string[],
+): string[];
+/** Own anchor for reordering: `context[index]` if it is not a suggestion, otherwise the nearest
+ *  previous id that is not a suggestion; null if none. */
+export function ownAnchor(
+  context: readonly string[],
+  index: number,
+  suggested: ReadonlySet<string>,
+): string | null;
+export function idsToPrefetch(
+  nextIds: readonly string[],
+  needsDownload: (id: string) => boolean,
+  ahead?: number /* default 3 */,
+): string[];
+// similar/expiry.ts
+export const SUGGESTION_TTL_MS = 15 * 60 * 1000;
+export function expiredSuggestions(
+  records: readonly { id: string; addedAt: number; playedAt: number | null }[],
+  now: number,
+  inUse: ReadonlySet<string>,
+  currentId: string | null,
+): string[];
 ```
 
-### `apps/web/src/audio/analyze.ts` (T4)
+### Puente nativo (T4)
 
 ```ts
-/** True only for sources already on the device (blob: URLs). Never measure anything else. */
-export function canMeasure(src: string): boolean;
-/** Cached LUFS if known (IndexedDB 'loudness'); otherwise, if canMeasure(src), measures, stores and returns it. null = cannot measure. */
-export function loudnessFor(trackId: string, src: string): Promise<number | null>; // returns LUFS
-export function cachedLoudness(trackId: string): Promise<number | null | undefined>; // undefined = never measured
+// native/downloader.ts (and the same export in test/fake-native/downloader.ts)
+export async function relatedOnPhone(videoId: string, lang: string): Promise<RelatedVideo[]>;
+// throws on network error or HTTP != 200
+// downloads/save.ts: `readNativeFile` becomes exported (same signature)
 ```
 
-IndexedDB: `openDB('aske', 8)`, `if (oldVersion < 8) db.createObjectStore('loudness', { keyPath: 'trackId' })`,
-valor `{ trackId: string; lufs: number | null; measuredAt: number }`.
-
-### `apps/web/src/stores/prefs.ts` (T3)
+### Store `stores/similar.ts` (T4)
 
 ```ts
-normalizeVolume: boolean; // default true
-crossfadeSeconds: number; // default 0, always passed through clampCrossfade by the consumer
+interface SimilarState {
+  tracks: Record<string, EphemeralTrack>;
+  busy: boolean; // the button shows a spinner and is disabled
+  init(): Promise<void>; // load kv 'similar-v1', apply pending sg- results, cleanup, 60 s interval, subscriptions
+  shuffleIn(): Promise<void>; // the button (first time and following presses)
+  keep(id: string): Promise<void>; // enqueue a normal download, set keptAt, toast
+  cleanup(): Promise<void>;
+}
+export const useSimilar: UseBoundStore<StoreApi<SimilarState>>;
+export function findSuggestion(id: string): EphemeralTrack | undefined;
 ```
 
-### Claves i18n (T3; en es, en y eu)
+### Player (T5)
 
-`settings.normalizeVolume`, `settings.normalizeVolumeHint`, `settings.crossfade`,
-`settings.crossfadeHint`, `settings.crossfadeOff`, `settings.crossfadeSeconds` (con `{n}`, y
-`settings.crossfadeSeconds.one` para 1 s). Artículo de ayuda id `volume-crossfade` en la sección `listen`.
+```ts
+// player/types.ts — PlayerState
+suggested: string[];   // ids in "Next from…" inserted by the button (library or YouTube): they show the spark
+setUpcoming: (upcoming: string[], suggested: string[]) => void;
+// SavedPlayer: suggested?: string[]
+// lib/trackLookup.ts
+export function findTrack(id: string | null | undefined): LocalTrack | undefined; // library first, then findSuggestion
+export function useTrackById(id: string | null | undefined): LocalTrack | undefined; // hook over both stores
+```
 
-### Enganche en `player.ts` (T4 y T5)
+`setUpcoming`: `context = [...context.slice(0, index + 1), ...upcoming]`; `original` NO cambia
+(nunca contiene sugeridas). `suggested` guarda solo las ids presentes en `upcoming`. Luego `persist()`.
 
-- T4: en `startSource` (y `reloadCurrent` no) llamar `void normalizeFor(id, src, podcast)` del nuevo
-  módulo `player/normalizer.ts`; al cargar la radio, `setNormGain(1, 0)`.
-- T5: `attachCrossfade(deps)` al final de `player.ts`, junto a `attachAudioEvents`, con
-  `deps = { store: usePlayer, isPodcast, advance: (auto) => engine.advance(auto) }`.
+Reordenar con sugeridas (`toggleShuffle`, `reshuffle`, `reorderFromCursor`):
+
+1. `pending = pendingSuggestions(context, index, suggested)`; `anchor = ownAnchor(...)`.
+2. Reordenar las propias como hoy usando `anchor` (no el id de la sugerida, que no está en `original`).
+3. Si la canción actual es una sugerida, insertarla justo después de `anchor` (o al principio si
+   `anchor` es null) y poner `index` ahí.
+4. `reapplySuggestions(context, index, pending, Math.random)` → nuevo `context` y `suggested`.
+
+`playTracks` y `playStation` ponen `suggested: []` y, si había pendientes, `toast(t('similar.removed'))`.
+La vuelta de ronda aleatoria en `next` (rama `ni === 0 && contextShuffled`) pone `suggested: []` sin toast.
+
+### Textos i18n (T3) — es/en/eu, mismas claves
+
+| Clave                                 | Sentido (es)                                                                                                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `similar.button`                      | «Añadir parecidas»                                                                                                                                                                                                                                |
+| `similar.buttonAgain`                 | «Cambiar parecidas» (si ya hay sugeridas)                                                                                                                                                                                                         |
+| `similar.working`                     | «Buscando canciones parecidas…»                                                                                                                                                                                                                   |
+| `similar.added` / `similar.added.one` | «Añadidas {count} canciones parecidas» / «Añadida 1 canción parecida»                                                                                                                                                                             |
+| `similar.none`                        | «No encontramos canciones parecidas. Prueba con otra canción.»                                                                                                                                                                                    |
+| `similar.offline`                     | «Para buscar parecidas hace falta internet. Conéctate y vuelve a probar.»                                                                                                                                                                         |
+| `similar.youtubeFailed`               | «YouTube no responde ahora mismo. No hemos añadido nada; prueba en un rato.»                                                                                                                                                                      |
+| `similar.nothingPlaying`              | «Pon una canción y después pulsa “Añadir parecidas”.»                                                                                                                                                                                             |
+| `similar.sparkLabel`                  | «Sugerida» (aria-label de la chispa)                                                                                                                                                                                                              |
+| `similar.removed`                     | «He quitado las sugeridas al cambiar de lista»                                                                                                                                                                                                    |
+| `similar.keep`                        | «Guardar en mi música»                                                                                                                                                                                                                            |
+| `similar.kept`                        | «Guardando en tu música…»                                                                                                                                                                                                                         |
+| `similar.tip`                         | Consejo: «La chispa ✦ marca canciones sugeridas. Las que vienen de YouTube se descargan solas y se borran 15 minutos después de sonar, salvo que pulses “Guardar en mi música”.» (sin el carácter ✦ en el texto real si ScreenTip ya pinta icono) |
+
+Artículo de ayuda: id `similar-songs` en `help/articles/listen.ts`.
+Consejo de pantalla: `<ScreenTip id="similar-spark" text="similar.tip" helpId="similar-songs" />`.
 
 ## Tareas
 
-### T1 · Cálculo de sonoridad (LUFS) y ganancia · Grupo A · Estado: HECHA
+### T1 · Relacionados de YouTube (parser InnerTube) · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/audio/loudness.ts`, `apps/web/test/loudness.test.ts`
-- Leer como contexto: este PLAN (Contratos → loudness.ts)
-- Qué hacer: implementar exactamente el contrato. Filtros biquad en forma directa I/II por canal;
-  sin dependencias nuevas. Funciones < 50 líneas.
+- Archivos (exclusivos): `packages/shared/src/youtubeRelated.ts` (nuevo),
+  `packages/shared/src/youtube.ts`, `packages/shared/package.json`,
+  `packages/shared/test/youtubeRelated.test.ts` (nuevo)
+- Leer como contexto: `packages/shared/test/youtube.test.ts` (estilo de fixtures)
+- Qué hacer:
+  - En `youtube.ts`, exportar (sin cambiar su comportamiento) `MUSIC_CLIENT`, `findAll`, `get` y
+    `text`, con un comentario `/** Shared with youtubeRelated.ts. */`. Nada más en ese archivo.
+  - `youtubeRelated.ts` con el contrato `buildRelatedRequest` / `parseRelatedResponse`:
+    - Request: igual que `buildSearchRequest` en modo música (host music.youtube.com, cabeceras
+      `X-Youtube-Client-Name: 67`), ruta `/youtubei/v1/next?prettyPrint=false`, body
+      `{ context: { client: { ...MUSIC_CLIENT, hl: lang, gl: 'ES' } }, videoId, playlistId: 'RDAMVM' + videoId, isAudioOnly: true }`.
+    - Parse: todos los `playlistPanelVideoRenderer` (videoId, `title`, `shortBylineText` o
+      `longBylineText` primer run como autor, `lengthText` con `parseDuration`, última miniatura de
+      `thumbnail.thumbnails`; si no hay, `https://i.ytimg.com/vi/<id>/hqdefault.jpg`). Si no hay
+      ninguno, alternativa web: `compactVideoRenderer` (videoId, title, `longBylineText`, `lengthText`).
+    - Quitar `seedId`, duplicados e ids que no cumplan `/^[A-Za-z0-9_-]{11}$/`. Nunca lanza.
+  - Añadir `"./youtubeRelated": "./src/youtubeRelated.ts"` a `exports`.
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] Seno de 997 Hz, amplitud 1, mono, 48 000 Hz, 5 s → ≈ −3.01 LUFS (±0.15).
-  - [ ] Lo mismo a 16 000 Hz → ±0.3 de −3.01; amplitud 0.5 → ≈ −9.03.
-  - [ ] Estéreo con el mismo seno en ambos canales → ≈ 0 LUFS (±0.15).
-  - [ ] Silencio → `null`; 3 s de seno + 3 s de silencio → igual que solo el seno (±0.2).
-  - [ ] `normalizationGain(-8)` ≈ 0.316; `(-30)` = 1; `(-2)` = 10^(−12/20); `(null)` = 1.
-- Verificación: `npx vitest run test/loudness.test.ts --root apps/web`
+  - [ ] Test: fixture mínima de YouTube Music con 3 `playlistPanelVideoRenderer` (uno es la semilla y
+        otro repetido) → devuelve 1-2 vídeos correctos con título, autor, duración y miniatura.
+  - [ ] Test: fixture con `compactVideoRenderer` funciona; `{}`, `null` y basura → `[]`.
+  - [ ] Test: `buildRelatedRequest('abcdefghijk','eu')` tiene la URL, cabeceras y body esperados.
+  - [ ] Los tests existentes de `youtube.test.ts` siguen pasando.
+- Verificación: `npx vitest run test/youtubeRelated.test.ts test/youtube.test.ts --root packages/shared`
 
-### T2 · Reglas y curvas del fundido cruzado · Grupo A · Estado: HECHA
+### T2 · Lógica pura: elegir, intercalar y caducar · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/audio/crossfade.ts`, `apps/web/test/crossfade.test.ts`
-- Leer como contexto: `apps/web/src/player/queue.ts` (`nextIndex`), `apps/web/src/player/types.ts`
-- Qué hacer: implementar el contrato de `crossfade.ts` (importa `RepeatMode` de donde ya exista).
+- Archivos (exclusivos): `apps/web/src/similar/types.ts`, `apps/web/src/similar/pick.ts`,
+  `apps/web/src/similar/mix.ts`, `apps/web/src/similar/expiry.ts` (todos nuevos),
+  `apps/web/test/similarPick.test.ts`, `apps/web/test/similarMix.test.ts`,
+  `apps/web/test/similarExpiry.test.ts` (nuevos)
+- Leer como contexto: `apps/web/src/storage/types.ts`, `apps/web/test/mainLibrary.test.ts`
+  (cómo se construyen pistas de prueba). `RelatedVideo` se importa con
+  `import type { RelatedVideo } from '@aske/shared/youtubeRelated'` (lo crea T1; solo tipo, así que
+  si T1 aún no está, declara temporalmente nada: espera al final del grupo para correr tsc).
+- Qué hacer (contratos arriba; sin stores ni Capacitor, funciones < 50 líneas):
+  - `pickFromLibrary`: normaliza texto (minúsculas, sin acentos, sin espacios sobrantes). Puntos por
+    candidato frente al conjunto de semillas: mismo artista +3; mismo álbum no vacío y mismo artista
+    +2; +1 por cada playlist que comparte con alguna semilla (máx. +3); «se escucha seguido»: ordena
+    `plays` por `startedAt`, y por cada par consecutivo separado < 30 min en el que uno es semilla y
+    el otro el candidato, +1 (máx. +3). Solo entran candidatos con ≥ 1 punto, que no sean semillas ni
+    estén en `exclude`. Orden: puntos desc., desempate por id (determinista). Máximo 2 por artista.
+    Devuelve como mucho `limit` ids.
+  - `filterYoutube`: quita los que ya están en la biblioteca (`sourceRef` igual al id, o título+artista
+    normalizados iguales), los de `exclude`, duplicados, duración < 60 s o > 15 min (si se conoce),
+    máximo 2 por autor; respeta el orden de entrada; como mucho `limit`.
+  - `suggestionCount(n)` = `min(10, max(3, ceil(n / 2.5)))`.
+  - `stripSuggestions`: filtra las ids de `suggested`.
+  - `mergePicks`: alterna biblioteca, YouTube, biblioteca…; si una lista se acaba, rellena con la
+    otra; sin duplicados; como mucho `min(total, MAX_SUGGESTIONS)`.
+  - `interleave`: recorre `own`; tras cada bloque de 2 o 3 canciones propias (`rng() < 0.5` → 2,
+    si no 3) mete la siguiente sugerida. Las que sobren van al final. Nunca más de `MAX_SUGGESTIONS`.
+    Con `own` vacío devuelve las sugeridas (máx. 10).
+  - `pendingSuggestions`, `ownAnchor` y `reapplySuggestions` (contrato): en `reapplySuggestions`,
+    `own` = `context` tras `index` sin las ids de `pending`; resultado
+    `[...context.slice(0, index + 1), ...interleave(own, pending, rng)]`; `suggested` = las de
+    `pending` que quedaron en el resultado (+ la actual si es sugerida). No pierde ni duplica ids.
+  - `idsToPrefetch`: de las primeras `ahead` ids de `nextIds`, las que cumplen `needsDownload`.
+  - `expiredSuggestions`: nunca `currentId`. Caduca si `playedAt !== null && now - playedAt >= TTL`,
+    o si `playedAt === null` y no está en `inUse` (se quitó de la lista sin sonar).
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] `clampCrossfade`: 5.6→6, −1→0, 30→12, NaN→0.
-  - [ ] `effectiveCrossfade(12, 30)`=10, `(6, 2)`=0, `(6, Infinity)`=0.
-  - [ ] `shouldStartCrossfade` es false con seconds 0, podcast, repeat `one`, sin siguiente,
-        offline+streamed, ya empezado, o restante ≤ 0.25 s; true con restante ≤ efectivo.
-  - [ ] `fadeIn(0)=0, fadeIn(1)=1, fadeOut(0)=1, fadeOut(1)=0`, `fadeIn(p)²+fadeOut(p)²≈1`, clamp fuera de [0,1].
-  - [ ] `hasNextSong`: cola no vacía → true; última de la lista con repeat `off` → false; con `all` → true.
-- Verificación: `npx vitest run test/crossfade.test.ts --root apps/web`
+  - [ ] Tests de `pickFromLibrary`: artista pesa más que playlist; co-escucha suma; excluye semillas y
+        `exclude`; tope de 2 por artista; `limit` respetado; resultado determinista.
+  - [ ] Tests de `filterYoutube` para cada regla de descarte.
+  - [ ] Tests de `interleave` con `rng` fijo (`() => 0` → cada 2; `() => 0.9` → cada 3), sobrantes al
+        final, tope 10 aunque lleguen 15, `own` vacío.
+  - [ ] Tests de `suggestionCount` (0 → 3, 10 → 4, 100 → 10), `mergePicks`, `stripSuggestions`,
+        `idsToPrefetch`.
+  - [ ] Tests de `reapplySuggestions` (tras reordenar en aleatorio y al quitarlo): mismas sugeridas
+        pendientes, en su orden relativo, una cada 2 o 3 propias con `rng` fijo, nunca más de 10, lo ya
+        sonado (antes de `index`) intacto, sin ids perdidas ni duplicadas. Tests de `pendingSuggestions`
+        y `ownAnchor` (actual propia, actual sugerida, ninguna propia antes → null).
+  - [ ] Tests de `expiredSuggestions`: 14:59 no caduca, 15:00 sí, la que suena nunca, la quitada sin
+        sonar sí, la pendiente en la lista no.
+- Verificación: `npx vitest run test/similarPick.test.ts test/similarMix.test.ts test/similarExpiry.test.ts --root apps/web`
 
-### T3 · Ajustes, textos y ayuda · Grupo A · Estado: HECHA
+### T3 · Textos (es/en/eu) y artículo de ayuda · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/stores/prefs.ts`, `apps/web/src/components/settings/GeneralSections.tsx`,
-  `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/eu.ts`,
-  `apps/web/src/help/articles/listen.ts`
-- Leer como contexto: el bloque «lyrics» de `GeneralSections.tsx` y el artículo `lyrics` de `listen.ts` (patrón a copiar)
+- Archivos (exclusivos): `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`,
+  `apps/web/src/i18n/eu.ts`, `apps/web/src/help/articles/listen.ts`
+- Leer como contexto: claves `queue.*` en `i18n/es.ts`; estructura de un artículo existente en
+  `help/articles/listen.ts`; `help/articles/types.ts`.
 - Qué hacer:
-  - Añadir `normalizeVolume` y `crossfadeSeconds` a `Prefs` y `DEFAULTS` (contrato).
-  - En `PlaybackSection`: interruptor «Igualar el volumen» (`id="normalize-volume"`) y, debajo, un
-    deslizador `<input type="range" id="crossfade-seconds" min=0 max=12 step=1>` con etiqueta
-    «Transición entre canciones» y valor visible: `settings.crossfadeOff` si 0, si no `settings.crossfadeSeconds`.
-    No importar `audio/crossfade.ts` (se hace en paralelo): usar `Math.round` y los límites 0..12 directamente.
-  - Textos sencillos, sin jerga (nada de «LUFS», «normalización», «crossfade»). Ejemplo es:
-    «Igualar el volumen» / «Baja las canciones que suenan mucho más fuerte que el resto, para no tener que tocar el volumen.»;
-    «Transición entre canciones» / «La siguiente canción empieza mientras se apaga la actual. Con 0 s, una detrás de otra como siempre.».
-  - Artículo de ayuda `volume-crossfade` (es/en/eu) en `listen.ts`: qué hace cada ajuste, que la primera
-    vez que suena una canción el volumen puede cambiar a los pocos segundos (se mide una vez y se recuerda),
-    que viene encendido de serie, que solo se igualan las canciones que ya están en el móvil (guardadas en
-    el dispositivo o en la caché sin conexión) sin gastar datos, que las que suenan por internet se igualan
-    cuando entran en la caché, que no se aplica a podcasts ni radio, y la ruta **Ajustes → Reproducción**.
-- TDD: no (pasa el test de paridad i18n y el de enlaces de ayuda)
-- Criterios de aceptación:
-  - [ ] Todas las claves nuevas existen en es, en y eu (incluida `.one`).
-  - [ ] En una instalación nueva (sin prefs guardadas) el interruptor sale encendido y la transición en 0 s.
-  - [ ] Cambiar los ajustes se guarda y sobrevive a recargar la página.
-  - [ ] `npm run check` pasa.
-- Verificación: `npx vitest run --root apps/web test/i18n` (o el test de paridad que exista) y `npm run check`
-
-### T4 · Volumen efectivo y medición al reproducir · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/player/gain.ts`, `apps/web/src/audio/analyze.ts`,
-  `apps/web/src/player/normalizer.ts`, `apps/web/src/offline/db.ts`, `apps/web/src/player/actions.ts`,
-  `apps/web/src/player/audioEvents.ts`, `apps/web/src/stores/player.ts`, `apps/web/src/player/radioEngine.ts`,
-  `apps/web/test/gain.test.ts`, `apps/web/test/normalizer.test.ts`
-- Leer como contexto: `apps/web/src/audio/loudness.ts`, `apps/web/src/stores/prefs.ts`,
-  `apps/web/src/lyrics/cache.ts` (patrón de caché IDB)
-- Qué hacer:
-  - `gain.ts` según contrato. Es el ÚNICO que escribe `audio.volume`. La rampa de `setNormGain` usa
-    `setInterval` 50 ms y se cancela si llega otra.
-  - `actions.ts`: `setVolume` → `setUserVolume(v)`, `audio.muted=false`, `set({ volume })` y
-    `savePref('volume', { volume, muted })`. `audioEvents.ts`: el listener `volumechange` solo
-    sincroniza y guarda `muted` (el volumen del usuario ya no se lee de `audio.volume`).
-  - `player.ts`: sustituir `audio.volume = savedVolume.volume` por `initVolume(savedVolume.volume)`;
-    en `startSource` llamar `void normalizeFor(id, src, podcast)`. Comentar en el bloque de cabecera que
-    el elemento sigue sin grafo Web Audio (la medición se hace sobre una copia).
-  - `radioEngine.ts`: al empezar una emisora, `setNormGain(1, 0)`.
-  - `analyze.ts`: `canMeasure(src) = src.startsWith('blob:')`. Si no se puede medir y no hay caché → `null`
-    sin hacer ninguna petición de red (ni `fetch` a http(s), ni Drive). Si se puede: `fetch(src)` del blob,
-    abortar si `blob.size` > 40 MB, `new OfflineAudioContext(2, 1, 16000).decodeAudioData(buf)`,
-    `integratedLoudness`, guardar en IDB. Si no existe `OfflineAudioContext` (tests, navegadores viejos) → `null`.
-    Una sola medición a la vez (cola simple); errores → `null` guardado no, para reintentar otro día; registrar con `countError('loudness', e)` si existe ese helper, sin toast.
-  - `normalizer.ts`: `normalizeFor(trackId, src, isPodcast)`: si `!usePrefs.normalizeVolume` o podcast → `setNormGain(1, 0)`;
-    si hay valor en caché → `setNormGain(gain, 0)` antes de que suene; si no → `setNormGain(1, 0)`, medir y,
-    si la canción sigue siendo la actual (`rt.loadedId === trackId`), `setNormGain(gain)` con rampa.
-    Una canción por internet sin valor en caché se queda en ganancia 1 (no se mide); cuando más tarde suene
-    desde la caché sin conexión (fuente `blob:`), se mide entonces. Suscribirse a `usePrefs`: al apagar el ajuste,
-    `setNormGain(1)`; al encenderlo, normalizar la canción actual.
-  - `db.ts`: versión 8 con el almacén `loudness` (contrato).
-- TDD: sí (`effectiveVolume`, rampa con timers falsos, `canMeasure`, y `normalizer` con `analyze` simulado: caché, canción cambiada, ajuste apagado, podcast, stream http sin caché)
-- Criterios de aceptación:
-  - [ ] Con una fuente `https://…` sin valor guardado no se llama a `fetch` y la ganancia queda en 1.
-  - [ ] Con una fuente `https://…` que ya tiene valor guardado (medida antes desde la caché) se aplica ese valor.
-  - [ ] Mover el deslizador de volumen guarda el volumen del usuario, no el efectivo.
-  - [ ] Con ganancia 0.5 y volumen de usuario 0.8, `audio.volume` = 0.4.
-  - [ ] Si cambia la canción antes de acabar la medición, no se aplica la ganancia vieja.
-  - [ ] Los tests existentes del reproductor (`playerOffline`, `playerShuffle`, `playerPauseDuringLoad`…) siguen pasando.
-  - [ ] `player.ts` sigue por debajo de 800 líneas.
-- Verificación: `npx vitest run test/gain.test.ts test/normalizer.test.ts --root apps/web` y `npm run check`
-
-### T5 · Fundido cruzado con elemento «cola» · Grupo C · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/player/crossfadeTail.ts`, `apps/web/src/stores/player.ts`,
-  `apps/web/test/crossfadeTail.test.ts`
-- Leer como contexto: `apps/web/src/audio/crossfade.ts`, `apps/web/src/player/gain.ts`,
-  `apps/web/src/player/runtime.ts`, `apps/web/src/player/audioEvents.ts`, `apps/web/test/playerOffline.test.ts` (cómo se simula el reproductor)
-- Qué hacer:
-  - `attachCrossfade({ store, isPodcast, advance })`: escucha `timeupdate` del `audio` principal; con
-    `shouldStartCrossfade` (preferencia `usePrefs.crossfadeSeconds`, `hasNextSong(store.getState())`,
-    `offline = !canUseNetwork()`, `streamed = !audio.currentSrc.startsWith('blob:')`, `alreadyStarted`
-    por `rt.loadedId`) arranca el fundido:
-    1. Crea (una vez) `tail = new Audio()`; `tail.src = audio.currentSrc`, `tail.currentTime = audio.currentTime`,
-       `tail.muted = audio.muted`, `tail.playbackRate = audio.playbackRate`; guarda `owned = rt.objectUrl` y pone `rt.objectUrl = null`.
-    2. `tail.volume = userVolume() × currentNormGain()` y `void tail.play()`.
-    3. `setFadeGain(0)`, guarda `seqAntes = rt.userPauseSeq`, llama `advance(true)` y luego guarda `loadSeq = rt.loadSeq`.
-    4. Ticker 50 ms: `p = elapsed/efectivo`; `tail.volume = user × normVieja × fadeOut(p)`; `setFadeGain(fadeIn(p))`.
-    5. Fin (p ≥ 1, `tail` `ended`/`error`, `rt.userPauseSeq !== seqAntes` o `rt.loadSeq !== loadSeq`):
-       `tail.pause()`, `tail.removeAttribute('src')`, `tail.load()`, revocar `owned`, `setFadeGain(1)`, parar ticker.
-       Si fue pausa del usuario, la canción nueva queda como la deje `userPause` (no reanudar nada).
-  - El `ended` de la canción vieja ya no llega (el principal cambió de fuente): no tocar `audioEvents.ts`.
-  - Un fundido nunca empieza si `rt.hls` existe (radio) o `store.getState().mode !== 'track'`.
-  - `player.ts`: llamar a `attachCrossfade` junto a `attachAudioEvents`.
-- TDD: sí (con `audio` y `Audio` falsos y timers falsos: arranca a los N s del final, no arranca con 0 s / podcast /
-  repetir una / sin siguiente, la cola hereda y revoca el blob, pausa del usuario corta la cola, `setFadeGain` acaba en 1)
-- Criterios de aceptación:
-  - [ ] Con `crossfadeSeconds = 0` no se crea ningún segundo elemento y el comportamiento es idéntico al actual.
-  - [ ] Con 4 s, `advance(true)` se llama cuando quedan ≤ 4 s y solo una vez por canción.
-  - [ ] El blob de la canción vieja se revoca al acabar el fundido, no antes.
-  - [ ] Pausa o «siguiente» durante el fundido paran la cola en el siguiente tick.
-- Verificación: `npx vitest run test/crossfadeTail.test.ts --root apps/web` y `npm run check`
-
-### T6 · Test de navegador y documentación · Grupo D · Estado: HECHA (test de navegador escrito, sin ejecutar: falta Chrome)
-
-- Archivos (exclusivos): `apps/web/test/browser/v17_audio.py`, `apps/web/test/browser/README.md`,
-  `docs/ESTADO.md`, `docs/v2/architecture.md`
-- Leer como contexto: `apps/web/test/browser/v16_lyrics.py` y `v9_095.py` (helpers, canción de prueba con ffmpeg), `CLAUDE.md`
-- Qué hacer:
-  - `v17_audio.py` (build fakenative; `aske:stats-consent-v2 = "off"`): genera dos canciones de 10 s con ffmpeg
-    (una a −6 dB y otra a −26 dB), las añade y:
-    1. Ajustes → Reproducción: ve el interruptor (encendido de serie) y el deslizador; fija la transición a 4 s; recarga y sigue en 4 s.
-    2. Reproduce la primera: el título del reproductor cambia a la segunda antes de 8 s (sin fundido serían ~10 s).
-    3. Con la transición a 0 s, el cambio llega a los ~10 s.
-    4. Lee IndexedDB (`aske` → `loudness`) y comprueba que hay entrada de la canción fuerte con `lufs` > la de la suave.
-       Capturas en `shots/shots17/`. Comparar textos con las claves, no con literales, cuando se pueda.
-  - README: fila de `v17_audio.py` en la tabla.
-  - `docs/ESTADO.md`: mover «normalización de volumen y transición suave» a Hecho (sin publicar), anotar que el ecualizador se descartó y por qué.
-  - `docs/v2/architecture.md`: fila `| 13 | Volume levelling (measured on play, IndexedDB) and optional crossfade (0–12 s, off by default) | |`.
+  - Añadir las claves de la tabla «Textos i18n» en los tres idiomas (plural con `.one` según la
+    convención del proyecto). Lenguaje sencillo, sin jerga («descargar» sí, «caché» no).
+  - Artículo `similar-songs` (es/en/eu) en `listen.ts`: qué hace el botón, de dónde salen las
+    sugeridas (tu música y YouTube), que solo está en la app de Android, que se intercala una cada 2 o
+    3 canciones hasta 10, que pulsar otra vez las cambia, que con el aleatorio puesto siguen en la
+    cola (se recolocan al mezclar) y solo se quitan al poner otra lista, qué significa la chispa, que
+    las de YouTube se descargan solas y se borran 15 min después de sonar salvo «Guardar en mi
+    música» (que la descarga a tu música como cualquier descarga y sustituye al corazón mientras
+    suena), y qué hacer si sale el aviso de sin internet / YouTube no responde. Enlazar solo a ids de
+    artículos que existan.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] `v17_audio.py` pasa contra `wrangler dev` con el build fakenative; después se reconstruye el dist normal.
+  - [ ] Test de paridad de i18n y test de enlaces de ayuda pasan.
+  - [ ] Ningún texto menciona «InnerTube», «yt-dlp» ni términos técnicos.
+- Verificación: `npx vitest run --root apps/web i18n help` (los tests de paridad y de artículos)
+
+### T4 · Motor: relacionados, descarga temporal, store y limpieza · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stores/similar.ts` (nuevo),
+  `apps/web/src/similar/youtube.ts` (nuevo), `apps/web/src/similar/download.ts` (nuevo),
+  `apps/web/src/native/downloader.ts`, `apps/web/test/fake-native/downloader.ts`,
+  `apps/web/src/downloads/save.ts`, `apps/web/src/stores/downloads.ts`
+- Leer como contexto: `apps/web/src/similar/*` (T2), `apps/web/src/stores/player.ts`
+  (estado `queue`/`context`/`index`), `apps/web/src/stats/repo.ts` (`idbStatsRepo.listBetween`),
+  `apps/web/src/offline/db.ts` (`kvGet`/`kvSet`), `apps/web/src/storage/deviceFiles.ts`,
+  `apps/web/src/stores/connectivity.ts` (`canUseNetwork`), `apps/web/src/lib/mainLibrary.ts`.
+- Qué hacer:
+  - `native/downloader.ts`: `relatedOnPhone` con `CapacitorHttp.post` igual que `searchViaInnerTube`
+    (timeouts 10 s / 15 s), lanza si status ≠ 200. Fake: devuelve 6 vídeos fijos
+    `rel0000000<n>` (título `Related <n>`, autor `Band <n%3>`, duración 200, miniatura
+    `/test-media/thumb.jpg`), registra `related <videoId>` con `log`, y lanza si
+    `localStorage['aske:test-related-fail'] === '1'`.
+  - `downloads/save.ts`: solo exportar `readNativeFile`.
+  - `stores/downloads.ts`: ignorar jobId que empiecen por `sg-` en el listener `finished`, en
+    `applyPendingResults` y en los `orphans`/`finished` de `init` (ni aplicar ni `ack`). Cambio mínimo.
+  - `similar/youtube.ts`: `youtubeCandidates(seeds: LocalTrack[], lang): Promise<RelatedVideo[] | null>`:
+    hasta 3 semillas; videoId = `sourceRef` si `source === 'youtube'`, si no el primer resultado de
+    `searchOnPhone('<artista> <título>', 'songs', lang)`; `relatedOnPhone` en paralelo con
+    `withTimeout` de 15 s; mezcla los resultados por turnos (1.º de cada semilla, 2.º…). Devuelve
+    `null` si TODAS las llamadas fallaron (para avisar), `[]` si respondieron sin nada.
+  - `similar/download.ts`: `downloadSuggestion(track)` → `Downloader.queue({ jobs: [{ jobId: track.id, videoId, title }], texts })`
+    (las `texts` como las construye `stores/downloads.ts`); `applySuggestionResult(result)`: si ok,
+    `readNativeFile(path)` → `saveDeviceFile('audio', id, blob)` → devuelve el parche
+    `{ locations: { device: true }, mime, sizeBytes, durationMs }`; si falla, `{ failed: true }`.
+    Siempre `Downloader.ack`. `deleteSuggestionFiles(id)` → `deleteDeviceFile('audio', id)` sin lanzar.
+  - `stores/similar.ts` (contrato arriba), dividido en funciones < 50 líneas:
+    - `init()`: solo si `isNative`; carga `kvGet('similar-v1')`; escucha `Downloader` `finished`
+      para jobId `sg-`; aplica `Downloader.pending().results` con `sg-`; `cleanup()`; intervalo 60 s;
+      se suscribe a `usePlayer`: si cambia `currentId` y es sugerida sin `playedAt`, la marca; tras
+      cada cambio de lista, llama a `prefetch()` = `idsToPrefetch([...queue, ...context tras index], id => sugerida sin locations ni failed ni job en marcha)` y descarga esas.
+    - `shuffleIn()`: sin canción → toast `similar.nothingPlaying`; `!canUseNetwork()` → toast
+      `similar.offline` (error). Semillas = actual + próximas 5 (`queue` y luego `context` tras
+      `index`, sin sugeridas) buscadas en la biblioteca. Con el aleatorio puesto, `context` ya está en
+      orden aleatorio: no hay que hacer nada especial, las semillas son lo que va a sonar. `own = stripSuggestions(upcoming, suggested)`.
+      `count = suggestionCount(own.length)`. Biblioteca: `pickFromLibrary` con la biblioteca principal
+      (`mainLibraryIds`), playlists y plays de 90 días; `exclude` = actual + queue + own.
+      YouTube: `youtubeCandidates`; si `null` → toast `similar.youtubeFailed`, no cambia nada.
+      `filterYoutube(..., limit = ceil(count / 2))`. `mergePicks`, crea las `EphemeralTrack` nuevas
+      (`addedAt = now`), `interleave(own, picks, Math.random)` y `usePlayer.getState().setUpcoming(...)`.
+      Las sugeridas anteriores sin sonar desaparecen de la lista → `cleanup()` las borra. Toast
+      `similar.added` o `similar.none`. Guarda en kv. `busy` true mientras trabaja. Errores
+      inesperados: `console.error` + toast `toast.error`.
+    - `keep(id)`: `useDownloads.getState().enqueue([{ videoId, title, author, thumbnail }])` (mira la
+      firma real de `enqueue`), `keptAt = now`, toast `similar.kept`.
+    - `cleanup()`: `expiredSuggestions(records, now, inUse = currentId + queue + context, currentId)`
+      → borra archivo, quita del store y de kv.
+- TDD: no (la lógica ya está probada en T2; esto es pegamento con nativo)
+- Criterios de aceptación:
+  - [ ] `npm run check -w @aske/web` (o tsc + tests de web) pasa.
+  - [ ] Los tests existentes de descargas siguen pasando (los jobs `sg-` no aparecen en Descargas).
+  - [ ] En web (`isNative` falso) `init` y `shuffleIn` no hacen nada.
+  - [ ] `prefetch()` también se dispara cuando el player reordena (aleatorio on/off, reshuffle), porque
+        cambia `context`: las 3 próximas sugeridas tras recolocarse se descargan.
+- Verificación: `npx vitest run --root apps/web` y `npx tsc -p apps/web --noEmit`
+
+### T5 · Player: `suggested`, `setUpcoming` y búsqueda de pistas · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/player/types.ts`, `apps/web/src/stores/player.ts`,
+  `apps/web/src/lib/trackLookup.ts` (nuevo), `apps/web/src/components/Cover.tsx`,
+  `apps/web/src/components/player/usePlayingInfo.ts`, `apps/web/src/player/mediaSession.ts`,
+  `apps/web/src/auto/sync.ts`, `apps/web/src/components/player/Neighbour.tsx`,
+  `apps/web/test/trackLookup.test.ts` (nuevo), `apps/web/test/playerSuggested.test.ts` (nuevo),
+  `apps/web/src/player/reorder.ts` (nuevo, solo si hace falta)
+- Leer como contexto: `apps/web/src/stores/similar.ts`, `apps/web/src/similar/types.ts`,
+  `apps/web/src/components/SongThumb.tsx`, `apps/web/src/player/actions.ts`,
+  `apps/web/src/similar/mix.ts` (T2), `apps/web/test/queue.test.ts` (cómo se prueba el player).
+- Qué hacer:
+  - `trackLookup.ts`: `findTrack` y `useTrackById` (contrato).
+  - `player.ts`: estado `suggested` (persistido en `player-v2` como `suggested?`), acción
+    `setUpcoming` y reordenado con sugeridas (reglas en Contratos, usando `pendingSuggestions`,
+    `ownAnchor` y `reapplySuggestions` de `similar/mix.ts`) en `toggleShuffle`, `reshuffle` y
+    `reorderFromCursor`. El aleatorio NO vacía `suggested`. `playTracks` y `playStation` ponen
+    `suggested: []` y avisan con `toast(t('similar.removed'))` solo si había pendientes; la vuelta de
+    ronda aleatoria en `next` pone `suggested: []` sin aviso. Si `player.ts` pasa de 800 líneas,
+    mover el reordenado a `apps/web/src/player/reorder.ts` (nuevo, exclusivo de T5). Cambiar `useLibrary.getState().tracks[id]` por `findTrack(id)` en `sourceFor`,
+    `canPlayNow`, `availableOffline` e `isPodcast`.
+  - `Cover.tsx`: si `isSuggestionId(trackId)`, pinta `SongThumb` con el `videoId` de la sugerida
+    (miniatura de YouTube). Resto igual.
+  - `usePlayingInfo.ts`, `mediaSession.ts`, `auto/sync.ts`, `Neighbour.tsx`: leer la pista con
+    `findTrack`/`useTrackById` para que título, artista y miniatura salgan también en sugeridas.
+- TDD: sí (`trackLookup`: biblioteca primero, luego sugerida, `undefined` si no está; y el
+  reordenado del player en `apps/web/test/playerSuggested.test.ts`, nuevo)
+- Criterios de aceptación:
+  - [ ] Test de `trackLookup` pasa.
+  - [ ] `playerSuggested.test.ts`: activar el aleatorio con sugeridas pendientes las conserva
+        (mismas ids en `suggested`, intercaladas una cada 2 o 3, ≤ 10, `original` sin sugeridas);
+        desactivarlo también; con una sugerida sonando, sigue sonando y en su `index`; `playTracks` de
+        otra lista vacía `suggested` y lanza el toast `similar.removed` (y no lo lanza si no había).
+  - [ ] `test/queue.test.ts` y el resto de tests del player siguen pasando.
+  - [ ] Una sugerida sin descargar se salta; una descargada suena desde el archivo del móvil.
+- Verificación: `npx vitest run --root apps/web` y `npx tsc -p apps/web --noEmit`
+
+### T6 · Interfaz: botón, chispa, guardar y consejo · Grupo D · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/components/player/SimilarButton.tsx` (nuevo),
+  `apps/web/src/components/player/QueuePanel.tsx`, `apps/web/src/components/player/MiniPlayer.tsx`,
+  `apps/web/src/components/player/NowPlaying.tsx`, `apps/web/src/App.tsx`, `apps/web/src/styles.css`
+  (o el CSS donde esté `.queue-item`; búscalo con grep)
+- Leer como contexto: `apps/web/src/stores/similar.ts`, `apps/web/src/lib/trackLookup.ts`,
+  `apps/web/src/components/ScreenTip.tsx`, `apps/web/src/native/platform.ts`.
+- Qué hacer:
+  - `SimilarButton`: solo si `isNative` y hay canción sonando; icono `Sparkles` (lucide) y texto
+    `similar.button` (o `similar.buttonAgain` si `suggested.length > 0`); con `busy`, spinner y
+    `similar.working`, deshabilitado. Llama a `useSimilar.getState().shuffleIn()`.
+  - `QueuePanel`: el botón junto al título «Siguiente de …»; las filas leen la pista con
+    `useTrackById`/`findTrack` (no solo la biblioteca); si la id está en `suggested`, pinta una chispa
+    ámbar pequeña (`Sparkles`, color de acento, `aria-label={t('similar.sparkLabel')}`) junto al
+    título, con la portada/miniatura de siempre al lado (`Cover`). Debajo del botón, la primera vez que
+    haya sugeridas: `<ScreenTip id="similar-spark" text="similar.tip" helpId="similar-songs" />`.
+  - `MiniPlayer` y, si tiene corazón, `NowPlaying`: si la canción actual es sugerida de YouTube
+    (`isSuggestionId`), en lugar del corazón un botón `BookmarkPlus` con `aria-label={t('similar.keep')}`
+    que llama a `keep(id)`; deshabilitado si ya tiene `keptAt`. Las sugeridas de la biblioteca
+    mantienen el corazón normal.
+  - La chispa se pinta solo según `suggested` del player, así que sigue visible al activar/desactivar
+    el aleatorio sin código extra; el botón de aleatorio no cambia.
+  - `NowPlaying`: no abrir el menú de canción para sugeridas de YouTube (ocultar ese botón).
+  - `App.tsx`: llamar `useSimilar.getState().init()` justo después de `useDownloads.getState().init()`.
+  - Sin colores nuevos: solo la variable de acento ámbar existente.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] En build normal (web) el botón no aparece.
+  - [ ] En fakenative: pulsar el botón intercala sugeridas con chispa y miniatura; pulsar otra vez las
+        cambia; activar el aleatorio mantiene las chispas; con `aske:test-related-fail` = `1` sale el
+        aviso y la lista no cambia.
   - [ ] `npm run check` pasa.
-- Verificación: `npm run build -w @aske/web -- --mode fakenative`, reiniciar wrangler, `python apps/web/test/browser/v17_audio.py`; luego `npm run build -w @aske/web` y `npm run check`
+- Verificación: `npm run check`
+
+### T7 · Test de navegador v18 y documentación · Grupo E · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/test/browser/v18_similar.py` (nuevo),
+  `apps/web/test/browser/README.md`, `docs/ESTADO.md`, `docs/v2/architecture.md`
+- Leer como contexto: `apps/web/test/browser/v17_audio.py` y `v16_lyrics.py` (helpers, arranque,
+  `aske:stats-consent-v2` = `"off"`), `apps/web/test/fake-native/downloader.ts`.
+- Qué hacer:
+  - `v18_similar.py` (build `--mode fakenative`, sin copiar `media/`): biblioteca en el dispositivo
+    con unas 8 canciones de 2-3 artistas (como en v17), reproducir una lista, abrir la cola y:
+    1. pulsar «Añadir parecidas» → aparecen sugeridas con chispa (cuenta ≤ 10), intercaladas (nunca
+       dos sugeridas seguidas salvo al final) y con imagen al lado;
+    2. comprobar en `window.__fakeNative.calls` que hay `related …` y que solo se descargan
+       (`download rel…`) las que están en las próximas 3;
+    3. pulsar otra vez → las sugeridas que no han sonado cambian y el total sigue ≤ 10;
+    4. saltar hasta una sugerida descargada → suena; el botón «Guardar en mi música» encola una
+       descarga normal;
+    5. caducidad: adelantar el reloj de la página (`page.clock`) 15 min tras sonar → la sugerida
+       desaparece del store (`similar-v1` en IndexedDB o la fila ya no está);
+    6. con `localStorage['aske:test-related-fail']='1'` → aviso `similar.youtubeFailed` y la cola no
+       cambia (comparar por clave i18n, no por texto literal);
+    7. el consejo de la chispa se ve y se puede cerrar;
+    8. aleatorio con sugeridas: activar el aleatorio → las sugeridas pendientes siguen con chispa
+       (mismas ids), intercaladas (nunca dos seguidas salvo al final) y ≤ 10; desactivarlo → igual;
+       con el aleatorio puesto, pulsar «Cambiar parecidas» → nuevas sugeridas intercaladas en el orden
+       aleatorio y `related …` se llama con semillas de ese orden;
+    9. cambiar de lista (reproducir otra playlist/álbum) → sin chispas en la cola y aparece el toast
+       `similar.removed` (comparar con `t('similar.removed')` leído de la app, no con texto literal).
+       Capturas en `shots/shots18/`.
+  - README: fila de `v18_similar.py` en la tabla y una frase de qué comprueba.
+  - `docs/ESTADO.md`: fase 14 hecha (sin publicar, va con la 13); `docs/v2/architecture.md`: fila
+    14 en la tabla de fases.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] `python apps/web/test/browser/v18_similar.py` pasa contra wrangler dev con el dist fakenative.
+  - [ ] Se reconstruye el dist normal después; `npm run check` pasa.
+- Verificación: `npm run build -w @aske/web -- --mode fakenative`, reiniciar wrangler dev,
+  `python apps/web/test/browser/v18_similar.py`; luego `npm run build -w @aske/web` y `npm run check`.
 
 ## Riesgos / dudas abiertas
 
-- Decidido por el usuario: «Igualar el volumen» encendido de serie; solo se miden canciones ya en el móvil
-  (fuente `blob:`), sin descargar nada para medir. Sin dudas abiertas.
-- Riesgo: quien escuche casi todo por internet (Cloudflare/Drive sin caché) notará poco la igualación hasta que la caché sin conexión vaya guardando canciones; lo explica el artículo de ayuda.
-- Riesgo (no comprobable aquí): dos `<audio>` a la vez en el WebView de Android con pantalla apagada. Mitigación: el fundido está desactivado por defecto y, con 0 s, no se crea el segundo elemento. Lo probará Andoni en el móvil al publicar.
-- Riesgo: al reasignar la canción vieja a la cola puede oírse un salto mínimo (decenas de ms) al inicio del fundido, sobre todo en streams; con blobs locales es casi inapreciable.
-- La primera vez que suena una canción el volumen se ajusta a los pocos segundos (rampa de 1,5 s); lo explica el artículo de ayuda.
+- **YouTube puede cambiar el formato de `/next`**: el parser tiene alternativa web y, si no entiende
+  nada, se trata como «sin resultados». Probar en Android real antes de publicar.
+- **Reordenar con sugeridas toca el núcleo del player** (`toggleShuffle`, `reshuffle`, rondas de
+  aleatorio): riesgo de romper `test/queue.test.ts` o las rondas de aleatorio. Mitigación: lógica pura
+  en `reapplySuggestions` con tests y `original` siempre sin sugeridas.
+- **Reparto biblioteca/YouTube**: se propone mitad y mitad (alternando) y rellenar con la otra fuente
+  si una no da bastantes. Ajustable en `mergePicks`.
+- La notificación del servicio de descargas de Android aparecerá brevemente al bajar una sugerida
+  (el servicio en primer plano lo exige); no hay Java nuevo para ocultarla.

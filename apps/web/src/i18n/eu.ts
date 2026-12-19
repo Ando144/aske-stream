@@ -600,6 +600,22 @@ export const eu: Messages = {
   'toast.movedToMusic': 'Musikara eramanda',
   'queue.title': 'Ilara',
   'queue.clear': 'Hustu',
+  'similar.button': 'Gehitu antzekoak',
+  'similar.buttonAgain': 'Aldatu antzekoak',
+  'similar.working': 'Antzeko abestiak bilatzen…',
+  'similar.added': '{count} antzeko abesti gehitu dira',
+  'similar.added.one': 'Antzeko abesti 1 gehitu da',
+  'similar.none': 'Ez dugu antzeko abestirik aurkitu. Saiatu beste abesti batekin.',
+  'similar.offline': 'Antzekoak bilatzeko internet behar da. Konektatu eta saiatu berriro.',
+  'similar.youtubeFailed':
+    'YouTube ez da erantzuten orain. Ez dugu ezer gehitu; saiatu berriro geroago.',
+  'similar.nothingPlaying': 'Jarri abesti bat eta gero sakatu «Gehitu antzekoak».',
+  'similar.sparkLabel': 'Iradokia',
+  'similar.removed': 'Iradokitako abestiak kendu ditugu zerrenda aldatu duzulako',
+  'similar.keep': 'Gorde nire musikan',
+  'similar.kept': 'Zure musikan gordetzen…',
+  'similar.tip':
+    'Txinpartak iradokitako abestiak markatzen ditu. YouTubekoak bere kabuz deskargatzen dira eta entzun eta 15 minutura ezabatzen dira, «Gorde nire musikan» sakatzen ez baduzu.',
   'queue.nextFrom': 'Hurrengoak: {name}',
   'queue.next': 'Hurrengoak',
   'queue.empty':

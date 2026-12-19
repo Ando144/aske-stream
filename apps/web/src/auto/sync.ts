@@ -6,6 +6,7 @@ import {
   type AutoNowPlaying,
   type AutoPlayback,
 } from '../native/auto';
+import { findTrack } from '../lib/trackLookup';
 import { isNative } from '../native/platform';
 import { resolveCoverDataUrl } from '../storage/media';
 import { useLibrary } from '../stores/library';
@@ -30,7 +31,7 @@ function currentNowPlaying(): AutoNowPlaying | null {
       durationMs: 0,
     };
   }
-  const track = p.currentId ? useLibrary.getState().tracks[p.currentId] : undefined;
+  const track = findTrack(p.currentId);
   if (p.mode !== 'track' || !track) return null;
   return {
     title: track.title,
@@ -118,7 +119,7 @@ export function startAutoSync(deps: Deps = {}): () => void {
     const info = currentNowPlaying();
     void bridge.setNowPlaying(info);
     const id = usePlayer.getState().currentId;
-    const track = id ? useLibrary.getState().tracks[id] : undefined;
+    const track = findTrack(id);
     if (!info || !track?.hasCover || usePlayer.getState().mode !== 'track') return;
     void resolveCoverDataUrl(track).then((artwork) => {
       if (artwork && usePlayer.getState().currentId === id) {

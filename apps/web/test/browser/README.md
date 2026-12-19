@@ -21,6 +21,7 @@ npm run db:migrate:local
 | `v15_youtube.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v16_lyrics.py`                         | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v17_audio.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v18_similar.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -34,7 +35,7 @@ to `shots/shots15/`. `v16_lyrics.py` answers LRCLIB itself and checks the synced
 when tapping a line, the cache after a reload and the setting that turns them off; it saves screenshots
 to `shots/shots16/`. `v17_audio.py` makes a loud and a quiet song with `ffmpeg`, checks the volume
 and crossfade settings, that the next song starts before the end with a 4 s crossfade (and not with
-0 s) and that both songs were measured; it saves screenshots to `shots/shots17/`. Rebuild the normal `dist` afterwards.
+0 s) and that both songs were measured; it saves screenshots to `shots/shots17/`. `v18_similar.py` checks "Add similar songs" in the queue: suggestions with a spark (at most 10, spaced out), only the next ones downloaded, changing them, playing and saving one, the 15-minute expiry (with `page.clock`), the YouTube failure notice, the tip, the shuffle and changing list; it saves screenshots to `shots/shots18/`. Rebuild the normal `dist` afterwards.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

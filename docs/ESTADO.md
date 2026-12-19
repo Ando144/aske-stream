@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-18
+Actualizado: 2026-12-19
 
 ## Hecho
 
@@ -10,7 +10,7 @@ Actualizado: 2026-12-18
 ## En curso / siguiente
 
 - Fase 13: `v17_audio.py` ya pasa (en Linux con un venv temporal de Playwright). Encontró y arregló la CSP, que bloqueaba medir el volumen (`connect-src` sin `blob:`). Falta probar en Android el fundido con la pantalla apagada. **No se publica sola**: va junto con la fase 14 en una sola versión; las pruebas en Android se hacen al final.
-- **Fase 14, cola «parecidas a esta» (decidida, sin código):** botón en la cola, como el de Spotify, que mezcla tus canciones con sugeridas. Las sugeridas salen de la biblioteca (artista, álbum, playlists en común, lo que se escucha seguido) y de los relacionados de YouTube, sin analizar audio. Se intercala una sugerida cada 2 o 3 canciones, **máximo 10 en total** (para no descargar de más). Las de YouTube se descargan solas al acercarse su turno (solo Android). Se marcan solo con una chispa ámbar, con portada o miniatura al lado y un consejo de pantalla que explique la chispa.
+- **Fase 14, cola «parecidas a esta», hecha (T1 a T7), sin publicar:** botón «Añadir parecidas» en la cola (solo Android) que mezcla tus canciones con sugeridas de la biblioteca y de los relacionados de YouTube, sin analizar audio. Máximo 10, intercaladas, marcadas con una chispa ámbar. Las de YouTube se descargan solas al acercarse su turno y se borran 15 minutos después de sonar; «Guardar en mi música» las baja como descarga normal. `v18_similar.py` pasa. Falta probarla en Android real. **Va junto con la fase 13 en una sola versión.**
 - Probar en Android real: SoundCloud, Bandcamp, motor de reserva, Android Auto (coche o DHU), QR, «Bajar otra vez», Drive en dos dispositivos, restaurar copia, «Sin internet» con red.
 - Ideas aprobadas, **sin empezar** (antes, preguntas de aclaración): widget de Android; Cloudflare viejo (esconder lo nuevo, mover al Hub lo que no necesite el Worker); letra a pantalla completa.
 - Andoni: guardar `.secrets/admin-key` en su gestor (valorar cambiarla); subir `docs/media/social-preview.png`.
