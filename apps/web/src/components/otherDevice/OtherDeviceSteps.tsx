@@ -3,6 +3,7 @@ import { useT, type MessageKey } from '../../i18n';
 import { isNative } from '../../native/platform';
 import { savePref } from '../../lib/storage';
 import { useSetup } from '../../stores/setup';
+import { useWorkerFeature } from '../../stores/workerFeatures';
 import { BackupOpenButton, BackupSaveButton } from '../backup/BackupButtons';
 import { HelpButton } from '../HelpSheet';
 import { ScanBrowserButton } from '../deviceLink/ScanBrowserButton';
@@ -93,11 +94,12 @@ function MoveToCloudflare({ onClose }: { onClose: () => void }) {
 export function SyncOldStep({ onClose }: { onClose: () => void }) {
   const t = useT();
   const home = useSetup((s) => s.config?.home);
+  const canPair = useWorkerFeature('pairing');
   return (
     <Stack>
       <p>{t(`otherDevice.syncOld.${home ?? 'device'}` as MessageKey)}</p>
-      {home === 'cloudflare' && <LinkDevicePanel />}
-      {home === 'cloudflare' && <ScanBrowserButton />}
+      {home === 'cloudflare' && canPair && <LinkDevicePanel />}
+      {home === 'cloudflare' && canPair && <ScanBrowserButton />}
       {home === 'device' && <MoveToCloudflare onClose={onClose} />}
     </Stack>
   );

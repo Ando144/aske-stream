@@ -20,6 +20,7 @@ import { hubAvailable } from '../hub/client';
 import { useT, type Translate } from '../i18n';
 import { useLibrary } from '../stores/library';
 import { useParcel } from '../stores/parcel';
+import { useWorkerFeature } from '../stores/workerFeatures';
 import { useSpotifyImport } from '../stores/spotifyImport';
 import { toast } from '../stores/ui';
 import { ExportSheet } from './export/ExportSheet';
@@ -47,6 +48,9 @@ async function toggleHidden(playlist: Playlist, t: Translate): Promise<void> {
 function HideItem({ playlist, onClose }: { playlist: Playlist; onClose: () => void }) {
   const t = useT();
   const hidden = !!playlist.hiddenFromLibrary;
+  const supported = useWorkerFeature('hidePlaylists');
+  // An already hidden playlist keeps «Devolver» so nobody is left with it stuck.
+  if (!supported && !hidden) return null;
   return (
     <button
       className="menu-item"

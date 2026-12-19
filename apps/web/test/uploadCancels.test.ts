@@ -113,6 +113,7 @@ describe('canceling a cloud upload', () => {
     cancelUpload.mockRejectedValue(new h.ApiError(404, 'not_found', 'Unknown endpoint'));
     await cancelCloudUpload('j1', HINT);
     expect(markOutdated).toHaveBeenCalledOnce();
+    expect(markOutdated).toHaveBeenCalledWith('uploadCancels');
     expect(pending()).toEqual(['j1']);
     expect(load).not.toHaveBeenCalled();
     cancelUpload.mockReset().mockResolvedValue({ deletedIds: ['r1'] });

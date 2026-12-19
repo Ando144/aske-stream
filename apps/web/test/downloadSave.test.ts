@@ -204,7 +204,7 @@ describe('saving a SoundCloud or Bandcamp song to Cloudflare', () => {
     await expect(saveDownloaded(job as never, file, 'cloudflare')).rejects.toMatchObject({
       code: 'server_outdated',
     });
-    expect(markOutdated).toHaveBeenCalled();
+    expect(markOutdated).toHaveBeenCalledWith('audioSites');
     expect(uploadTrack).not.toHaveBeenCalled();
   });
 
@@ -216,7 +216,7 @@ describe('saving a SoundCloud or Bandcamp song to Cloudflare', () => {
     await expect(saveDownloaded(job as never, file, 'cloudflare')).rejects.toMatchObject({
       code: 'server_outdated',
     });
-    expect(markOutdated).toHaveBeenCalled();
+    expect(markOutdated).toHaveBeenCalledWith('audioSites');
     expect(uploadTrack).toHaveBeenCalledTimes(1);
   });
 

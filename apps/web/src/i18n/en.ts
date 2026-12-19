@@ -3,6 +3,7 @@ import { pairingEn } from './pairing';
 import { movedEn } from './moved';
 import { backupEn } from './backup';
 import { repairEn } from './repair';
+import { oldWorkerEn } from './oldWorker';
 import { deviceLinkEn } from './deviceLink';
 import { lyricsEn } from './lyrics';
 import { autoEn } from './auto';
@@ -758,6 +759,7 @@ export const en = {
   ...movedEn,
   ...backupEn,
   ...repairEn,
+  ...oldWorkerEn,
   ...deviceLinkEn,
   ...lyricsEn,
   ...autoEn,

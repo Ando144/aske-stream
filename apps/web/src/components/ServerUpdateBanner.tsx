@@ -3,14 +3,14 @@ import { Link } from 'wouter';
 import { useT } from '../i18n';
 import { useServerUpdate } from '../stores/serverUpdate';
 
-/** Dismissable notice at the top: shown once per app version while the server is old. */
+/** Dismissable notice at the top: shown once per set of missing features. */
 export function ServerUpdateBanner() {
   const t = useT();
   const outdated = useServerUpdate((s) => s.outdated);
   if (!outdated) return null;
   return (
     <div className="server-banner" role="status">
-      <span className="grow small">{t('serverUpdate.banner')}</span>
+      <span className="grow small">{t('oldWorker.banner')}</span>
       <Link href="/settings" className="btn small">
         {t('serverUpdate.bannerOpen')}
       </Link>

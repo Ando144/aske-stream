@@ -3,6 +3,7 @@ import { splitBroken } from '../../downloads/health';
 import { useT } from '../../i18n';
 import { useLibrary } from '../../stores/library';
 import { useRepair } from '../../stores/repair';
+import { useWorkerFeature } from '../../stores/workerFeatures';
 import { Cover } from '../Cover';
 import { HelpButton } from '../HelpSheet';
 
@@ -10,6 +11,7 @@ export function RepairBanner() {
   const t = useT();
   const broken = useRepair((s) => s.broken);
   const tracks = useLibrary((s) => s.tracks);
+  const canRedownload = useWorkerFeature('redownload');
   const { refetch, reimport } = useMemo(
     () => splitBroken(Object.values(tracks), broken),
     [tracks, broken],
@@ -40,7 +42,7 @@ export function RepairBanner() {
           </details>
         )}
         <div className="row">
-          {refetch.length > 0 && (
+          {canRedownload && refetch.length > 0 && (
             <button
               className="btn primary small"
               onClick={() => void useRepair.getState().repairAll()}

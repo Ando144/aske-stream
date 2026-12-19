@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, LoaderCircle } from 'lucide-react';
+import { Link } from 'wouter';
 import type { AudioSite } from '@aske/shared/audioLinks';
 import { findInLibrary } from '../../downloads/imports';
 import { useT } from '../../i18n';
@@ -9,6 +10,7 @@ import { sharedNoticeKey } from '../../share/sharedNotice';
 import { useDownloads } from '../../stores/downloads';
 import { useLibrary } from '../../stores/library';
 import { toast } from '../../stores/ui';
+import { useWorkerFeature } from '../../stores/workerFeatures';
 import { SongThumb } from '../SongThumb';
 
 export interface AudioLinkRef {
@@ -77,6 +79,7 @@ export function AudioLinkCard({
   const t = useT();
   const info = useAudioInfo(link.url);
   const inLibrary = useLibrary(() => !!findInLibrary(link.url));
+  const workerReady = useWorkerFeature('audioSites');
   const { busy, queue } = useQueueAudio(link, info, onQueued);
   const title = info?.title ?? SITE_NAMES[link.site];
 
@@ -88,9 +91,15 @@ export function AudioLinkCard({
         {info?.author && <div className="muted small">{info.author}</div>}
         <div className="muted small ellipsis">{SITE_NAMES[link.site]}</div>
         {!isNative && <div className="muted small">{t('downloads.audioLink.phoneOnly')}</div>}
+        {isNative && !workerReady && !inLibrary && (
+          <div className="muted small">
+            {t('oldWorker.linkNeedsUpdate')}{' '}
+            <Link href="/settings">{t('oldWorker.linkOpenSettings')}</Link>
+          </div>
+        )}
         {inLibrary && <span className="pill auto">{t('dl.inLibrary')}</span>}
       </div>
-      {isNative && !inLibrary && (
+      {isNative && workerReady && !inLibrary && (
         <button
           type="button"
           className="btn primary small"

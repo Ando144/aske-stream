@@ -23,6 +23,7 @@
     "./telemetry": "./src/telemetry.ts",
     "./telemetryExtra": "./src/telemetryExtra.ts",
     "./version": "./src/version.ts",
+    "./workerFeatures": "./src/workerFeatures.ts",
     "./youtubeRelated": "./src/youtubeRelated.ts",
     "./youtube": "./src/youtube.ts"
   },

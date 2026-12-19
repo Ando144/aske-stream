@@ -1,3 +1,4 @@
+import { WORKER_FEATURES } from '@aske/shared/workerFeatures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/stores/setup', () => ({
@@ -21,57 +22,93 @@ beforeEach(() => {
     serverVersion: null,
     outdated: false,
     behind: false,
-    dismissedVersion: null,
+    missing: [],
+    detected: [],
+    dismissedKey: null,
   });
   vi.mocked(useSetup.getState).mockReturnValue({ config: { home: 'cloudflare' } } as never);
 });
 
 describe('serverUpdate', () => {
-  it('flags an older server, and a missing version', async () => {
+  it('flags an old server and treats a missing version as 0.0.0', async () => {
     vi.mocked(api.health).mockResolvedValue({ ok: true, version: '0.0.1' });
     await useServerUpdate.getState().check();
     expect(useServerUpdate.getState()).toMatchObject({ serverVersion: '0.0.1', outdated: true });
 
     vi.mocked(api.health).mockResolvedValue({ ok: true });
     await useServerUpdate.getState().check();
-    expect(useServerUpdate.getState().outdated).toBe(true);
+    expect(useServerUpdate.getState().serverVersion).toBe('0.0.0');
+    expect(useServerUpdate.getState().missing).toEqual([...WORKER_FEATURES]);
+  });
+
+  it('is behind but shows no banner when nothing is missing', async () => {
+    vi.mocked(api.health).mockResolvedValue({ ok: true, version: '0.17.0' });
+    await useServerUpdate.getState().check();
+    expect(useServerUpdate.getState()).toMatchObject({
+      behind: true,
+      missing: [],
+      outdated: false,
+    });
   });
 
   it('does not flag an up-to-date server', async () => {
     vi.mocked(api.health).mockResolvedValue({ ok: true, version: __APP_VERSION__ });
     await useServerUpdate.getState().check();
-    expect(useServerUpdate.getState().outdated).toBe(false);
+    expect(useServerUpdate.getState()).toMatchObject({ behind: false, outdated: false });
   });
 
-  it('does nothing when the storage is not Cloudflare', async () => {
+  it('forgets the version when the storage is not Cloudflare', async () => {
+    saved.set('aske:server-version', JSON.stringify('0.1.0'));
+    useServerUpdate.setState({ serverVersion: '0.1.0', missing: ['pairing'], outdated: true });
     vi.mocked(useSetup.getState).mockReturnValue({ config: { home: 'device' } } as never);
     vi.mocked(api.health).mockClear();
     await useServerUpdate.getState().check();
     expect(api.health).not.toHaveBeenCalled();
-    expect(useServerUpdate.getState().outdated).toBe(false);
+    expect(useServerUpdate.getState()).toMatchObject({
+      serverVersion: null,
+      missing: [],
+      outdated: false,
+    });
+    expect(saved.get('aske:server-version')).toBe('null');
   });
 
-  it('keeps the previous state when the server is unreachable', async () => {
-    useServerUpdate.setState({ outdated: true });
+  it('saves the version and keeps it when the server is unreachable', async () => {
+    vi.mocked(api.health).mockResolvedValue({ ok: true, version: '0.9.0' });
+    await useServerUpdate.getState().check();
+    expect(saved.get('aske:server-version')).toBe(JSON.stringify('0.9.0'));
     vi.mocked(api.health).mockRejectedValue(new Error('offline'));
     await useServerUpdate.getState().check();
+    expect(useServerUpdate.getState()).toMatchObject({ serverVersion: '0.9.0', outdated: true });
+    expect(saved.get('aske:server-version')).toBe(JSON.stringify('0.9.0'));
+  });
+
+  it('dismissing lasts until something more is missing', async () => {
+    vi.mocked(api.health).mockResolvedValue({ ok: true, version: '0.16.0' });
+    await useServerUpdate.getState().check();
+    expect(useServerUpdate.getState().outdated).toBe(true);
+    useServerUpdate.getState().dismiss();
+    expect(useServerUpdate.getState().outdated).toBe(false);
+    expect(saved.get('aske:server-update-dismissed-v2')).toBe(JSON.stringify('audioSites'));
+    await useServerUpdate.getState().check();
+    expect(useServerUpdate.getState()).toMatchObject({ outdated: false, behind: true });
+
+    useServerUpdate.getState().markOutdated('redownload');
+    expect(useServerUpdate.getState().missing).toEqual(['redownload', 'audioSites']);
     expect(useServerUpdate.getState().outdated).toBe(true);
   });
 
-  it('dismissing lasts until the next app version', async () => {
-    vi.mocked(api.health).mockResolvedValue({ ok: true, version: '0.0.1' });
-    await useServerUpdate.getState().check();
-    useServerUpdate.getState().dismiss();
-    expect(useServerUpdate.getState().outdated).toBe(false);
-    await useServerUpdate.getState().check();
-    expect(useServerUpdate.getState().outdated).toBe(false);
-    // Settings keeps telling the truth even when the banner was dismissed
-    expect(useServerUpdate.getState().behind).toBe(true);
-    expect(saved.get('aske:server-update-dismissed')).toBe(JSON.stringify(__APP_VERSION__));
+  it('a failure detected while using a feature shows the banner', () => {
+    useServerUpdate.setState({ serverVersion: '0.99.0' });
+    useServerUpdate.getState().markOutdated('uploadCancels');
+    expect(useServerUpdate.getState()).toMatchObject({
+      detected: ['uploadCancels'],
+      missing: ['uploadCancels'],
+      outdated: true,
+    });
+  });
 
-    // a newer app version shows the notice again
-    useServerUpdate.setState({ dismissedVersion: '0.0.9' });
-    await useServerUpdate.getState().check();
-    expect(useServerUpdate.getState().outdated).toBe(true);
+  it('markOutdated without a feature only sets behind', () => {
+    useServerUpdate.getState().markOutdated();
+    expect(useServerUpdate.getState()).toMatchObject({ behind: true, missing: [], detected: [] });
   });
 });

@@ -127,5 +127,6 @@ describe('saving a replacement', () => {
       code: 'server_outdated',
     });
     expect(markOutdated).toHaveBeenCalledOnce();
+    expect(markOutdated).toHaveBeenCalledWith('redownload');
   });
 });

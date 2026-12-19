@@ -136,7 +136,7 @@ Cloudflareren orria kargatzen amaitzen ez bada, ikusi [[cloudflare-stuck|Cloudfl
     body: {
       es: `Cuando sale una versión nueva de la app, tu servidor de Cloudflare puede quedarse con la versión antigua. Algunas funciones nuevas (por ejemplo, fijar playlists) no funcionan hasta que lo actualices.
 
-**Cuándo hace falta:** cuando la app te lo avisa con un cartel («Tu servidor tiene una versión antigua. Actualízalo en Ajustes.») o en **Ajustes → Tu servidor**, donde siempre se ve si está al día. El cartel se puede cerrar con **Cerrar** y no vuelve hasta la siguiente versión.
+**Cuándo hace falta:** cuando la app te lo avisa con un cartel («Tu servidor tiene una versión antigua. Actualízalo en Ajustes.») o en **Ajustes → Tu servidor**, donde siempre se ve si está al día. El cartel solo sale si a tu servidor le falta alguna función; se cierra con **Cerrar** y no vuelve hasta que falte algo nuevo. Mira [[cloudflare-old|Tu servidor no tiene las novedades]].
 
 **Cómo se hace:**
 1. Pulsa **Abrir Ajustes** en el cartel y, en **Tu servidor**, pulsa **Actualizar**.
@@ -148,7 +148,7 @@ Si prefieres hacerlo desde un ordenador, sigue la [guía de instalación](https:
 Si algo falla, no pierdes nada: pulsa **Intentarlo de nuevo** (o **Crear la llave otra vez** si el problema es la llave).`,
       en: `When a new version of the app comes out, your Cloudflare server may stay on the old version. Some new features (for example, pinning playlists) do not work until you update it.
 
-**When it is needed:** when the app tells you with a banner (“Your server has an old version. Update it from Settings.”) or in **Settings → Your server**, where you can always see whether it is up to date. The banner can be closed with **Close** and does not come back until the next version.
+**When it is needed:** when the app tells you with a banner (“Your server has an old version. Update it from Settings.”) or in **Settings → Your server**, where you can always see whether it is up to date. The banner only appears if your server is missing a feature; close it with **Close** and it does not come back until something new is missing. See [[cloudflare-old|Your server is missing the new features]].
 
 **How to do it:**
 1. Tap **Open Settings** on the banner and, under **Your server**, tap **Update**.
@@ -160,7 +160,7 @@ If you prefer to do it from a computer, follow the [installation guide](https://
 If something fails you lose nothing: tap **Try again** (or **Create the key again** if the problem is the key).`,
       eu: `Aplikazioaren bertsio berri bat ateratzen denean, zure Cloudflare zerbitzariak bertsio zaharrean gera daiteke. Funtzio berri batzuek (adibidez, zerrendak finkatzeak) ez dute funtzionatzen eguneratu arte.
 
-**Noiz behar den:** aplikazioak kartel batekin abisatzen dizunean («Zure zerbitzariak bertsio zaharra du. Eguneratu Ezarpenetan.») edo **Ezarpenak → Zure zerbitzaria** atalean, non beti ikusten den eguneratuta dagoen. Kartela **Itxi** botoiarekin itxi daiteke eta ez da itzultzen hurrengo bertsioa arte.
+**Noiz behar den:** aplikazioak kartel batekin abisatzen dizunean («Zure zerbitzariak bertsio zaharra du. Eguneratu Ezarpenetan.») edo **Ezarpenak → Zure zerbitzaria** atalean, non beti ikusten den eguneratuta dagoen. Kartela zure zerbitzariari funtzioren bat falta zaionean bakarrik agertzen da; **Itxi** botoiarekin ixten da eta ez da itzultzen zerbait berria falta den arte. Ikusi [[cloudflare-old|Zure zerbitzariak ez ditu berrikuntzak]].
 
 **Nola egiten den:**
 1. Sakatu **Ireki Ezarpenak** kartelean eta, **Zure zerbitzaria** atalean, sakatu **Eguneratu**.
@@ -170,6 +170,59 @@ If something fails you lose nothing: tap **Try again** (or **Create the key agai
 Ordenagailu batetik egitea nahiago baduzu, jarraitu [instalazio-gida](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md): **Updating** atalak balio du oraindik.
 
 Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo **Sortu gakoa berriro**, arazoa gakoa bada).`,
+    },
+  },
+  {
+    id: 'cloudflare-old',
+    section: 'cloudflare',
+    title: {
+      es: 'Tu servidor no tiene las novedades',
+      en: 'Your server is missing the new features',
+      eu: 'Zure zerbitzariak ez ditu berrikuntzak',
+    },
+    body: {
+      es: `Si tu servidor de Cloudflare no se ha actualizado, la app esconde lo que no podría hacer, para que no veas botones que fallan. No has hecho nada mal y no se pierde nada.
+
+**Hasta que lo actualices, no aparece:**
+- Sacar una playlist de la biblioteca principal.
+- Bajar otra vez las canciones que se han roto.
+- Guardar canciones de SoundCloud y Bandcamp. Si pegas o compartes un enlace de esos sitios, la tarjeta no ofrece **Descargar** y te dice que hay que actualizar.
+- Conectar otro móvil o un navegador con un QR.
+- Si cancelas una descarga mientras se guarda, la canción puede quedarse en tu música.
+
+**Sigue funcionando:** tu música, tus playlists, la radio, enviar al móvil y todo lo demás.
+
+**«Cargar más» en el ordenador:** mientras tu servidor sea antiguo, la búsqueda de canciones y vídeos pide los resultados a través de Aske Hub, que no guarda nada tuyo. Mira [[privacy|Privacidad]] para saber qué se envía.
+
+**Cómo avisa la app:** un cartel arriba, una sola vez por cada novedad, y el detalle en **Ajustes → Tu servidor**. Para actualizar, mira [[cloudflare-update|Actualizar tu Cloudflare]]. En el ordenador, la actualización se hace desde la app Android.`,
+      en: `If your Cloudflare server has not been updated, the app hides what it could not do, so you do not see buttons that fail. You did nothing wrong and nothing is lost.
+
+**Until you update it, these do not appear:**
+- Taking a playlist out of the main library.
+- Downloading again the songs that got broken.
+- Saving songs from SoundCloud and Bandcamp. If you paste or share a link from those sites, the card does not offer **Download** and tells you the server needs an update.
+- Connecting another phone or a browser with a QR code.
+- If you cancel a download while it is being saved, the song may stay in your music.
+
+**Keeps working:** your music, your playlists, the radio, sending to your phone and everything else.
+
+**“Load more” on the computer:** while your server is old, the search for songs and videos asks for results through Aske Hub, which stores nothing of yours. See [[privacy|Privacy]] to know what is sent.
+
+**How the app tells you:** a banner at the top, once for each new thing, and the details in **Settings → Your server**. To update, see [[cloudflare-update|Updating your Cloudflare]]. On a computer, the update is done from the Android app.`,
+      eu: `Zure Cloudflare zerbitzaria eguneratu gabe badago, aplikazioak egin ezin duena ezkutatzen du, huts egiten duten botoirik ez ikusteko. Ez duzu ezer gaizki egin eta ez da ezer galtzen.
+
+**Eguneratu arte, ez dira agertzen:**
+- Zerrenda bat liburutegi nagusitik ateratzea.
+- Hautsi diren abestiak berriro deskargatzea.
+- SoundCloud eta Bandcampeko abestiak gordetzea. Gune horietako esteka bat itsasten edo partekatzen baduzu, txartelak ez du **Deskargatu** eskaintzen eta zerbitzaria eguneratu behar dela esaten dizu.
+- Beste mugikor bat edo nabigatzaile bat QR batekin konektatzea.
+- Deskarga bat gordetzen ari den bitartean bertan behera uzten baduzu, abestia zure musikan gera daiteke.
+
+**Funtzionatzen jarraitzen du:** zure musikak, zerrendek, irratiak, mugikorrera bidaltzeak eta gainerako guztiak.
+
+**«Kargatu gehiago» ordenagailuan:** zure zerbitzaria zaharra den bitartean, abestien eta bideoen bilaketak emaitzak Aske Hub bidez eskatzen ditu; Hubek ez du zurea ezer gordetzen. Ikusi [[privacy|Pribatutasuna]] zer bidaltzen den jakiteko.
+
+**Aplikazioak nola abisatzen duen:** goiko kartel bat, berrikuntza bakoitzeko behin, eta xehetasunak **Ezarpenak → Zure zerbitzaria** atalean. Eguneratzeko, ikusi [[cloudflare-update|Zure Cloudflare eguneratu]]. Ordenagailuan, eguneraketa Android aplikaziotik egiten da.`,
     },
   },
   {

@@ -91,7 +91,7 @@ async function attempt(item: PendingCancel): Promise<boolean> {
   } catch (err) {
     if (isOldWorker(err)) {
       // Kept: it is sent again once the server is updated.
-      useServerUpdate.getState().markOutdated();
+      useServerUpdate.getState().markOutdated('uploadCancels');
       return true;
     }
     console.error('Could not cancel an upload on the server', id, err);

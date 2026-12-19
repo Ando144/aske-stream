@@ -164,7 +164,7 @@ function isSourceRejection(err: unknown): boolean {
 }
 
 function serverOutdated(): ApiError {
-  useServerUpdate.getState().markOutdated();
+  useServerUpdate.getState().markOutdated('audioSites');
   return new ApiError(400, 'server_outdated', 'The Worker is too old for this source');
 }
 
@@ -315,7 +315,7 @@ async function replaceSaved(p: Prepared, home: HomeKind, trackId: string): Promi
     return await finish(p, saved.value, saved.ms, home !== 'device');
   } catch (err) {
     if (err instanceof ApiError && err.code === 'server_outdated') {
-      useServerUpdate.getState().markOutdated();
+      useServerUpdate.getState().markOutdated('redownload');
     }
     throw err;
   }

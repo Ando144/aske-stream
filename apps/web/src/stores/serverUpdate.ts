@@ -1,56 +1,91 @@
+import {
+  missingWorkerFeatures,
+  WORKER_FEATURES,
+  type WorkerFeature,
+} from '@aske/shared/workerFeatures';
 import { isServerOutdated } from '@aske/shared/version';
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { loadValue, savePref } from '../lib/storage';
 import { useSetup } from './setup';
 
-const DISMISSED_KEY = 'server-update-dismissed';
+const VERSION_KEY = 'server-version';
+const DISMISSED_KEY = 'server-update-dismissed-v2';
 
 interface ServerUpdateState {
+  /** Last Worker version seen (persisted); null = never known. */
   serverVersion: string | null;
-  /** The Worker is older than this app and the notice was not dismissed for this app version. */
-  outdated: boolean;
+  /** Features missing by version or detected at runtime, in display order. */
+  missing: WorkerFeature[];
+  /** Features found missing at runtime by `markOutdated(feature)`. */
+  detected: WorkerFeature[];
   /** The Worker is older than this app, regardless of the banner dismissal (for Settings). */
   behind: boolean;
-  /** App version for which the user dismissed the notice. */
-  dismissedVersion: string | null;
+  /** Show the top banner: something is missing and it was not dismissed for this list. */
+  outdated: boolean;
+  /** `missing.join(',')` at the moment the user closed the banner. */
+  dismissedKey: string | null;
   check(): Promise<void>;
-  /** The server answered like an old version (e.g. a missing endpoint). */
-  markOutdated(): void;
+  /** The server answered like an old version; with a feature, that one is missing. */
+  markOutdated(feature?: WorkerFeature): void;
   dismiss(): void;
 }
 
+function computeMissing(version: string | null, detected: WorkerFeature[]): WorkerFeature[] {
+  const byVersion = missingWorkerFeatures(version);
+  return WORKER_FEATURES.filter((f) => byVersion.includes(f) || detected.includes(f));
+}
+
+function isBehind(version: string | null): boolean {
+  return version !== null && isServerOutdated(version, __APP_VERSION__);
+}
+
+function derive(version: string | null, detected: WorkerFeature[], dismissedKey: string | null) {
+  const missing = computeMissing(version, detected);
+  return { missing, outdated: missing.length > 0 && missing.join(',') !== dismissedKey };
+}
+
+const initialVersion = loadValue<string | null>(VERSION_KEY, null);
+const initialDismissed = loadValue<string | null>(DISMISSED_KEY, null);
+
 export const useServerUpdate = create<ServerUpdateState>((set, get) => ({
-  serverVersion: null,
-  outdated: false,
-  behind: false,
-  dismissedVersion: loadValue<string | null>(DISMISSED_KEY, null),
+  serverVersion: initialVersion,
+  detected: [],
+  behind: isBehind(initialVersion),
+  dismissedKey: initialDismissed,
+  ...derive(initialVersion, [], initialDismissed),
 
   async check() {
     if (useSetup.getState().config?.home !== 'cloudflare') {
-      set({ serverVersion: null, outdated: false, behind: false });
+      savePref(VERSION_KEY, null);
+      set({ serverVersion: null, detected: [], behind: false, missing: [], outdated: false });
       return;
     }
     try {
       const { version } = await api.health();
-      const behind = isServerOutdated(version, __APP_VERSION__);
+      const serverVersion = version || '0.0.0';
+      savePref(VERSION_KEY, serverVersion);
+      const { detected, dismissedKey } = get();
       set({
-        serverVersion: version ?? null,
-        behind,
-        outdated: behind && get().dismissedVersion !== __APP_VERSION__,
+        serverVersion,
+        behind: isBehind(serverVersion),
+        ...derive(serverVersion, detected, dismissedKey),
       });
     } catch {
       // Offline or unreachable: keep what we knew; the next check will try again.
     }
   },
 
-  markOutdated() {
-    set({ behind: true });
-    if (get().dismissedVersion !== __APP_VERSION__) set({ outdated: true });
+  markOutdated(feature) {
+    const { serverVersion, dismissedKey } = get();
+    const detected =
+      feature && !get().detected.includes(feature) ? [...get().detected, feature] : get().detected;
+    set({ behind: true, detected, ...derive(serverVersion, detected, dismissedKey) });
   },
 
   dismiss() {
-    savePref(DISMISSED_KEY, __APP_VERSION__);
-    set({ outdated: false, dismissedVersion: __APP_VERSION__ });
+    const dismissedKey = get().missing.join(',');
+    savePref(DISMISSED_KEY, dismissedKey);
+    set({ dismissedKey, outdated: false });
   },
 }));

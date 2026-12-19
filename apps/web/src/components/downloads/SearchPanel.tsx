@@ -11,11 +11,13 @@ import {
 } from '@aske/shared/youtube';
 import { isAudioSiteUrl, parseAudioLink } from '@aske/shared/audioLinks';
 import { api } from '../../api/client';
+import { pickSearchRoute } from '../../downloads/searchRoute';
 import { withNextPage, type PagedResults } from '../../downloads/searchPages';
-import { searchViaHub } from '../../hub/client';
+import { hubAvailable, searchViaHub } from '../../hub/client';
 import { useI18n, useT, type Language } from '../../i18n';
 import { searchOnPhone } from '../../native/downloader';
 import { isNative } from '../../native/platform';
+import { canUseWorkerFeature } from '../../stores/workerFeatures';
 import { useDownloads } from '../../stores/downloads';
 import { useParcel } from '../../stores/parcel';
 import { useSend } from '../../stores/send';
@@ -41,8 +43,15 @@ async function searchFor(
   { q, kind, language }: SearchTerms,
   continuation?: string,
 ): Promise<SearchPage> {
-  if (isNative) return searchOnPhone(q, kind, language, continuation);
-  if (via === 'hub') {
+  const route = pickSearchRoute({
+    native: isNative,
+    via,
+    kind,
+    workerSearchMore: canUseWorkerFeature('searchMore'),
+    hub: hubAvailable(),
+  });
+  if (route === 'phone') return searchOnPhone(q, kind, language, continuation);
+  if (route === 'hub') {
     return searchViaHub(q, kind === 'videos' ? 'videos' : 'songs', language, continuation);
   }
   const page = await api.youtubeSearch(q, kind, language, continuation);
