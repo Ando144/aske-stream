@@ -83,6 +83,10 @@ Only if you use these optional features, the app talks to the Aske Hub, a small 
   open it: the Hub cannot read it and keeps no name or device data (as everywhere in the Hub, requests are limited with a daily-salted hash of the IP, never the IP itself).
 - **Reading a YouTube playlist:** when you paste the link of a public playlist, the Hub asks YouTube
   for it to show you its songs. It stores nothing about this.
+- **Searching YouTube:** if you have no Cloudflare, or your own Cloudflare Worker is old (before
+  0.9.5) and you use the web app on a computer, the text you search for goes to the Hub, which asks
+  YouTube and sends back the results. It stores nothing about this: no search text, no results.
+  (The Android app searches on the phone itself and never uses the Hub for this.)
 - **Reading a Spotify playlist:** when you paste the link of a public playlist in the web app, the
   Hub asks Spotify for it on the web app's behalf and stores nothing about this.
 - **Abuse limits:** your IP address is used only as a hash with a daily salt, to limit abuse, and
@@ -221,7 +225,11 @@ aceptas, estadísticas de uso anónimas.**
   artistas) se guarda hasta que el otro móvil la recibe, y 24 horas como mucho; si envías una
   playlist entera, su nombre se guarda el mismo tiempo; luego se borra, y no lleva nombre de
   persona, IP ni datos del dispositivo. Al pegar el enlace de una playlist pública, el Hub se la
-  pide a YouTube para enseñarte sus canciones y no guarda nada de eso. Si pegas en la web el enlace
+  pide a YouTube para enseñarte sus canciones y no guarda nada de eso. Si buscas música en la web
+  de un ordenador y no tienes Cloudflare, o tu Cloudflare es antiguo (anterior a la versión 0.9.5),
+  el texto que buscas pasa por el Hub, que se lo pide a YouTube y te devuelve los resultados; no
+  guarda ni lo que buscas ni lo que sale. La app de Android busca en el propio móvil y no usa el
+  Hub para esto. Si pegas en la web el enlace
   de una playlist pública de Spotify, el Hub se la pide a Spotify en nombre de la web y no guarda
   nada de eso. Tu IP se usa únicamente como hash con sal diaria para limitar
   abusos, nunca en claro. No se recogen estadísticas de uso salvo que las aceptes (ver abajo), aparte

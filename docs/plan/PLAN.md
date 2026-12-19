@@ -1,377 +1,247 @@
-# PLAN: Parecidas 2 — solo nuevas, que se reproduzcan y que no se acaben (fase 14)
+# PLAN: Cloudflare viejo — esconder lo que no funciona, un solo aviso y búsqueda por el Hub (fase 15)
 
-Fecha: 2026-12-19 · Estado: EN CURSO
+Fecha: 2026-12-19 · Estado: COMPLETADO
 
 ## Objetivo
 
-Arreglar la cola «parecidas a esta» tras la prueba de Andoni: (1) por defecto solo canciones
-nuevas, que no estén en su biblioteca (interruptor en Ajustes para incluir las suyas); (2) que una
-sugerida de YouTube aún sin descargar se reproduzca al llegar su turno o al saltar a ella, esperando
-con un estado claro en vez de saltarla; (3) que las sugeridas no se acaben: reponer otras al
-acercarse al final.
+Con un Worker de Cloudflare sin actualizar, la app no enseña funciones que ese Worker no puede hacer
+(nada de botones que fallan). Hay un solo aviso, claro y para gente no técnica, que dice qué falta y
+cómo actualizar, y que enlaza a un artículo de ayuda. Lo que no necesita el Worker («Cargar más» en
+la búsqueda de la web) pasa al Hub. Entra en la v0.18.0, que aún no tiene tag.
 
-## Causa raíz del fallo de reproducción (investigada)
+## Inventario: qué exige un Worker nuevo
 
-- Una sugerida de YouTube sin descargar tiene `locations: {}`. En `stores/player.ts`,
-  `canPlayNow(id)` devuelve `false` (no hay `device`, ni caché, ni `cloudflare`/`drive`) y
-  `sourceFor(id)` → `resolveAudio` devuelve `null`.
-- `findTarget` trata ese `null` como «no se puede reproducir»: la salta, `commitSkip` muestra
-  `playback.skippedUnavailable` y pasa a la siguiente canción propia. Nadie espera a la descarga.
-- Mientras se resuelve, el `<audio>` sigue con la canción anterior (de ahí «ponía la canción
-  anterior»): `startSource` solo cambia el `src` cuando ya hay destino.
-- La descarga solo se pide cuando la sugerida entra en la ventana de 3 (`idsToPrefetch`), y en el
-  móvil yt-dlp tarda de 10 a 30 s (más si hay otras descargas en la cola nativa, que es FIFO y de
-  una en una). Al saltar rápido o tocar una sugerida lejana en la cola, nunca está lista.
-- `v18_similar.py` no lo detectó porque el teléfono simulado descarga en ~320 ms.
+Versiones sacadas de `docs/releases/*.md` y de `apps/api/migrations/`. **T1 las confirma con git**
+(ver T1). El asistente que monta el Cloudflare de los amigos llegó en la v0.6.0, así que ningún
+amigo tiene un Worker más antiguo.
+
+| Función (lo que ve la persona)                                 | Necesita en el Worker                             | Desde                             | ¿Al Hub?                                                                         | Recomendación                                                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| «Cargar más» en la búsqueda de YouTube (web con Cloudflare)    | `continuation` en `/api/youtube/search`           | 0.9.5                             | **Sí**: el Hub ya tiene `GET /hub/v1/search` con `continuation` y no guarda nada | Con Worker < 0.9.5, la web busca canciones y vídeos por el Hub. «Listas» sigue por el Worker (el Hub no busca listas) |
+| Cancelar una subida sin que se quede la canción                | `DELETE /api/ingest/uploads/:id` (migración 0008) | 0.9.6                             | No: borra en D1/R2                                                               | No se ve nada. Sigue igual: se guarda y se reenvía al actualizar. Sale en la lista del aviso                          |
+| «Sacar de la biblioteca principal»                             | campo `hiddenFromLibrary` (migración 0009)        | 0.10.0                            | No: es la biblioteca de la persona (D1)                                          | Esconder la opción del menú de la playlist                                                                            |
+| «Bajar otra vez» canciones rotas                               | `PUT /api/ingest/tracks/:id/audio`                | 0.16.0                            | No: sube audio a R2                                                              | Esconder el botón (el cartel de canciones rotas sigue, con «Ahora no»)                                                |
+| Guardar de SoundCloud y Bandcamp                               | `source` `soundcloud`/`bandcamp` (migración 0010) | 0.17.0 (`AUDIO_SITES_MIN_SERVER`) | No: guarda audio                                                                 | La tarjeta del enlace no ofrece «Descargar»; dice en una frase que hay que actualizar y lleva a Ajustes (ver dudas)   |
+| «Vincular otro dispositivo» y «Escanear un QR de un navegador» | `POST /api/auth/pairing-codes` (migración 0007)   | 0.6.0 (confirmar)                 | No: lo firma el Worker de la persona                                             | Esconder si el Worker es anterior (casi nunca pasa)                                                                   |
+| Carpetas, portadas de playlist, ordenar y fijar                | migraciones 0004–0006                             | 0.5.3–0.5.5                       | No                                                                               | **No se esconden**: todos los Worker de amigos son ≥ 0.6.0. Queda el aviso que ya existe si fallan                    |
+| Radio, enviar al móvil, biblioteca, playlists, me gusta        | rutas base                                        | ≤ 0.3.0                           | —                                                                                | Nada que hacer                                                                                                        |
+
+Nada de esto cambia el Hub: **no hay migración ni despliegue del Hub** en esta fase.
 
 ## Decisiones de arquitectura
 
-- **Sugerida pendiente = reproducible si hay red.** El reproductor pregunta a una «puerta»
-  (`player/suggestionGate.ts`) que registra `stores/similar.ts`; así `stores/player.ts` no importa
-  el store de parecidas ni crece mucho (ya tiene ~700 líneas).
-- **Esperar, no saltar.** Al llegar a una sugerida pendiente: se para el audio anterior, se fija
-  `preparingId`, se pide la descarga en ese momento y se espera (hasta 3 min). Si la descarga
-  falla o se agota el tiempo, aviso claro `similar.couldNotPrepare` y se pasa a la siguiente.
-  Cualquier acción del usuario (siguiente, otra lista, radio) cancela la espera con `AbortSignal`.
-- **Solo nuevas por defecto** (`prefs.similarIncludeOwn = false`). Con el interruptor apagado no se
-  usan canciones de la biblioteca y todas las sugeridas salen de YouTube. Con él encendido se
-  mantiene la mezcla actual. En ambos casos, YouTube nunca trae canciones que ya tienes.
-- **Comparación robusta** en `similar/dedupe.ts`: por id de vídeo y por clave título+artista
-  normalizada (sin acentos, sin «(Official Video)», «[Lyrics]», «VEVO», «- Topic»…, y probando el
-  formato de YouTube «Artista - Título»).
-- **Historial de ya sonadas** (`similar-seen-v1` en kv, máximo 500): una sugerida que sonó no vuelve
-  aunque ya se haya borrado su audio (15 min).
-- **Reposición perezosa:** cuando quedan ≤ 2 sugeridas por sonar (y la lista tiene parecidas
-  activas, `similarOn`), se piden `10 − pendientes` nuevas, sembradas con la canción actual y la
-  última sugerida que sonó, y se intercalan entre las canciones propias que vienen detrás de la
-  última sugerida pendiente (si ya no quedan propias, al final). Silenciosa: sin aviso si va bien;
-  si falla, se reintenta como pronto 5 min después.
-- **Descartado: rellenar toda la cola de golpe.** Coste estimado con una lista de 500 canciones:
-  ~200 sugeridas (1 cada 2,5) → ~70 llamadas a «relacionados» de YouTube y hasta ~70 búsquedas
-  (1–2 s cada una en el móvil): 1–3 min de red y batería al pulsar el botón; riesgo real de que
-  YouTube limite o pida verificación, lo que también rompería las descargas con yt-dlp; casi todo
-  se tira si el usuario cambia de lista o salta (se quitan al cambiar de lista); la cola de 700
-  filas y los datos guardados (`player-v2`, `similar-v1`) crecen sin aportar nada. La reposición
-  perezosa da la misma experiencia («no se acaban») con 1–3 llamadas cada ~25 canciones.
+- Capacidades por versión en `packages/shared/src/workerFeatures.ts` (tabla de versiones mínimas) — una sola fuente, pura y con tests; la usan el aviso y los sitios que esconden.
+- La versión del Worker se guarda en `localStorage` (`server-version`) — al abrir sin internet se esconde lo mismo que la última vez, sin parpadeos.
+- Versión desconocida (aún no se ha preguntado nunca) = se enseña todo — mejor un fallo raro que esconder funciones a quien tiene el Worker al día. Si `/api/health` no trae versión, cuenta como `0.0.0` (muy viejo).
+- Lo que se detecte al fallar (404 «Unknown endpoint», 400 de `source`) también cuenta como función que falta (`markOutdated(feature)`).
+- El cartel de arriba solo sale si **falta algo** (antes salía con cualquier versión menor aunque no hiciera falta, como en la 0.18.0). Se cierra y no vuelve hasta que falte algo nuevo (se guarda la lista de lo que faltaba, no la versión de la app).
+- El aviso de verdad vive en **Ajustes → Tu servidor**: lista de lo que no aparece, qué sigue funcionando, cómo actualizar y botón de ayuda `cloudflare-old`. El cartel solo lleva ahí.
+- La búsqueda por el Hub se elige con una función pura `pickSearchRoute` — se prueba sin React.
+- Sin cambios en `apps/api` ni en `apps/hub`.
 
 ## Contratos (interfaces compartidas)
 
-### `apps/web/src/similar/dedupe.ts` (nuevo, T1)
+### `packages/shared/src/workerFeatures.ts` (T1; exportado como `@aske/shared/workerFeatures`)
 
 ```ts
-export interface SongLike {
-  title: string;
-  artist: string;
-  sourceRef?: string | null;
+export type WorkerFeature =
+  'searchMore' | 'uploadCancels' | 'hidePlaylists' | 'redownload' | 'audioSites' | 'pairing';
+/** Display order in the notice. */
+export const WORKER_FEATURES: readonly WorkerFeature[];
+/** Minimum Worker version per feature; audioSites reuses AUDIO_SITES_MIN_SERVER. */
+export const WORKER_FEATURE_MIN: Readonly<Record<WorkerFeature, string>>;
+/** `null` = version unknown → true. */
+export function workerHas(version: string | null, feature: WorkerFeature): boolean;
+/** `null` → []. Ordered like WORKER_FEATURES. */
+export function missingWorkerFeatures(version: string | null): WorkerFeature[];
+```
+
+### `apps/web/src/stores/serverUpdate.ts` (T1) — estado nuevo
+
+```ts
+interface ServerUpdateState {
+  serverVersion: string | null; // persisted pref 'server-version'; null = never known
+  missing: WorkerFeature[]; // from version ∪ detected, ordered like WORKER_FEATURES
+  detected: WorkerFeature[]; // found at runtime by markOutdated(feature)
+  behind: boolean; // version < app version (as today; downloads.ts subscribes to it)
+  outdated: boolean; // show the top banner: missing.length > 0 && key !== dismissedKey
+  dismissedKey: string | null; // pref 'server-update-dismissed-v2' = missing.join(',') when closed
+  check(): Promise<void>;
+  markOutdated(feature?: WorkerFeature): void; // no argument keeps today's behaviour (behind = true)
+  dismiss(): void;
 }
-export interface KnownSongs {
-  videoIds: Set<string>;
-  keys: Set<string>;
-}
-/** Normalised "title|artist": lowercase, no accents, no bracketed parts, no noise words. */
-export function songKey(title: string, artist: string): string;
-/** Keys a YouTube video may match: (title, author) and, if the title is "A - B", (B, A). */
-export function videoKeys(video: { title: string; author: string }): string[];
-/** Index of songs the user already has or already heard. extraVideoIds: ids with no title. */
-export function knownSongs(songs: Iterable<SongLike>, extraVideoIds?: Iterable<string>): KnownSongs;
-export function isKnown(
-  video: { id: string; title: string; author: string },
-  known: KnownSongs,
-): boolean;
 ```
 
-### `apps/web/src/similar/pick.ts` (T1, cambia la firma)
+`dismissedVersion` desaparece (solo lo usan el store y su test).
+
+### `apps/web/src/stores/workerFeatures.ts` (T1)
 
 ```ts
-/** YouTube candidates new to the user, in input order; adds the picked ones to `known`. */
-export function filterYoutube(
-  candidates: readonly RelatedVideo[],
-  known: KnownSongs,
-  limit: number,
-): RelatedVideo[];
+/** True when the home is not Cloudflare or the Worker has the feature. Non-React. */
+export function canUseWorkerFeature(feature: WorkerFeature): boolean;
+/** Same, as a React hook (subscribes to useServerUpdate and useSetup). */
+export function useWorkerFeature(feature: WorkerFeature): boolean;
 ```
 
-### `apps/web/src/similar/mix.ts` (T1, añadidos)
+### Textos (T2, archivo nuevo `apps/web/src/i18n/oldWorker.ts`, exporta `oldWorkerEn`, `oldWorkerEs`, `oldWorkerEu`)
+
+| Clave                             | Español (orientativo)                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `oldWorker.banner`                | Tu servidor necesita una actualización para algunas funciones nuevas.                     |
+| `oldWorker.title`                 | Falta actualizar tu servidor                                                              |
+| `oldWorker.intro`                 | Hasta que lo actualices, esto no aparece en la app:                                       |
+| `oldWorker.feature.searchMore`    | «Cargar más» en la búsqueda del ordenador (ya funciona: ahora busca a través de Aske Hub) |
+| `oldWorker.feature.uploadCancels` | Si cancelas una descarga mientras se guarda, la canción puede quedarse en tu música       |
+| `oldWorker.feature.hidePlaylists` | Sacar una playlist de la biblioteca principal                                             |
+| `oldWorker.feature.redownload`    | Bajar otra vez las canciones que se han roto                                              |
+| `oldWorker.feature.audioSites`    | Guardar canciones de SoundCloud y Bandcamp                                                |
+| `oldWorker.feature.pairing`       | Conectar otro móvil o un navegador con un QR                                              |
+| `oldWorker.keep`                  | Tu música, tus playlists y la radio siguen funcionando igual.                             |
+| `oldWorker.howNative`             | Pulsa «Actualizar». Tarda unos minutos y no se borra nada.                                |
+| `oldWorker.optional`              | Todo funciona. Hay una versión nueva del servidor, pero no hace falta actualizarla.       |
+| `oldWorker.linkNeedsUpdate`       | Para guardar canciones de SoundCloud o Bandcamp hay que actualizar tu servidor.           |
+| `oldWorker.linkOpenSettings`      | Ver cómo                                                                                  |
+
+Para la web se reutiliza `serverUpdate.webOnly` («Actualízalo desde la app Android.»).
+Artículo de ayuda nuevo: id **`cloudflare-old`**, sección `cloudflare`.
+
+### Búsqueda (T5, `apps/web/src/downloads/searchRoute.ts`)
 
 ```ts
-export const REFILL_AT = 2;
-/** Suggestions still to play: in queue + context after index; the current one does not count. */
-export function pendingCount(p: {
-  queue: readonly string[];
-  context: readonly string[];
-  index: number;
-  suggested: readonly string[];
-}): number;
-export function shouldRefill(pending: number, on: boolean, busy: boolean): boolean; // on && !busy && pending <= REFILL_AT
-export function refillSize(pending: number): number; // max(0, MAX_SUGGESTIONS - pending)
-/** New picks go among the own songs after the last pending suggestion (interleave); leftovers at the end. */
-export function placeRefill(
-  upcoming: readonly string[],
-  suggested: ReadonlySet<string>,
-  picks: readonly string[],
-  rng: () => number,
-): string[];
+export type SearchRoute = 'phone' | 'hub' | 'worker';
+export function pickSearchRoute(o: {
+  native: boolean;
+  via: 'cloudflare' | 'hub' | null;
+  kind: SearchKind;
+  workerSearchMore: boolean;
+  hub: boolean; // hub = hubAvailable()
+}): SearchRoute;
+// native → phone; via 'hub' → hub; via 'cloudflare' && !workerSearchMore && hub && kind !== 'playlists' → hub; else worker
 ```
-
-### `apps/web/src/similar/wait.ts` (nuevo, T2)
-
-```ts
-export const SUGGESTION_WAIT_MS = 180_000;
-export type WaitOutcome = 'ready' | 'failed' | 'timeout' | 'cancelled';
-export type SuggestionState = 'ready' | 'pending' | 'failed' | 'missing';
-export interface SuggestionWaitDeps {
-  state(id: string): SuggestionState;
-  subscribe(listener: () => void): () => void;
-  /** Starts the download now if it has not started; idempotent. */
-  request(id: string): void;
-  signal: AbortSignal;
-  timeoutMs: number;
-}
-/** Resolves once the suggestion is downloaded, failed/missing, timed out or aborted. Never rejects. */
-export function waitForSuggestion(id: string, deps: SuggestionWaitDeps): Promise<WaitOutcome>;
-```
-
-### `apps/web/src/player/suggestionGate.ts` (nuevo, T2)
-
-```ts
-import type { WaitOutcome } from '../similar/wait';
-export type GateStatus = 'none' | 'pending' | 'failed'; // none = not a suggestion, or already downloaded
-export interface SuggestionGate {
-  status(id: string): GateStatus;
-  wait(id: string, signal: AbortSignal): Promise<WaitOutcome>;
-}
-export function registerSuggestionGate(gate: SuggestionGate | null): void;
-export function suggestionStatus(id: string): GateStatus; // 'none' without a gate
-export function waitForSuggestionReady(id: string, signal: AbortSignal): Promise<WaitOutcome>; // 'ready' without a gate
-```
-
-### Estado del reproductor (`player/types.ts`, T5)
-
-- `PlayerState.preparingId: string | null` — sugerida que se está descargando para sonar (no se
-  guarda). La UI muestra «Preparando…» cuando `preparingId === currentId`.
-- `PlayerState.similarOn: boolean` y `SavedPlayer.similarOn?: boolean` — la lista tiene parecidas
-  activas. `setUpcoming` lo pone a `true`; `dropSuggestions` (otra lista, radio) a `false`.
-
-### Preferencia (`stores/prefs.ts`, T3)
-
-- `similarIncludeOwn: boolean`, por defecto `false`.
-
-### Textos nuevos (es/en/eu, T3)
-
-| Clave                            | es                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `settings.similarIncludeOwn`     | Parecidas: incluir también tus canciones                                                                     |
-| `settings.similarIncludeOwnHint` | Apagado, «Añadir parecidas» solo trae canciones nuevas que aún no tienes.                                    |
-| `similar.preparing`              | Preparando esta canción… Tarda unos segundos.                                                                |
-| `similar.couldNotPrepare`        | No hemos podido preparar «{title}». Pasamos a la siguiente.                                                  |
-| `similar.noneNew`                | No encontramos canciones nuevas parecidas. Prueba con otra canción o, en Ajustes, incluye también las tuyas. |
-
-### Teléfono simulado (`test/fake-native/downloader.ts`, T7)
-
-- `relatedOnPhone(videoId)` devuelve 8 vídeos con ids de 11 caracteres que dependen de la semilla
-  (para que la reposición encuentre nuevos), más uno con el id de una canción de la biblioteca de
-  prueba y otro con su mismo título y artista (para probar «solo nuevas»).
-- `localStorage['aske:test-suggestion-delay-ms']`: duración total de las descargas `sg-…`.
-- `localStorage['aske:test-suggestion-fail'] = '1'`: las descargas `sg-…` fallan.
 
 ## Tareas
 
-### T1 · Lógica pura: solo nuevas y reposición · Grupo A · Estado: PENDIENTE
+### T1 · Capacidades del Worker (shared + store + hook) · Grupo A · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/similar/dedupe.ts` (nuevo), `apps/web/src/similar/pick.ts`,
-  `apps/web/src/similar/mix.ts`, `apps/web/test/similarDedupe.test.ts` (nuevo),
-  `apps/web/test/similarPick.test.ts`, `apps/web/test/similarMix.test.ts`
-- Leer como contexto: `apps/web/src/lib/format.ts` (`normalizeText`), `apps/web/src/stores/similar.ts`
-  (solo para ver cómo se usa `filterYoutube`; NO lo edites, lo adapta T4)
+- Archivos (exclusivos): `packages/shared/src/workerFeatures.ts` (nuevo), `packages/shared/package.json` (solo añadir `"./workerFeatures"` a `exports`), `packages/shared/test/workerFeatures.test.ts` (nuevo), `apps/web/src/stores/serverUpdate.ts`, `apps/web/test/serverUpdate.test.ts`, `apps/web/src/stores/workerFeatures.ts` (nuevo), `apps/web/test/workerFeatures.test.ts` (nuevo)
+- Leer como contexto: `packages/shared/src/version.ts`, `packages/shared/src/audioLinks.ts`, `apps/web/src/stores/setup.ts`, `apps/web/src/lib/storage.ts`, `apps/web/src/stores/downloads.ts` (líneas 348-357, usa `behind`)
 - Qué hacer:
-  - `dedupe.ts` según el contrato. `songKey`: `normalizeText`, quitar `(...)` y `[...]`, quitar
-    palabras de relleno (`official video|audio|music video|lyric video|lyrics|letra|hd|4k|visualizer`),
-    del artista quitar `vevo`, `- topic`, `official`; colapsar espacios y signos. `videoKeys`:
-    además, si el título tiene « - », probar (parte derecha, parte izquierda).
-  - `filterYoutube` con la nueva firma: descarta lo que `isKnown`, mantiene duración 60 s–15 min y
-    máximo 2 por autor; al elegir uno, añade su id y sus claves a `known` (evita dos subidas de la
-    misma canción en el mismo lote). Quita de `pick.ts` el código que ya cubre `dedupe.ts`.
-  - `mix.ts`: añadir `REFILL_AT`, `pendingCount`, `shouldRefill`, `refillSize`, `placeRefill`
-    (reutiliza `interleave`).
+  1. Confirmar las versiones mínimas con git: para cada migración (`0007`, `0008`, `0009`, `0010`) y para la ruta `PUT /tracks/:id/audio` y el `continuation` de `routes/youtube.ts`, `git log --diff-filter=A --format=%h -- <archivo>` (o `git log -S'<texto>' --format=%h -- <archivo>`) y después `git tag --contains <hash> | sort -V | head -1`. Si alguna no coincide con la tabla del inventario, usar la de git y anotarlo en el informe.
+  2. Escribir `workerFeatures.ts` según el contrato, usando `compareVersions` de `version.ts`. `audioSites` = `AUDIO_SITES_MIN_SERVER`.
+  3. Cambiar `serverUpdate.ts` según el contrato: guardar/leer `server-version` con `savePref`/`loadValue`; `check()` pone `'0.0.0'` si `/api/health` no trae versión; si la casa no es Cloudflare, borra versión, `missing`, `detected` y el pref; sin internet conserva lo que había. `markOutdated(feature)` añade a `detected` y recalcula. `dismiss()` guarda `missing.join(',')`. `missing` se recalcula en un helper puro interno.
+  4. `workerFeatures.ts` del web con `canUseWorkerFeature` y `useWorkerFeature`.
+  5. Actualizar `serverUpdate.test.ts` (quitar `dismissedVersion`).
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] `songKey('Bohemian Rhapsody (Official Video)', 'QueenVEVO') === songKey('Bohemian Rhapsody', 'Queen')`
-  - [ ] Un vídeo «Queen - Bohemian Rhapsody [Lyrics]» de autor «Lyrics Channel» se reconoce como conocido si la biblioteca tiene «Bohemian Rhapsody» de «Queen».
-  - [ ] `filterYoutube` descarta por id, por clave, repetidos dentro del lote, duración fuera de rango y >2 por autor.
-  - [ ] `placeRefill` deja intactos los ids hasta la última sugerida pendiente, no pone dos sugeridas seguidas salvo al final y conserva todas las canciones propias.
-  - [ ] `pendingCount` no cuenta la actual; `shouldRefill(2, true, false)` es `true`, `shouldRefill(3, true, false)` y `shouldRefill(0, false, false)` son `false`.
-- Verificación: `npx vitest run test/similarDedupe.test.ts test/similarPick.test.ts test/similarMix.test.ts --root apps/web`
+  - [ ] `workerHas('0.9.4','searchMore')` es false; `'0.9.5'` true; `null` true; texto inválido cuenta como 0.0.0.
+  - [ ] `missingWorkerFeatures('0.16.0')` = `['audioSites']`; con la versión de la app, `[]`; ordenado como `WORKER_FEATURES`.
+  - [ ] `check()` con versión 0.17.0 y app 0.18.0: `behind` true, `missing` [] y `outdated` false.
+  - [ ] Sin versión en `/api/health`: `serverVersion` `'0.0.0'` y faltan todas.
+  - [ ] Tras `dismiss()`, `outdated` false; si después falta una función más (`markOutdated('redownload')` o versión menor), vuelve a true.
+  - [ ] La versión se guarda y se lee de `localStorage`; un fallo de red no la borra.
+  - [ ] `canUseWorkerFeature` devuelve true con casa `device`/`drive` aunque el Worker guardado sea viejo, y true con versión desconocida.
+- Verificación: `npx vitest run test/workerFeatures.test.ts test/version.test.ts --root packages/shared` y `npx vitest run test/serverUpdate.test.ts test/workerFeatures.test.ts --root apps/web`
 
-### T2 · Espera de descarga y puerta del reproductor · Grupo A · Estado: PENDIENTE
+### T2 · Textos y artículo de ayuda · Grupo A · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/similar/wait.ts` (nuevo),
-  `apps/web/src/player/suggestionGate.ts` (nuevo), `apps/web/test/similarWait.test.ts` (nuevo)
-- Leer como contexto: `apps/web/src/similar/types.ts`
-- Qué hacer: implementar ambos módulos según el contrato. `waitForSuggestion`: si el estado ya es
-  `ready` → `'ready'` sin llamar a `request`; `failed`/`missing` → `'failed'`; `pending` → llama a
-  `request(id)`, se suscribe y resuelve al cambiar el estado, al vencer `timeoutMs` (`'timeout'`) o al
-  abortar la señal (`'cancelled'`, también si ya venía abortada). Siempre desuscribe y limpia el
-  temporizador. La puerta es un registro de módulo; sin puerta registrada: `status` → `'none'`,
-  `wait` → `'ready'`.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Tests con temporizadores falsos para los 4 resultados, incluida la señal ya abortada.
-  - [ ] Tras resolver no quedan suscripciones ni temporizadores (comprobable con contadores en el test).
-  - [ ] `request` se llama una sola vez por espera.
-- Verificación: `npx vitest run test/similarWait.test.ts --root apps/web`
-
-### T3 · Textos, ayuda y preferencia · Grupo A · Estado: PENDIENTE
-
-- Archivos (exclusivos): `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/eu.ts`,
-  `apps/web/src/help/articles/listen.ts`, `apps/web/src/stores/prefs.ts`
+- Archivos (exclusivos): `apps/web/src/i18n/oldWorker.ts` (nuevo), `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/eu.ts` (solo importar y añadir el objeto), `apps/web/src/help/articles/cloudflareSetup.ts`
+- Leer como contexto: `apps/web/src/i18n/repair.ts` (formato), `apps/web/src/i18n/cloudflareSetup.ts` (claves `serverUpdate.*`), `apps/web/test/i18n.test.ts`
 - Qué hacer:
-  - Añadir las 5 claves de la tabla de Contratos en los tres idiomas (junto a las `similar.*` y
-    `settings.*` existentes), en lenguaje sencillo, sin jerga.
-  - `prefs.ts`: campo `similarIncludeOwn: boolean` con comentario y por defecto `false`.
-  - Artículo `similar-songs` (es/en/eu): por defecto solo canciones nuevas que no tienes, cómo
-    incluir las tuyas (Ajustes), que se añaden más solas cuando se van acabando, que si una aún se
-    está preparando verás «Preparando esta canción…» y se espera, y que si no se puede preparar se
-    pasa a la siguiente con un aviso. Quitar lo que ya no sea cierto (p. ej. que salen siempre de tu
-    música, «hasta 10 en total»).
+  1. Crear `oldWorker.ts` con todas las claves de la tabla de Contratos en en, es y eu (el inglés es la fuente; frases cortas, sin jerga: «servidor», no «Worker»).
+  2. Registrar los tres objetos en `en.ts`, `es.ts` y `eu.ts` como los demás.
+  3. Añadir el artículo `cloudflare-old` («Tu servidor no tiene las novedades» / «Your server is missing the new features» / euskera) en la sección `cloudflare`: qué pasa (algunas funciones no aparecen hasta actualizar), la lista de lo que falta (la misma de las claves), qué sigue funcionando, que «Cargar más» en el ordenador busca por Aske Hub mientras tanto, y enlace `[[cloudflare-update|…]]` para actualizar.
+  4. En `cloudflare-update`, cambiar el párrafo del cartel: ahora sale solo si falta algo y, al cerrarlo, no vuelve hasta que falte algo nuevo; enlazar a `[[cloudflare-old|…]]`. En los tres idiomas.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Test de paridad de i18n y test de enlaces de ayuda pasan.
-  - [ ] El artículo describe el comportamiento nuevo en los tres idiomas.
-- Verificación: `npx vitest run --root apps/web test/i18n` (o el test de paridad y de ayuda que exista; búscalos con `Glob apps/web/test/*{i18n,help}*`)
+  - [ ] Todas las claves del contrato existen en los tres idiomas (pasa el test de paridad).
+  - [ ] El artículo `cloudflare-old` existe en es/en/eu y sus enlaces son válidos (pasa el test de enlaces).
+- Verificación: `npx vitest run test/i18n.test.ts --root apps/web` y el test de artículos (`npx vitest run test/help --root apps/web` o el archivo `*articles*.test.ts` que exista)
 
-### T4 · Store de parecidas: solo nuevas, historial, reposición y puerta · Grupo B · Estado: PENDIENTE
+### T3 · Aviso único: Ajustes y cartel · Grupo B · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/stores/similar.ts`, `apps/web/test/similarStore.test.ts`
-- Leer como contexto: `apps/web/src/similar/{dedupe,pick,mix,wait,youtube,types}.ts`,
-  `apps/web/src/player/suggestionGate.ts`, `apps/web/src/player/types.ts`, `apps/web/src/stores/prefs.ts`
+- Archivos (exclusivos): `apps/web/src/components/ServerUpdatePanel.tsx`, `apps/web/src/components/ServerUpdateBanner.tsx`
+- Leer como contexto: `apps/web/src/stores/serverUpdate.ts` (tras T1), `apps/web/src/i18n/oldWorker.ts` (tras T2), `apps/web/src/components/HelpSheet.tsx`
 - Qué hacer:
-  - **Solo nuevas:** en `mixIntoUpcoming`, si `!usePrefs.getState().similarIncludeOwn`, no llamar a
-    `pickFromLibrary` y pedir a YouTube `count` (no `count/2`). `known = knownSongs([...toda la
-biblioteca (useLibrary tracks, incluidos podcasts no hace falta), ...sugeridas en el store,
-...historial], ids de vídeo del store)`. Si no sale nada: con el interruptor apagado
-    `toast(t('similar.noneNew'))`, encendido `similar.none`.
-  - **Historial:** `seen` en kv `similar-seen-v1` (`Record<videoId, {title, artist, at}>`, recortar a
-    los 500 más recientes). Se añade en `markPlayed`. Cargar en `init`.
-  - **Puerta:** extraer de `prefetch` una función `startDownload(id)` (idempotente con `inFlight`).
-    En `init`, `registerSuggestionGate({ status, wait })`: `status` → `'none'` si no es `sg-` o ya
-    tiene `locations.device`; `'failed'` si no existe o `suggestion.failed`; si no, `'pending'`.
-    `wait` usa `waitForSuggestion` con `useSimilar.subscribe`, `request: startDownload` y
-    `SUGGESTION_WAIT_MS`.
-  - **Reposición:** `maybeRefill()` tras cada cambio de `currentId` (y de `queue`/`context`) en
-    `watchPlayer`: si `shouldRefill(pendingCount(p), p.similarOn, busy || refilling)`, hay red y
-    pasaron 5 min desde el último fallo → `refill()`. Semillas: canción actual y última sugerida
-    que sonó (sin repetir), máx. 3. Tamaño `refillSize`. Con interruptor encendido, mezclar también
-    `pickFromLibrary` (excluyendo actual, cola y próximas) con `mergePicks`. Si durante la espera
-    cambió `currentId`/`context`/`index`, descartar (se reintenta en el siguiente cambio). Aplicar
-    con `player().setUpcoming(placeRefill(context tras index, new Set(p.suggested), picks, Math.random), [...p.suggested, ...picks])`. Sin aviso si va bien; si falla, `console.warn` y guardar la hora del fallo.
-  - Mantener funciones < 50 líneas y el archivo < 500 (si hace falta, mover helpers puros a `similar/`
-    en un archivo nuevo, p. ej. `similar/seen.ts`, que es exclusivo de esta tarea).
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Con el interruptor apagado, ninguna sugerida es de la biblioteca ni coincide por id o título+artista; encendido, puede haberlas.
-  - [ ] Una sugerida que sonó no vuelve a salir en lotes posteriores aunque se haya borrado del store.
-  - [ ] Con `similarOn` y 2 pendientes, al cambiar de canción se piden nuevas y quedan ≤ 10 pendientes sin duplicados; con 3 pendientes no se pide nada; con `similarOn = false` nunca.
-  - [ ] `status`/`wait` de la puerta devuelven lo indicado y `wait` arranca la descarga si no había empezado.
-- Verificación: `npx vitest run test/similarStore.test.ts --root apps/web`
-
-### T5 · Reproductor: esperar a la sugerida en vez de saltarla · Grupo B · Estado: PENDIENTE
-
-- Archivos (exclusivos): `apps/web/src/stores/player.ts`, `apps/web/src/player/types.ts`,
-  `apps/web/test/playerSuggestionWait.test.ts` (nuevo)
-- Leer como contexto: `apps/web/src/player/suggestionGate.ts`, `apps/web/src/player/playable.ts`,
-  `apps/web/src/player/runtime.ts`, `apps/web/test/playerSuggested.test.ts` (para copiar cómo se
-  monta el reproductor en tests)
-- Qué hacer:
-  - `types.ts`: `preparingId` y `similarOn` (ver Contratos). En `player.ts`: estado inicial
-    (`preparingId: null`, `similarOn: saved?.similarOn ?? false`), guardarlo en `persist`,
-    `setUpcoming` → `similarOn: true`, `dropSuggestions` → `similarOn: false`.
-  - `canPlayNow(id)`: si `suggestionStatus(id) === 'failed'` → `false`; si `'pending'` → `canUseNetwork()`.
-  - `findTarget`: si el id elegido (actual o siguiente) está `'pending'`, devolver un destino
-    «esperar» (`{ move, waitFor: id }`) en lugar de llamar a `sourceFor`.
-  - `loadCurrent`: con destino «esperar» → si `move !== cursor`, `commitSkip`; luego una función
-    nueva `prepareSuggestion(seq, id, autoplay, pauseSeq)`: `audio.pause()` y `resetSource()` (que
-    no siga la canción anterior), `set({ preparingId: id, buffering: true, isPlaying: autoplay, position: 0 })`,
-    `updateMediaSession()`, y `await waitForSuggestionReady(id, signal)`. Si `seq` cambió, salir.
-    `set({ preparingId: null, buffering: false })`. `'ready'` → `sourceFor` + `startSource` + play
-    (respetando `userPauseSeq` como ahora). Si no → `toast(t('similar.couldNotPrepare', { title }), 'error')`
-    y `loadCurrent(autoplay, 0, { skipCurrent: true })`.
-  - Un `AbortController` por carga: abortar el anterior al empezar `loadCurrent`, `reloadCurrent`,
-    `startRadio`/`playStation` y al borrar la pista actual. Comprobar que pulsar pausa durante la
-    espera deja `isPlaying = false` (mirar `userPause` en `runtime.ts`; si no lo hace, ponerlo en la
-    acción `pause` del store).
-  - `reloadCurrent`: si no hay `src` y el id está `'pending'`, `loadCurrent(wasPlaying, 0)` en vez de saltar.
-  - El archivo no debe pasar de 800 líneas: lo nuevo, en funciones pequeñas; si hace falta, mover
-    `findTarget`/`sourceFor` a `player/target.ts` (nuevo, exclusivo de esta tarea).
-- TDD: sí (primero el test que reproduce el fallo: hoy salta la sugerida pendiente)
-- Criterios de aceptación:
-  - [ ] Con una puerta falsa en `'pending'`, `next()` hacia una sugerida deja `currentId` en ella, `preparingId` igual, el audio anterior parado y sin aviso `playback.skippedUnavailable`.
-  - [ ] Al pasar la puerta a lista (`'ready'`), empieza a sonar esa sugerida.
-  - [ ] Con `'failed'`/`'timeout'`, aviso `similar.couldNotPrepare` y pasa a la siguiente propia.
-  - [ ] Pulsar siguiente durante la espera cancela la espera (`'cancelled'`) y no aparece ningún aviso.
-  - [ ] Sin red, una sugerida pendiente se salta como hasta ahora (`playback.skippedOffline`).
-  - [ ] `similarOn` se guarda, se pone con `setUpcoming` y se quita al cambiar de lista.
-  - [ ] `npx vitest run test/playerSuggested.test.ts --root apps/web` sigue pasando.
-- Verificación: `npx vitest run test/playerSuggestionWait.test.ts test/playerSuggested.test.ts --root apps/web`
-
-### T6 · Interfaz: interruptor y «Preparando…» · Grupo B · Estado: PENDIENTE
-
-- Archivos (exclusivos): `apps/web/src/components/settings/GeneralSections.tsx`,
-  `apps/web/src/components/player/MiniPlayer.tsx`, `apps/web/src/components/player/NowPlaying.tsx`,
-  `apps/web/src/styles.css`
-- Leer como contexto: `apps/web/src/native/platform.ts` (`isNative`), `apps/web/src/player/types.ts`
-- Qué hacer:
-  - Ajustes: interruptor `id="similar-include-own"` con `settings.similarIncludeOwn` y su pista,
-    mismo marcado que «Igualar el volumen», solo si `isNative` (la función solo existe en Android).
-  - MiniPlayer y NowPlaying: si `preparingId === currentId`, debajo del título una línea
-    `t('similar.preparing')` (clase `faint small`, p. ej. `.preparing-line`) en lugar del artista o
-    junto a él. Ámbar, sin colores nuevos.
+  1. Panel (Ajustes → Tu servidor): mantener título y versiones. Si `missing` no está vacío: `oldWorker.title`, `oldWorker.intro`, lista con `t('oldWorker.feature.<f>')` por cada función, `oldWorker.keep`, y `oldWorker.howNative` + botón «Actualizar» (Android) o `serverUpdate.webOnly` (web), y `<HelpButton id="cloudflare-old" />`. Si `missing` está vacío y `behind`: `oldWorker.optional` y el botón «Actualizar» sigue en Android. Si no: `serverUpdate.upToDate`.
+  2. Cartel: se muestra con `outdated` (ya solo es true si falta algo), texto `oldWorker.banner`; «Abrir Ajustes» y cerrar como ahora.
+  3. Solo clases CSS existentes y color ámbar; funciones < 50 líneas (separar la lista en un componente).
 - TDD: no
 - Criterios de aceptación:
-  - [ ] En la build fakenative aparece el interruptor en Ajustes y cambia `prefs.similarIncludeOwn`; en web no aparece.
-  - [ ] Durante la espera de una sugerida se ve «Preparando esta canción…» en el mini reproductor y en la pantalla grande.
-- Verificación: `npm run check` (al acabar el grupo B)
+  - [ ] Con Worker 0.16.0 el panel lista solo SoundCloud/Bandcamp y el botón de ayuda abre `cloudflare-old`.
+  - [ ] Con Worker 0.17.0 y app 0.18.0 no hay cartel y el panel dice `oldWorker.optional`.
+  - [ ] `npm run check` pasa.
+- Verificación: `npm run check` (lo visual, en T6)
 
-### T7 · Prueba de navegador y documentación · Grupo C · Estado: PENDIENTE
+### T4 · Esconder en playlists, canciones rotas y enlaces de audio · Grupo B · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/test/fake-native/downloader.ts`,
-  `apps/web/test/browser/v18_similar.py`, `apps/web/test/browser/README.md` (si hace falta),
-  `docs/ESTADO.md`, `docs/v2/architecture.md`
-- Leer como contexto: `apps/web/test/browser/README.md`, `apps/web/test/browser/v9_095.py`,
-  `fakeLinkInfo` en el propio `downloader.ts`
+- Archivos (exclusivos): `apps/web/src/components/PlaylistMenu.tsx`, `apps/web/src/components/downloads/RepairBanner.tsx`, `apps/web/src/components/downloads/AudioLinkCard.tsx`
+- Leer como contexto: `apps/web/src/stores/workerFeatures.ts` (tras T1), `apps/web/src/i18n/oldWorker.ts` (tras T2), `apps/web/src/downloads/save.ts` (líneas 145-170)
 - Qué hacer:
-  - Teléfono simulado según Contratos (ids dependientes de la semilla, un duplicado por id y otro
-    por título+artista de una canción de `VIDEO_IDS`; los dos interruptores de `localStorage`).
-  - `v18_similar.py`: mantener las comprobaciones actuales y añadir:
-    - `check_only_new`: por defecto ninguna sugerida es de la biblioteca (ni id propio, ni
-      `sg-<videoId de la biblioteca>`, ni mismo título+artista).
-    - `check_wait_not_skip` (reproduce el fallo): retraso de 4000 ms, «Cambiar parecidas», tocar en
-      la cola una sugerida lejana (no descargada): `currentId` se queda en ella, se ve
-      `similar.preparing`, no sale `playback.skippedUnavailable` y luego suena (botón pausa visible)
-      sin cambiar de canción. Quitar el retraso al acabar.
-    - `check_failed_prepare`: con `aske:test-suggestion-fail`, tocar una sugerida no descargada → aviso
-      `similar.couldNotPrepare` y pasa a otra canción.
-    - `check_refill`: saltar hasta la última sugerida pendiente y comprobar que aparecen otras nuevas
-      (ids no vistos antes, sin duplicados con la biblioteca ni con las ya sonadas); repetirlo dos veces.
-    - `check_include_own`: activar el interruptor en Ajustes, «Cambiar parecidas» sin errores, y apagarlo.
-  - Docs: en `docs/ESTADO.md`, actualizar la línea de la fase 14 (solo nuevas con interruptor, espera
-    de descarga, reposición; sin publicar; falta Android real) y la fecha. En `docs/v2/architecture.md`,
-    la fila 14 de la tabla de fases con el nuevo alcance.
+  1. `PlaylistMenu`: no pintar `HideItem` si `!useWorkerFeature('hidePlaylists')`. Excepción: si la playlist ya está oculta (`hiddenFromLibrary`), dejar «Devolver» para que nadie se quede con una playlist atascada (si falla, el aviso que ya existe lo explica).
+  2. `RepairBanner`: no pintar el botón «Bajar otra vez» si `!useWorkerFeature('redownload')`; el resto del cartel se queda.
+  3. `AudioLinkCard`: si `!useWorkerFeature('audioSites')`, en vez del botón de descargar mostrar `oldWorker.linkNeedsUpdate` y un enlace `oldWorker.linkOpenSettings` a `/settings` (con su portada/dibujo ámbar como ahora). `save.ts` no se toca: su comprobación queda como red de seguridad.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] `check_wait_not_skip` falla con el código anterior (comprobado con `git stash` de T5 o razonado en el informe) y pasa con el nuevo.
-  - [ ] `python v18_similar.py` termina con `ALL OK` y sin errores de página.
-  - [ ] Docs actualizados.
-- Verificación: `npm run check`; `npm run build -w @aske/web -- --mode fakenative`, servir según el
-  README y `python apps/web/test/browser/v18_similar.py` (venv temporal con Playwright y
-  `CHROME_PATH` si hace falta); después reconstruir el dist normal y `npm run test:e2e`.
+  - [ ] Con Worker viejo y casa Cloudflare no aparecen «Sacar de la biblioteca principal» ni «Bajar otra vez», y la tarjeta de SoundCloud no tiene botón de descargar.
+  - [ ] Con casa `device` o `drive`, todo se ve como antes.
+  - [ ] `npm run check` pasa.
+- Verificación: `npm run check` (lo visual, en T6)
+
+### T5 · Búsqueda por el Hub y vincular dispositivos · Grupo B · Estado: PENDIENTE
+
+- Archivos (exclusivos): `apps/web/src/downloads/searchRoute.ts` (nuevo), `apps/web/test/searchRoute.test.ts` (nuevo), `apps/web/src/components/downloads/SearchPanel.tsx`, `apps/web/src/components/otherDevice/OtherDeviceSteps.tsx`
+- Leer como contexto: `apps/web/src/hub/client.ts` (`searchViaHub`, `hubAvailable`), `apps/web/src/stores/workerFeatures.ts` (tras T1)
+- Qué hacer:
+  1. `pickSearchRoute` según el contrato, con tests primero.
+  2. En `SearchPanel.searchFor`, decidir con `pickSearchRoute` (con `workerSearchMore: canUseWorkerFeature('searchMore')`); la ruta `hub` llama a `searchViaHub(q, kind === 'videos' ? 'videos' : 'songs', …)`. Las acciones de cada resultado (enviar al móvil por el Worker) no cambian: `via` sigue siendo `'cloudflare'`. Las pestañas no cambian.
+  3. `OtherDeviceSteps`: esconder `LinkDevicePanel` y `ScanBrowserButton` si `!useWorkerFeature('pairing')`.
+- TDD: sí (para `pickSearchRoute`)
+- Criterios de aceptación:
+  - [ ] Tests: nativo → `phone`; `via 'hub'` → `hub`; Cloudflare viejo + Hub + `songs`/`videos` → `hub`; Cloudflare viejo + `playlists` → `worker`; Cloudflare viejo sin Hub → `worker`; Cloudflare al día → `worker`.
+  - [ ] En la web con Worker < 0.9.5, «Cargar más» aparece en canciones y vídeos.
+  - [ ] `npm run check` pasa.
+- Verificación: `npx vitest run test/searchRoute.test.ts --root apps/web` y `npm run check`
+
+### T6 · Prueba de navegador con Worker viejo y documentación · Grupo C · Estado: PENDIENTE
+
+- Archivos (exclusivos): `apps/web/test/browser/v19_old_worker.py` (nuevo), `apps/web/test/browser/README.md`, `docs/ESTADO.md`, `docs/v2/architecture.md`, `docs/releases/v0.18.0.md`, `docs/PRIVACY.md`, `docs/hub.md`
+- Leer como contexto: `apps/web/test/browser/v4_test.py` (vincular Cloudflare con la llave local), `apps/web/test/browser/v18_similar.py` (leer textos por clave), `apps/web/test/browser/v9_095.py` (helpers)
+- Qué hacer:
+  1. `v19_old_worker.py` (build `fakenative`): fijar `aske:stats-consent-v2` = `"off"`; vincular Cloudflare con `KEY` como `v4_test.py`; simular el Worker viejo con `page.route('**/api/health', …)` que responde `{"ok":true,"version":"0.9.0"}`. Comprobar, leyendo los textos por clave (`oldWorker.*`): sale el cartel una vez; al cerrarlo y recargar no vuelve; Ajustes lista las funciones que faltan y tiene el botón de ayuda que abre `cloudflare-old`; el menú «…» de una playlist no tiene `scope.hide`; pegar un enlace de SoundCloud muestra `oldWorker.linkNeedsUpdate` y ningún botón de descargar. Después responder con la versión de `apps/web/package.json`, recargar y comprobar lo contrario (sin cartel, `scope.hide` visible, `serverUpdate.upToDate`). Capturas en `shots/shots19/`.
+  2. Modo `--web` (build normal): con versión 0.9.0, buscar y comprobar que la petición va a `**/hub/v1/search**` (respondida por el test con 2 resultados y un `continuation`) y que aparece «Cargar más»; con la versión actual, que va a `/api/youtube/search`.
+  3. README: fila de la tabla y una frase de qué comprueba.
+  4. Docs: `ESTADO.md` (fase 15 hecha, sin publicar, va en la v0.18.0; quitar «Cloudflare viejo» de ideas sin empezar); fila 15 en la tabla de fases de `docs/v2/architecture.md`; en `v0.18.0.md`, la línea de «Si usas tu propio Cloudflare» explica que lo que no funciona se esconde y que Ajustes dice qué falta; en `PRIVACY.md` y `docs/hub.md`, que la búsqueda de YouTube por el Hub la usan también quienes tienen un Cloudflare antiguo en el ordenador y que no se guarda nada (solo si Andoni acepta la duda 1).
+- TDD: no
+- Criterios de aceptación:
+  - [ ] `python apps/web/test/browser/v19_old_worker.py` y `--web` terminan sin errores ni `pageerror`.
+  - [ ] `npm run check` y `npm run test:e2e` pasan.
+  - [ ] Docs actualizados como se indica.
+- Verificación: build `npm run build -w @aske/web -- --mode fakenative`, reiniciar wrangler dev, `python apps/web/test/browser/v19_old_worker.py`; luego `npm run build -w @aske/web`, reiniciar, `python apps/web/test/browser/v19_old_worker.py --web`; por último `npm run check` y `npm run test:e2e`
+
+## Publicación
+
+Solo web y APK (dentro de la v0.18.0): `npm run deploy` y el tag. No hay migraciones ni despliegue
+del Hub ni cambios en el Worker de los amigos.
 
 ## Riesgos / dudas abiertas
 
-- La cola de descargas nativa es FIFO y de una en una: si hay muchas descargas normales en curso, una
-  sugerida puede tardar más de 3 min y se saltará con aviso. Priorizarla exigiría tocar Java
-  (`Downloader`); no se hace en esta fase.
-- La comparación título+artista es heurística: alguna versión distinta (en directo, remix) puede
-  tomarse por la misma o al revés. Se acepta.
-- La prueba en Android real (pantalla apagada, yt-dlp de verdad) la hace Andoni; la fase 13 sigue
-  pendiente de lo mismo y se publican juntas.
-- Sin dudas que requieran decisión del usuario.
+1. **¿Buscar por Aske Hub con un Cloudflare antiguo (web)?**
+   - **Sí, y explicarlo en la política de privacidad (Recomendada):** recupera «Cargar más» sin tocar el Worker; el Hub no guarda nada, pero el texto de búsqueda pasa por el servidor común en lugar del propio.
+   - **No:** todo queda en el Worker de la persona; con Worker < 0.9.5 no hay «Cargar más» (como ahora).
+   - Recomendada porque el Hub ya hace lo mismo para quien no tiene Cloudflare y solo afecta a Worker anteriores a la 0.9.5.
+2. **¿Dónde va el aviso?**
+   - **Cartel arriba una vez por cada novedad que falte + detalle en Ajustes (Recomendada):** quien casi nunca entra en Ajustes se entera; se cierra y no vuelve hasta que falte algo nuevo.
+   - **Solo en Ajustes, sin cartel:** más tranquilo, pero muchos no se enterarán nunca.
+   - Recomendada porque es un solo aviso que lleva siempre al mismo sitio y deja de salir en cada versión que no lo necesita.
+3. **Enlace de SoundCloud/Bandcamp con Worker viejo (no se puede esconder lo que se pega o se comparte):**
+   - **Tarjeta sin «Descargar» y una frase que lleva a Ajustes (Recomendada):** claro y sin botón que falle.
+   - **Guardarla solo en este móvil** (como los audios de más de 95 MB): funciona ya, pero no sale en la web ni en otros aparatos y se pierde al desinstalar.
+   - **No mostrar nada:** cumple «oculto», pero parece que la app no hace caso.
+   - Recomendada porque es lo único que responde a algo que la persona ha hecho a propósito.
+4. **Carpetas, portadas, ordenar y fijar (Worker < 0.6.0):**
+   - **No esconderlas (Recomendada):** todos los Worker de amigos salen del asistente, que llegó en la 0.6.0.
+   - **Esconderlas también:** más trabajo en arrastrar y en tres menús para casos que no existen.
+   - Recomendada por no añadir código para algo que nadie tiene.
+
+- Riesgo: si un Worker se actualizó pero falló su migración, la versión dice «al día» y la función falla; se cubre con `markOutdated(feature)` al detectar el fallo.
+- Riesgo: las versiones mínimas salen de las notas de versión; T1 las confirma con git antes de escribirlas.

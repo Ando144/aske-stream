@@ -58,7 +58,8 @@ read more pages, repeat the call with the `continuation` received.
 ## Searching YouTube
 
 `GET /hub/v1/search?q=TEXT&kind=songs|videos&lang=es|en|eu&continuation=TOKEN` searches YouTube for
-people without Cloudflare and responds `{ results, continuation }`. It stores nothing.
+people without Cloudflare, and for web users whose own Worker is older than 0.9.5 (it cannot page),
+and responds `{ results, continuation }`. It stores nothing.
 
 - For the next page, repeat the call with the `continuation` received; `null` means there are no more
   results.
@@ -251,7 +252,7 @@ You need a Cloudflare account and to be logged in with `npx wrangler login`.
 - `apps/hub/src/routes/parcels.ts`: sends to a phone with a code.
 - `apps/hub/src/routes/deviceLinks.ts`: mailbox for "Connect from my phone" (QR from a browser).
 - `apps/hub/src/routes/playlists.ts`: reading YouTube playlists to choose songs.
-- `apps/hub/src/routes/search.ts`: YouTube search for people without Cloudflare (computer).
+- `apps/hub/src/routes/search.ts`: YouTube search for people without Cloudflare, or with a Worker older than 0.9.5 (computer).
 - `apps/hub/src/routes/spotify.ts`: reading public Spotify playlists for the web app.
 - `apps/hub/src/groups/`: friend groups (routes, D1 access, ranking and cleanup); `lookRoutes.ts`
   has the name, the photo and the preview.
