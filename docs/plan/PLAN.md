@@ -1,525 +1,377 @@
-# PLAN: Cola «parecidas a esta» (fase 14)
+# PLAN: Parecidas 2 — solo nuevas, que se reproduzcan y que no se acaben (fase 14)
 
-Fecha: 2026-12-18 · Estado: COMPLETADO
+Fecha: 2026-12-19 · Estado: EN CURSO
 
 ## Objetivo
 
-Un botón en la cola (solo Android), como el «mezcla inteligente» de Spotify, que intercala entre las
-próximas canciones hasta 10 sugeridas: de la biblioteca (artista, álbum, playlists en común, lo que se
-escucha seguido) y de los relacionados de YouTube. Las de YouTube se descargan solas cuando se acerca
-su turno, se marcan con una chispa ámbar y se borran 15 minutos después de sonar si no se guardan.
-Se publica junto con la fase 13 en una sola versión.
+Arreglar la cola «parecidas a esta» tras la prueba de Andoni: (1) por defecto solo canciones
+nuevas, que no estén en su biblioteca (interruptor en Ajustes para incluir las suyas); (2) que una
+sugerida de YouTube aún sin descargar se reproduzca al llegar su turno o al saltar a ella, esperando
+con un estado claro en vez de saltarla; (3) que las sugeridas no se acaben: reponer otras al
+acercarse al final.
+
+## Causa raíz del fallo de reproducción (investigada)
+
+- Una sugerida de YouTube sin descargar tiene `locations: {}`. En `stores/player.ts`,
+  `canPlayNow(id)` devuelve `false` (no hay `device`, ni caché, ni `cloudflare`/`drive`) y
+  `sourceFor(id)` → `resolveAudio` devuelve `null`.
+- `findTarget` trata ese `null` como «no se puede reproducir»: la salta, `commitSkip` muestra
+  `playback.skippedUnavailable` y pasa a la siguiente canción propia. Nadie espera a la descarga.
+- Mientras se resuelve, el `<audio>` sigue con la canción anterior (de ahí «ponía la canción
+  anterior»): `startSource` solo cambia el `src` cuando ya hay destino.
+- La descarga solo se pide cuando la sugerida entra en la ventana de 3 (`idsToPrefetch`), y en el
+  móvil yt-dlp tarda de 10 a 30 s (más si hay otras descargas en la cola nativa, que es FIFO y de
+  una en una). Al saltar rápido o tocar una sugerida lejana en la cola, nunca está lista.
+- `v18_similar.py` no lo detectó porque el teléfono simulado descarga en ~320 ms.
 
 ## Decisiones de arquitectura
 
-- **Las sugeridas de YouTube NO entran en la biblioteca** — viven en su propio store
-  (`stores/similar.ts`, persistido con `kvSet` en IndexedDB) y el player las encuentra con
-  `findTrack(id)`. Así no aparecen en Canciones/Artistas/Búsqueda, ni en la caché de la biblioteca,
-  ni en Drive/Cloudflare, y `watchRemovals` (libraryLinks) no las toca.
-- **Id de una sugerida de YouTube: `sg-<videoId>`** — no choca con los ids locales (16 alfanuméricos)
-  ni con los de Cloudflare/Drive; el audio se guarda con ese id en `storage/deviceFiles` (`audio`).
-- **Antes de descargarse es una pista sin `locations`** — el player ya salta lo que no se puede
-  reproducir (`canPlayNow` falso), así que si no llegó a tiempo se salta sola; al terminar la
-  descarga pasa a `locations: { device: true }` y `resolveAudio` la lee como cualquier canción del móvil.
-- **Descarga directa con el plugin `Downloader`, jobId `sg-<videoId>`** — fuera de la pantalla
-  Descargas; `stores/downloads.ts` ignora (no aplica ni hace `ack`) los jobId con prefijo `sg-`.
-  Sin Java nuevo.
-- **Se intercalan solo en «Siguiente de …»** (el `context` tras `index`); la cola que añadió el
-  usuario (`queue`) no se toca.
-- **El aleatorio NO quita las sugeridas** (decisión de Andoni) — `original` nunca contiene sugeridas.
-  Al activar/desactivar el aleatorio, al pulsar «Volver a mezclar» (`reshuffle`) o al reordenar, el
-  player reordena solo las canciones propias como hoy y después vuelve a intercalar las sugeridas
-  pendientes (las que aún no han sonado) con la misma regla: una cada 2 o 3, tope 10
-  (`reapplySuggestions`). Con el aleatorio puesto, el botón usa como semillas el orden aleatorio que
-  va a sonar. Al dar la vuelta a una ronda aleatoria (fin de lista con repetir), `suggested = []`.
-- **Solo cambiar de lista quita las sugeridas** (`playTracks`, `playStation`): `suggested = []`, la
-  limpieza borra sus archivos y, si había sugeridas pendientes, toast `similar.removed`
-  («He quitado las sugeridas al cambiar de lista»).
-- **Guardar una sugerida = descarga normal** (decisión de Andoni, `useDownloads.enqueue`) a la
-  biblioteca del usuario (dispositivo, Drive o Cloudflare) con el código de siempre; la copia temporal
-  se borra con su regla de 15 minutos. Vuelve a descargar unos MB, pero no duplica la lógica de guardar.
-- **Corazón**: mientras suena una sugerida de YouTube, el corazón se cambia por «Guardar en mi
-  música» (decisión de Andoni). Las sugeridas de la biblioteca mantienen su corazón normal.
-- **Relacionados de YouTube con el cliente de YouTube Music** (`/youtubei/v1/next`, `WEB_REMIX`,
-  `playlistId: RDAMVM<videoId>`): devuelve la «radio» de la canción en `playlistPanelVideoRenderer`.
-  Semillas sin videoId: primero `searchOnPhone("<artista> <título>", 'songs')` y se usa el primer resultado.
-- **Si YouTube falla del todo o no hay internet: no se añade nada** (ni de la biblioteca) y se avisa.
-- **Limpieza sin alarmas**: al abrir la app y cada 60 s mientras está abierta.
-- **Web/PWA**: el botón no se pinta (`isNative` falso); el resto del código no se ejecuta.
+- **Sugerida pendiente = reproducible si hay red.** El reproductor pregunta a una «puerta»
+  (`player/suggestionGate.ts`) que registra `stores/similar.ts`; así `stores/player.ts` no importa
+  el store de parecidas ni crece mucho (ya tiene ~700 líneas).
+- **Esperar, no saltar.** Al llegar a una sugerida pendiente: se para el audio anterior, se fija
+  `preparingId`, se pide la descarga en ese momento y se espera (hasta 3 min). Si la descarga
+  falla o se agota el tiempo, aviso claro `similar.couldNotPrepare` y se pasa a la siguiente.
+  Cualquier acción del usuario (siguiente, otra lista, radio) cancela la espera con `AbortSignal`.
+- **Solo nuevas por defecto** (`prefs.similarIncludeOwn = false`). Con el interruptor apagado no se
+  usan canciones de la biblioteca y todas las sugeridas salen de YouTube. Con él encendido se
+  mantiene la mezcla actual. En ambos casos, YouTube nunca trae canciones que ya tienes.
+- **Comparación robusta** en `similar/dedupe.ts`: por id de vídeo y por clave título+artista
+  normalizada (sin acentos, sin «(Official Video)», «[Lyrics]», «VEVO», «- Topic»…, y probando el
+  formato de YouTube «Artista - Título»).
+- **Historial de ya sonadas** (`similar-seen-v1` en kv, máximo 500): una sugerida que sonó no vuelve
+  aunque ya se haya borrado su audio (15 min).
+- **Reposición perezosa:** cuando quedan ≤ 2 sugeridas por sonar (y la lista tiene parecidas
+  activas, `similarOn`), se piden `10 − pendientes` nuevas, sembradas con la canción actual y la
+  última sugerida que sonó, y se intercalan entre las canciones propias que vienen detrás de la
+  última sugerida pendiente (si ya no quedan propias, al final). Silenciosa: sin aviso si va bien;
+  si falla, se reintenta como pronto 5 min después.
+- **Descartado: rellenar toda la cola de golpe.** Coste estimado con una lista de 500 canciones:
+  ~200 sugeridas (1 cada 2,5) → ~70 llamadas a «relacionados» de YouTube y hasta ~70 búsquedas
+  (1–2 s cada una en el móvil): 1–3 min de red y batería al pulsar el botón; riesgo real de que
+  YouTube limite o pida verificación, lo que también rompería las descargas con yt-dlp; casi todo
+  se tira si el usuario cambia de lista o salta (se quitan al cambiar de lista); la cola de 700
+  filas y los datos guardados (`player-v2`, `similar-v1`) crecen sin aportar nada. La reposición
+  perezosa da la misma experiencia («no se acaban») con 1–3 llamadas cada ~25 canciones.
 
 ## Contratos (interfaces compartidas)
 
-### packages/shared — `@aske/shared/youtubeRelated` (T1)
+### `apps/web/src/similar/dedupe.ts` (nuevo, T1)
 
 ```ts
-export interface RelatedVideo {
-  id: string; // 11-char YouTube video id
+export interface SongLike {
   title: string;
-  author: string; // artist / channel
-  duration?: number; // seconds
-  thumbnail: string;
+  artist: string;
+  sourceRef?: string | null;
 }
-/** POST https://music.youtube.com/youtubei/v1/next?prettyPrint=false (WEB_REMIX). */
-export function buildRelatedRequest(videoId: string, lang?: string): InnerTubeRequest;
-/** Without the seed itself, deduplicated, only valid 11-char ids. [] if nothing is understood. */
-export function parseRelatedResponse(json: unknown, seedId?: string): RelatedVideo[];
+export interface KnownSongs {
+  videoIds: Set<string>;
+  keys: Set<string>;
+}
+/** Normalised "title|artist": lowercase, no accents, no bracketed parts, no noise words. */
+export function songKey(title: string, artist: string): string;
+/** Keys a YouTube video may match: (title, author) and, if the title is "A - B", (B, A). */
+export function videoKeys(video: { title: string; author: string }): string[];
+/** Index of songs the user already has or already heard. extraVideoIds: ids with no title. */
+export function knownSongs(songs: Iterable<SongLike>, extraVideoIds?: Iterable<string>): KnownSongs;
+export function isKnown(
+  video: { id: string; title: string; author: string },
+  known: KnownSongs,
+): boolean;
 ```
 
-### apps/web/src/similar/types.ts (T2)
+### `apps/web/src/similar/pick.ts` (T1, cambia la firma)
 
 ```ts
-import type { LocalTrack } from '../storage/types';
-export const SUGGESTION_PREFIX = 'sg-';
-export const isSuggestionId = (id: string | null | undefined): boolean => !!id?.startsWith('sg-');
-export const suggestionIdFor = (videoId: string) => `sg-${videoId}`;
-export interface SuggestionInfo {
-  videoId: string;
-  thumbnail: string;
-  addedAt: number; // epoch ms
-  playedAt: number | null; // first time it started playing
-  keptAt: number | null; // user pressed "Save"
-  failed?: boolean; // download failed: the player will skip it
-}
-/** A YouTube suggestion: LocalTrack shape (source 'youtube', sourceRef videoId, hasCover false,
- *  likedAt null, locations {} until downloaded, then { device: true }). */
-export interface EphemeralTrack extends LocalTrack {
-  suggestion: SuggestionInfo;
-}
-export interface PlayMark {
-  trackId: string;
-  startedAt: number;
-}
-```
-
-### Lógica pura (T2)
-
-```ts
-// similar/pick.ts
-export interface LibraryContext {
-  tracks: readonly LocalTrack[]; // main library (no podcasts)
-  playlists: readonly { trackIds: readonly string[] }[];
-  plays: readonly PlayMark[]; // last 90 days, any order
-}
-export function pickFromLibrary(
-  seeds: readonly LocalTrack[],
-  ctx: LibraryContext,
-  exclude: ReadonlySet<string>,
-  limit: number,
-): string[];
+/** YouTube candidates new to the user, in input order; adds the picked ones to `known`. */
 export function filterYoutube(
   candidates: readonly RelatedVideo[],
-  library: readonly LocalTrack[],
-  exclude: ReadonlySet<string> /* videoIds */,
+  known: KnownSongs,
   limit: number,
 ): RelatedVideo[];
-// similar/mix.ts
-export const MAX_SUGGESTIONS = 10;
-export function suggestionCount(ownUpcoming: number): number;
-export function stripSuggestions(
+```
+
+### `apps/web/src/similar/mix.ts` (T1, añadidos)
+
+```ts
+export const REFILL_AT = 2;
+/** Suggestions still to play: in queue + context after index; the current one does not count. */
+export function pendingCount(p: {
+  queue: readonly string[];
+  context: readonly string[];
+  index: number;
+  suggested: readonly string[];
+}): number;
+export function shouldRefill(pending: number, on: boolean, busy: boolean): boolean; // on && !busy && pending <= REFILL_AT
+export function refillSize(pending: number): number; // max(0, MAX_SUGGESTIONS - pending)
+/** New picks go among the own songs after the last pending suggestion (interleave); leftovers at the end. */
+export function placeRefill(
   upcoming: readonly string[],
   suggested: ReadonlySet<string>,
-): string[];
-export function mergePicks(
-  library: readonly string[],
-  youtube: readonly string[],
-  total: number,
-): string[];
-export function interleave(
-  own: readonly string[],
   picks: readonly string[],
   rng: () => number,
 ): string[];
-/** After the player reorders its own tracks (shuffle on/off, reshuffle). `context` has no pending
- *  suggestions except possibly the current one at `index`. Returns the new context and the new
- *  `suggested`: played ones (before index) are dropped from `suggested`, pending ones keep their
- *  relative order and are interleaved after `index` with `interleave` (max 10). */
-export function reapplySuggestions(
-  context: readonly string[],
-  index: number,
-  pending: readonly string[],
-  rng: () => number,
-): { context: string[]; suggested: string[] };
-/** Pending = ids of `suggested` that are in `context` after `index` (in context order). */
-export function pendingSuggestions(
-  context: readonly string[],
-  index: number,
-  suggested: readonly string[],
-): string[];
-/** Own anchor for reordering: `context[index]` if it is not a suggestion, otherwise the nearest
- *  previous id that is not a suggestion; null if none. */
-export function ownAnchor(
-  context: readonly string[],
-  index: number,
-  suggested: ReadonlySet<string>,
-): string | null;
-export function idsToPrefetch(
-  nextIds: readonly string[],
-  needsDownload: (id: string) => boolean,
-  ahead?: number /* default 3 */,
-): string[];
-// similar/expiry.ts
-export const SUGGESTION_TTL_MS = 15 * 60 * 1000;
-export function expiredSuggestions(
-  records: readonly { id: string; addedAt: number; playedAt: number | null }[],
-  now: number,
-  inUse: ReadonlySet<string>,
-  currentId: string | null,
-): string[];
 ```
 
-### Puente nativo (T4)
+### `apps/web/src/similar/wait.ts` (nuevo, T2)
 
 ```ts
-// native/downloader.ts (and the same export in test/fake-native/downloader.ts)
-export async function relatedOnPhone(videoId: string, lang: string): Promise<RelatedVideo[]>;
-// throws on network error or HTTP != 200
-// downloads/save.ts: `readNativeFile` becomes exported (same signature)
-```
-
-### Store `stores/similar.ts` (T4)
-
-```ts
-interface SimilarState {
-  tracks: Record<string, EphemeralTrack>;
-  busy: boolean; // the button shows a spinner and is disabled
-  init(): Promise<void>; // load kv 'similar-v1', apply pending sg- results, cleanup, 60 s interval, subscriptions
-  shuffleIn(): Promise<void>; // the button (first time and following presses)
-  keep(id: string): Promise<void>; // enqueue a normal download, set keptAt, toast
-  cleanup(): Promise<void>;
+export const SUGGESTION_WAIT_MS = 180_000;
+export type WaitOutcome = 'ready' | 'failed' | 'timeout' | 'cancelled';
+export type SuggestionState = 'ready' | 'pending' | 'failed' | 'missing';
+export interface SuggestionWaitDeps {
+  state(id: string): SuggestionState;
+  subscribe(listener: () => void): () => void;
+  /** Starts the download now if it has not started; idempotent. */
+  request(id: string): void;
+  signal: AbortSignal;
+  timeoutMs: number;
 }
-export const useSimilar: UseBoundStore<StoreApi<SimilarState>>;
-export function findSuggestion(id: string): EphemeralTrack | undefined;
+/** Resolves once the suggestion is downloaded, failed/missing, timed out or aborted. Never rejects. */
+export function waitForSuggestion(id: string, deps: SuggestionWaitDeps): Promise<WaitOutcome>;
 ```
 
-### Player (T5)
+### `apps/web/src/player/suggestionGate.ts` (nuevo, T2)
 
 ```ts
-// player/types.ts — PlayerState
-suggested: string[];   // ids in "Next from…" inserted by the button (library or YouTube): they show the spark
-setUpcoming: (upcoming: string[], suggested: string[]) => void;
-// SavedPlayer: suggested?: string[]
-// lib/trackLookup.ts
-export function findTrack(id: string | null | undefined): LocalTrack | undefined; // library first, then findSuggestion
-export function useTrackById(id: string | null | undefined): LocalTrack | undefined; // hook over both stores
+import type { WaitOutcome } from '../similar/wait';
+export type GateStatus = 'none' | 'pending' | 'failed'; // none = not a suggestion, or already downloaded
+export interface SuggestionGate {
+  status(id: string): GateStatus;
+  wait(id: string, signal: AbortSignal): Promise<WaitOutcome>;
+}
+export function registerSuggestionGate(gate: SuggestionGate | null): void;
+export function suggestionStatus(id: string): GateStatus; // 'none' without a gate
+export function waitForSuggestionReady(id: string, signal: AbortSignal): Promise<WaitOutcome>; // 'ready' without a gate
 ```
 
-`setUpcoming`: `context = [...context.slice(0, index + 1), ...upcoming]`; `original` NO cambia
-(nunca contiene sugeridas). `suggested` guarda solo las ids presentes en `upcoming`. Luego `persist()`.
+### Estado del reproductor (`player/types.ts`, T5)
 
-Reordenar con sugeridas (`toggleShuffle`, `reshuffle`, `reorderFromCursor`):
+- `PlayerState.preparingId: string | null` — sugerida que se está descargando para sonar (no se
+  guarda). La UI muestra «Preparando…» cuando `preparingId === currentId`.
+- `PlayerState.similarOn: boolean` y `SavedPlayer.similarOn?: boolean` — la lista tiene parecidas
+  activas. `setUpcoming` lo pone a `true`; `dropSuggestions` (otra lista, radio) a `false`.
 
-1. `pending = pendingSuggestions(context, index, suggested)`; `anchor = ownAnchor(...)`.
-2. Reordenar las propias como hoy usando `anchor` (no el id de la sugerida, que no está en `original`).
-3. Si la canción actual es una sugerida, insertarla justo después de `anchor` (o al principio si
-   `anchor` es null) y poner `index` ahí.
-4. `reapplySuggestions(context, index, pending, Math.random)` → nuevo `context` y `suggested`.
+### Preferencia (`stores/prefs.ts`, T3)
 
-`playTracks` y `playStation` ponen `suggested: []` y, si había pendientes, `toast(t('similar.removed'))`.
-La vuelta de ronda aleatoria en `next` (rama `ni === 0 && contextShuffled`) pone `suggested: []` sin toast.
+- `similarIncludeOwn: boolean`, por defecto `false`.
 
-### Textos i18n (T3) — es/en/eu, mismas claves
+### Textos nuevos (es/en/eu, T3)
 
-| Clave                                 | Sentido (es)                                                                                                                                                                                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `similar.button`                      | «Añadir parecidas»                                                                                                                                                                                                                                |
-| `similar.buttonAgain`                 | «Cambiar parecidas» (si ya hay sugeridas)                                                                                                                                                                                                         |
-| `similar.working`                     | «Buscando canciones parecidas…»                                                                                                                                                                                                                   |
-| `similar.added` / `similar.added.one` | «Añadidas {count} canciones parecidas» / «Añadida 1 canción parecida»                                                                                                                                                                             |
-| `similar.none`                        | «No encontramos canciones parecidas. Prueba con otra canción.»                                                                                                                                                                                    |
-| `similar.offline`                     | «Para buscar parecidas hace falta internet. Conéctate y vuelve a probar.»                                                                                                                                                                         |
-| `similar.youtubeFailed`               | «YouTube no responde ahora mismo. No hemos añadido nada; prueba en un rato.»                                                                                                                                                                      |
-| `similar.nothingPlaying`              | «Pon una canción y después pulsa “Añadir parecidas”.»                                                                                                                                                                                             |
-| `similar.sparkLabel`                  | «Sugerida» (aria-label de la chispa)                                                                                                                                                                                                              |
-| `similar.removed`                     | «He quitado las sugeridas al cambiar de lista»                                                                                                                                                                                                    |
-| `similar.keep`                        | «Guardar en mi música»                                                                                                                                                                                                                            |
-| `similar.kept`                        | «Guardando en tu música…»                                                                                                                                                                                                                         |
-| `similar.tip`                         | Consejo: «La chispa ✦ marca canciones sugeridas. Las que vienen de YouTube se descargan solas y se borran 15 minutos después de sonar, salvo que pulses “Guardar en mi música”.» (sin el carácter ✦ en el texto real si ScreenTip ya pinta icono) |
+| Clave                            | es                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `settings.similarIncludeOwn`     | Parecidas: incluir también tus canciones                                                                     |
+| `settings.similarIncludeOwnHint` | Apagado, «Añadir parecidas» solo trae canciones nuevas que aún no tienes.                                    |
+| `similar.preparing`              | Preparando esta canción… Tarda unos segundos.                                                                |
+| `similar.couldNotPrepare`        | No hemos podido preparar «{title}». Pasamos a la siguiente.                                                  |
+| `similar.noneNew`                | No encontramos canciones nuevas parecidas. Prueba con otra canción o, en Ajustes, incluye también las tuyas. |
 
-Artículo de ayuda: id `similar-songs` en `help/articles/listen.ts`.
-Consejo de pantalla: `<ScreenTip id="similar-spark" text="similar.tip" helpId="similar-songs" />`.
+### Teléfono simulado (`test/fake-native/downloader.ts`, T7)
+
+- `relatedOnPhone(videoId)` devuelve 8 vídeos con ids de 11 caracteres que dependen de la semilla
+  (para que la reposición encuentre nuevos), más uno con el id de una canción de la biblioteca de
+  prueba y otro con su mismo título y artista (para probar «solo nuevas»).
+- `localStorage['aske:test-suggestion-delay-ms']`: duración total de las descargas `sg-…`.
+- `localStorage['aske:test-suggestion-fail'] = '1'`: las descargas `sg-…` fallan.
 
 ## Tareas
 
-### T1 · Relacionados de YouTube (parser InnerTube) · Grupo A · Estado: HECHA
+### T1 · Lógica pura: solo nuevas y reposición · Grupo A · Estado: PENDIENTE
 
-- Archivos (exclusivos): `packages/shared/src/youtubeRelated.ts` (nuevo),
-  `packages/shared/src/youtube.ts`, `packages/shared/package.json`,
-  `packages/shared/test/youtubeRelated.test.ts` (nuevo)
-- Leer como contexto: `packages/shared/test/youtube.test.ts` (estilo de fixtures)
+- Archivos (exclusivos): `apps/web/src/similar/dedupe.ts` (nuevo), `apps/web/src/similar/pick.ts`,
+  `apps/web/src/similar/mix.ts`, `apps/web/test/similarDedupe.test.ts` (nuevo),
+  `apps/web/test/similarPick.test.ts`, `apps/web/test/similarMix.test.ts`
+- Leer como contexto: `apps/web/src/lib/format.ts` (`normalizeText`), `apps/web/src/stores/similar.ts`
+  (solo para ver cómo se usa `filterYoutube`; NO lo edites, lo adapta T4)
 - Qué hacer:
-  - En `youtube.ts`, exportar (sin cambiar su comportamiento) `MUSIC_CLIENT`, `findAll`, `get` y
-    `text`, con un comentario `/** Shared with youtubeRelated.ts. */`. Nada más en ese archivo.
-  - `youtubeRelated.ts` con el contrato `buildRelatedRequest` / `parseRelatedResponse`:
-    - Request: igual que `buildSearchRequest` en modo música (host music.youtube.com, cabeceras
-      `X-Youtube-Client-Name: 67`), ruta `/youtubei/v1/next?prettyPrint=false`, body
-      `{ context: { client: { ...MUSIC_CLIENT, hl: lang, gl: 'ES' } }, videoId, playlistId: 'RDAMVM' + videoId, isAudioOnly: true }`.
-    - Parse: todos los `playlistPanelVideoRenderer` (videoId, `title`, `shortBylineText` o
-      `longBylineText` primer run como autor, `lengthText` con `parseDuration`, última miniatura de
-      `thumbnail.thumbnails`; si no hay, `https://i.ytimg.com/vi/<id>/hqdefault.jpg`). Si no hay
-      ninguno, alternativa web: `compactVideoRenderer` (videoId, title, `longBylineText`, `lengthText`).
-    - Quitar `seedId`, duplicados e ids que no cumplan `/^[A-Za-z0-9_-]{11}$/`. Nunca lanza.
-  - Añadir `"./youtubeRelated": "./src/youtubeRelated.ts"` a `exports`.
+  - `dedupe.ts` según el contrato. `songKey`: `normalizeText`, quitar `(...)` y `[...]`, quitar
+    palabras de relleno (`official video|audio|music video|lyric video|lyrics|letra|hd|4k|visualizer`),
+    del artista quitar `vevo`, `- topic`, `official`; colapsar espacios y signos. `videoKeys`:
+    además, si el título tiene « - », probar (parte derecha, parte izquierda).
+  - `filterYoutube` con la nueva firma: descarta lo que `isKnown`, mantiene duración 60 s–15 min y
+    máximo 2 por autor; al elegir uno, añade su id y sus claves a `known` (evita dos subidas de la
+    misma canción en el mismo lote). Quita de `pick.ts` el código que ya cubre `dedupe.ts`.
+  - `mix.ts`: añadir `REFILL_AT`, `pendingCount`, `shouldRefill`, `refillSize`, `placeRefill`
+    (reutiliza `interleave`).
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] Test: fixture mínima de YouTube Music con 3 `playlistPanelVideoRenderer` (uno es la semilla y
-        otro repetido) → devuelve 1-2 vídeos correctos con título, autor, duración y miniatura.
-  - [ ] Test: fixture con `compactVideoRenderer` funciona; `{}`, `null` y basura → `[]`.
-  - [ ] Test: `buildRelatedRequest('abcdefghijk','eu')` tiene la URL, cabeceras y body esperados.
-  - [ ] Los tests existentes de `youtube.test.ts` siguen pasando.
-- Verificación: `npx vitest run test/youtubeRelated.test.ts test/youtube.test.ts --root packages/shared`
+  - [ ] `songKey('Bohemian Rhapsody (Official Video)', 'QueenVEVO') === songKey('Bohemian Rhapsody', 'Queen')`
+  - [ ] Un vídeo «Queen - Bohemian Rhapsody [Lyrics]» de autor «Lyrics Channel» se reconoce como conocido si la biblioteca tiene «Bohemian Rhapsody» de «Queen».
+  - [ ] `filterYoutube` descarta por id, por clave, repetidos dentro del lote, duración fuera de rango y >2 por autor.
+  - [ ] `placeRefill` deja intactos los ids hasta la última sugerida pendiente, no pone dos sugeridas seguidas salvo al final y conserva todas las canciones propias.
+  - [ ] `pendingCount` no cuenta la actual; `shouldRefill(2, true, false)` es `true`, `shouldRefill(3, true, false)` y `shouldRefill(0, false, false)` son `false`.
+- Verificación: `npx vitest run test/similarDedupe.test.ts test/similarPick.test.ts test/similarMix.test.ts --root apps/web`
 
-### T2 · Lógica pura: elegir, intercalar y caducar · Grupo A · Estado: HECHA
+### T2 · Espera de descarga y puerta del reproductor · Grupo A · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/similar/types.ts`, `apps/web/src/similar/pick.ts`,
-  `apps/web/src/similar/mix.ts`, `apps/web/src/similar/expiry.ts` (todos nuevos),
-  `apps/web/test/similarPick.test.ts`, `apps/web/test/similarMix.test.ts`,
-  `apps/web/test/similarExpiry.test.ts` (nuevos)
-- Leer como contexto: `apps/web/src/storage/types.ts`, `apps/web/test/mainLibrary.test.ts`
-  (cómo se construyen pistas de prueba). `RelatedVideo` se importa con
-  `import type { RelatedVideo } from '@aske/shared/youtubeRelated'` (lo crea T1; solo tipo, así que
-  si T1 aún no está, declara temporalmente nada: espera al final del grupo para correr tsc).
-- Qué hacer (contratos arriba; sin stores ni Capacitor, funciones < 50 líneas):
-  - `pickFromLibrary`: normaliza texto (minúsculas, sin acentos, sin espacios sobrantes). Puntos por
-    candidato frente al conjunto de semillas: mismo artista +3; mismo álbum no vacío y mismo artista
-    +2; +1 por cada playlist que comparte con alguna semilla (máx. +3); «se escucha seguido»: ordena
-    `plays` por `startedAt`, y por cada par consecutivo separado < 30 min en el que uno es semilla y
-    el otro el candidato, +1 (máx. +3). Solo entran candidatos con ≥ 1 punto, que no sean semillas ni
-    estén en `exclude`. Orden: puntos desc., desempate por id (determinista). Máximo 2 por artista.
-    Devuelve como mucho `limit` ids.
-  - `filterYoutube`: quita los que ya están en la biblioteca (`sourceRef` igual al id, o título+artista
-    normalizados iguales), los de `exclude`, duplicados, duración < 60 s o > 15 min (si se conoce),
-    máximo 2 por autor; respeta el orden de entrada; como mucho `limit`.
-  - `suggestionCount(n)` = `min(10, max(3, ceil(n / 2.5)))`.
-  - `stripSuggestions`: filtra las ids de `suggested`.
-  - `mergePicks`: alterna biblioteca, YouTube, biblioteca…; si una lista se acaba, rellena con la
-    otra; sin duplicados; como mucho `min(total, MAX_SUGGESTIONS)`.
-  - `interleave`: recorre `own`; tras cada bloque de 2 o 3 canciones propias (`rng() < 0.5` → 2,
-    si no 3) mete la siguiente sugerida. Las que sobren van al final. Nunca más de `MAX_SUGGESTIONS`.
-    Con `own` vacío devuelve las sugeridas (máx. 10).
-  - `pendingSuggestions`, `ownAnchor` y `reapplySuggestions` (contrato): en `reapplySuggestions`,
-    `own` = `context` tras `index` sin las ids de `pending`; resultado
-    `[...context.slice(0, index + 1), ...interleave(own, pending, rng)]`; `suggested` = las de
-    `pending` que quedaron en el resultado (+ la actual si es sugerida). No pierde ni duplica ids.
-  - `idsToPrefetch`: de las primeras `ahead` ids de `nextIds`, las que cumplen `needsDownload`.
-  - `expiredSuggestions`: nunca `currentId`. Caduca si `playedAt !== null && now - playedAt >= TTL`,
-    o si `playedAt === null` y no está en `inUse` (se quitó de la lista sin sonar).
+- Archivos (exclusivos): `apps/web/src/similar/wait.ts` (nuevo),
+  `apps/web/src/player/suggestionGate.ts` (nuevo), `apps/web/test/similarWait.test.ts` (nuevo)
+- Leer como contexto: `apps/web/src/similar/types.ts`
+- Qué hacer: implementar ambos módulos según el contrato. `waitForSuggestion`: si el estado ya es
+  `ready` → `'ready'` sin llamar a `request`; `failed`/`missing` → `'failed'`; `pending` → llama a
+  `request(id)`, se suscribe y resuelve al cambiar el estado, al vencer `timeoutMs` (`'timeout'`) o al
+  abortar la señal (`'cancelled'`, también si ya venía abortada). Siempre desuscribe y limpia el
+  temporizador. La puerta es un registro de módulo; sin puerta registrada: `status` → `'none'`,
+  `wait` → `'ready'`.
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] Tests de `pickFromLibrary`: artista pesa más que playlist; co-escucha suma; excluye semillas y
-        `exclude`; tope de 2 por artista; `limit` respetado; resultado determinista.
-  - [ ] Tests de `filterYoutube` para cada regla de descarte.
-  - [ ] Tests de `interleave` con `rng` fijo (`() => 0` → cada 2; `() => 0.9` → cada 3), sobrantes al
-        final, tope 10 aunque lleguen 15, `own` vacío.
-  - [ ] Tests de `suggestionCount` (0 → 3, 10 → 4, 100 → 10), `mergePicks`, `stripSuggestions`,
-        `idsToPrefetch`.
-  - [ ] Tests de `reapplySuggestions` (tras reordenar en aleatorio y al quitarlo): mismas sugeridas
-        pendientes, en su orden relativo, una cada 2 o 3 propias con `rng` fijo, nunca más de 10, lo ya
-        sonado (antes de `index`) intacto, sin ids perdidas ni duplicadas. Tests de `pendingSuggestions`
-        y `ownAnchor` (actual propia, actual sugerida, ninguna propia antes → null).
-  - [ ] Tests de `expiredSuggestions`: 14:59 no caduca, 15:00 sí, la que suena nunca, la quitada sin
-        sonar sí, la pendiente en la lista no.
-- Verificación: `npx vitest run test/similarPick.test.ts test/similarMix.test.ts test/similarExpiry.test.ts --root apps/web`
+  - [ ] Tests con temporizadores falsos para los 4 resultados, incluida la señal ya abortada.
+  - [ ] Tras resolver no quedan suscripciones ni temporizadores (comprobable con contadores en el test).
+  - [ ] `request` se llama una sola vez por espera.
+- Verificación: `npx vitest run test/similarWait.test.ts --root apps/web`
 
-### T3 · Textos (es/en/eu) y artículo de ayuda · Grupo A · Estado: HECHA
+### T3 · Textos, ayuda y preferencia · Grupo A · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`,
-  `apps/web/src/i18n/eu.ts`, `apps/web/src/help/articles/listen.ts`
-- Leer como contexto: claves `queue.*` en `i18n/es.ts`; estructura de un artículo existente en
-  `help/articles/listen.ts`; `help/articles/types.ts`.
+- Archivos (exclusivos): `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/eu.ts`,
+  `apps/web/src/help/articles/listen.ts`, `apps/web/src/stores/prefs.ts`
 - Qué hacer:
-  - Añadir las claves de la tabla «Textos i18n» en los tres idiomas (plural con `.one` según la
-    convención del proyecto). Lenguaje sencillo, sin jerga («descargar» sí, «caché» no).
-  - Artículo `similar-songs` (es/en/eu) en `listen.ts`: qué hace el botón, de dónde salen las
-    sugeridas (tu música y YouTube), que solo está en la app de Android, que se intercala una cada 2 o
-    3 canciones hasta 10, que pulsar otra vez las cambia, que con el aleatorio puesto siguen en la
-    cola (se recolocan al mezclar) y solo se quitan al poner otra lista, qué significa la chispa, que
-    las de YouTube se descargan solas y se borran 15 min después de sonar salvo «Guardar en mi
-    música» (que la descarga a tu música como cualquier descarga y sustituye al corazón mientras
-    suena), y qué hacer si sale el aviso de sin internet / YouTube no responde. Enlazar solo a ids de
-    artículos que existan.
+  - Añadir las 5 claves de la tabla de Contratos en los tres idiomas (junto a las `similar.*` y
+    `settings.*` existentes), en lenguaje sencillo, sin jerga.
+  - `prefs.ts`: campo `similarIncludeOwn: boolean` con comentario y por defecto `false`.
+  - Artículo `similar-songs` (es/en/eu): por defecto solo canciones nuevas que no tienes, cómo
+    incluir las tuyas (Ajustes), que se añaden más solas cuando se van acabando, que si una aún se
+    está preparando verás «Preparando esta canción…» y se espera, y que si no se puede preparar se
+    pasa a la siguiente con un aviso. Quitar lo que ya no sea cierto (p. ej. que salen siempre de tu
+    música, «hasta 10 en total»).
 - TDD: no
 - Criterios de aceptación:
   - [ ] Test de paridad de i18n y test de enlaces de ayuda pasan.
-  - [ ] Ningún texto menciona «InnerTube», «yt-dlp» ni términos técnicos.
-- Verificación: `npx vitest run --root apps/web i18n help` (los tests de paridad y de artículos)
+  - [ ] El artículo describe el comportamiento nuevo en los tres idiomas.
+- Verificación: `npx vitest run --root apps/web test/i18n` (o el test de paridad y de ayuda que exista; búscalos con `Glob apps/web/test/*{i18n,help}*`)
 
-### T4 · Motor: relacionados, descarga temporal, store y limpieza · Grupo B · Estado: HECHA
+### T4 · Store de parecidas: solo nuevas, historial, reposición y puerta · Grupo B · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/stores/similar.ts` (nuevo),
-  `apps/web/src/similar/youtube.ts` (nuevo), `apps/web/src/similar/download.ts` (nuevo),
-  `apps/web/src/native/downloader.ts`, `apps/web/test/fake-native/downloader.ts`,
-  `apps/web/src/downloads/save.ts`, `apps/web/src/stores/downloads.ts`
-- Leer como contexto: `apps/web/src/similar/*` (T2), `apps/web/src/stores/player.ts`
-  (estado `queue`/`context`/`index`), `apps/web/src/stats/repo.ts` (`idbStatsRepo.listBetween`),
-  `apps/web/src/offline/db.ts` (`kvGet`/`kvSet`), `apps/web/src/storage/deviceFiles.ts`,
-  `apps/web/src/stores/connectivity.ts` (`canUseNetwork`), `apps/web/src/lib/mainLibrary.ts`.
+- Archivos (exclusivos): `apps/web/src/stores/similar.ts`, `apps/web/test/similarStore.test.ts`
+- Leer como contexto: `apps/web/src/similar/{dedupe,pick,mix,wait,youtube,types}.ts`,
+  `apps/web/src/player/suggestionGate.ts`, `apps/web/src/player/types.ts`, `apps/web/src/stores/prefs.ts`
 - Qué hacer:
-  - `native/downloader.ts`: `relatedOnPhone` con `CapacitorHttp.post` igual que `searchViaInnerTube`
-    (timeouts 10 s / 15 s), lanza si status ≠ 200. Fake: devuelve 6 vídeos fijos
-    `rel0000000<n>` (título `Related <n>`, autor `Band <n%3>`, duración 200, miniatura
-    `/test-media/thumb.jpg`), registra `related <videoId>` con `log`, y lanza si
-    `localStorage['aske:test-related-fail'] === '1'`.
-  - `downloads/save.ts`: solo exportar `readNativeFile`.
-  - `stores/downloads.ts`: ignorar jobId que empiecen por `sg-` en el listener `finished`, en
-    `applyPendingResults` y en los `orphans`/`finished` de `init` (ni aplicar ni `ack`). Cambio mínimo.
-  - `similar/youtube.ts`: `youtubeCandidates(seeds: LocalTrack[], lang): Promise<RelatedVideo[] | null>`:
-    hasta 3 semillas; videoId = `sourceRef` si `source === 'youtube'`, si no el primer resultado de
-    `searchOnPhone('<artista> <título>', 'songs', lang)`; `relatedOnPhone` en paralelo con
-    `withTimeout` de 15 s; mezcla los resultados por turnos (1.º de cada semilla, 2.º…). Devuelve
-    `null` si TODAS las llamadas fallaron (para avisar), `[]` si respondieron sin nada.
-  - `similar/download.ts`: `downloadSuggestion(track)` → `Downloader.queue({ jobs: [{ jobId: track.id, videoId, title }], texts })`
-    (las `texts` como las construye `stores/downloads.ts`); `applySuggestionResult(result)`: si ok,
-    `readNativeFile(path)` → `saveDeviceFile('audio', id, blob)` → devuelve el parche
-    `{ locations: { device: true }, mime, sizeBytes, durationMs }`; si falla, `{ failed: true }`.
-    Siempre `Downloader.ack`. `deleteSuggestionFiles(id)` → `deleteDeviceFile('audio', id)` sin lanzar.
-  - `stores/similar.ts` (contrato arriba), dividido en funciones < 50 líneas:
-    - `init()`: solo si `isNative`; carga `kvGet('similar-v1')`; escucha `Downloader` `finished`
-      para jobId `sg-`; aplica `Downloader.pending().results` con `sg-`; `cleanup()`; intervalo 60 s;
-      se suscribe a `usePlayer`: si cambia `currentId` y es sugerida sin `playedAt`, la marca; tras
-      cada cambio de lista, llama a `prefetch()` = `idsToPrefetch([...queue, ...context tras index], id => sugerida sin locations ni failed ni job en marcha)` y descarga esas.
-    - `shuffleIn()`: sin canción → toast `similar.nothingPlaying`; `!canUseNetwork()` → toast
-      `similar.offline` (error). Semillas = actual + próximas 5 (`queue` y luego `context` tras
-      `index`, sin sugeridas) buscadas en la biblioteca. Con el aleatorio puesto, `context` ya está en
-      orden aleatorio: no hay que hacer nada especial, las semillas son lo que va a sonar. `own = stripSuggestions(upcoming, suggested)`.
-      `count = suggestionCount(own.length)`. Biblioteca: `pickFromLibrary` con la biblioteca principal
-      (`mainLibraryIds`), playlists y plays de 90 días; `exclude` = actual + queue + own.
-      YouTube: `youtubeCandidates`; si `null` → toast `similar.youtubeFailed`, no cambia nada.
-      `filterYoutube(..., limit = ceil(count / 2))`. `mergePicks`, crea las `EphemeralTrack` nuevas
-      (`addedAt = now`), `interleave(own, picks, Math.random)` y `usePlayer.getState().setUpcoming(...)`.
-      Las sugeridas anteriores sin sonar desaparecen de la lista → `cleanup()` las borra. Toast
-      `similar.added` o `similar.none`. Guarda en kv. `busy` true mientras trabaja. Errores
-      inesperados: `console.error` + toast `toast.error`.
-    - `keep(id)`: `useDownloads.getState().enqueue([{ videoId, title, author, thumbnail }])` (mira la
-      firma real de `enqueue`), `keptAt = now`, toast `similar.kept`.
-    - `cleanup()`: `expiredSuggestions(records, now, inUse = currentId + queue + context, currentId)`
-      → borra archivo, quita del store y de kv.
-- TDD: no (la lógica ya está probada en T2; esto es pegamento con nativo)
+  - **Solo nuevas:** en `mixIntoUpcoming`, si `!usePrefs.getState().similarIncludeOwn`, no llamar a
+    `pickFromLibrary` y pedir a YouTube `count` (no `count/2`). `known = knownSongs([...toda la
+biblioteca (useLibrary tracks, incluidos podcasts no hace falta), ...sugeridas en el store,
+...historial], ids de vídeo del store)`. Si no sale nada: con el interruptor apagado
+    `toast(t('similar.noneNew'))`, encendido `similar.none`.
+  - **Historial:** `seen` en kv `similar-seen-v1` (`Record<videoId, {title, artist, at}>`, recortar a
+    los 500 más recientes). Se añade en `markPlayed`. Cargar en `init`.
+  - **Puerta:** extraer de `prefetch` una función `startDownload(id)` (idempotente con `inFlight`).
+    En `init`, `registerSuggestionGate({ status, wait })`: `status` → `'none'` si no es `sg-` o ya
+    tiene `locations.device`; `'failed'` si no existe o `suggestion.failed`; si no, `'pending'`.
+    `wait` usa `waitForSuggestion` con `useSimilar.subscribe`, `request: startDownload` y
+    `SUGGESTION_WAIT_MS`.
+  - **Reposición:** `maybeRefill()` tras cada cambio de `currentId` (y de `queue`/`context`) en
+    `watchPlayer`: si `shouldRefill(pendingCount(p), p.similarOn, busy || refilling)`, hay red y
+    pasaron 5 min desde el último fallo → `refill()`. Semillas: canción actual y última sugerida
+    que sonó (sin repetir), máx. 3. Tamaño `refillSize`. Con interruptor encendido, mezclar también
+    `pickFromLibrary` (excluyendo actual, cola y próximas) con `mergePicks`. Si durante la espera
+    cambió `currentId`/`context`/`index`, descartar (se reintenta en el siguiente cambio). Aplicar
+    con `player().setUpcoming(placeRefill(context tras index, new Set(p.suggested), picks, Math.random), [...p.suggested, ...picks])`. Sin aviso si va bien; si falla, `console.warn` y guardar la hora del fallo.
+  - Mantener funciones < 50 líneas y el archivo < 500 (si hace falta, mover helpers puros a `similar/`
+    en un archivo nuevo, p. ej. `similar/seen.ts`, que es exclusivo de esta tarea).
+- TDD: sí
 - Criterios de aceptación:
-  - [ ] `npm run check -w @aske/web` (o tsc + tests de web) pasa.
-  - [ ] Los tests existentes de descargas siguen pasando (los jobs `sg-` no aparecen en Descargas).
-  - [ ] En web (`isNative` falso) `init` y `shuffleIn` no hacen nada.
-  - [ ] `prefetch()` también se dispara cuando el player reordena (aleatorio on/off, reshuffle), porque
-        cambia `context`: las 3 próximas sugeridas tras recolocarse se descargan.
-- Verificación: `npx vitest run --root apps/web` y `npx tsc -p apps/web --noEmit`
+  - [ ] Con el interruptor apagado, ninguna sugerida es de la biblioteca ni coincide por id o título+artista; encendido, puede haberlas.
+  - [ ] Una sugerida que sonó no vuelve a salir en lotes posteriores aunque se haya borrado del store.
+  - [ ] Con `similarOn` y 2 pendientes, al cambiar de canción se piden nuevas y quedan ≤ 10 pendientes sin duplicados; con 3 pendientes no se pide nada; con `similarOn = false` nunca.
+  - [ ] `status`/`wait` de la puerta devuelven lo indicado y `wait` arranca la descarga si no había empezado.
+- Verificación: `npx vitest run test/similarStore.test.ts --root apps/web`
 
-### T5 · Player: `suggested`, `setUpcoming` y búsqueda de pistas · Grupo C · Estado: HECHA
+### T5 · Reproductor: esperar a la sugerida en vez de saltarla · Grupo B · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/player/types.ts`, `apps/web/src/stores/player.ts`,
-  `apps/web/src/lib/trackLookup.ts` (nuevo), `apps/web/src/components/Cover.tsx`,
-  `apps/web/src/components/player/usePlayingInfo.ts`, `apps/web/src/player/mediaSession.ts`,
-  `apps/web/src/auto/sync.ts`, `apps/web/src/components/player/Neighbour.tsx`,
-  `apps/web/test/trackLookup.test.ts` (nuevo), `apps/web/test/playerSuggested.test.ts` (nuevo),
-  `apps/web/src/player/reorder.ts` (nuevo, solo si hace falta)
-- Leer como contexto: `apps/web/src/stores/similar.ts`, `apps/web/src/similar/types.ts`,
-  `apps/web/src/components/SongThumb.tsx`, `apps/web/src/player/actions.ts`,
-  `apps/web/src/similar/mix.ts` (T2), `apps/web/test/queue.test.ts` (cómo se prueba el player).
+- Archivos (exclusivos): `apps/web/src/stores/player.ts`, `apps/web/src/player/types.ts`,
+  `apps/web/test/playerSuggestionWait.test.ts` (nuevo)
+- Leer como contexto: `apps/web/src/player/suggestionGate.ts`, `apps/web/src/player/playable.ts`,
+  `apps/web/src/player/runtime.ts`, `apps/web/test/playerSuggested.test.ts` (para copiar cómo se
+  monta el reproductor en tests)
 - Qué hacer:
-  - `trackLookup.ts`: `findTrack` y `useTrackById` (contrato).
-  - `player.ts`: estado `suggested` (persistido en `player-v2` como `suggested?`), acción
-    `setUpcoming` y reordenado con sugeridas (reglas en Contratos, usando `pendingSuggestions`,
-    `ownAnchor` y `reapplySuggestions` de `similar/mix.ts`) en `toggleShuffle`, `reshuffle` y
-    `reorderFromCursor`. El aleatorio NO vacía `suggested`. `playTracks` y `playStation` ponen
-    `suggested: []` y avisan con `toast(t('similar.removed'))` solo si había pendientes; la vuelta de
-    ronda aleatoria en `next` pone `suggested: []` sin aviso. Si `player.ts` pasa de 800 líneas,
-    mover el reordenado a `apps/web/src/player/reorder.ts` (nuevo, exclusivo de T5). Cambiar `useLibrary.getState().tracks[id]` por `findTrack(id)` en `sourceFor`,
-    `canPlayNow`, `availableOffline` e `isPodcast`.
-  - `Cover.tsx`: si `isSuggestionId(trackId)`, pinta `SongThumb` con el `videoId` de la sugerida
-    (miniatura de YouTube). Resto igual.
-  - `usePlayingInfo.ts`, `mediaSession.ts`, `auto/sync.ts`, `Neighbour.tsx`: leer la pista con
-    `findTrack`/`useTrackById` para que título, artista y miniatura salgan también en sugeridas.
-- TDD: sí (`trackLookup`: biblioteca primero, luego sugerida, `undefined` si no está; y el
-  reordenado del player en `apps/web/test/playerSuggested.test.ts`, nuevo)
+  - `types.ts`: `preparingId` y `similarOn` (ver Contratos). En `player.ts`: estado inicial
+    (`preparingId: null`, `similarOn: saved?.similarOn ?? false`), guardarlo en `persist`,
+    `setUpcoming` → `similarOn: true`, `dropSuggestions` → `similarOn: false`.
+  - `canPlayNow(id)`: si `suggestionStatus(id) === 'failed'` → `false`; si `'pending'` → `canUseNetwork()`.
+  - `findTarget`: si el id elegido (actual o siguiente) está `'pending'`, devolver un destino
+    «esperar» (`{ move, waitFor: id }`) en lugar de llamar a `sourceFor`.
+  - `loadCurrent`: con destino «esperar» → si `move !== cursor`, `commitSkip`; luego una función
+    nueva `prepareSuggestion(seq, id, autoplay, pauseSeq)`: `audio.pause()` y `resetSource()` (que
+    no siga la canción anterior), `set({ preparingId: id, buffering: true, isPlaying: autoplay, position: 0 })`,
+    `updateMediaSession()`, y `await waitForSuggestionReady(id, signal)`. Si `seq` cambió, salir.
+    `set({ preparingId: null, buffering: false })`. `'ready'` → `sourceFor` + `startSource` + play
+    (respetando `userPauseSeq` como ahora). Si no → `toast(t('similar.couldNotPrepare', { title }), 'error')`
+    y `loadCurrent(autoplay, 0, { skipCurrent: true })`.
+  - Un `AbortController` por carga: abortar el anterior al empezar `loadCurrent`, `reloadCurrent`,
+    `startRadio`/`playStation` y al borrar la pista actual. Comprobar que pulsar pausa durante la
+    espera deja `isPlaying = false` (mirar `userPause` en `runtime.ts`; si no lo hace, ponerlo en la
+    acción `pause` del store).
+  - `reloadCurrent`: si no hay `src` y el id está `'pending'`, `loadCurrent(wasPlaying, 0)` en vez de saltar.
+  - El archivo no debe pasar de 800 líneas: lo nuevo, en funciones pequeñas; si hace falta, mover
+    `findTarget`/`sourceFor` a `player/target.ts` (nuevo, exclusivo de esta tarea).
+- TDD: sí (primero el test que reproduce el fallo: hoy salta la sugerida pendiente)
 - Criterios de aceptación:
-  - [ ] Test de `trackLookup` pasa.
-  - [ ] `playerSuggested.test.ts`: activar el aleatorio con sugeridas pendientes las conserva
-        (mismas ids en `suggested`, intercaladas una cada 2 o 3, ≤ 10, `original` sin sugeridas);
-        desactivarlo también; con una sugerida sonando, sigue sonando y en su `index`; `playTracks` de
-        otra lista vacía `suggested` y lanza el toast `similar.removed` (y no lo lanza si no había).
-  - [ ] `test/queue.test.ts` y el resto de tests del player siguen pasando.
-  - [ ] Una sugerida sin descargar se salta; una descargada suena desde el archivo del móvil.
-- Verificación: `npx vitest run --root apps/web` y `npx tsc -p apps/web --noEmit`
+  - [ ] Con una puerta falsa en `'pending'`, `next()` hacia una sugerida deja `currentId` en ella, `preparingId` igual, el audio anterior parado y sin aviso `playback.skippedUnavailable`.
+  - [ ] Al pasar la puerta a lista (`'ready'`), empieza a sonar esa sugerida.
+  - [ ] Con `'failed'`/`'timeout'`, aviso `similar.couldNotPrepare` y pasa a la siguiente propia.
+  - [ ] Pulsar siguiente durante la espera cancela la espera (`'cancelled'`) y no aparece ningún aviso.
+  - [ ] Sin red, una sugerida pendiente se salta como hasta ahora (`playback.skippedOffline`).
+  - [ ] `similarOn` se guarda, se pone con `setUpcoming` y se quita al cambiar de lista.
+  - [ ] `npx vitest run test/playerSuggested.test.ts --root apps/web` sigue pasando.
+- Verificación: `npx vitest run test/playerSuggestionWait.test.ts test/playerSuggested.test.ts --root apps/web`
 
-### T6 · Interfaz: botón, chispa, guardar y consejo · Grupo D · Estado: HECHA
+### T6 · Interfaz: interruptor y «Preparando…» · Grupo B · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/src/components/player/SimilarButton.tsx` (nuevo),
-  `apps/web/src/components/player/QueuePanel.tsx`, `apps/web/src/components/player/MiniPlayer.tsx`,
-  `apps/web/src/components/player/NowPlaying.tsx`, `apps/web/src/App.tsx`, `apps/web/src/styles.css`
-  (o el CSS donde esté `.queue-item`; búscalo con grep)
-- Leer como contexto: `apps/web/src/stores/similar.ts`, `apps/web/src/lib/trackLookup.ts`,
-  `apps/web/src/components/ScreenTip.tsx`, `apps/web/src/native/platform.ts`.
+- Archivos (exclusivos): `apps/web/src/components/settings/GeneralSections.tsx`,
+  `apps/web/src/components/player/MiniPlayer.tsx`, `apps/web/src/components/player/NowPlaying.tsx`,
+  `apps/web/src/styles.css`
+- Leer como contexto: `apps/web/src/native/platform.ts` (`isNative`), `apps/web/src/player/types.ts`
 - Qué hacer:
-  - `SimilarButton`: solo si `isNative` y hay canción sonando; icono `Sparkles` (lucide) y texto
-    `similar.button` (o `similar.buttonAgain` si `suggested.length > 0`); con `busy`, spinner y
-    `similar.working`, deshabilitado. Llama a `useSimilar.getState().shuffleIn()`.
-  - `QueuePanel`: el botón junto al título «Siguiente de …»; las filas leen la pista con
-    `useTrackById`/`findTrack` (no solo la biblioteca); si la id está en `suggested`, pinta una chispa
-    ámbar pequeña (`Sparkles`, color de acento, `aria-label={t('similar.sparkLabel')}`) junto al
-    título, con la portada/miniatura de siempre al lado (`Cover`). Debajo del botón, la primera vez que
-    haya sugeridas: `<ScreenTip id="similar-spark" text="similar.tip" helpId="similar-songs" />`.
-  - `MiniPlayer` y, si tiene corazón, `NowPlaying`: si la canción actual es sugerida de YouTube
-    (`isSuggestionId`), en lugar del corazón un botón `BookmarkPlus` con `aria-label={t('similar.keep')}`
-    que llama a `keep(id)`; deshabilitado si ya tiene `keptAt`. Las sugeridas de la biblioteca
-    mantienen el corazón normal.
-  - La chispa se pinta solo según `suggested` del player, así que sigue visible al activar/desactivar
-    el aleatorio sin código extra; el botón de aleatorio no cambia.
-  - `NowPlaying`: no abrir el menú de canción para sugeridas de YouTube (ocultar ese botón).
-  - `App.tsx`: llamar `useSimilar.getState().init()` justo después de `useDownloads.getState().init()`.
-  - Sin colores nuevos: solo la variable de acento ámbar existente.
+  - Ajustes: interruptor `id="similar-include-own"` con `settings.similarIncludeOwn` y su pista,
+    mismo marcado que «Igualar el volumen», solo si `isNative` (la función solo existe en Android).
+  - MiniPlayer y NowPlaying: si `preparingId === currentId`, debajo del título una línea
+    `t('similar.preparing')` (clase `faint small`, p. ej. `.preparing-line`) en lugar del artista o
+    junto a él. Ámbar, sin colores nuevos.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] En build normal (web) el botón no aparece.
-  - [ ] En fakenative: pulsar el botón intercala sugeridas con chispa y miniatura; pulsar otra vez las
-        cambia; activar el aleatorio mantiene las chispas; con `aske:test-related-fail` = `1` sale el
-        aviso y la lista no cambia.
-  - [ ] `npm run check` pasa.
-- Verificación: `npm run check`
+  - [ ] En la build fakenative aparece el interruptor en Ajustes y cambia `prefs.similarIncludeOwn`; en web no aparece.
+  - [ ] Durante la espera de una sugerida se ve «Preparando esta canción…» en el mini reproductor y en la pantalla grande.
+- Verificación: `npm run check` (al acabar el grupo B)
 
-### T7 · Test de navegador v18 y documentación · Grupo E · Estado: HECHA
+### T7 · Prueba de navegador y documentación · Grupo C · Estado: PENDIENTE
 
-- Archivos (exclusivos): `apps/web/test/browser/v18_similar.py` (nuevo),
-  `apps/web/test/browser/README.md`, `docs/ESTADO.md`, `docs/v2/architecture.md`
-- Leer como contexto: `apps/web/test/browser/v17_audio.py` y `v16_lyrics.py` (helpers, arranque,
-  `aske:stats-consent-v2` = `"off"`), `apps/web/test/fake-native/downloader.ts`.
+- Archivos (exclusivos): `apps/web/test/fake-native/downloader.ts`,
+  `apps/web/test/browser/v18_similar.py`, `apps/web/test/browser/README.md` (si hace falta),
+  `docs/ESTADO.md`, `docs/v2/architecture.md`
+- Leer como contexto: `apps/web/test/browser/README.md`, `apps/web/test/browser/v9_095.py`,
+  `fakeLinkInfo` en el propio `downloader.ts`
 - Qué hacer:
-  - `v18_similar.py` (build `--mode fakenative`, sin copiar `media/`): biblioteca en el dispositivo
-    con unas 8 canciones de 2-3 artistas (como en v17), reproducir una lista, abrir la cola y:
-    1. pulsar «Añadir parecidas» → aparecen sugeridas con chispa (cuenta ≤ 10), intercaladas (nunca
-       dos sugeridas seguidas salvo al final) y con imagen al lado;
-    2. comprobar en `window.__fakeNative.calls` que hay `related …` y que solo se descargan
-       (`download rel…`) las que están en las próximas 3;
-    3. pulsar otra vez → las sugeridas que no han sonado cambian y el total sigue ≤ 10;
-    4. saltar hasta una sugerida descargada → suena; el botón «Guardar en mi música» encola una
-       descarga normal;
-    5. caducidad: adelantar el reloj de la página (`page.clock`) 15 min tras sonar → la sugerida
-       desaparece del store (`similar-v1` en IndexedDB o la fila ya no está);
-    6. con `localStorage['aske:test-related-fail']='1'` → aviso `similar.youtubeFailed` y la cola no
-       cambia (comparar por clave i18n, no por texto literal);
-    7. el consejo de la chispa se ve y se puede cerrar;
-    8. aleatorio con sugeridas: activar el aleatorio → las sugeridas pendientes siguen con chispa
-       (mismas ids), intercaladas (nunca dos seguidas salvo al final) y ≤ 10; desactivarlo → igual;
-       con el aleatorio puesto, pulsar «Cambiar parecidas» → nuevas sugeridas intercaladas en el orden
-       aleatorio y `related …` se llama con semillas de ese orden;
-    9. cambiar de lista (reproducir otra playlist/álbum) → sin chispas en la cola y aparece el toast
-       `similar.removed` (comparar con `t('similar.removed')` leído de la app, no con texto literal).
-       Capturas en `shots/shots18/`.
-  - README: fila de `v18_similar.py` en la tabla y una frase de qué comprueba.
-  - `docs/ESTADO.md`: fase 14 hecha (sin publicar, va con la 13); `docs/v2/architecture.md`: fila
-    14 en la tabla de fases.
+  - Teléfono simulado según Contratos (ids dependientes de la semilla, un duplicado por id y otro
+    por título+artista de una canción de `VIDEO_IDS`; los dos interruptores de `localStorage`).
+  - `v18_similar.py`: mantener las comprobaciones actuales y añadir:
+    - `check_only_new`: por defecto ninguna sugerida es de la biblioteca (ni id propio, ni
+      `sg-<videoId de la biblioteca>`, ni mismo título+artista).
+    - `check_wait_not_skip` (reproduce el fallo): retraso de 4000 ms, «Cambiar parecidas», tocar en
+      la cola una sugerida lejana (no descargada): `currentId` se queda en ella, se ve
+      `similar.preparing`, no sale `playback.skippedUnavailable` y luego suena (botón pausa visible)
+      sin cambiar de canción. Quitar el retraso al acabar.
+    - `check_failed_prepare`: con `aske:test-suggestion-fail`, tocar una sugerida no descargada → aviso
+      `similar.couldNotPrepare` y pasa a otra canción.
+    - `check_refill`: saltar hasta la última sugerida pendiente y comprobar que aparecen otras nuevas
+      (ids no vistos antes, sin duplicados con la biblioteca ni con las ya sonadas); repetirlo dos veces.
+    - `check_include_own`: activar el interruptor en Ajustes, «Cambiar parecidas» sin errores, y apagarlo.
+  - Docs: en `docs/ESTADO.md`, actualizar la línea de la fase 14 (solo nuevas con interruptor, espera
+    de descarga, reposición; sin publicar; falta Android real) y la fecha. En `docs/v2/architecture.md`,
+    la fila 14 de la tabla de fases con el nuevo alcance.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] `python apps/web/test/browser/v18_similar.py` pasa contra wrangler dev con el dist fakenative.
-  - [ ] Se reconstruye el dist normal después; `npm run check` pasa.
-- Verificación: `npm run build -w @aske/web -- --mode fakenative`, reiniciar wrangler dev,
-  `python apps/web/test/browser/v18_similar.py`; luego `npm run build -w @aske/web` y `npm run check`.
+  - [ ] `check_wait_not_skip` falla con el código anterior (comprobado con `git stash` de T5 o razonado en el informe) y pasa con el nuevo.
+  - [ ] `python v18_similar.py` termina con `ALL OK` y sin errores de página.
+  - [ ] Docs actualizados.
+- Verificación: `npm run check`; `npm run build -w @aske/web -- --mode fakenative`, servir según el
+  README y `python apps/web/test/browser/v18_similar.py` (venv temporal con Playwright y
+  `CHROME_PATH` si hace falta); después reconstruir el dist normal y `npm run test:e2e`.
 
 ## Riesgos / dudas abiertas
 
-- **YouTube puede cambiar el formato de `/next`**: el parser tiene alternativa web y, si no entiende
-  nada, se trata como «sin resultados». Probar en Android real antes de publicar.
-- **Reordenar con sugeridas toca el núcleo del player** (`toggleShuffle`, `reshuffle`, rondas de
-  aleatorio): riesgo de romper `test/queue.test.ts` o las rondas de aleatorio. Mitigación: lógica pura
-  en `reapplySuggestions` con tests y `original` siempre sin sugeridas.
-- **Reparto biblioteca/YouTube**: se propone mitad y mitad (alternando) y rellenar con la otra fuente
-  si una no da bastantes. Ajustable en `mergePicks`.
-- La notificación del servicio de descargas de Android aparecerá brevemente al bajar una sugerida
-  (el servicio en primer plano lo exige); no hay Java nuevo para ocultarla.
+- La cola de descargas nativa es FIFO y de una en una: si hay muchas descargas normales en curso, una
+  sugerida puede tardar más de 3 min y se saltará con aviso. Priorizarla exigiría tocar Java
+  (`Downloader`); no se hace en esta fase.
+- La comparación título+artista es heurística: alguna versión distinta (en directo, remix) puede
+  tomarse por la misma o al revés. Se acepta.
+- La prueba en Android real (pantalla apagada, yt-dlp de verdad) la hace Andoni; la fase 13 sigue
+  pendiente de lo mismo y se publican juntas.
+- Sin dudas que requieran decisión del usuario.
