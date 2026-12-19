@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RelatedVideo } from '@aske/shared/youtubeRelated';
 import { filterYoutube, pickFromLibrary, type LibraryContext } from '../src/similar/pick';
+import { knownSongs } from '../src/similar/dedupe';
 import type { LocalTrack } from '../src/storage/types';
 
 const track = (
@@ -83,19 +84,29 @@ describe('filterYoutube', () => {
 
   it('drops songs already in the library', () => {
     const lib = [track('l1', '', '', { sourceRef: 'a' }), track('t-b', 'au-b')];
-    expect(filterYoutube([v('a'), v('b'), v('c')], lib, none, 5).map((x) => x.id)).toEqual(['c']);
+    const known = knownSongs(lib);
+    expect(filterYoutube([v('a'), v('b'), v('c')], known, 5).map((x) => x.id)).toEqual(['c']);
   });
 
-  it('drops excluded, duplicates and bad durations', () => {
+  it('drops known ids, duplicates and bad durations', () => {
     const list = [v('a'), v('a'), v('b'), v('c', { duration: 30 }), v('d', { duration: 1000 })];
-    expect(filterYoutube(list, [], new Set(['b']), 5).map((x) => x.id)).toEqual(['a']);
-    expect(filterYoutube([v('e', { duration: undefined })], [], none, 5)).toHaveLength(1);
+    const known = knownSongs([], ['b']);
+    expect(filterYoutube(list, known, 5).map((x) => x.id)).toEqual(['a']);
+    expect(filterYoutube([v('e', { duration: undefined })], knownSongs([]), 5)).toHaveLength(1);
+  });
+
+  it('drops a second upload of the same song within one batch', () => {
+    const list = [
+      v('a', { title: 'Song', author: 'X' }),
+      v('b', { title: 'Song (Lyrics)', author: 'X' }),
+    ];
+    expect(filterYoutube(list, knownSongs([]), 5).map((x) => x.id)).toEqual(['a']);
   });
 
   it('caps 2 per author, keeps order and limit', () => {
     const list = ['a', 'b', 'c', 'd'].map((id) => v(id, { author: 'Same' }));
-    expect(filterYoutube(list, [], none, 5).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(filterYoutube(list, knownSongs([]), 5).map((x) => x.id)).toEqual(['a', 'b']);
     const many = ['a', 'b', 'c'].map((id) => v(id));
-    expect(filterYoutube(many, [], none, 2).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(filterYoutube(many, knownSongs([]), 2).map((x) => x.id)).toEqual(['a', 'b']);
   });
 });

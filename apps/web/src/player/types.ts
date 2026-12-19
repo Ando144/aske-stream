@@ -41,6 +41,10 @@ export interface PlayerState {
   repeat: RepeatMode;
   /** Ids in "Next from…" added by the "similar songs" button; they show a spark. */
   suggested: string[];
+  /** Suggestion being downloaded so it can play (not saved). */
+  preparingId: string | null;
+  /** The list keeps adding similar songs by itself. */
+  similarOn: boolean;
   isPlaying: boolean;
   buffering: boolean;
   position: number;
@@ -103,4 +107,5 @@ export interface SavedPlayer {
   contextInfo: PlayContext | null;
   shuffleCycles?: ShuffleCycles;
   suggested?: string[];
+  similarOn?: boolean;
 }

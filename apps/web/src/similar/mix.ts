@@ -104,3 +104,41 @@ export function idsToPrefetch(
 ): string[] {
   return nextIds.slice(0, ahead).filter(needsDownload);
 }
+
+export const REFILL_AT = 2;
+
+/** Suggestions still to play: in queue + context after index; the current one does not count. */
+export function pendingCount(p: {
+  queue: readonly string[];
+  context: readonly string[];
+  index: number;
+  suggested: readonly string[];
+}): number {
+  const set = new Set(p.suggested);
+  const upcoming = [...p.queue, ...p.context.slice(p.index + 1)];
+  return upcoming.filter((id) => set.has(id)).length;
+}
+
+export function shouldRefill(pending: number, on: boolean, busy: boolean): boolean {
+  return on && !busy && pending <= REFILL_AT;
+}
+
+export function refillSize(pending: number): number {
+  return Math.max(0, MAX_SUGGESTIONS - pending);
+}
+
+/** New picks go among the own songs after the last pending suggestion; leftovers at the end. */
+export function placeRefill(
+  upcoming: readonly string[],
+  suggested: ReadonlySet<string>,
+  picks: readonly string[],
+  rng: () => number,
+): string[] {
+  let lastPending = -1;
+  upcoming.forEach((id, i) => {
+    if (suggested.has(id)) lastPending = i;
+  });
+  const head = upcoming.slice(0, lastPending + 1);
+  const tail = interleave(upcoming.slice(lastPending + 1), picks, rng);
+  return [...head, ...tail];
+}

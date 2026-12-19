@@ -86,7 +86,9 @@ function attachPlayState(deps: AudioEventDeps): void {
   audio.addEventListener('waiting', () => store.setState({ buffering: true }));
   audio.addEventListener('pause', () => {
     rt.reloading = false; // a pause (user or watchdog give-up) ends any reload in flight
-    store.setState({ isPlaying: false, buffering: false });
+    // While a suggestion is being prepared the player owns these flags ("Preparing...").
+    if (store.getState().preparingId === null)
+      store.setState({ isPlaying: false, buffering: false });
     deps.setPlaybackState('paused');
     const s = store.getState();
     if (s.mode === 'track' && deps.isPodcast(s.currentId)) {

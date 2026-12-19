@@ -616,6 +616,13 @@ export const eu: Messages = {
   'similar.kept': 'Zure musikan gordetzen…',
   'similar.tip':
     'Txinpartak iradokitako abestiak markatzen ditu. YouTubekoak bere kabuz deskargatzen dira eta entzun eta 15 minutura ezabatzen dira, «Gorde nire musikan» sakatzen ez baduzu.',
+  'settings.similarIncludeOwn': 'Antzekoak: sartu zure abestiak ere',
+  'settings.similarIncludeOwnHint':
+    'Itzalita dagoenean, «Gehitu antzekoak»-ek oraindik ez dituzun abesti berriak bakarrik ekartzen ditu.',
+  'similar.preparing': 'Abesti hau prestatzen… Segundo batzuk behar ditu.',
+  'similar.couldNotPrepare': 'Ezin izan dugu «{title}» prestatu. Hurrengora pasatzen gara.',
+  'similar.noneNew':
+    'Ez dugu antzeko abesti berririk aurkitu. Saiatu beste abesti batekin edo, Ezarpenetan, sartu zureak ere.',
   'queue.nextFrom': 'Hurrengoak: {name}',
   'queue.next': 'Hurrengoak',
   'queue.empty':

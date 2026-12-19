@@ -1,5 +1,6 @@
 import type { RelatedVideo } from '@aske/shared/youtubeRelated';
 import type { LocalTrack } from '../storage/types';
+import { isKnown, remember, type KnownSongs } from './dedupe';
 import type { PlayMark } from './types';
 
 export interface LibraryContext {
@@ -96,29 +97,24 @@ export function pickFromLibrary(
   return out;
 }
 
-/** YouTube candidates that are new to the user, in input order. */
+/** YouTube candidates new to the user, in input order; adds the picked ones to `known`. */
 export function filterYoutube(
   candidates: readonly RelatedVideo[],
-  library: readonly LocalTrack[],
-  exclude: ReadonlySet<string>,
+  known: KnownSongs,
   limit: number,
 ): RelatedVideo[] {
-  const refs = new Set(library.map((t) => t.sourceRef).filter(Boolean));
-  const names = new Set(library.map((t) => `${normalizeText(t.title)}|${normalizeText(t.artist)}`));
-  const seen = new Set<string>();
   const perAuthor = new Map<string, number>();
   const out: RelatedVideo[] = [];
   for (const c of candidates) {
     if (out.length >= limit) break;
-    if (seen.has(c.id) || exclude.has(c.id) || refs.has(c.id)) continue;
-    if (names.has(`${normalizeText(c.title)}|${normalizeText(c.author)}`)) continue;
+    if (isKnown(c, known)) continue;
     if (c.duration !== undefined && (c.duration < MIN_SECONDS || c.duration > MAX_SECONDS)) {
       continue;
     }
     const author = normalizeText(c.author);
     if ((perAuthor.get(author) ?? 0) >= MAX_PER_ARTIST) continue;
-    seen.add(c.id);
     perAuthor.set(author, (perAuthor.get(author) ?? 0) + 1);
+    remember(c, known);
     out.push(c);
   }
   return out;

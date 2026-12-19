@@ -42,10 +42,16 @@ function fakeLinkInfo(url: string) {
   };
 }
 
+/** `aske:test-suggestion-delay-ms` is the whole time of a suggestion download (jobs `sg-…`). */
+function suggestionStepMs(jobId: string): number {
+  const total = Number(localStorage.getItem('aske:test-suggestion-delay-ms'));
+  return jobId.startsWith('sg-') && total > 0 ? total / 4 : 80;
+}
+
 async function fakeDownload(jobId: string, videoId: string, url?: string) {
   log(`download ${url ?? videoId}`);
   // "resume" songs are slow so a test can reload the app while they are still downloading.
-  const stepMs = videoId.startsWith('resume') ? 600 : 80;
+  const stepMs = videoId.startsWith('resume') ? 600 : suggestionStepMs(jobId);
   for (const progress of [10, 45, 80, 100]) {
     await sleep(stepMs);
     if (canceled.has(jobId)) throw Object.assign(new Error('Canceled'), { code: 'canceled' });
@@ -74,7 +80,9 @@ async function fakeDownload(jobId: string, videoId: string, url?: string) {
       clientsTried: 5,
     });
   }
-  if (videoId.startsWith('fail')) {
+  const suggestionFails =
+    jobId.startsWith('sg-') && localStorage.getItem('aske:test-suggestion-fail') === '1';
+  if (videoId.startsWith('fail') || suggestionFails) {
     throw Object.assign(new Error('ERROR: [youtube] fail: Video unavailable'), {
       code: 'download_failed',
     });
@@ -328,17 +336,29 @@ export async function readAudioLinkInfo(
   return { title: info.title, author: info.uploader };
 }
 
-/** Six fixed videos; `aske:test-related-fail` = "1" makes the call fail like a network error. */
+let relatedCalls = 0;
+
+/**
+ * Eight videos whose ids change on every call (so a refill always finds new ones), plus two the library
+ * already has: one by video id and one by title and artist.
+ * `aske:test-related-fail` = "1" makes the call fail like a network error.
+ */
 export async function relatedOnPhone(videoId: string, _lang?: string): Promise<RelatedVideo[]> {
   log(`related ${videoId}`);
   if (localStorage.getItem('aske:test-related-fail') === '1') {
     throw new Error('YouTube related answered 500');
   }
-  return [1, 2, 3, 4, 5, 6].map((n) => ({
-    id: `rel0000000${n}`,
-    title: `Related ${n}`,
+  const seed = `${String(relatedCalls++).padStart(3, '0')}${videoId.slice(-3)}`;
+  const fresh = Array.from({ length: 8 }, (_, i) => i + 1).map((n) => ({
+    id: `rel${seed}${String(n).padStart(2, '0')}`,
+    title: `Related ${seed} ${n}`,
     author: `Band ${n % 3}`,
     duration: 200,
     thumbnail: '/test-media/thumb.jpg',
   }));
+  const owned = [
+    { id: 'song0000002', title: 'Unrelated Copy', author: 'Other' },
+    { id: 'duptitle001', title: 'Song song0000003', author: 'Band' },
+  ].map((v) => ({ ...v, duration: 200, thumbnail: '/test-media/thumb.jpg' }));
+  return [...fresh.slice(0, 4), ...owned, ...fresh.slice(4)];
 }

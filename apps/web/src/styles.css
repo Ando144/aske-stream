@@ -2597,3 +2597,7 @@ h2,
   gap: 10px;
   text-align: center;
 }
+
+.preparing-line {
+  color: var(--accent);
+}

@@ -22,12 +22,13 @@ import { attachAudioEvents } from '../player/audioEvents';
 import { attachCrossfade } from '../player/crossfadeTail';
 import { linkPlayerToLibrary } from '../player/libraryLinks';
 import { createMediaSession } from '../player/mediaSession';
-import { nextPlayable, type Cursor, type CursorMove } from '../player/playable';
+import type { CursorMove } from '../player/playable';
+import { availableOffline, findTarget, sourceFor } from '../player/target';
+import { suggestionStatus, waitForSuggestionReady } from '../player/suggestionGate';
 import { startRadio as startRadioEngine, stationAt, type RadioDeps } from '../player/radioEngine';
 import { audio, resetSource, rt, userPause } from '../player/runtime';
 import { attachStallRecovery } from '../player/stallRecovery';
 import type { PlayContext, PlayerState, RadioItem, SavedPlayer } from '../player/types';
-import { resolveAudio } from '../storage/media';
 import { canUseNetwork } from './connectivity';
 import { mainLibraryIds } from '../lib/mainLibrary';
 import { findTrack } from '../lib/trackLookup';
@@ -76,15 +77,6 @@ audio.muted = savedVolume.muted;
 
 const isPodcast = (id: string | null) => findTrack(id)?.kind === 'podcast';
 
-const availableOffline = (id: string) =>
-  !!findTrack(id)?.locations.device || !!useOffline.getState().entries[id];
-
-const canPlayNow = (id: string) => {
-  if (availableOffline(id)) return true;
-  const locations = findTrack(id)?.locations;
-  return canUseNetwork() && !!(locations?.cloudflare || locations?.drive);
-};
-
 const stillLoading = () =>
   useLibrary.getState().loaded === false || useOffline.getState().ready === false;
 
@@ -110,40 +102,9 @@ function waitForLibrary(timeoutMs: number): Promise<void> | null {
 const LIBRARY_WAIT_MS = 8000;
 const POSITION_SAVE_MS = 2000;
 
-/** Device file → offline cache → cloud stream (see storage/media.ts). */
-async function sourceFor(trackId: string): Promise<string | null> {
-  const track = findTrack(trackId);
-  if (!track) return null;
-  return resolveAudio(track, !!useOffline.getState().entries[trackId]);
-}
-
 const revoke = (src: string | null | undefined) => {
   if (src?.startsWith('blob:')) URL.revokeObjectURL(src);
 };
-
-interface Target {
-  move: CursorMove;
-  src: string;
-}
-
-/** The cursor's song if it has a source; otherwise the next one that has. Changes nothing. */
-async function findTarget(cursor: Cursor, skipCurrent: boolean): Promise<Target | null> {
-  const failed = new Set<string>();
-  const id = cursor.currentId;
-  if (id && !skipCurrent) {
-    const src = await sourceFor(id);
-    if (src) return { move: cursor, src };
-  }
-  if (id) failed.add(id);
-  const canPlay = (candidate: string) => !failed.has(candidate) && canPlayNow(candidate);
-  for (;;) {
-    const move = nextPlayable(cursor, canPlay, { includeCurrent: !skipCurrent });
-    if (!move?.currentId) return null;
-    const src = await sourceFor(move.currentId);
-    if (src) return { move, src };
-    failed.add(move.currentId);
-  }
-}
 
 /** New cursor and queue after skipping `s.currentId`; a skipped queued song keeps its place. */
 function skippedTo(s: PlayerState, move: CursorMove, takenAt?: number): Partial<PlayerState> {
@@ -201,6 +162,17 @@ const engine = {
 };
 
 export const usePlayer = create<PlayerState>((set, get) => {
+  /** Cancels the wait for a suggestion that is being prepared (any other load or action). */
+  let waiting: AbortController | null = null;
+  /** Whether to start playing when the suggestion being prepared is ready. */
+  let playWhenReady = false;
+
+  function cancelWait() {
+    waiting?.abort();
+    waiting = null;
+    if (get().preparingId) set({ preparingId: null, buffering: false });
+  }
+
   const radioDeps: RadioDeps = { set, updateMediaSession: () => updateMediaSession() };
 
   function persist() {
@@ -219,6 +191,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       contextInfo: s.contextInfo,
       shuffleCycles: s.shuffleCycles,
       suggested: s.suggested,
+      similarOn: s.similarOn,
     } satisfies SavedPlayer);
     savePosition(s);
   }
@@ -332,8 +305,43 @@ export const usePlayer = create<PlayerState>((set, get) => {
     scheduleRunThrottled();
   }
 
+  /** Stops the previous song, waits for the suggestion's download, then plays it or moves on. */
+  async function prepareSuggestion(seq: number, id: string, autoplay: boolean): Promise<void> {
+    audio.pause();
+    resetSource();
+    rt.loadedId = null;
+    playWhenReady = autoplay;
+    waiting = new AbortController();
+    set({ preparingId: id, buffering: true, isPlaying: autoplay, position: 0, duration: 0 });
+    updateMediaSession();
+    const outcome = await waitForSuggestionReady(id, waiting.signal);
+    if (seq !== rt.loadSeq) return;
+    waiting = null;
+    set({ preparingId: null, buffering: false });
+    if (outcome === 'cancelled') return;
+    if (outcome !== 'ready') {
+      toast(t('similar.couldNotPrepare', { title: findTrack(id)?.title ?? '' }), 'error');
+      return loadCurrent(playWhenReady, 0, { skipCurrent: true });
+    }
+    await playPrepared(seq, id);
+  }
+
+  async function playPrepared(seq: number, id: string) {
+    const src = await sourceFor(id);
+    if (seq !== rt.loadSeq) return revoke(src);
+    if (!src) return loadCurrent(playWhenReady, 0, { skipCurrent: true });
+    startSource(src, 0);
+    if (playWhenReady) audio.play().catch(() => set({ isPlaying: false }));
+    else set({ isPlaying: false });
+  }
+
   /** Loads `currentId`; if it cannot play, moves on to the next playable song. */
-  async function loadCurrent(autoplay: boolean, startAt = 0, opts: LoadOptions = {}) {
+  async function loadCurrent(
+    autoplay: boolean,
+    startAt = 0,
+    opts: LoadOptions = {},
+  ): Promise<void> {
+    cancelWait();
     const seq = ++rt.loadSeq;
     const pauseSeq = rt.userPauseSeq;
     const loading = waitForLibrary(LIBRARY_WAIT_MS);
@@ -341,11 +349,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (seq !== rt.loadSeq) return;
     const cursor = get();
     const target = await findTarget(cursor, !!opts.skipCurrent);
-    if (seq !== rt.loadSeq) return revoke(target?.src);
+    if (seq !== rt.loadSeq) return revoke(target && 'src' in target ? target.src : null);
     if (!target) return nothingToPlay(opts.before);
     if (target.move !== cursor) {
       commitSkip(target.move, opts.takenAt);
       startAt = 0;
+    }
+    if ('waitFor' in target) {
+      const userPaused = rt.userPauseSeq !== pauseSeq;
+      return prepareSuggestion(seq, target.waitFor, autoplay && !userPaused);
     }
     startSource(target.src, startAt);
     if (!autoplay) return;
@@ -364,11 +376,14 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const { currentId: id, mode } = get();
     if (mode !== 'track' || !id) return;
     const at = rt.pendingSeek ?? audio.currentTime;
+    const wasPlaying = get().isPlaying || !audio.paused;
+    if (get().preparingId === id) return;
+    cancelWait();
     const seq = ++rt.loadSeq;
     const pauseSeq = rt.userPauseSeq;
-    const wasPlaying = get().isPlaying || !audio.paused;
     const src = await sourceFor(id);
     if (seq !== rt.loadSeq || get().currentId !== id) return revoke(src);
+    if (!src && suggestionStatus(id) === 'pending') return void loadCurrent(wasPlaying, 0);
     if (!src) return skipToPlayable(wasPlaying ? 'while-playing' : 'while-paused');
     resetSource();
     if (src.startsWith('blob:')) rt.objectUrl = src;
@@ -410,14 +425,22 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   /** Empties `suggested`; warns the user if some were still waiting in the list. */
-  function dropSuggestions(): Pick<PlayerState, 'suggested'> {
+  function dropSuggestions(): Pick<PlayerState, 'suggested' | 'similarOn'> {
     const s = get();
     if (pendingSuggestions(s.context, s.index, s.suggested).length) toast(t('similar.removed'));
-    return { suggested: [] };
+    return { suggested: [], similarOn: false };
   }
 
-  const startRadio = (item: RadioItem, forceUrl?: string) =>
-    startRadioEngine(item, radioDeps, forceUrl);
+  /** Pause or resume while a suggestion is being prepared: only the intent changes. */
+  function togglePrepared(play = !playWhenReady) {
+    playWhenReady = play;
+    set({ isPlaying: play });
+  }
+
+  const startRadio = (item: RadioItem, forceUrl?: string) => {
+    cancelWait();
+    return startRadioEngine(item, radioDeps, forceUrl);
+  };
 
   function advance(auto: boolean) {
     const s = get();
@@ -451,6 +474,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (step(false)) {
         void loadCurrent(wasPlaying, 0, { takenAt });
       } else {
+        cancelWait();
         rt.loadSeq++;
         audio.pause();
         resetSource();
@@ -484,6 +508,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     contextInfo: saved?.contextInfo ?? null,
     shuffleCycles: saved?.shuffleCycles ?? {},
     suggested: saved?.suggested ?? [],
+    similarOn: saved?.similarOn ?? false,
+    preparingId: null,
     shuffle: loadValue<boolean>('shuffle', saved?.shuffle ?? false),
     contextShuffled: saved?.shuffle ?? false,
     repeat: saved?.repeat ?? 'off',
@@ -547,6 +573,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     togglePlay() {
       const s = get();
       if (s.mode === 'idle') return;
+      if (s.preparingId) return togglePrepared();
       if (s.mode === 'track' && (!audio.src || rt.broken || audio.error)) {
         void loadCurrent(true, s.position);
         return;
@@ -560,7 +587,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
     },
 
-    pause: userPause,
+    pause() {
+      if (get().preparingId) return togglePrepared(false);
+      userPause();
+    },
     next: () => advance(false),
 
     previous(opts?: { skipRestart?: boolean }) {
@@ -614,6 +644,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({
         context: [...s.context.slice(0, s.index + 1), ...upcoming],
         suggested: suggested.filter((id) => placed.has(id)),
+        similarOn: true,
       });
       persist();
     },

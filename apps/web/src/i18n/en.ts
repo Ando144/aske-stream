@@ -605,6 +605,13 @@ export const en = {
   'similar.kept': 'Saving to your music…',
   'similar.tip':
     'The spark marks suggested songs. The ones from YouTube download by themselves and are deleted 15 minutes after they play, unless you tap “Save to my music”.',
+  'settings.similarIncludeOwn': 'Similar songs: also include your songs',
+  'settings.similarIncludeOwnHint':
+    'When off, “Add similar songs” only brings new songs you do not have yet.',
+  'similar.preparing': 'Getting this song ready… It takes a few seconds.',
+  'similar.couldNotPrepare': 'We could not get “{title}” ready. Moving on to the next one.',
+  'similar.noneNew':
+    'We could not find new similar songs. Try another song or, in Settings, include your own too.',
   'queue.nextFrom': 'Next from: {name}',
   'queue.next': 'Next up',
   'queue.empty':

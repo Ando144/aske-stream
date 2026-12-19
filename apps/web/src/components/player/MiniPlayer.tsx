@@ -20,6 +20,7 @@ export function MiniPlayer() {
   const info = usePlayingInfo();
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
+  const preparing = usePlayer((s) => s.preparingId !== null && s.preparingId === s.currentId);
   const open = useUi((s) => s.setNowPlayingOpen);
   const { dx, phase, width, handlers, consumeSwipe } = useSwipe({
     onSwipe: changeSong,
@@ -50,6 +51,9 @@ export function MiniPlayer() {
           <div className="grow">
             <div className="track-title small">{info.title}</div>
             <div className="muted small ellipsis">{info.subtitle}</div>
+            {preparing && (
+              <div className="preparing-line small ellipsis">{t('similar.preparing')}</div>
+            )}
           </div>
         </SwipeTrack>
       </button>

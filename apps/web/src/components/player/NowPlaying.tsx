@@ -103,6 +103,7 @@ export function NowPlaying() {
 function SwipeableSong({ info }: { info: PlayingInfo }) {
   const t = useT();
   const { dx, phase, width, handlers } = useSwipe({ onSwipe: changeSong, allows: canChangeSong });
+  const preparing = usePlayer((s) => s.preparingId !== null && s.preparingId === s.currentId);
   return (
     <div
       className="np-swipe"
@@ -126,6 +127,7 @@ function SwipeableSong({ info }: { info: PlayingInfo }) {
           <div className="grow">
             <div className="np-title ellipsis">{info.title}</div>
             <div className="muted ellipsis">{info.subtitle}</div>
+            {preparing && <div className="preparing-line ellipsis">{t('similar.preparing')}</div>}
           </div>
           {info.kind === 'track' && (
             // Pressing the heart must not start a drag.

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   library: { tracks: {} as Record<string, unknown>, order: [] as string[], playlists: [] },
   pending: { queued: [] as string[], current: null as string | null, results: [] as unknown[] },
   finished: null as null | ((r: unknown) => void),
+  unsubscribers: [] as (() => void)[],
 }));
 
 const toast = vi.fn();
@@ -44,6 +45,10 @@ vi.mock('../src/similar/download', () => ({
 }));
 vi.mock('../src/similar/youtube', () => ({ youtubeCandidates }));
 vi.mock('../src/similar/pick', () => ({ pickFromLibrary, filterYoutube }));
+vi.mock('../src/stores/prefs', async () => {
+  const { create } = await import('zustand');
+  return { usePrefs: create(() => ({ similarIncludeOwn: false })) };
+});
 vi.mock('../src/stores/player', async () => {
   const { create } = await import('zustand');
   const usePlayer = create<Record<string, unknown>>((set, get) => ({
@@ -52,15 +57,26 @@ vi.mock('../src/stores/player', async () => {
     context: [] as string[],
     index: 0,
     suggested: [] as string[],
+    similarOn: false,
     setUpcoming: (upcoming: string[], suggested: string[]) => {
       const s = get() as { context: string[]; index: number };
       set({ context: [...s.context.slice(0, s.index + 1), ...upcoming], suggested });
     },
   }));
+  // Stores created by earlier tests must stop reacting to the shared player.
+  const subscribe = usePlayer.subscribe;
+  usePlayer.subscribe = (listener: Parameters<typeof subscribe>[0]) => {
+    const off = subscribe(listener);
+    h.unsubscribers.push(off);
+    return off;
+  };
   return { usePlayer };
 });
 
+const actualPick =
+  await vi.importActual<typeof import('../src/similar/pick')>('../src/similar/pick');
 const { t } = await import('../src/i18n');
+const { usePrefs } = await import('../src/stores/prefs');
 const { usePlayer } = await import('../src/stores/player');
 const { useSimilar } = await import('../src/stores/similar');
 
@@ -83,7 +99,7 @@ function sug(id: string, over: Partial<EphemeralTrack['suggestion']> = {}, locat
     },
   } as unknown as EphemeralTrack;
 }
-const video = (id: string) => ({ id, title: id, author: 'au', duration: 60, thumbnail: 't' });
+const video = (id: string) => ({ id, title: id, author: `au-${id}`, duration: 60, thumbnail: 't' });
 const own = (n: number) => Array.from({ length: n }, (_, i) => `o${i}`);
 
 function play(ctx: string[], index = 0, extra: Record<string, unknown> = {}) {
@@ -120,10 +136,14 @@ beforeEach(async () => {
   h.library.tracks = Object.fromEntries(own(20).map((id) => [id, { id, title: id, artist: 'a' }]));
   h.library.order = own(20);
   useSimilar.setState({ tracks: {}, busy: false });
+  usePrefs.setState({ similarIncludeOwn: true });
   play(own(10));
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  for (const off of h.unsubscribers.splice(0)) off();
+  vi.useRealTimers();
+});
 
 describe('shuffleIn', () => {
   it('warns and does nothing when no song is playing', async () => {
@@ -154,6 +174,46 @@ describe('shuffleIn', () => {
     await useSimilar.getState().shuffleIn();
     expect(toast).toHaveBeenCalledWith(t('similar.none'));
     expect(usePlayer.getState().suggested).toEqual([]);
+  });
+
+  describe('only new songs (own library switch off)', () => {
+    beforeEach(() => {
+      usePrefs.setState({ similarIncludeOwn: false });
+      filterYoutube.mockImplementation(actualPick.filterYoutube);
+      pickFromLibrary.mockReturnValue(['o15']);
+    });
+
+    it('never picks from the library and asks YouTube for the whole count', async () => {
+      youtubeCandidates.mockResolvedValue([video('A'), video('B'), video('C')]);
+      await useSimilar.getState().shuffleIn();
+      expect(pickFromLibrary).not.toHaveBeenCalled();
+      expect(usePlayer.getState().suggested.sort()).toEqual(['sg-A', 'sg-B', 'sg-C']);
+    });
+
+    it('drops videos that match a library song by id or by title and artist', async () => {
+      h.library.tracks = {
+        o0: { id: 'o0', title: 'Own', artist: 'a', sourceRef: 'X' },
+        o1: { id: 'o1', title: 'Hello', artist: 'Adele' },
+      };
+      youtubeCandidates.mockResolvedValue([
+        video('X'),
+        { id: 'Y', title: 'Adele - Hello (Official Video)', author: 'AdeleVEVO', duration: 60 },
+        video('Z'),
+      ]);
+      await useSimilar.getState().shuffleIn();
+      expect(usePlayer.getState().suggested).toEqual(['sg-Z']);
+    });
+
+    it('says there is nothing new when YouTube only offers known songs', async () => {
+      await useSimilar.getState().shuffleIn();
+      expect(toast).toHaveBeenCalledWith(t('similar.noneNew'));
+    });
+  });
+
+  it('with the switch on, library songs are mixed in', async () => {
+    pickFromLibrary.mockReturnValue(['o15']);
+    await useSimilar.getState().shuffleIn();
+    expect(usePlayer.getState().suggested).toEqual(['o15']);
   });
 
   it('mixes library and YouTube picks into the upcoming songs and stores the YouTube ones', async () => {
@@ -256,12 +316,162 @@ describe('shuffleIn', () => {
     expect(youtubeCandidates).not.toHaveBeenCalled();
   });
 
+  it('waits for a refill in flight instead of losing its result', async () => {
+    vi.resetModules();
+    const S = (await import('../src/stores/similar')).useSimilar;
+    const P = (await import('../src/stores/player')).usePlayer;
+    usePrefs.setState({ similarIncludeOwn: false });
+    let release!: (v: ReturnType<typeof video>[]) => void;
+    youtubeCandidates.mockReturnValueOnce(new Promise((r) => (release = r)));
+    youtubeCandidates.mockResolvedValue(Array.from({ length: 12 }, (_, i) => video(`w${i}`)));
+    P.setState({ context: own(30), index: 0, currentId: 'o0', queue: [], suggested: [] });
+    await S.getState().init();
+    P.setState({ similarOn: true, index: 1, currentId: 'o1' });
+    await vi.waitFor(() => expect(youtubeCandidates).toHaveBeenCalledTimes(1));
+    const run = S.getState().shuffleIn();
+    await Promise.resolve();
+    expect(youtubeCandidates).toHaveBeenCalledTimes(1);
+    release(Array.from({ length: 12 }, (_, i) => video(`r${i}`)));
+    await run;
+    expect(youtubeCandidates).toHaveBeenCalledTimes(2);
+    expect(S.getState().busy).toBe(false);
+    P.setState({ similarOn: false });
+  });
+
   it('shows a generic error and frees the button if something throws', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     youtubeCandidates.mockRejectedValue(new Error('boom'));
     await useSimilar.getState().shuffleIn();
     expect(toast).toHaveBeenCalledWith(t('toast.error'), 'error');
     expect(useSimilar.getState().busy).toBe(false);
+  });
+});
+
+describe('refill', () => {
+  let S: typeof useSimilar;
+  let P: typeof usePlayer;
+  let tick = 0;
+  beforeEach(async () => {
+    vi.resetModules();
+    S = (await import('../src/stores/similar')).useSimilar;
+    P = (await import('../src/stores/player')).usePlayer;
+    usePrefs.setState({ similarIncludeOwn: false });
+    filterYoutube.mockImplementation(actualPick.filterYoutube);
+    youtubeCandidates.mockResolvedValue(Array.from({ length: 12 }, (_, i) => video(`n${i}`)));
+    P.setState({ context: own(30), index: 0, currentId: 'o0', queue: [], suggested: [] });
+    await S.getState().init();
+  });
+  afterEach(() => {
+    P.setState({ similarOn: false });
+    S.setState({ tracks: {} });
+  });
+  const step = (similarOn: boolean, suggested: string[]) => {
+    const ctx = [...own(30), ...suggested];
+    tick++;
+    P.setState({ similarOn, suggested, context: ctx, index: tick, currentId: ctx[tick] ?? null });
+  };
+
+  it('asks for the missing ones when 2 are pending and keeps at most 10', async () => {
+    const two = ['sg-p1', 'sg-p2'];
+    S.setState({ tracks: { 'sg-p1': sug('p1'), 'sg-p2': sug('p2') } });
+    step(true, two);
+    await vi.waitFor(() => expect((P.getState().suggested as string[]).length).toBe(10));
+    const suggested = P.getState().suggested as string[];
+    expect(new Set(suggested).size).toBe(10);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('does nothing with 3 pending or with similar songs off', async () => {
+    step(true, ['sg-p1', 'sg-p2', 'sg-p3']);
+    step(false, ['sg-p1']);
+    await Promise.resolve();
+    expect(youtubeCandidates).not.toHaveBeenCalled();
+  });
+
+  it('does not suggest a song that already played, even if its audio was deleted', async () => {
+    for (const off of h.unsubscribers.splice(0)) off();
+    h.kv.set('similar-seen-v1', { n0: { title: 'n0', artist: 'au-n0', at: NOW } });
+    vi.resetModules();
+    S = (await import('../src/stores/similar')).useSimilar;
+    P = (await import('../src/stores/player')).usePlayer;
+    P.setState({ context: own(30), index: 0, currentId: 'o0', queue: [], suggested: [] });
+    await S.getState().init();
+    step(true, []);
+    await vi.waitFor(() => expect((P.getState().suggested as string[]).length).toBe(10));
+    expect(P.getState().suggested).not.toContain('sg-n0');
+  });
+
+  it('waits 5 minutes after a failure before trying again', async () => {
+    youtubeCandidates.mockResolvedValue(null);
+    step(true, []);
+    await vi.waitFor(() => expect(youtubeCandidates).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
+    step(true, []);
+    expect(youtubeCandidates).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(NOW + 6 * MIN);
+    step(true, []);
+    await vi.waitFor(() => expect(youtubeCandidates).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('suggestion gate', () => {
+  let S: typeof useSimilar;
+  let gate: typeof import('../src/player/suggestionGate');
+  beforeEach(async () => {
+    vi.resetModules();
+    S = (await import('../src/stores/similar')).useSimilar;
+    gate = await import('../src/player/suggestionGate');
+    h.kv.set('similar-v1', {
+      'sg-dev': sug('dev', {}, { device: true }),
+      'sg-bad': sug('bad', { failed: true }),
+      'sg-new': sug('new'),
+    });
+    (await import('../src/stores/player')).usePlayer.setState({
+      context: ['sg-dev', 'o1', 'o2', 'sg-bad', 'sg-new'],
+      index: 0,
+      currentId: 'sg-dev',
+      queue: [],
+      suggested: [],
+    });
+    await S.getState().init();
+    downloadSuggestion.mockClear();
+  });
+  afterEach(() => {
+    gate.registerSuggestionGate(null);
+    S.setState({ tracks: {} });
+  });
+
+  it('reports none, failed and pending', () => {
+    expect(gate.suggestionStatus('o1')).toBe('none');
+    expect(gate.suggestionStatus('sg-dev')).toBe('none');
+    expect(gate.suggestionStatus('sg-bad')).toBe('failed');
+    expect(gate.suggestionStatus('sg-gone')).toBe('failed');
+    expect(gate.suggestionStatus('sg-new')).toBe('pending');
+  });
+
+  it('wait starts the download and resolves when it is on the device', async () => {
+    const done = gate.waitForSuggestionReady('sg-new', new AbortController().signal);
+    expect(downloadSuggestion).toHaveBeenCalledTimes(1);
+    const track = S.getState().tracks['sg-new']!;
+    S.setState({
+      tracks: { ...S.getState().tracks, 'sg-new': { ...track, locations: { device: true } } },
+    });
+    await expect(done).resolves.toBe('ready');
+  });
+
+  it('wait does not start a second download', async () => {
+    const ctl = new AbortController();
+    const first = gate.waitForSuggestionReady('sg-new', ctl.signal);
+    void gate.waitForSuggestionReady('sg-new', ctl.signal);
+    expect(downloadSuggestion).toHaveBeenCalledTimes(1);
+    ctl.abort();
+    await expect(first).resolves.toBe('cancelled');
+  });
+
+  it('wait fails right away for a missing suggestion', async () => {
+    await expect(
+      gate.waitForSuggestionReady('sg-gone', new AbortController().signal),
+    ).resolves.toBe('failed');
   });
 });
 
@@ -376,6 +586,44 @@ describe('init: prefetch window and playing marks', () => {
     P.setState({ currentId: 'o0', index: 0 });
     P.setState({ currentId: 'sg-a', index: 1 });
     expect(S.getState().tracks['sg-a']!.suggestion.playedAt).toBe(NOW);
+  });
+
+  it('does not count a suggestion that failed to prepare as played', async () => {
+    h.kv.set('similar-v1', { 'sg-a': sug('a', { failed: true }) });
+    playIn(['o0', 'sg-a']);
+    await S.getState().init();
+    P.setState({ currentId: 'sg-a', index: 1, preparingId: 'sg-a' });
+    P.setState({ preparingId: null });
+    expect(S.getState().tracks['sg-a']!.suggestion.playedAt).toBeNull();
+    expect(h.kv.get('similar-seen-v1')).toBeUndefined();
+  });
+
+  it('counts it as played when preparation ends and it is ready', async () => {
+    h.kv.set('similar-v1', { 'sg-a': sug('a') });
+    playIn(['o0', 'sg-a']);
+    await S.getState().init();
+    P.setState({ currentId: 'sg-a', index: 1, preparingId: 'sg-a' });
+    expect(S.getState().tracks['sg-a']!.suggestion.playedAt).toBeNull();
+    S.setState({
+      tracks: { 'sg-a': { ...S.getState().tracks['sg-a']!, locations: { device: true } } },
+    });
+    P.setState({ preparingId: null });
+    expect(S.getState().tracks['sg-a']!.suggestion.playedAt).toBe(NOW);
+  });
+
+  it('remembers what played, so it is not suggested again after its audio is deleted', async () => {
+    h.kv.set('similar-v1', { 'sg-a': sug('a', {}, { device: true }) });
+    playIn(['o0', 'sg-a']);
+    await S.getState().init();
+    P.setState({ currentId: 'sg-a', index: 1 });
+    expect(h.kv.get('similar-seen-v1')).toMatchObject({ a: { title: 'a', at: NOW } });
+    S.setState({ tracks: {} });
+    P.setState({ currentId: 'o0', index: 0 });
+    filterYoutube.mockImplementation(actualPick.filterYoutube);
+    usePrefs.setState({ similarIncludeOwn: false });
+    youtubeCandidates.mockResolvedValue([video('a'), video('b')]);
+    await S.getState().shuffleIn();
+    expect(P.getState().suggested).toEqual(['sg-b']);
   });
 
   it('cleans expired suggestions on open and again every minute while open', async () => {

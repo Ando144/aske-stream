@@ -13,6 +13,7 @@ import { clearLyrics } from '../../lyrics/cache';
 import { useLyrics } from '../../stores/lyrics';
 import { usePlayer } from '../../stores/player';
 import { usePrefs } from '../../stores/prefs';
+import { isNative } from '../../native/platform';
 import { LANGUAGES, useI18n, useT, type Language } from '../../i18n';
 
 const THEME_OPTIONS = [
@@ -159,6 +160,24 @@ export function PlaybackSection() {
             <span />
           </span>
         </div>
+        {isNative && (
+          <div className="setting">
+            <label className="grow" htmlFor="similar-include-own">
+              <div>{t('settings.similarIncludeOwn')}</div>
+              <div className="faint small">{t('settings.similarIncludeOwnHint')}</div>
+            </label>
+            <span className="toggle">
+              <input
+                id="similar-include-own"
+                type="checkbox"
+                role="switch"
+                checked={prefs.similarIncludeOwn}
+                onChange={(e) => prefs.set({ similarIncludeOwn: e.target.checked })}
+              />
+              <span />
+            </span>
+          </div>
+        )}
         <CrossfadeSetting />
       </div>
     </>

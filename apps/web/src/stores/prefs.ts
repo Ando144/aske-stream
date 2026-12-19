@@ -13,6 +13,8 @@ interface Prefs {
   normalizeVolume: boolean;
   /** Seconds of overlap between songs; 0 means no transition. */
   crossfadeSeconds: number;
+  /** "Add similar songs" may also mix in songs from the user's own library. */
+  similarIncludeOwn: boolean;
 }
 
 interface PrefsState extends Prefs {
@@ -25,6 +27,7 @@ const DEFAULTS: Prefs = {
   lyricsEnabled: true,
   normalizeVolume: true,
   crossfadeSeconds: 0,
+  similarIncludeOwn: false,
 };
 
 const media = window.matchMedia?.('(prefers-color-scheme: light)');

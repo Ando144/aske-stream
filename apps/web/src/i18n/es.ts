@@ -615,6 +615,13 @@ export const es: Messages = {
   'similar.kept': 'Guardando en tu música…',
   'similar.tip':
     'La chispa marca las canciones sugeridas. Las que vienen de YouTube se descargan solas y se borran 15 minutos después de sonar, salvo que pulses «Guardar en mi música».',
+  'settings.similarIncludeOwn': 'Parecidas: incluir también tus canciones',
+  'settings.similarIncludeOwnHint':
+    'Apagado, «Añadir parecidas» solo trae canciones nuevas que aún no tienes.',
+  'similar.preparing': 'Preparando esta canción… Tarda unos segundos.',
+  'similar.couldNotPrepare': 'No hemos podido preparar «{title}». Pasamos a la siguiente.',
+  'similar.noneNew':
+    'No encontramos canciones nuevas parecidas. Prueba con otra canción o, en Ajustes, incluye también las tuyas.',
   'queue.nextFrom': 'A continuación de: {name}',
   'queue.next': 'A continuación',
   'queue.empty':

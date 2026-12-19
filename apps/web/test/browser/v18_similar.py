@@ -14,16 +14,32 @@ from v9_095 import BASE, CHROME, HERE, PHONE, Network
 from v9_095 import open_tab, player, set_up_phone_library, wait_downloads, wait_for
 
 OUT = os.environ.get("SHOTS") or os.path.join(HERE, "shots", "shots18")
-ES_FILE = os.path.join(HERE, "..", "..", "src", "i18n", "es.ts")
+I18N = os.path.join(HERE, "..", "..", "src", "i18n")
+ES_FILE = os.path.join(I18N, "es.ts")
+PLAYBACK_FILE = os.path.join(I18N, "playback.ts")
 VIDEO_IDS = [f"song000000{n}" for n in range(1, 9)]
 MAX_SUGGESTED = 10
 PREFETCH_AHEAD = 3
 
+DELAY_KEY = "aske:test-suggestion-delay-ms"
+FAIL_KEY = "aske:test-suggestion-fail"
+OWN_VIDEO_ID = "song0000002"  # in the library and offered by the fake phone
+OWN_TITLE_ID = "duptitle001"  # same title and artist as a library song, other id
+REFILL_ROUNDS = 2
+
 INIT_SCRIPT = """localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));"""
 
 
+def spanish_part(path):
+    text = open(path, encoding="utf-8").read()
+    if not path.endswith("playback.ts"):
+        return text
+    # playback.ts holds en, es and eu objects: keep only the Spanish one.
+    return text.split("export const playbackEs")[1].split("export const playbackEu")[0]
+
+
 def load_messages():
-    text = open(ES_FILE, encoding="utf-8").read()
+    text = spanish_part(ES_FILE) + "\n" + spanish_part(PLAYBACK_FILE)
     pattern = r"^\s*'([\w.]+)':\s*\n?\s*'((?:[^'\\]|\\.)*)',?$"
     return {m.group(1): m.group(2).replace("\\'", "'") for m in re.finditer(pattern, text, re.M)}
 
@@ -335,6 +351,134 @@ def check_new_list(page):
     print("ok new list: no sparks in the queue and the notice shows")
 
 
+def set_flag(page, key, value):
+    if value is None:
+        page.evaluate("(k) => localStorage.removeItem(k)", key)
+    else:
+        page.evaluate("([k, v]) => localStorage.setItem(k, v)", [key, value])
+
+
+def prefix_of(key):
+    """The fixed start of a text that has a {title} hole."""
+    return msg(key).split("{")[0].strip()
+
+
+def suffix_of(key):
+    """The fixed end of a text that has a {title} hole."""
+    return msg(key).split("}")[-1].strip()
+
+
+def video_of(track_id):
+    return track_id[len("sg-") :]
+
+
+def check_only_new(page):
+    library = set(source_refs(page).values())
+    ids = suggested_ids(page)
+    assert ids, "needs suggestions"
+    assert all(is_suggestion(i) for i in ids), f"an own song was suggested: {ids}"
+    videos = {video_of(i) for i in ids}
+    assert not videos & library, f"suggested songs already in the library: {videos & library}"
+    assert OWN_TITLE_ID not in videos, "a song with the same title and artist was suggested"
+    print(f"ok only new: none of the {len(ids)} suggestions is already in the library")
+
+
+def far_pending(page):
+    return pending_suggestions(page)[-1]
+
+
+def tap_queue_suggestion(page, track_id):
+    assert track_id == far_pending(page), "only the last suggestion row is tapped"
+    page.locator(".queue-panel .queue-item:has(.queue-spark)").last.locator("button.row").click()
+
+
+def check_wait_not_skip(page):
+    set_flag(page, DELAY_KEY, "4000")
+    press_similar(page, "similar.buttonAgain")
+    wait_for(page, lambda: pending_suggestions(page), "fresh suggestions")
+    target = far_pending(page)
+    assert video_of(target) not in downloaded_suggestions(page), "the far suggestion was downloaded"
+    tap_queue_suggestion(page, target)
+    expect(page.locator(".now-playing .preparing-line", has_text=msg("similar.preparing"))).to_be_visible()
+    skipped = page.locator(".toast", has_text=suffix_of("playback.skippedUnavailable"))
+    for _ in range(6):
+        assert current_id(page) == target, f"moved to {current_id(page)} while preparing"
+        assert skipped.count() == 0, "the song was skipped as unavailable while it downloaded"
+        page.wait_for_timeout(500)
+    shot(page, "06-preparando")
+    wait_playing(page)
+    assert current_id(page) == target, "the song changed before it played"
+    set_flag(page, DELAY_KEY, None)
+    print("ok wait: a far suggestion shows 'preparing', is not skipped, and then plays")
+
+
+def check_failed_prepare(page):
+    set_flag(page, FAIL_KEY, "1")
+    press_similar(page, "similar.buttonAgain")
+    wait_for(page, lambda: pending_suggestions(page), "fresh suggestions")
+    target = far_pending(page)
+    assert video_of(target) not in downloaded_suggestions(page)
+    tap_queue_suggestion(page, target)
+    expect(page.locator(".toast.error", has_text=prefix_of("similar.couldNotPrepare"))).to_be_visible(
+        timeout=15000  # the phone's queue may still hold slow downloads from the check before
+    )
+    wait_for(page, lambda: current_id(page) != target, "the next song after the failure")
+    set_flag(page, FAIL_KEY, None)
+    print("ok failed prepare: the notice shows and the next song plays")
+
+
+def refill_round(page, seen, library):
+    """Skips until few suggestions are left, then waits for new ones."""
+    for _ in range(14):
+        if len(pending_suggestions(page)) <= 2:
+            break
+        next_song(page)
+    wait_for(page, lambda: set(pending_suggestions(page)) - seen, "new suggestions after skipping")
+    fresh = set(pending_suggestions(page)) - seen
+    videos = {video_of(i) for i in fresh}
+    assert not videos & library, f"refill brought library songs: {videos & library}"
+    assert OWN_TITLE_ID not in videos
+    assert len(pending_suggestions(page)) == len(set(pending_suggestions(page))), "duplicates"
+    assert_spaced(page)
+    seen |= fresh
+    return len(fresh)
+
+
+def check_refill(page):
+    library = set(source_refs(page).values())
+    seen = set(suggested_ids(page))
+    press_similar(page, "similar.buttonAgain")
+    seen |= set(suggested_ids(page))
+    for round_number in range(1, REFILL_ROUNDS + 1):
+        added = refill_round(page, seen, library)
+        print(f"  refill round {round_number}: {added} new suggestions")
+    print("ok refill: skipping to the last suggestions brings new ones, twice, never repeated")
+
+
+def open_settings(page):
+    close_player(page)
+    page.locator(".icon-btn[aria-label='Ajustes']").first.click()
+    page.locator("#similar-include-own").scroll_into_view_if_needed()
+
+
+def set_include_own(page, on):
+    open_settings(page)
+    switch = page.locator("#similar-include-own")
+    page.locator("label[for='similar-include-own']").click()
+    expect(switch).to_be_checked(checked=on)
+    open_tab(page, "Biblioteca")
+
+
+def check_include_own(page):
+    set_include_own(page, True)
+    open_queue(page)
+    press_similar(page, "similar.buttonAgain")
+    assert page.locator(".toast.error").count() == 0, "an error showed with own songs included"
+    set_include_own(page, False)
+    open_queue(page)
+    print("ok include own: the switch turns on, 'Change' works, and it turns off")
+
+
 def run(browser):
     net = Network()
     context = browser.new_context(
@@ -361,6 +505,11 @@ def run(browser):
     check_expiry(page, played)
     check_failure(page)
     check_shuffle(page)
+    check_only_new(page)
+    check_wait_not_skip(page)
+    check_failed_prepare(page)
+    check_refill(page)
+    check_include_own(page)
     check_new_list(page)
     context.close()
     assert not errors, errors

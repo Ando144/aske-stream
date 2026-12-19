@@ -4,8 +4,12 @@ import {
   interleave,
   mergePicks,
   ownAnchor,
+  pendingCount,
   pendingSuggestions,
+  placeRefill,
   reapplySuggestions,
+  refillSize,
+  shouldRefill,
   stripSuggestions,
   suggestionCount,
 } from '../src/similar/mix';
@@ -112,5 +116,30 @@ describe('reapplySuggestions', () => {
     const r = reapplySuggestions(['o0', 'sg-cur', 'o1'], 1, ['sg-cur'], every2);
     expect(r.context).toEqual(['o0', 'sg-cur', 'o1']);
     expect(r.suggested).toEqual(['sg-cur']);
+  });
+});
+
+describe('refill helpers', () => {
+  it('pendingCount skips the current one', () => {
+    const p = { queue: [], context: ['a', 's1', 'b', 's2'], index: 1, suggested: ['s1', 's2'] };
+    expect(pendingCount(p)).toBe(1);
+  });
+
+  it('shouldRefill and refillSize', () => {
+    expect(shouldRefill(2, true, false)).toBe(true);
+    expect(shouldRefill(3, true, false)).toBe(false);
+    expect(shouldRefill(0, false, false)).toBe(false);
+    expect(shouldRefill(0, true, true)).toBe(false);
+    expect(refillSize(4)).toBe(6);
+    expect(refillSize(12)).toBe(0);
+  });
+
+  it('placeRefill keeps the head, spreads picks and keeps own songs', () => {
+    const upcoming = ['o1', 's1', 'o2', 'o3', 'o4', 'o5', 'o6'];
+    const out = placeRefill(upcoming, new Set(['s1']), ['n1', 'n2'], () => 0);
+    expect(out.slice(0, 2)).toEqual(['o1', 's1']);
+    expect(out.filter((id) => id.startsWith('o'))).toEqual(['o1', 'o2', 'o3', 'o4', 'o5', 'o6']);
+    expect(out).toContain('n1');
+    expect(out).toContain('n2');
   });
 });
