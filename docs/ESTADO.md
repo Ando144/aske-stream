@@ -8,12 +8,12 @@ Actualizado: 2026-12-20
 - **Sin publicar, ya en commits locales (`9db8880`, `eb1f3d2`, sin push):**
   - Web: el enlace del APK tiene margen; los medios de la fase 15 están arreglados; se puede abrir el detalle y el reproductor grande de la canción que suena (portada, título y artista abren el grande; botón ⋮ con «Eliminar»).
   - Fase 16, tres widgets de Android (Aske Stream, Reproductor, Accesos) de 4x1 a 4x2. Con la app viva mandan órdenes por `AutoHub`. Con la app cerrada abren la app, reanudan la última canción y vuelven al inicio en 15 s; si Android lo impide, dicen «Toca para seguir escuchando». Ayuda `android-widget`, `docs/android.md`, JUnit en `android.yml`.
-- **Auditoría de seguridad (T1-T5), sin publicar ni push:** homepage y favicon validados; `LinkRules` (Java) solo acepta enlaces https y `ytsearch`; permisos del workflow `android.yml` por job; comentario sobre cleartext en el manifiesto; artículo de ayuda `lost-device`; wrangler 4.176; recorte de espacios en enlaces pegados; Node 24 y `@capacitor/cli` 9.2.0 (`core`/`android`/plugins siguen en 8: Capacitor 9 completo queda como fase aparte).
+- **Auditoría de seguridad (T1-T5), sin publicar ni push:** homepage y favicon validados; `LinkRules` (Java) solo acepta enlaces https y `ytsearch`; permisos del workflow `android.yml` por job; comentario sobre cleartext en el manifiesto; artículo de ayuda `lost-device`; wrangler 4.176.
 
 ## En curso / siguiente
 
 - `git push` (en Linux con `git -c credential.helper= -c credential.helper='!gh auth git-credential' push`) y después `gh workflow run android.yml --ref main`: **el Java de los widgets y `LinkRules` no se ha compilado nunca**; puede fallar a la primera.
-- Tras el push, `gh workflow run android.yml --ref main`: comprobar Node 24, que `cap sync` acepte CLI 9 con core/android 8 (si se queja, hacer Capacitor 9 completo) y compilar el Java de widgets y `LinkRules`.
+- Tras el push, `gh workflow run android.yml --ref main` para compilar el Java de widgets y `LinkRules`. Probado solo con CLI 9 + core/android 8 (e2ec311, revertido): Gradle falla con `cdvPluginPostBuildExtras` en `capacitor-cordova-android-plugins/build.gradle`; el CLI 9 exige Capacitor 9 completo (core, android y plugins) y Node 24, como fase aparte.
 - Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis).
 - Probar widgets en el móvil: añadir los tres, estirarlos, play/pausa/siguiente con la app viva, play con la app cerrada del todo, Aleatorio, Buscar, Biblioteca, ahorro de batería.
 - Desplegar la web (`npm run deploy`; el Hub no cambió) y sacar v0.20.0 con los widgets.
@@ -37,4 +37,4 @@ Actualizado: 2026-12-20
 - Medios de la revisión de widgets, sin arreglar: la portada se decodifica y reescribe cada 5 s mientras suena (guardar solo si cambia `getNowPlaying()`); el artículo `android-widget` en euskera dice «Sakatu» y `strings.xml` «Ukitu»; el comentario de `native/widget.ts` nombra `AskeWidgetPlugin.java` en vez de `WidgetPlugin.java`.
 - La reposición de parecidas puede no encontrar nada si YouTube no da relacionadas nuevas; solo se ve en el móvil.
 - Si «Añadir parecidas» bloquea una reposición, esta no se reevalúa hasta el siguiente cambio de canción.
-- `npm audit`: quedan 4 avisos moderados, de herramientas de desarrollo (no van en la app): `glob`, `workbox-build`, `minimatch` y `vite-plugin-pwa`; el arreglo propuesto baja `vite-plugin-pwa` de 2.0.0 a 1.1.0 (incompatible).
+- `npm audit`: quedan 5 avisos, todos de herramientas de desarrollo (no van en la app). 1 alta: `tar`, por `@capacitor/cli` 8.6.2 (depende de `tar` ^7; se arregla con Capacitor CLI 9). 4 moderadas: `glob`, `workbox-build`, `minimatch`, `vite-plugin-pwa`; el arreglo propuesto baja `vite-plugin-pwa` de 2.0.0 a 1.1.0 (incompatible).
