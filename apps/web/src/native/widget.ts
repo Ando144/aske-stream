@@ -3,7 +3,7 @@ import { isNative } from './platform';
 
 export type WidgetCommand = 'play' | 'shuffle' | 'library' | 'search';
 
-/** Native plugin (apps/mobile/android/.../AskeWidgetPlugin.java). */
+/** Native plugin (apps/mobile/android/.../WidgetPlugin.java). */
 export interface AskeWidgetPlugin {
   /** The command the app was opened with from a widget; it is cleared once read. */
   takePending(): Promise<{ command: WidgetCommand | null }>;

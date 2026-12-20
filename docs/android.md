@@ -34,15 +34,15 @@ device files, podcasts and radio share one code path with the web app.
 `apps/web/src/native/mediaControls.ts` hides the difference: the browser uses
 the standard Media Session API, the app uses the native plugin.
 
-## Seguridad: tráfico http
+## Security: http traffic
 
-La app permite tráfico `http://` (`usesCleartextTraffic` y `allowMixedContent`) porque muchas
-emisoras de radio solo emiten así. El riesgo es que ese audio viaja sin cifrar por la red. Es
-aceptable porque es audio público de radio y solo se carga `http` para esos streams: las llamadas a
-la API y a Google van siempre por https.
+The app allows `http://` traffic (`usesCleartextTraffic` and `allowMixedContent`) because many
+radio stations only broadcast that way. The risk is that this audio travels unencrypted over the
+network. It is acceptable because it is public radio audio and `http` is only loaded for those
+streams: calls to the API and to Google always go over https.
 
-Además, el workflow `android.yml` tiene permisos de solo lectura por defecto; solo el job `apk`
-puede escribir (para publicar la release) y el checkout no guarda credenciales.
+Also, the `android.yml` workflow has read-only permissions by default; only the `apk` job can
+write (to publish the release) and the checkout does not keep credentials.
 
 ## Android Auto
 

@@ -232,7 +232,7 @@ If it says “Open Aske Stream on your phone”, open it and look again. If the 
 
 **Handitzeko:** eduki sakatuta, askatu eta arrastatu ertzetako puntuak behera. Errenkada batetik (4x1) bietara (4x2) pasatzen da.
 
-**Aplikazioa itxita bazegoen:** play sakatzean une batez irekitzen da eta azken abestiarekin jarraitzen du; gero bere kabuz hasierara itzultzen da. Bateria aurrezteak galarazten badu, widgetak **Sakatu entzuten jarraitzeko** dio: sakatu eta aplikazioa irekiko da. Saihesteko, ikusi [[background|nola saihestu mugikorrak aplikazioa ixtea]].`,
+**Aplikazioa itxita bazegoen:** play sakatzean une batez irekitzen da eta azken abestiarekin jarraitzen du; gero bere kabuz hasierara itzultzen da. Bateria aurrezteak galarazten badu, widgetak **Ukitu entzuten jarraitzeko** dio: sakatu eta aplikazioa irekiko da. Saihesteko, ikusi [[background|nola saihestu mugikorrak aplikazioa ixtea]].`,
     },
   },
 ];
