@@ -8,7 +8,7 @@ To run your own instance instead of working on the code, see the
 
 | Tool                       | Needed for                                                                 |
 | -------------------------- | -------------------------------------------------------------------------- |
-| Node.js 22.12 or newer     | Everything. [`.nvmrc`](../.nvmrc) selects Node 22                          |
+| Node.js 24 or newer        | Everything. [`.nvmrc`](../.nvmrc) selects Node 24                          |
 | Git                        | Getting the code                                                           |
 | ffmpeg (optional)          | The [ingest CLI](ingest.md), documentation pictures and some browser tests |
 | yt-dlp and Deno (optional) | Adding YouTube links with the ingest CLI                                   |

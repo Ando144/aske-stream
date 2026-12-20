@@ -19,6 +19,6 @@
     "@capgo/capacitor-media-session": "^8.1.11"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.2"
+    "@capacitor/cli": "^9.2.0"
   }
 }

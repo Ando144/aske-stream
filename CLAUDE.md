@@ -8,7 +8,7 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
 
 ## Stack
 
-- Monorepo npm workspaces, Node ≥ 22.12, TypeScript estricto, Prettier.
+- Monorepo npm workspaces, Node ≥ 24, TypeScript estricto, Prettier.
 - `apps/web`: React 19 + Vite 8 + zustand + wouter + idb. Vitest.
 - `apps/api`: Cloudflare Worker con Hono + zod, D1 (SQL) y R2 (audio). Vitest.
 - `apps/mobile`: Capacitor 8 (Android). Plugins Java propios en
