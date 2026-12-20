@@ -30,7 +30,13 @@ export function AppUpdatePanel() {
             <div className="faint small">{t('android.text')}</div>
           </div>
         </div>
-        <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="btn small">
+        <a
+          href={RELEASES_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="btn small"
+          style={{ marginTop: 12 }}
+        >
           <ExternalLink size={16} /> {t('android.download')}
         </a>
       </div>

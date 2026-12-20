@@ -7,7 +7,7 @@ vi.mock('../src/stores/setup', () => ({
 vi.mock('../src/api/client', () => ({ api: { health: vi.fn() } }));
 
 import { api } from '../src/api/client';
-import { useServerUpdate } from '../src/stores/serverUpdate';
+import { hasNewMissing, useServerUpdate } from '../src/stores/serverUpdate';
 import { useSetup } from '../src/stores/setup';
 
 const saved = new Map<string, string>();
@@ -110,5 +110,19 @@ describe('serverUpdate', () => {
   it('markOutdated without a feature only sets behind', () => {
     useServerUpdate.getState().markOutdated();
     expect(useServerUpdate.getState()).toMatchObject({ behind: true, missing: [], detected: [] });
+  });
+});
+
+describe('hasNewMissing', () => {
+  it('shows when something is missing and nothing was dismissed', () => {
+    expect(hasNewMissing(['pairing'], null)).toBe(true);
+    expect(hasNewMissing([], null)).toBe(false);
+  });
+  it('stays hidden when the list only shrinks or stays equal', () => {
+    expect(hasNewMissing(['pairing'], 'pairing,redownload')).toBe(false);
+    expect(hasNewMissing(['pairing', 'redownload'], 'pairing,redownload')).toBe(false);
+  });
+  it('shows again when something new is missing', () => {
+    expect(hasNewMissing(['pairing', 'audioSites'], 'pairing,redownload')).toBe(true);
   });
 });

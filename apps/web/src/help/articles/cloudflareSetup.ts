@@ -136,7 +136,7 @@ Cloudflareren orria kargatzen amaitzen ez bada, ikusi [[cloudflare-stuck|Cloudfl
     body: {
       es: `Cuando sale una versión nueva de la app, tu servidor de Cloudflare puede quedarse con la versión antigua. Algunas funciones nuevas (por ejemplo, fijar playlists) no funcionan hasta que lo actualices.
 
-**Cuándo hace falta:** cuando la app te lo avisa con un cartel («Tu servidor tiene una versión antigua. Actualízalo en Ajustes.») o en **Ajustes → Tu servidor**, donde siempre se ve si está al día. El cartel solo sale si a tu servidor le falta alguna función; se cierra con **Cerrar** y no vuelve hasta que falte algo nuevo. Mira [[cloudflare-old|Tu servidor no tiene las novedades]].
+**Cuándo hace falta:** cuando la app te lo avisa con un cartel («Tu servidor necesita una actualización para algunas funciones nuevas.») o en **Ajustes → Tu servidor**, donde siempre se ve si está al día. El cartel solo sale si a tu servidor le falta alguna función; se cierra con **Cerrar** y no vuelve hasta que falte algo nuevo. Mira [[cloudflare-old|Tu servidor no tiene las novedades]].
 
 **Cómo se hace:**
 1. Pulsa **Abrir Ajustes** en el cartel y, en **Tu servidor**, pulsa **Actualizar**.
@@ -148,7 +148,7 @@ Si prefieres hacerlo desde un ordenador, sigue la [guía de instalación](https:
 Si algo falla, no pierdes nada: pulsa **Intentarlo de nuevo** (o **Crear la llave otra vez** si el problema es la llave).`,
       en: `When a new version of the app comes out, your Cloudflare server may stay on the old version. Some new features (for example, pinning playlists) do not work until you update it.
 
-**When it is needed:** when the app tells you with a banner (“Your server has an old version. Update it from Settings.”) or in **Settings → Your server**, where you can always see whether it is up to date. The banner only appears if your server is missing a feature; close it with **Close** and it does not come back until something new is missing. See [[cloudflare-old|Your server is missing the new features]].
+**When it is needed:** when the app tells you with a banner (“Your server needs an update for some new features.”) or in **Settings → Your server**, where you can always see whether it is up to date. The banner only appears if your server is missing a feature; close it with **Close** and it does not come back until something new is missing. See [[cloudflare-old|Your server is missing the new features]].
 
 **How to do it:**
 1. Tap **Open Settings** on the banner and, under **Your server**, tap **Update**.
@@ -160,7 +160,7 @@ If you prefer to do it from a computer, follow the [installation guide](https://
 If something fails you lose nothing: tap **Try again** (or **Create the key again** if the problem is the key).`,
       eu: `Aplikazioaren bertsio berri bat ateratzen denean, zure Cloudflare zerbitzariak bertsio zaharrean gera daiteke. Funtzio berri batzuek (adibidez, zerrendak finkatzeak) ez dute funtzionatzen eguneratu arte.
 
-**Noiz behar den:** aplikazioak kartel batekin abisatzen dizunean («Zure zerbitzariak bertsio zaharra du. Eguneratu Ezarpenetan.») edo **Ezarpenak → Zure zerbitzaria** atalean, non beti ikusten den eguneratuta dagoen. Kartela zure zerbitzariari funtzioren bat falta zaionean bakarrik agertzen da; **Itxi** botoiarekin ixten da eta ez da itzultzen zerbait berria falta den arte. Ikusi [[cloudflare-old|Zure zerbitzariak ez ditu berrikuntzak]].
+**Noiz behar den:** aplikazioak kartel batekin abisatzen dizunean («Zure zerbitzariak eguneraketa behar du funtzio berri batzuetarako.») edo **Ezarpenak → Zure zerbitzaria** atalean, non beti ikusten den eguneratuta dagoen. Kartela zure zerbitzariari funtzioren bat falta zaionean bakarrik agertzen da; **Itxi** botoiarekin ixten da eta ez da itzultzen zerbait berria falta den arte. Ikusi [[cloudflare-old|Zure zerbitzariak ez ditu berrikuntzak]].
 
 **Nola egiten den:**
 1. Sakatu **Ireki Ezarpenak** kartelean eta, **Zure zerbitzaria** atalean, sakatu **Eguneratu**.

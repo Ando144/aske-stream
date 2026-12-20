@@ -40,9 +40,15 @@ function isBehind(version: string | null): boolean {
   return version !== null && isServerOutdated(version, __APP_VERSION__);
 }
 
+/** True only if `missing` has a feature that was not in the closed list (comma separated). */
+export function hasNewMissing(missing: WorkerFeature[], dismissedKey: string | null): boolean {
+  const known = new Set(dismissedKey ? dismissedKey.split(',') : []);
+  return missing.some((f) => !known.has(f));
+}
+
 function derive(version: string | null, detected: WorkerFeature[], dismissedKey: string | null) {
   const missing = computeMissing(version, detected);
-  return { missing, outdated: missing.length > 0 && missing.join(',') !== dismissedKey };
+  return { missing, outdated: hasNewMissing(missing, dismissedKey) };
 }
 
 const initialVersion = loadValue<string | null>(VERSION_KEY, null);

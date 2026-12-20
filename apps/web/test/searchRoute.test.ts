@@ -30,4 +30,10 @@ describe('pickSearchRoute', () => {
   it('uses the Worker when it is up to date', () => {
     expect(pickSearchRoute(base)).toBe('worker');
   });
+  it('uses the Worker on the web with neither Cloudflare nor Hub', () => {
+    expect(pickSearchRoute({ ...base, via: null, hub: false })).toBe('worker');
+  });
+  it('uses the Worker on the web with a Hub but no Cloudflare', () => {
+    expect(pickSearchRoute({ ...base, via: null, hub: true })).toBe('worker');
+  });
 });

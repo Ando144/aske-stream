@@ -1,4 +1,4 @@
-import { BookmarkPlus, Heart } from 'lucide-react';
+import { BookmarkPlus, EllipsisVertical, Heart } from 'lucide-react';
 import { useJamBarVisible } from '../../hub/jamRemote';
 import { useT } from '../../i18n';
 import { useLibrary } from '../../stores/library';
@@ -79,14 +79,23 @@ export function PlayerBar() {
   return (
     <div className="player-bar">
       <div className="now">
-        <button onClick={() => open(true)} aria-label={t('player.open')}>
+        <button className="now-open" onClick={() => open(true)} aria-label={t('player.open')}>
           <Artwork info={info} size={56} />
+          <div className="grow">
+            <div className="track-title ellipsis">{info.title}</div>
+            <div className="muted small ellipsis">{info.subtitle}</div>
+          </div>
         </button>
-        <div className="grow">
-          <div className="track-title">{info.title}</div>
-          <div className="muted small ellipsis">{info.subtitle}</div>
-        </div>
         {info.kind === 'track' && <LikeButton trackId={info.trackId!} liked={info.liked} />}
+        {info.kind === 'track' && (
+          <button
+            className="icon-btn"
+            onClick={() => useUi.getState().openTrackMenu(info.trackId!)}
+            aria-label={t('common.more')}
+          >
+            <EllipsisVertical size={20} />
+          </button>
+        )}
       </div>
       <div className="center">
         <TransportControls />
