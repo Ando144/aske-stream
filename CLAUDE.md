@@ -54,6 +54,8 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   (el Linux de Andoni no tiene SDK de Android ni keystore). El workflow compila el `main` del remoto: haz `git push` antes.
   En Linux git no tiene credenciales para el remoto HTTPS; se usa la sesión de `gh` solo para ese comando:
   `git -c credential.helper= -c credential.helper='!gh auth git-credential' push …`.
+  Si el push cambia `.github/workflows/*`, `gh` necesita el permiso `workflow`: `! gh auth refresh -h github.com -s workflow` (interactivo).
+  Subir Node 24 o `@capacitor/cli` 9 por separado rompe el APK: hace falta Capacitor 9 completo (core, android, plugins y CLI).
 
 ## Estructura
 
