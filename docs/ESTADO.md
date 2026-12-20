@@ -12,7 +12,7 @@ Actualizado: 2026-12-20
 ## En curso / siguiente
 
 - Abrir la web desplegada en el navegador para confirmarla (desde este Linux no se puede por IPv6).
-- Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis) y probar en el móvil: los tres widgets (a primera vista funcionan con la 0.20.1; falta repasar estirarlos, play con la app cerrada y batería), fundido con pantalla apagada, Cloudflare viejo, SoundCloud, Bandcamp, Android Auto, QR, Drive en dos dispositivos, restaurar copia, «Sin internet».
+- Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis) y probar en el móvil: los widgets con restricciones de batería activas (el resto de los widgets ya se probó en el móvil con la 0.20.1 y va bien), fundido con pantalla apagada, Cloudflare viejo, SoundCloud, Bandcamp, Android Auto, QR, Drive en dos dispositivos, restaurar copia, «Sin internet».
 - Fases aparte: Capacitor 9 completo con Node 24 (cerraría el aviso de `tar`) y sesiones revocables en D1 (fase 17 en `docs/v2/architecture.md`).
 
 ## Decisiones tomadas (y por qué)
