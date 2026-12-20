@@ -92,25 +92,30 @@ export function createConnectivityStore(
   });
 }
 
-async function defaultProbe(timeoutMs: number): Promise<boolean> {
-  if (!navigator.onLine) return false;
+/** One health request; true for any HTTP answer (our own server is reachable). */
+async function askHealth(timeoutMs: number): Promise<boolean> {
   try {
     if (useSetup.getState().config?.home === 'cloudflare') {
       await withTimeout(api.health(), timeoutMs);
-      return true;
+    } else {
+      await fetch(HUB_URL.replace(/\/+$/, '') + '/hub/v1/health', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
     }
-    if (!hubAvailable()) return navigator.onLine;
-    await fetch(HUB_URL.replace(/\/+$/, '') + '/hub/v1/health', {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
     return true;
   } catch (err) {
-    // Any HTTP answer from our own server means it is reachable.
-    return (
-      (err as { status?: number }).status !== undefined && (err as { status: number }).status > 0
-    );
+    const status = (err as { status?: number }).status;
+    return status !== undefined && status > 0;
   }
+}
+
+async function defaultProbe(timeoutMs: number): Promise<boolean> {
+  if (!navigator.onLine) return false;
+  if (useSetup.getState().config?.home !== 'cloudflare' && !hubAvailable()) return true;
+  // A cold connection (new DNS/TLS, a Worker just deployed) can miss the first short window:
+  // give it one longer retry before showing "no connection".
+  return (await askHealth(timeoutMs)) || (await askHealth(timeoutMs * 2));
 }
 
 export const useConnectivity = createConnectivityStore({
