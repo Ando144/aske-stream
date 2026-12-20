@@ -407,6 +407,8 @@ export const useSimilar = create<SimilarState>((set, get) => {
         toast(t('toast.error'), 'error');
       } finally {
         set({ busy: false });
+        // A refill skipped while this ran would otherwise wait for the next song change.
+        maybeRefill();
       }
     },
 
