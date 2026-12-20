@@ -11,4 +11,21 @@
     <string name="auto_opening">Aske Stream is opening…</string>
     <string name="auto_channel">Car</string>
     <string name="auto_notification">Tap here to use Aske Stream in the car</string>
+    <string name="widget_combo_name">Aske Stream</string>
+    <string name="widget_combo_description">Player and shortcuts in one widget. Stretch it to see the shortcuts</string>
+    <string name="widget_player_name">Player</string>
+    <string name="widget_player_description">Shows the song that is playing, with play, pause and skip buttons</string>
+    <string name="widget_shortcuts_name">Shortcuts</string>
+    <string name="widget_shortcuts_description">Quick buttons to open your library, search or play everything at random</string>
+    <string name="widget_empty">Tap to choose music</string>
+    <string name="widget_tap_to_resume">Tap to keep listening</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_next">Next song</string>
+    <string name="widget_previous">Previous song</string>
+    <string name="widget_library">Library</string>
+    <string name="widget_search">Search</string>
+    <string name="widget_shuffle">Shuffle</string>
+    <string name="widget_channel">Widget</string>
+    <string name="widget_notification">Tap here to keep listening</string>
 </resources>

@@ -29,6 +29,7 @@ function currentNowPlaying(): AutoNowPlaying | null {
       artist: t('player.live'),
       album: t('player.radio'),
       durationMs: 0,
+      kind: 'radio',
     };
   }
   const track = findTrack(p.currentId);
@@ -38,6 +39,7 @@ function currentNowPlaying(): AutoNowPlaying | null {
     artist: track.artist,
     album: track.album,
     durationMs: track.durationMs,
+    kind: 'track',
   };
 }
 

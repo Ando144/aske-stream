@@ -182,4 +182,57 @@ If it says “Open Aske Stream on your phone”, open it and look again. If the 
 «Ireki Aske Stream mugikorrean» ateratzen bada, ireki eta begiratu berriro. Mugikorrak aplikazioa bere kabuz ixten badu, ikusi [[background|nola saihestu]].`,
     },
   },
+  {
+    id: 'android-widget',
+    section: 'android',
+    title: {
+      es: 'Poner Aske Stream en la pantalla de inicio (widget)',
+      en: 'Putting Aske Stream on your home screen (widget)',
+      eu: 'Aske Stream hasierako pantailan jarri (widgeta)',
+    },
+    body: {
+      es: `Un widget es un cuadro de tu pantalla de inicio que muestra la canción que suena y te deja controlarla sin entrar en la app. Solo en la app de Android.
+
+1. Mantén pulsado un hueco libre de la pantalla de inicio.
+2. Toca **Widgets** y busca **Aske Stream**.
+3. Elige uno y arrástralo a la pantalla.
+
+**Hay tres:**
+- **Aske Stream:** el reproductor y, al estirarlo, los accesos.
+- **Reproductor:** la portada, el título y los botones de anterior, play o pausa y siguiente.
+- **Accesos:** **Biblioteca**, **Buscar** y **Aleatorio** (empieza toda tu música al azar).
+
+**Para agrandarlo:** mantenlo pulsado, suéltalo y arrastra los puntos de los bordes hacia abajo. Pasa de una fila (4x1) a dos (4x2).
+
+**Si la app estaba cerrada:** al tocar play se abre un momento y sigue la última canción; luego vuelve sola al inicio. Si el ahorro de batería lo impide, el widget dice **Toca para seguir escuchando**: tócalo y se abrirá la app. Para evitarlo, mira [[background|cómo evitar que el móvil cierre la app]].`,
+      en: `A widget is a box on your home screen that shows the song that is playing and lets you control it without opening the app. Only in the Android app.
+
+1. Press and hold an empty spot on the home screen.
+2. Tap **Widgets** and look for **Aske Stream**.
+3. Pick one and drag it onto the screen.
+
+**There are three:**
+- **Aske Stream:** the player and, when stretched, the shortcuts.
+- **Player:** the cover, the title and the previous, play or pause and next buttons.
+- **Shortcuts:** **Library**, **Search** and **Shuffle** (plays all your music at random).
+
+**To make it bigger:** press and hold it, let go and drag the dots on its edges downwards. It goes from one row (4x1) to two (4x2).
+
+**If the app was closed:** when you tap play it opens for a moment and carries on with the last song; then it goes back to the home screen by itself. If battery saving prevents it, the widget says **Tap to keep listening**: tap it and the app will open. To avoid it, see [[background|how to stop the phone closing the app]].`,
+      eu: `Widgeta hasierako pantailako koadro bat da: entzuten ari zaren abestia erakusten du eta aplikazioan sartu gabe kontrolatzen uzten dizu. Android aplikazioan bakarrik.
+
+1. Eduki sakatuta hasierako pantailako toki huts bat.
+2. Sakatu **Widgetak** eta bilatu **Aske Stream**.
+3. Aukeratu bat eta arrastatu pantailara.
+
+**Hiru daude:**
+- **Aske Stream:** erreproduzitzailea eta, luzatzean, lasterbideak.
+- **Erreproduzitzailea:** azala, izenburua eta aurrekoa, play edo pausa eta hurrengoa botoiak.
+- **Lasterbideak:** **Liburutegia**, **Bilatu** eta **Ausazkoa** (zure musika guztia ausaz jartzen du).
+
+**Handitzeko:** eduki sakatuta, askatu eta arrastatu ertzetako puntuak behera. Errenkada batetik (4x1) bietara (4x2) pasatzen da.
+
+**Aplikazioa itxita bazegoen:** play sakatzean une batez irekitzen da eta azken abestiarekin jarraitzen du; gero bere kabuz hasierara itzultzen da. Bateria aurrezteak galarazten badu, widgetak **Sakatu entzuten jarraitzeko** dio: sakatu eta aplikazioa irekiko da. Saihesteko, ikusi [[background|nola saihestu mugikorrak aplikazioa ixtea]].`,
+    },
+  },
 ];

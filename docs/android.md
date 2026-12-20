@@ -54,6 +54,35 @@ playback. The audio still plays in the WebView; the service only mirrors it.
   on developer settings in Android Auto (tap the version 10 times) and enables
   **Unknown sources**. Test with the Desktop Head Unit (DHU) or a real car.
 
+## Widgets (phase 16)
+
+Three home-screen widgets, each resizable from 4x1 to 4x2: `ComboWidgetProvider` ("Aske Stream",
+player plus shortcuts when stretched), `PlayerWidgetProvider` and `ShortcutsWidgetProvider`.
+
+- **Data flow:** the web app already pushes the current song and playback state to `AutoHub`
+  (for Android Auto). `AutoHub` observers tell `WidgetStore`, which saves the last song (title,
+  artist, cover up to 256 px) in `SharedPreferences` and `filesDir/widget/`; `WidgetUpdater`
+  repaints only when something visible changed. Radio is never saved. `WidgetDisplay` (pure Java,
+  JUnit-tested in `testReleaseUnitTest`) decides which buttons and subtitle to show.
+- **Orders:** with the app alive, the buttons send a broadcast to `WidgetActionReceiver`, which
+  calls `AutoHub.dispatch` and reaches the web's `handleAutoAction`. Nothing opens.
+- **Plan B:** with the app dead, play opens `MainActivity` with the extra `aske_widget=play`;
+  `WidgetPlugin` hands it to the web (`widget/launch.ts`), which resumes the last song, and the app
+  goes back to the background once it is playing. If Android blocks the start, the widget shows
+  "Tap to keep listening" and a notification. Shortcuts always open the app (`play`, `shuffle`,
+  `library`, `search`).
+- **Test on a phone** (no Android SDK on the dev machine; the CI workflow only compiles and runs JUnit):
+
+| Case                                          | Expected                                                    |
+| --------------------------------------------- | ----------------------------------------------------------- |
+| Add the three widgets and stretch them        | 4x1 shows player only; 4x2 adds the shortcuts               |
+| Play, pause, next, previous with the app open | Works without opening anything; title and cover update      |
+| App swiped away, tap play                     | App opens briefly, last song resumes, returns to home       |
+| Battery restrictions on, app killed, tap play | Widget says "Tap to keep listening"; tapping opens the app  |
+| Never played anything                         | "Tap to choose music"; opens the library                    |
+| Shuffle, Search, Library                      | Opens the app: all songs at random, search focused, library |
+| Listening to radio, then close the app        | Widget keeps the last song, not the station                 |
+
 ## YouTube downloads
 
 The phone downloads; the Worker never touches YouTube audio (datacenter IPs

@@ -1,247 +1,432 @@
-# PLAN: Cloudflare viejo — esconder lo que no funciona, un solo aviso y búsqueda por el Hub (fase 15)
+# PLAN: Widgets de Android (fase 16) + arreglos web (detalle de la canción, espaciado, medios de la fase 15)
 
-Fecha: 2026-12-19 · Estado: COMPLETADO
+Fecha: 2026-12-20 · Estado: COMPLETADO
 
 ## Objetivo
 
-Con un Worker de Cloudflare sin actualizar, la app no enseña funciones que ese Worker no puede hacer
-(nada de botones que fallan). Hay un solo aviso, claro y para gente no técnica, que dice qué falta y
-cómo actualizar, y que enlaza a un artículo de ayuda. Lo que no necesita el Worker («Cargar más» en
-la búsqueda de la web) pasa al Hub. Entra en la v0.18.0, que aún no tiene tag.
+1. Fase 16: tres widgets de Android («Aske Stream», «Reproductor», «Accesos»), cada uno de 4x1 a 4x2,
+   que muestran la canción y mandan órdenes al reproductor. Si la app está viva, sin abrirla; si no,
+   abriéndola y reanudando la última canción. Nunca un botón muerto.
+2. Web: arreglar que no se pueda abrir el detalle ni el reproductor grande de la canción que suena
+   (ni borrarla), el bloque del APK pegado a la línea de arriba y los 3 medios de la revisión de la fase 15.
 
-## Inventario: qué exige un Worker nuevo
-
-Versiones sacadas de `docs/releases/*.md` y de `apps/api/migrations/`. **T1 las confirma con git**
-(ver T1). El asistente que monta el Cloudflare de los amigos llegó en la v0.6.0, así que ningún
-amigo tiene un Worker más antiguo.
-
-| Función (lo que ve la persona)                                 | Necesita en el Worker                             | Desde                             | ¿Al Hub?                                                                         | Recomendación                                                                                                         |
-| -------------------------------------------------------------- | ------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| «Cargar más» en la búsqueda de YouTube (web con Cloudflare)    | `continuation` en `/api/youtube/search`           | 0.9.5                             | **Sí**: el Hub ya tiene `GET /hub/v1/search` con `continuation` y no guarda nada | Con Worker < 0.9.5, la web busca canciones y vídeos por el Hub. «Listas» sigue por el Worker (el Hub no busca listas) |
-| Cancelar una subida sin que se quede la canción                | `DELETE /api/ingest/uploads/:id` (migración 0008) | 0.9.6                             | No: borra en D1/R2                                                               | No se ve nada. Sigue igual: se guarda y se reenvía al actualizar. Sale en la lista del aviso                          |
-| «Sacar de la biblioteca principal»                             | campo `hiddenFromLibrary` (migración 0009)        | 0.10.0                            | No: es la biblioteca de la persona (D1)                                          | Esconder la opción del menú de la playlist                                                                            |
-| «Bajar otra vez» canciones rotas                               | `PUT /api/ingest/tracks/:id/audio`                | 0.16.0                            | No: sube audio a R2                                                              | Esconder el botón (el cartel de canciones rotas sigue, con «Ahora no»)                                                |
-| Guardar de SoundCloud y Bandcamp                               | `source` `soundcloud`/`bandcamp` (migración 0010) | 0.17.0 (`AUDIO_SITES_MIN_SERVER`) | No: guarda audio                                                                 | La tarjeta del enlace no ofrece «Descargar»; dice en una frase que hay que actualizar y lleva a Ajustes (ver dudas)   |
-| «Vincular otro dispositivo» y «Escanear un QR de un navegador» | `POST /api/auth/pairing-codes` (migración 0007)   | 0.6.0 (confirmar)                 | No: lo firma el Worker de la persona                                             | Esconder si el Worker es anterior (casi nunca pasa)                                                                   |
-| Carpetas, portadas de playlist, ordenar y fijar                | migraciones 0004–0006                             | 0.5.3–0.5.5                       | No                                                                               | **No se esconden**: todos los Worker de amigos son ≥ 0.6.0. Queda el aviso que ya existe si fallan                    |
-| Radio, enviar al móvil, biblioteca, playlists, me gusta        | rutas base                                        | ≤ 0.3.0                           | —                                                                                | Nada que hacer                                                                                                        |
-
-Nada de esto cambia el Hub: **no hay migración ni despliegue del Hub** en esta fase.
+Fuera de alcance: versión, tag, release y deploy.
 
 ## Decisiones de arquitectura
 
-- Capacidades por versión en `packages/shared/src/workerFeatures.ts` (tabla de versiones mínimas) — una sola fuente, pura y con tests; la usan el aviso y los sitios que esconden.
-- La versión del Worker se guarda en `localStorage` (`server-version`) — al abrir sin internet se esconde lo mismo que la última vez, sin parpadeos.
-- Versión desconocida (aún no se ha preguntado nunca) = se enseña todo — mejor un fallo raro que esconder funciones a quien tiene el Worker al día. Si `/api/health` no trae versión, cuenta como `0.0.0` (muy viejo).
-- Lo que se detecte al fallar (404 «Unknown endpoint», 400 de `source`) también cuenta como función que falta (`markOutdated(feature)`).
-- El cartel de arriba solo sale si **falta algo** (antes salía con cualquier versión menor aunque no hiciera falta, como en la 0.18.0). Se cierra y no vuelve hasta que falte algo nuevo (se guarda la lista de lo que faltaba, no la versión de la app).
-- El aviso de verdad vive en **Ajustes → Tu servidor**: lista de lo que no aparece, qué sigue funcionando, cómo actualizar y botón de ayuda `cloudflare-old`. El cartel solo lleva ahí.
-- La búsqueda por el Hub se elige con una función pura `pickSearchRoute` — se prueba sin React.
-- Sin cambios en `apps/api` ni en `apps/hub`.
+- **El audio sigue en el `<audio>` del WebView**: no hay reproductor nativo. Un widget no puede hacer
+  sonar nada si el proceso de la app está muerto; por eso hay dos caminos (ver «Flujo de órdenes»).
+- **El widget reutiliza lo que ya manda Android Auto.** `auto/sync.ts` empuja siempre (haya coche o no)
+  `setNowPlaying` (con portada en data URL) y `setPlayback` a `AutoHub`. Se añade a `AutoHub` una lista
+  de observadores para que el widget se entere, sin tocar `AskeAutoService`. Las órdenes del widget
+  (play/pause/next/previous) entran por `AutoHub.dispatch(...)` → evento `action` del plugin
+  `AskeAuto` → `handleAutoAction` de la web, que ya existe. Cero puentes nuevos para los controles.
+- **Plugin nuevo `AskeWidget` solo para «la app se abrió desde el widget»** (como `ShareTarget`):
+  lee el extra del intent de arranque (`play`, `shuffle`, `library`, `search`) y lo entrega a la web.
+- **Lo último que sonó se guarda en nativo** (`SharedPreferences` + portada en `filesDir/widget/art.jpg`,
+  ≤ 256 px), para que el widget siga mostrando título y portada con la app cerrada. Solo canciones,
+  no radio (la web tampoco recuerda la radio al arrancar).
+- **Sin portada, el dibujo ámbar** como vector nativo (`widget_art_placeholder.xml`), igual en espíritu a
+  `components/art/`. Nunca un título sin imagen: también el 4x1 lleva miniatura (40 dp).
+- **Un proveedor por widget, redimensionable de 4x1 a 4x2.** API ≥ 31: `RemoteViews(Map<SizeF, RemoteViews>)`;
+  API < 31: se elige la disposición por `OPTION_APPWIDGET_MIN_HEIGHT` (≥ 100 dp = grande).
+- **Los accesos siempre abren la app** (`PendingIntent.getActivity`, nunca bloqueado al tocar un widget).
+  «Aleatorio» abre la app y empieza el aleatorio de toda la biblioteca; «Buscar» abre la Biblioteca con
+  el buscador enfocado; «Biblioteca» abre la Biblioteca.
+- **Lógica del widget probada con JUnit** (`WidgetDisplay`, Java puro, sin Android) y un paso
+  `testReleaseUnitTest` en `android.yml`. La lógica web (qué hace cada orden de arranque) con Vitest.
+- **Repintado solo si cambia algo visible** (clave título|estado|portada|aviso): el `ticker` de 5 s de
+  `auto/sync.ts` no debe repintar el widget cada 5 s.
+- `AutoNowPlaying` gana `kind: 'track' | 'radio'` (opcional en Java: ausente = canción) para saber qué guardar.
+
+### Flujo de órdenes (botón play del widget)
+
+| Estado del widget                                            | Qué hace el botón                                                                                                                                                                                                           |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App viva (`WidgetStore.appAlive`)                            | Broadcast a `WidgetActionReceiver` → `AutoHub.dispatch({action})`. Sin abrir nada.                                                                                                                                          |
+| App no viva, hay última canción                              | `PendingIntent.getActivity(MainActivity, extra aske_widget=play)`: se abre la app y la web reanuda (plan B, siempre permitido).                                                                                             |
+| Sin canción nunca                                            | Abre la app en la Biblioteca.                                                                                                                                                                                               |
+| El proceso murió sin avisar (el widget aún tenía broadcasts) | El receiver ve `appAlive=false`: intenta `startActivity(play)`; a los 4 s, si la app no está viva, repinta en modo «Toca para seguir escuchando» (botón = abrir la app) y muestra una notificación como la de Android Auto. |
+
+Tras un arranque en frío desde el widget con `play`, cuando la web informa `playing`, la app vuelve
+sola a segundo plano (`moveTaskToBack(true)`), para acercarse a «sin abrir la app» (ver duda 1).
 
 ## Contratos (interfaces compartidas)
 
-### `packages/shared/src/workerFeatures.ts` (T1; exportado como `@aske/shared/workerFeatures`)
+### Web (TypeScript)
 
 ```ts
-export type WorkerFeature =
-  'searchMore' | 'uploadCancels' | 'hidePlaylists' | 'redownload' | 'audioSites' | 'pairing';
-/** Display order in the notice. */
-export const WORKER_FEATURES: readonly WorkerFeature[];
-/** Minimum Worker version per feature; audioSites reuses AUDIO_SITES_MIN_SERVER. */
-export const WORKER_FEATURE_MIN: Readonly<Record<WorkerFeature, string>>;
-/** `null` = version unknown → true. */
-export function workerHas(version: string | null, feature: WorkerFeature): boolean;
-/** `null` → []. Ordered like WORKER_FEATURES. */
-export function missingWorkerFeatures(version: string | null): WorkerFeature[];
-```
-
-### `apps/web/src/stores/serverUpdate.ts` (T1) — estado nuevo
-
-```ts
-interface ServerUpdateState {
-  serverVersion: string | null; // persisted pref 'server-version'; null = never known
-  missing: WorkerFeature[]; // from version ∪ detected, ordered like WORKER_FEATURES
-  detected: WorkerFeature[]; // found at runtime by markOutdated(feature)
-  behind: boolean; // version < app version (as today; downloads.ts subscribes to it)
-  outdated: boolean; // show the top banner: missing.length > 0 && key !== dismissedKey
-  dismissedKey: string | null; // pref 'server-update-dismissed-v2' = missing.join(',') when closed
-  check(): Promise<void>;
-  markOutdated(feature?: WorkerFeature): void; // no argument keeps today's behaviour (behind = true)
-  dismiss(): void;
+// apps/web/src/native/auto.ts  (cambio)
+export interface AutoNowPlaying {
+  title;
+  artist;
+  album;
+  durationMs;
+  artwork?: string;
+  kind?: 'track' | 'radio';
 }
+
+// apps/web/src/native/widget.ts  (nuevo) y apps/web/test/fake-native/widget.ts (misma API)
+export type WidgetCommand = 'play' | 'shuffle' | 'library' | 'search';
+export function takeWidgetCommand(): Promise<WidgetCommand | null>; // null fuera de Android
+export function onWidgetCommand(cb: (c: WidgetCommand) => void): Promise<() => void>;
+// Plugin nativo 'AskeWidget': takePending(): Promise<{ command: WidgetCommand | null }>;
+//                             evento 'command' { command }  (retenido)
+
+// apps/web/src/widget/launch.ts  (nuevo, puro)
+export interface WidgetLaunchDeps {
+  player: {
+    currentId: string | null;
+    isPlaying: boolean;
+    togglePlay(): void;
+    playTracks(ids: string[], startId: string | null, opts?: PlayOptions): void;
+  };
+  libraryIds(): string[]; // ids de la biblioteca principal (mainLibraryIds)
+  navigate(path: string): void;
+  notify(key: 'widget.nothingToResume' | 'widget.emptyLibrary'): void; // toast traducido
+}
+export function applyWidgetCommand(cmd: WidgetCommand, deps: WidgetLaunchDeps): void;
+export function startWidgetLaunch(navigate: (p: string) => void): () => void; // lo usa App.tsx
 ```
 
-`dismissedVersion` desaparece (solo lo usan el store y su test).
+Rutas: Biblioteca `/`; Buscar `/?focus=search`; sin música → `/download`.
+i18n nuevas (archivo `i18n/widget.ts`, es/en/eu): `widget.nothingToResume`, `widget.emptyLibrary`.
 
-### `apps/web/src/stores/workerFeatures.ts` (T1)
+### Android (Java, paquete `io.github.ando144.askestream`)
 
-```ts
-/** True when the home is not Cloudflare or the Worker has the feature. Non-React. */
-export function canUseWorkerFeature(feature: WorkerFeature): boolean;
-/** Same, as a React hook (subscribes to useServerUpdate and useSetup). */
-export function useWorkerFeature(feature: WorkerFeature): boolean;
+```java
+// AutoHub (cambio): observadores extra, en el hilo principal
+interface Observer { void onHubChanged(); }
+void addObserver(Observer o); void removeObserver(Observer o);
+// se llama a todos en setNowPlaying, setPlayback y setPluginAlive (después de los listeners actuales)
+
+// WidgetStore (nuevo, T4)
+final class WidgetStore {
+  static volatile boolean appAlive;                  // lo pone WidgetPlugin en load/handleOnDestroy
+  static void saveNowPlaying(Context c, @Nullable JSONObject info); // ignora kind=="radio"; null no borra
+  static void savePlaying(Context c, boolean playing);
+  static void setNeedsOpen(Context c, boolean v);    // aviso «Toca para seguir escuchando»
+  static WidgetSnapshot snapshot(Context c);
+  @Nullable static Bitmap loadArt(Context c);        // filesDir/widget/art.jpg o null
+}
+final class WidgetSnapshot { final String title, artist; final boolean hasSong, playing, appAlive, needsOpen, hasArt; String key(); }
+
+// WidgetDisplay (nuevo, T4, Java puro sin imports de android.*)
+enum PlayTarget { BROADCAST, OPEN_APP_RESUME, OPEN_APP_LIBRARY }
+final class WidgetDisplay {
+  final boolean showPause, showSkip; final PlayTarget playTarget;
+  final int subtitle;   // SUB_ARTIST, SUB_EMPTY (Toca para elegir música), SUB_TAP_TO_RESUME
+  static WidgetDisplay of(boolean hasSong, boolean playing, boolean appAlive, boolean needsOpen);
+}
+// Reglas: !hasSong → OPEN_APP_LIBRARY, sin skip, SUB_EMPTY.
+//  appAlive && !needsOpen → BROADCAST, showSkip, showPause = playing, SUB_ARTIST.
+//  si no → OPEN_APP_RESUME, sin skip, icono play, SUB_TAP_TO_RESUME si needsOpen, si no SUB_ARTIST.
+
+// WidgetActions (nuevo, T5): constantes compartidas
+final class WidgetActions {
+  static final String ACTION = "io.github.ando144.askestream.WIDGET_ACTION";
+  static final String EXTRA_ACTION = "action";      // "play" | "pause" | "next" | "previous"
+  static final String EXTRA_LAUNCH = "aske_widget"; // en el intent de MainActivity: play|shuffle|library|search
+  static PendingIntent broadcast(Context c, String action);   // a WidgetActionReceiver, FLAG_IMMUTABLE
+  static PendingIntent openApp(Context c, String launch);     // a MainActivity, NEW_TASK|SINGLE_TOP, FLAG_IMMUTABLE
+}
+
+// WidgetUpdater (nuevo, T6)
+final class WidgetUpdater { static void refreshAll(Context c); static void refreshIfChanged(Context c); }
 ```
 
-### Textos (T2, archivo nuevo `apps/web/src/i18n/oldWorker.ts`, exporta `oldWorkerEn`, `oldWorkerEs`, `oldWorkerEu`)
-
-| Clave                             | Español (orientativo)                                                                     |
-| --------------------------------- | ----------------------------------------------------------------------------------------- |
-| `oldWorker.banner`                | Tu servidor necesita una actualización para algunas funciones nuevas.                     |
-| `oldWorker.title`                 | Falta actualizar tu servidor                                                              |
-| `oldWorker.intro`                 | Hasta que lo actualices, esto no aparece en la app:                                       |
-| `oldWorker.feature.searchMore`    | «Cargar más» en la búsqueda del ordenador (ya funciona: ahora busca a través de Aske Hub) |
-| `oldWorker.feature.uploadCancels` | Si cancelas una descarga mientras se guarda, la canción puede quedarse en tu música       |
-| `oldWorker.feature.hidePlaylists` | Sacar una playlist de la biblioteca principal                                             |
-| `oldWorker.feature.redownload`    | Bajar otra vez las canciones que se han roto                                              |
-| `oldWorker.feature.audioSites`    | Guardar canciones de SoundCloud y Bandcamp                                                |
-| `oldWorker.feature.pairing`       | Conectar otro móvil o un navegador con un QR                                              |
-| `oldWorker.keep`                  | Tu música, tus playlists y la radio siguen funcionando igual.                             |
-| `oldWorker.howNative`             | Pulsa «Actualizar». Tarda unos minutos y no se borra nada.                                |
-| `oldWorker.optional`              | Todo funciona. Hay una versión nueva del servidor, pero no hace falta actualizarla.       |
-| `oldWorker.linkNeedsUpdate`       | Para guardar canciones de SoundCloud o Bandcamp hay que actualizar tu servidor.           |
-| `oldWorker.linkOpenSettings`      | Ver cómo                                                                                  |
-
-Para la web se reutiliza `serverUpdate.webOnly` («Actualízalo desde la app Android.»).
-Artículo de ayuda nuevo: id **`cloudflare-old`**, sección `cloudflare`.
-
-### Búsqueda (T5, `apps/web/src/downloads/searchRoute.ts`)
-
-```ts
-export type SearchRoute = 'phone' | 'hub' | 'worker';
-export function pickSearchRoute(o: {
-  native: boolean;
-  via: 'cloudflare' | 'hub' | null;
-  kind: SearchKind;
-  workerSearchMore: boolean;
-  hub: boolean; // hub = hubAvailable()
-}): SearchRoute;
-// native → phone; via 'hub' → hub; via 'cloudflare' && !workerSearchMore && hub && kind !== 'playlists' → hub; else worker
-```
+Recursos (T6 los crea; T5 solo los usa): `R.string.widget_channel`, `R.string.widget_notification`
+(«Toca aquí para seguir escuchando»), `R.drawable.ic_stat_download` (ya existe).
+Proveedores (T6): `ComboWidgetProvider`, `PlayerWidgetProvider`, `ShortcutsWidgetProvider`.
+Manifest (T6): los 3 proveedores (`exported=true`, `APPWIDGET_UPDATE`) y `WidgetActionReceiver`
+(`exported=false`).
 
 ## Tareas
 
-### T1 · Capacidades del Worker (shared + store + hook) · Grupo A · Estado: PENDIENTE
+### T1 · Web: medios de la fase 15 + espaciado del bloque del APK · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `packages/shared/src/workerFeatures.ts` (nuevo), `packages/shared/package.json` (solo añadir `"./workerFeatures"` a `exports`), `packages/shared/test/workerFeatures.test.ts` (nuevo), `apps/web/src/stores/serverUpdate.ts`, `apps/web/test/serverUpdate.test.ts`, `apps/web/src/stores/workerFeatures.ts` (nuevo), `apps/web/test/workerFeatures.test.ts` (nuevo)
-- Leer como contexto: `packages/shared/src/version.ts`, `packages/shared/src/audioLinks.ts`, `apps/web/src/stores/setup.ts`, `apps/web/src/lib/storage.ts`, `apps/web/src/stores/downloads.ts` (líneas 348-357, usa `behind`)
+- Archivos (exclusivos): `apps/web/src/stores/serverUpdate.ts`, `apps/web/test/serverUpdate.test.ts`,
+  `apps/web/test/searchRoute.test.ts`, `apps/web/src/i18n/cloudflareSetup.ts`,
+  `apps/web/src/help/articles/cloudflareSetup.ts`, `apps/web/src/components/AppUpdatePanel.tsx`
+  (y, solo si el bloque resulta ser otro, `apps/web/src/views/DownloadView.tsx` o
+  `apps/web/src/components/share/SpotifyPicker.tsx`). **No tocar `styles.css`** (es de T2).
+- Leer como contexto: `apps/web/src/components/ServerUpdateBanner.tsx`, `apps/web/src/i18n/oldWorker.ts`,
+  `apps/web/src/downloads/searchRoute.ts`.
 - Qué hacer:
-  1. Confirmar las versiones mínimas con git: para cada migración (`0007`, `0008`, `0009`, `0010`) y para la ruta `PUT /tracks/:id/audio` y el `continuation` de `routes/youtube.ts`, `git log --diff-filter=A --format=%h -- <archivo>` (o `git log -S'<texto>' --format=%h -- <archivo>`) y después `git tag --contains <hash> | sort -V | head -1`. Si alguna no coincide con la tabla del inventario, usar la de git y anotarlo en el informe.
-  2. Escribir `workerFeatures.ts` según el contrato, usando `compareVersions` de `version.ts`. `audioSites` = `AUDIO_SITES_MIN_SERVER`.
-  3. Cambiar `serverUpdate.ts` según el contrato: guardar/leer `server-version` con `savePref`/`loadValue`; `check()` pone `'0.0.0'` si `/api/health` no trae versión; si la casa no es Cloudflare, borra versión, `missing`, `detected` y el pref; sin internet conserva lo que había. `markOutdated(feature)` añade a `detected` y recalcula. `dismiss()` guarda `missing.join(',')`. `missing` se recalcula en un helper puro interno.
-  4. `workerFeatures.ts` del web con `canUseWorkerFeature` y `useWorkerFeature`.
-  5. Actualizar `serverUpdate.test.ts` (quitar `dismissedVersion`).
-- TDD: sí
+  1. (a) En `serverUpdate.ts`, el cartel (`outdated`) solo debe volver si en `missing` aparece algo que
+     **no** estaba en la lista cerrada (`dismissedKey`, separada por comas). Extrae y exporta una función
+     pura `hasNewMissing(missing: WorkerFeature[], dismissedKey: string | null): boolean` y úsala en
+     `derive`. Si la lista solo se acorta o queda igual: no sale. `dismissedKey === null` y algo falta: sale.
+     Tests primero en `serverUpdate.test.ts`: cerrar con [A,B] → pasa a [A] → no sale; pasa a [A,C] → sale.
+  2. (b) Borra las claves sin uso `serverUpdate.banner` y `serverUpdate.outdated` en en/es/eu
+     (comprueba con Grep que nadie más las usa). Actualiza el artículo `cloudflare-update` en es/en/eu:
+     el texto citado del cartel pasa a ser el de `oldWorker.banner` («Tu servidor necesita una
+     actualización para algunas funciones nuevas.» / «Your server needs an update for some new features.» /
+     «Zure zerbitzariak eguneraketa behar du funtzio berri batzuetarako.»); deja claro que no vuelve
+     hasta que falte algo nuevo. El botón del cartel sigue siendo «Abrir Ajustes» (`serverUpdate.bannerOpen`).
+  3. (c) En `searchRoute.test.ts` añade el caso sin Cloudflare ni Hub (`via: null, hub: false`, web) →
+     `'worker'`, y el de `via: null, hub: true` → `'worker'` (documenta el comportamiento actual).
+  4. Espaciado: en Ajustes → Aplicación, en la web (rama `!isNative` de `AppUpdatePanel`), el enlace
+     «Descargar la app (archivo APK)» va pegado a la línea inferior de `.setting`. Dale `marginTop: 12`
+     (estilo en línea, como ya se hace en otros sitios), coherente con `.update-box` (12 px). Abre también
+     la vista web «Enviar al móvil» (`DownloadView`, `.dl-explain`) y `SpotifyPicker` por si el bloque
+     del APK está igual de pegado; corrige solo lo que lo esté.
+- TDD: sí (a y c); no (b, espaciado).
 - Criterios de aceptación:
-  - [ ] `workerHas('0.9.4','searchMore')` es false; `'0.9.5'` true; `null` true; texto inválido cuenta como 0.0.0.
-  - [ ] `missingWorkerFeatures('0.16.0')` = `['audioSites']`; con la versión de la app, `[]`; ordenado como `WORKER_FEATURES`.
-  - [ ] `check()` con versión 0.17.0 y app 0.18.0: `behind` true, `missing` [] y `outdated` false.
-  - [ ] Sin versión en `/api/health`: `serverVersion` `'0.0.0'` y faltan todas.
-  - [ ] Tras `dismiss()`, `outdated` false; si después falta una función más (`markOutdated('redownload')` o versión menor), vuelve a true.
-  - [ ] La versión se guarda y se lee de `localStorage`; un fallo de red no la borra.
-  - [ ] `canUseWorkerFeature` devuelve true con casa `device`/`drive` aunque el Worker guardado sea viejo, y true con versión desconocida.
-- Verificación: `npx vitest run test/workerFeatures.test.ts test/version.test.ts --root packages/shared` y `npx vitest run test/serverUpdate.test.ts test/workerFeatures.test.ts --root apps/web`
+  - [ ] Test: tras cerrar, acortar la lista no reabre el cartel; añadir algo nuevo sí.
+  - [ ] `serverUpdate.banner` y `serverUpdate.outdated` no existen en ningún idioma; paridad OK.
+  - [ ] El artículo `cloudflare-update` cita el texto actual del cartel en los 3 idiomas.
+  - [ ] Test nuevo de `pickSearchRoute` sin Cloudflare ni Hub.
+  - [ ] El botón del APK en Ajustes (web) tiene aire respecto a la línea de arriba.
+- Verificación: `npx vitest run test/serverUpdate.test.ts test/searchRoute.test.ts --root apps/web`
+  y `npm run check`.
 
-### T2 · Textos y artículo de ayuda · Grupo A · Estado: PENDIENTE
+### T2 · Web: no se abre el detalle ni el reproductor grande de la canción que suena · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/i18n/oldWorker.ts` (nuevo), `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/eu.ts` (solo importar y añadir el objeto), `apps/web/src/help/articles/cloudflareSetup.ts`
-- Leer como contexto: `apps/web/src/i18n/repair.ts` (formato), `apps/web/src/i18n/cloudflareSetup.ts` (claves `serverUpdate.*`), `apps/web/test/i18n.test.ts`
+- Archivos (exclusivos): `apps/web/src/components/player/MiniPlayer.tsx`,
+  `apps/web/src/components/player/NowPlaying.tsx`, `apps/web/src/components/TrackMenu.tsx`,
+  `apps/web/src/styles.css`, `apps/web/test/browser/v20_now_playing.py` (nuevo); si el fallo es de
+  lógica, un test Vitest nuevo `apps/web/test/nowPlayingOpen.test.ts`.
+- Leer como contexto: `apps/web/src/stores/ui.ts`, `apps/web/src/components/gestures/useSwipe.ts`,
+  `apps/web/src/components/Sheet.tsx`, `apps/web/src/player/libraryLinks.ts`,
+  `apps/web/src/stores/player.ts` (`forgetTracks`), `apps/web/src/App.tsx` (líneas ~435-445, solo leer),
+  `apps/web/test/browser/README.md`, `apps/web/test/browser/v19_old_worker.py` (plantilla).
 - Qué hacer:
-  1. Crear `oldWorker.ts` con todas las claves de la tabla de Contratos en en, es y eu (el inglés es la fuente; frases cortas, sin jerga: «servidor», no «Worker»).
-  2. Registrar los tres objetos en `en.ts`, `es.ts` y `eu.ts` como los demás.
-  3. Añadir el artículo `cloudflare-old` («Tu servidor no tiene las novedades» / «Your server is missing the new features» / euskera) en la sección `cloudflare`: qué pasa (algunas funciones no aparecen hasta actualizar), la lista de lo que falta (la misma de las claves), qué sigue funcionando, que «Cargar más» en el ordenador busca por Aske Hub mientras tanto, y enlace `[[cloudflare-update|…]]` para actualizar.
-  4. En `cloudflare-update`, cambiar el párrafo del cartel: ahora sale solo si falta algo y, al cerrarlo, no vuelve hasta que falte algo nuevo; enlazar a `[[cloudflare-old|…]]`. En los tres idiomas.
-- TDD: no
+  1. **Reproducir primero** con Playwright (build normal, `aske:stats-consent-v2`=`"off"`), con una
+     biblioteca «En este dispositivo» y una canción sonando, a 1280 px (barra `PlayerBar`) y a 400 px
+     (`MiniPlayer`): ¿se abre el reproductor grande al pulsar? ¿hay forma de abrir el menú ⋮ de la
+     canción que suena? Anota la causa real antes de arreglar.
+  2. Hipótesis a comprobar (en este orden):
+     - En escritorio (`PlayerBar`) solo la portada de 56 px es botón; título y artista no abren nada y no
+       hay ⋮: desde la barra no se llega al detalle ni a «Borrar».
+     - Algo tapa la barra o la pantalla (z-index: `.player-bar` 31, `.selection-bar` 40, `.now-playing` 50,
+       `.backdrop` 60, toasts) o el `pushState` de `NowPlaying` la cierra al momento en la web.
+     - El ⋮ de `NowPlaying` abre `TrackMenu`, pero el `Sheet` queda detrás o se cierra solo.
+  3. Arreglo mínimo según la causa. Como mínimo, en `PlayerBar`: que portada **y** título/artista abran el
+     reproductor grande, y un botón ⋮ (`common.more`, icono `EllipsisVertical`) que abra
+     `openTrackMenu(trackId)` cuando suena una canción (no radio). Texto existente, sin claves nuevas.
+  4. Borrar la que suena desde el menú: debe pasar a la siguiente (si la había y estaba sonando, sigue
+     sonando) o pararse y cerrar el reproductor grande si no queda nada. `forgetTracks` ya lo hace: añade
+     al test de navegador la comprobación y, si falla, arréglalo con un test Vitest primero. Si el
+     reproductor grande queda abierto sin canción, ciérralo (`NowPlaying` ya devuelve null con
+     `info.kind === 'none'`; comprueba que no queda el `history.state` colgado).
+- TDD: sí si la causa es lógica (store/estado); no si es solo de interfaz (entonces la prueba es el test
+  de navegador).
 - Criterios de aceptación:
-  - [ ] Todas las claves del contrato existen en los tres idiomas (pasa el test de paridad).
-  - [ ] El artículo `cloudflare-old` existe en es/en/eu y sus enlaces son válidos (pasa el test de enlaces).
-- Verificación: `npx vitest run test/i18n.test.ts --root apps/web` y el test de artículos (`npx vitest run test/help --root apps/web` o el archivo `*articles*.test.ts` que exista)
+  - [ ] En la web (1280 px y 400 px) se abre el reproductor grande de la canción que suena.
+  - [ ] Desde la barra de escritorio y desde el reproductor grande se abre el menú ⋮ de esa canción.
+  - [ ] Borrarla deja el reproductor en la siguiente o parado, sin canción fantasma.
+  - [ ] Ningún cambio en Android rompe el gesto de deslizar del `MiniPlayer`.
+- Verificación: `python apps/web/test/browser/v20_now_playing.py` (ver README) y `npm run check`.
 
-### T3 · Aviso único: Ajustes y cartel · Grupo B · Estado: PENDIENTE
+### T3 · Web: órdenes que llegan desde el widget · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/components/ServerUpdatePanel.tsx`, `apps/web/src/components/ServerUpdateBanner.tsx`
-- Leer como contexto: `apps/web/src/stores/serverUpdate.ts` (tras T1), `apps/web/src/i18n/oldWorker.ts` (tras T2), `apps/web/src/components/HelpSheet.tsx`
+- Archivos (exclusivos): `apps/web/src/native/widget.ts` (nuevo), `apps/web/test/fake-native/widget.ts`
+  (nuevo), `apps/web/src/widget/launch.ts` (nuevo), `apps/web/test/widgetLaunch.test.ts` (nuevo),
+  `apps/web/src/i18n/widget.ts` (nuevo), `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`,
+  `apps/web/src/i18n/eu.ts` (solo importar y esparcir `widget*`), `apps/web/src/App.tsx`,
+  `apps/web/src/views/LibraryView.tsx`, `apps/web/src/native/auto.ts`, `apps/web/test/fake-native/auto.ts`,
+  `apps/web/src/auto/sync.ts`.
+- Leer como contexto: `apps/web/src/native/shareTarget.ts`, `apps/web/src/stores/shareIn.ts`,
+  `apps/web/src/i18n/oldWorker.ts` (formato), `apps/web/src/lib/mainLibrary.ts`,
+  `apps/web/src/player/shuffleCycle.ts` (`LIBRARY_CYCLE_KEY`), cómo se muestran los toasts en `stores/ui.ts`,
+  y cómo se cambia `src/native/*` por `test/fake-native/*` en el modo fakenative (vite config).
 - Qué hacer:
-  1. Panel (Ajustes → Tu servidor): mantener título y versiones. Si `missing` no está vacío: `oldWorker.title`, `oldWorker.intro`, lista con `t('oldWorker.feature.<f>')` por cada función, `oldWorker.keep`, y `oldWorker.howNative` + botón «Actualizar» (Android) o `serverUpdate.webOnly` (web), y `<HelpButton id="cloudflare-old" />`. Si `missing` está vacío y `behind`: `oldWorker.optional` y el botón «Actualizar» sigue en Android. Si no: `serverUpdate.upToDate`.
-  2. Cartel: se muestra con `outdated` (ya solo es true si falta algo), texto `oldWorker.banner`; «Abrir Ajustes» y cerrar como ahora.
-  3. Solo clases CSS existentes y color ámbar; funciones < 50 líneas (separar la lista en un componente).
-- TDD: no
+  1. `native/widget.ts` según «Contratos», copiando el patrón de `shareTarget.ts` (plugin `AskeWidget`,
+     `takePending` + evento `command`, errores con `console.error`, fuera de Android no hace nada).
+     Fake con la misma API y `window.__fakeWidget.emit(cmd)` para tests de navegador.
+  2. `widget/launch.ts`: `applyWidgetCommand` puro:
+     - `play`: si hay `currentId`, `togglePlay()` si no suena; si no hay, `navigate('/')` y
+       `notify('widget.nothingToResume')`.
+     - `shuffle`: con los ids de la biblioteca principal, `playTracks(ids, null, { shuffle: true,
+context: { label: t('nav.library'), path: '/', live: 'library', cycleKey: LIBRARY_CYCLE_KEY } })`
+       (igual que el aleatorio de `LibraryView`); si no hay canciones, `navigate('/download')` y
+       `notify('widget.emptyLibrary')`.
+     - `library`: `navigate('/')`. `search`: `navigate('/?focus=search')`.
+     - `startWidgetLaunch(navigate)`: lee `takeWidgetCommand()` y escucha `onWidgetCommand`; espera a
+       que la biblioteca esté cargada antes de aplicar `play`/`shuffle` (la web restaura `currentId` al
+       arrancar, pero la biblioteca llega después). Devuelve la función de parar.
+  3. `App.tsx`: en `Shell`, `useEffect(() => (isNative ? startWidgetLaunch(navigate) : undefined), [navigate])`.
+  4. `LibraryView.tsx`: con `?focus=search` en la URL, enfoca el campo de búsqueda al montar.
+  5. `i18n/widget.ts` (en/es/eu, inglés como fuente): `widget.nothingToResume` («No hay ninguna canción
+     a medias. Elige una para empezar.»), `widget.emptyLibrary` («Aún no tienes canciones. Busca una para
+     descargarla.»). Esparcir en es/en/eu.
+  6. `AutoNowPlaying.kind`: añadir `kind?: 'track' | 'radio'` en `native/auto.ts`; `auto/sync.ts` pone
+     `'radio'` o `'track'` en `currentNowPlaying()`.
+- TDD: sí (`widgetLaunch.test.ts` primero: los 4 comandos, con y sin canción, con y sin biblioteca,
+  y que `play` no llama a `togglePlay` si ya suena).
 - Criterios de aceptación:
-  - [ ] Con Worker 0.16.0 el panel lista solo SoundCloud/Bandcamp y el botón de ayuda abre `cloudflare-old`.
-  - [ ] Con Worker 0.17.0 y app 0.18.0 no hay cartel y el panel dice `oldWorker.optional`.
-  - [ ] `npm run check` pasa.
-- Verificación: `npm run check` (lo visual, en T6)
+  - [ ] Tests de `applyWidgetCommand` en verde; paridad i18n OK.
+  - [ ] Build normal y `--mode fakenative` compilan (el fake existe y tiene la misma API).
+  - [ ] `?focus=search` enfoca el buscador de la Biblioteca.
+- Verificación: `npx vitest run test/widgetLaunch.test.ts --root apps/web`, `npm run check`,
+  `npm run build -w @aske/web -- --mode fakenative` (y después reconstruir el dist normal).
 
-### T4 · Esconder en playlists, canciones rotas y enlaces de audio · Grupo B · Estado: PENDIENTE
+### T4 · Android: estado del widget (AutoHub, WidgetStore, WidgetDisplay + JUnit) · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/components/PlaylistMenu.tsx`, `apps/web/src/components/downloads/RepairBanner.tsx`, `apps/web/src/components/downloads/AudioLinkCard.tsx`
-- Leer como contexto: `apps/web/src/stores/workerFeatures.ts` (tras T1), `apps/web/src/i18n/oldWorker.ts` (tras T2), `apps/web/src/downloads/save.ts` (líneas 145-170)
+- Archivos (exclusivos): `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/AutoHub.java`,
+  `.../askestream/WidgetStore.java` (nuevo), `.../askestream/WidgetSnapshot.java` (nuevo),
+  `.../askestream/WidgetDisplay.java` (nuevo),
+  `apps/mobile/android/app/src/test/java/io/github/ando144/askestream/WidgetDisplayTest.java` (nuevo),
+  `.github/workflows/android.yml`.
+- Leer como contexto: `AskeAutoService.java` (`decodeDataUrl`, `sampleSize`), `PlayerClients.java`
+  (patrón de `SharedPreferences`), `apps/web/src/auto/sync.ts` (qué se envía y cuándo).
 - Qué hacer:
-  1. `PlaylistMenu`: no pintar `HideItem` si `!useWorkerFeature('hidePlaylists')`. Excepción: si la playlist ya está oculta (`hiddenFromLibrary`), dejar «Devolver» para que nadie se quede con una playlist atascada (si falla, el aviso que ya existe lo explica).
-  2. `RepairBanner`: no pintar el botón «Bajar otra vez» si `!useWorkerFeature('redownload')`; el resto del cartel se queda.
-  3. `AudioLinkCard`: si `!useWorkerFeature('audioSites')`, en vez del botón de descargar mostrar `oldWorker.linkNeedsUpdate` y un enlace `oldWorker.linkOpenSettings` a `/settings` (con su portada/dibujo ámbar como ahora). `save.ts` no se toca: su comprobación queda como red de seguridad.
-- TDD: no
+  1. `AutoHub`: añadir observadores según «Contratos» (lista `CopyOnWriteArrayList`, avisados con `post`
+     tras los listeners actuales en `setNowPlaying`, `setPlayback` y `setPluginAlive`). No cambiar nada más.
+  2. `WidgetStore`: prefs `aske_widget` (claves `title`, `artist`, `playing`, `needs_open`). `saveNowPlaying`
+     ignora `null` y `kind == "radio"`; si llega una canción nueva sin `artwork`, borra `art.jpg`; si trae
+     `artwork`, la decodifica (≤ 256 px, como `decodeDataUrl`) y la guarda en JPEG. Errores con `Log.w`.
+  3. `WidgetSnapshot` con `key()` = título|artista|playing|appAlive|needsOpen|hasArt.
+  4. `WidgetDisplay` Java puro con las reglas de «Contratos». Test JUnit 4 primero (`WidgetDisplayTest`):
+     los 5 estados de la tabla «Flujo de órdenes» más «suena + app viva = pausa y saltos».
+  5. `android.yml`: tras «Build APK», paso «Unit tests» que ejecute
+     `cd apps/mobile/android && ./gradlew testReleaseUnitTest --no-daemon` (si `npm run apk` usa
+     `scripts/gradle.mjs` por algo que el test necesite, úsalo igual: `node scripts/gradle.mjs testReleaseUnitTest`).
+- TDD: sí (el test JUnit se escribe primero; aquí no se puede ejecutar: corre en el workflow).
 - Criterios de aceptación:
-  - [ ] Con Worker viejo y casa Cloudflare no aparecen «Sacar de la biblioteca principal» ni «Bajar otra vez», y la tarjeta de SoundCloud no tiene botón de descargar.
-  - [ ] Con casa `device` o `drive`, todo se ve como antes.
-  - [ ] `npm run check` pasa.
-- Verificación: `npm run check` (lo visual, en T6)
+  - [ ] `WidgetDisplay` no importa nada de `android.*`; sus tests cubren todos los estados.
+  - [ ] `AutoHub` mantiene el comportamiento actual para Android Auto.
+  - [ ] Funciones < 50 líneas, sin código muerto.
+- Verificación: revisión de código + `gh workflow run android.yml --ref main` (lo lanza el orquestador
+  tras el push, antes de cualquier tag).
 
-### T5 · Búsqueda por el Hub y vincular dispositivos · Grupo B · Estado: PENDIENTE
+### T5 · Android: plugin AskeWidget y receptor de botones · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/downloads/searchRoute.ts` (nuevo), `apps/web/test/searchRoute.test.ts` (nuevo), `apps/web/src/components/downloads/SearchPanel.tsx`, `apps/web/src/components/otherDevice/OtherDeviceSteps.tsx`
-- Leer como contexto: `apps/web/src/hub/client.ts` (`searchViaHub`, `hubAvailable`), `apps/web/src/stores/workerFeatures.ts` (tras T1)
+- Archivos (exclusivos): `.../askestream/WidgetPlugin.java` (nuevo), `.../askestream/WidgetActionReceiver.java`
+  (nuevo), `.../askestream/WidgetActions.java` (nuevo), `.../askestream/MainActivity.java`.
+- Leer como contexto: `ShareTargetPlugin.java`, `AskeAutoPlugin.java`, `AskeAutoService.java`
+  (`requestAppLaunch`, `showOpenAppNotification`), los archivos de T4 y «Contratos».
 - Qué hacer:
-  1. `pickSearchRoute` según el contrato, con tests primero.
-  2. En `SearchPanel.searchFor`, decidir con `pickSearchRoute` (con `workerSearchMore: canUseWorkerFeature('searchMore')`); la ruta `hub` llama a `searchViaHub(q, kind === 'videos' ? 'videos' : 'songs', …)`. Las acciones de cada resultado (enviar al móvil por el Worker) no cambian: `via` sigue siendo `'cloudflare'`. Las pestañas no cambian.
-  3. `OtherDeviceSteps`: esconder `LinkDevicePanel` y `ScanBrowserButton` si `!useWorkerFeature('pairing')`.
-- TDD: sí (para `pickSearchRoute`)
+  1. `WidgetActions` según «Contratos» (request codes distintos por acción para que los `PendingIntent`
+     no se pisen).
+  2. `WidgetPlugin` (`@CapacitorPlugin(name = "AskeWidget")`):
+     - `load()`: `WidgetStore.appAlive = true`; registra un `AutoHub.Observer` que guarda
+       `getNowPlaying()` y el `playing` de `getPlayback()` en `WidgetStore`, pone `needsOpen=false` y llama
+       a `WidgetUpdater.refreshIfChanged`; consume el extra `aske_widget` del intent de arranque
+       (marcando el intent como usado y descartando `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, como ShareTarget).
+     - `handleOnNewIntent`: igual, y `notifyListeners("command", {command}, true)`.
+     - `takePending` devuelve `{command}` (`JSONObject.NULL` si no hay).
+     - Si el arranque fue con `play` y en frío, la primera vez que el observador ve `playing`, llama a
+       `getActivity().moveTaskToBack(true)` (solo una vez; ver duda 1).
+     - `handleOnDestroy`: `appAlive=false`, quita el observador, `WidgetUpdater.refreshAll`.
+     - Solo acepta los 4 comandos conocidos; cualquier otro valor se ignora.
+  3. `WidgetActionReceiver` (`BroadcastReceiver`): valida `EXTRA_ACTION` ∈ {play,pause,next,previous}.
+     Si `WidgetStore.appAlive`: `AutoHub.get().dispatch({"action": ...})`. Si no: intenta abrir
+     `MainActivity` con `aske_widget=play` (try/catch + `Log.w`); con `goAsync()` espera 4 s y, si sigue
+     sin estar viva, `WidgetStore.setNeedsOpen(true)`, `WidgetUpdater.refreshAll` y notificación
+     (canal `widget_channel`, texto `widget_notification`, solo si hay permiso de notificaciones, como en
+     `AskeAutoService`).
+  4. `MainActivity`: `registerPlugin(WidgetPlugin.class)`.
+- TDD: no (Java de integración; no compila aquí).
 - Criterios de aceptación:
-  - [ ] Tests: nativo → `phone`; `via 'hub'` → `hub`; Cloudflare viejo + Hub + `songs`/`videos` → `hub`; Cloudflare viejo + `playlists` → `worker`; Cloudflare viejo sin Hub → `worker`; Cloudflare al día → `worker`.
-  - [ ] En la web con Worker < 0.9.5, «Cargar más» aparece en canciones y vídeos.
-  - [ ] `npm run check` pasa.
-- Verificación: `npx vitest run test/searchRoute.test.ts --root apps/web` y `npm run check`
+  - [ ] Ningún botón queda muerto: con la app muerta siempre se abre la app o aparece el aviso.
+  - [ ] El texto del intent no se registra en logs; solo comandos de la lista blanca.
+  - [ ] Funciones < 50 líneas, `PendingIntent.FLAG_IMMUTABLE` en todos.
+- Verificación: revisión de código + `gh workflow run android.yml --ref main`.
 
-### T6 · Prueba de navegador con Worker viejo y documentación · Grupo C · Estado: PENDIENTE
+### T6 · Android: los tres widgets (proveedores, diseños, textos, manifest) · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/test/browser/v19_old_worker.py` (nuevo), `apps/web/test/browser/README.md`, `docs/ESTADO.md`, `docs/v2/architecture.md`, `docs/releases/v0.18.0.md`, `docs/PRIVACY.md`, `docs/hub.md`
-- Leer como contexto: `apps/web/test/browser/v4_test.py` (vincular Cloudflare con la llave local), `apps/web/test/browser/v18_similar.py` (leer textos por clave), `apps/web/test/browser/v9_095.py` (helpers)
+- Archivos (exclusivos): `.../askestream/WidgetUpdater.java`, `.../askestream/WidgetViews.java`,
+  `.../askestream/ComboWidgetProvider.java`, `.../askestream/PlayerWidgetProvider.java`,
+  `.../askestream/ShortcutsWidgetProvider.java` (nuevos);
+  `res/layout/widget_player_small.xml`, `widget_player_large.xml`, `widget_combo_small.xml`,
+  `widget_combo_large.xml`, `widget_shortcuts_small.xml`, `widget_shortcuts_large.xml`;
+  `res/xml/widget_combo_info.xml`, `widget_player_info.xml`, `widget_shortcuts_info.xml`;
+  `res/drawable/widget_bg.xml`, `widget_art_placeholder.xml`, `ic_widget_play.xml`, `ic_widget_pause.xml`,
+  `ic_widget_next.xml`, `ic_widget_previous.xml`, `ic_widget_library.xml`, `ic_widget_search.xml`,
+  `ic_widget_shuffle.xml`; `res/drawable-nodpi/` vista previa si hace falta; `res/values/strings.xml`,
+  `res/values-es/strings.xml`, `res/values-eu/strings.xml`, `res/values/colors.xml` (nuevo si no existe);
+  `AndroidManifest.xml`. (Rutas `res/` bajo `apps/mobile/android/app/src/main/`.)
+- Leer como contexto: «Contratos», `WidgetStore`/`WidgetDisplay`/`WidgetActions` (T4, T5),
+  `apps/web/src/components/art/` (forma y colores del dibujo ámbar), `apps/web/src/styles.css`
+  (variables `--accent`, `--bg`), `res/values/styles.xml`.
 - Qué hacer:
-  1. `v19_old_worker.py` (build `fakenative`): fijar `aske:stats-consent-v2` = `"off"`; vincular Cloudflare con `KEY` como `v4_test.py`; simular el Worker viejo con `page.route('**/api/health', …)` que responde `{"ok":true,"version":"0.9.0"}`. Comprobar, leyendo los textos por clave (`oldWorker.*`): sale el cartel una vez; al cerrarlo y recargar no vuelve; Ajustes lista las funciones que faltan y tiene el botón de ayuda que abre `cloudflare-old`; el menú «…» de una playlist no tiene `scope.hide`; pegar un enlace de SoundCloud muestra `oldWorker.linkNeedsUpdate` y ningún botón de descargar. Después responder con la versión de `apps/web/package.json`, recargar y comprobar lo contrario (sin cartel, `scope.hide` visible, `serverUpdate.upToDate`). Capturas en `shots/shots19/`.
-  2. Modo `--web` (build normal): con versión 0.9.0, buscar y comprobar que la petición va a `**/hub/v1/search**` (respondida por el test con 2 resultados y un `continuation`) y que aparece «Cargar más»; con la versión actual, que va a `/api/youtube/search`.
-  3. README: fila de la tabla y una frase de qué comprueba.
-  4. Docs: `ESTADO.md` (fase 15 hecha, sin publicar, va en la v0.18.0; quitar «Cloudflare viejo» de ideas sin empezar); fila 15 en la tabla de fases de `docs/v2/architecture.md`; en `v0.18.0.md`, la línea de «Si usas tu propio Cloudflare» explica que lo que no funciona se esconde y que Ajustes dice qué falta; en `PRIVACY.md` y `docs/hub.md`, que la búsqueda de YouTube por el Hub la usan también quienes tienen un Cloudflare antiguo en el ordenador y que no se guarda nada (solo si Andoni acepta la duda 1).
-- TDD: no
+  1. Diseños (solo ámbar sobre fondo oscuro `#14110f`, esquinas redondeadas):
+     - Reproductor 4x1: miniatura 40 dp + título/subtítulo + anterior, play/pausa, siguiente.
+     - Reproductor 4x2: portada grande (~96 dp) a la izquierda + título, artista y controles.
+     - Combinado 4x1: igual que el reproductor 4x1 (no caben los accesos; ver duda 2).
+       Combinado 4x2: reproductor 4x1 arriba + fila de 3 accesos abajo.
+     - Accesos 4x1: Biblioteca, Buscar, Aleatorio (icono + etiqueta). 4x2: más grandes, etiqueta debajo.
+     - Sin portada: `widget_art_placeholder` (vector ámbar). Botones con `contentDescription` traducido.
+  2. `WidgetViews`: construye `RemoteViews` a partir de `WidgetSnapshot` + `WidgetDisplay`: título (si
+     `!hasSong`, «Aske Stream»), subtítulo según `subtitle`, icono play/pausa, oculta saltos si
+     `!showSkip`, y `PendingIntent` del play según `playTarget` (`broadcast("pause"|"play")`,
+     `openApp("play")`, `openApp("library")`). Tocar la portada/título abre la app sin orden.
+     Accesos: `openApp("library"|"search"|"shuffle")`.
+  3. Tamaños: API ≥ 31 `new RemoteViews(Map.of(new SizeF(250, 40), small, new SizeF(250, 110), large))`;
+     API < 31 por `OPTION_APPWIDGET_MIN_HEIGHT` en `onUpdate` y `onAppWidgetOptionsChanged`.
+  4. `WidgetUpdater.refreshAll` repinta los 3 proveedores (`AppWidgetManager.getAppWidgetIds`);
+     `refreshIfChanged` solo si cambió `snapshot.key()` (guarda la última clave en memoria).
+  5. `*_info.xml`: `minWidth 250dp`, `minHeight 40dp`, `targetCellWidth 4`, `targetCellHeight 1`,
+     `maxResizeHeight` para 2 filas, `resizeMode="horizontal|vertical"`, `updatePeriodMillis="0"`,
+     `widgetCategory="home_screen"`, `description` y `previewLayout`/`previewImage`.
+  6. Textos en `strings.xml` (en por defecto, es, eu), en lenguaje sencillo:
+     `widget_combo_name` (Aske Stream), `widget_player_name` (Reproductor / Player / Erreproduzitzailea),
+     `widget_shortcuts_name` (Accesos / Shortcuts / Lasterbideak), sus `*_description`,
+     `widget_empty` (Toca para elegir música), `widget_tap_to_resume` (Toca para seguir escuchando),
+     `widget_play`, `widget_pause`, `widget_next`, `widget_previous`, `widget_library` (Biblioteca),
+     `widget_search` (Buscar), `widget_shuffle` (Aleatorio), `widget_channel` (Widget),
+     `widget_notification` (Toca aquí para seguir escuchando).
+  7. Manifest: los 3 `<receiver>` de widget (`exported=true`, `APPWIDGET_UPDATE`, `meta-data`
+     `android.appwidget.provider`) y `WidgetActionReceiver` (`exported=false`), con comentario del porqué.
+     Sin permisos nuevos.
+- TDD: no (interfaz nativa).
 - Criterios de aceptación:
-  - [ ] `python apps/web/test/browser/v19_old_worker.py` y `--web` terminan sin errores ni `pageerror`.
-  - [ ] `npm run check` y `npm run test:e2e` pasan.
-  - [ ] Docs actualizados como se indica.
-- Verificación: build `npm run build -w @aske/web -- --mode fakenative`, reiniciar wrangler dev, `python apps/web/test/browser/v19_old_worker.py`; luego `npm run build -w @aske/web`, reiniciar, `python apps/web/test/browser/v19_old_worker.py --web`; por último `npm run check` y `npm run test:e2e`
+  - [ ] Los 3 widgets aparecen en la lista con nombre y vista previa, y se pueden estirar de 4x1 a 4x2.
+  - [ ] Nunca un título sin imagen; solo paleta ámbar; todos los textos en en/es/eu.
+  - [ ] Ningún botón sin acción en ningún estado de `WidgetDisplay`.
+- Verificación: `gh workflow run android.yml --ref main` + prueba de Andoni en el móvil.
 
-## Publicación
+### T7 · Documentación y ayuda de la fase 16 · Grupo C · Estado: HECHA
 
-Solo web y APK (dentro de la v0.18.0): `npm run deploy` y el tag. No hay migraciones ni despliegue
-del Hub ni cambios en el Worker de los amigos.
+- Archivos (exclusivos): `apps/web/src/help/articles/android.ts`, `docs/android.md`, `docs/ESTADO.md`,
+  `docs/v2/architecture.md`, `docs/plan/PLAN.md` (solo estados de las tareas).
+- Leer como contexto: este plan, artículo `android-auto` (formato), lo que entregaron T1-T6.
+- Qué hacer:
+  1. Artículo de ayuda nuevo `android-widget` en `android.ts` (es/en/eu, sin jerga): cómo poner el widget
+     (mantener pulsada la pantalla de inicio → Widgets → Aske Stream), los 3 tipos, cómo agrandarlo, y qué
+     pasa si la app estaba cerrada («se abre un momento y sigue la última canción»; si el ahorro de
+     batería lo impide, el widget dice «Toca para seguir escuchando»). Enlaza a artículos existentes
+     de batería si los hay (los enlaces se validan en un test).
+  2. `docs/android.md`: sección Widgets (arquitectura: AutoHub → WidgetStore → WidgetUpdater, flujo de
+     órdenes, plan B, cómo probar en el móvil con la lista de casos de la tabla).
+  3. `docs/v2/architecture.md`: fila 16 en la tabla de fases (widgets de Android, sin ✅ hasta probarlo).
+  4. `docs/ESTADO.md`: mover los medios de la fase 15 a hecho, quitar el widget de «sin empezar», añadir
+     la fase 16 en curso, el arreglo del detalle de la canción en la web y lo pendiente de probar en móvil.
+- TDD: no.
+- Criterios de aceptación:
+  - [ ] Test de enlaces de ayuda y paridad en verde.
+  - [ ] ESTADO y la tabla de fases reflejan la fase 16.
+- Verificación: `npm run check`.
 
 ## Riesgos / dudas abiertas
 
-1. **¿Buscar por Aske Hub con un Cloudflare antiguo (web)?**
-   - **Sí, y explicarlo en la política de privacidad (Recomendada):** recupera «Cargar más» sin tocar el Worker; el Hub no guarda nada, pero el texto de búsqueda pasa por el servidor común en lugar del propio.
-   - **No:** todo queda en el Worker de la persona; con Worker < 0.9.5 no hay «Cargar más» (como ahora).
-   - Recomendada porque el Hub ya hace lo mismo para quien no tiene Cloudflare y solo afecta a Worker anteriores a la 0.9.5.
-2. **¿Dónde va el aviso?**
-   - **Cartel arriba una vez por cada novedad que falte + detalle en Ajustes (Recomendada):** quien casi nunca entra en Ajustes se entera; se cierra y no vuelve hasta que falte algo nuevo.
-   - **Solo en Ajustes, sin cartel:** más tranquilo, pero muchos no se enterarán nunca.
-   - Recomendada porque es un solo aviso que lleva siempre al mismo sitio y deja de salir en cada versión que no lo necesita.
-3. **Enlace de SoundCloud/Bandcamp con Worker viejo (no se puede esconder lo que se pega o se comparte):**
-   - **Tarjeta sin «Descargar» y una frase que lleva a Ajustes (Recomendada):** claro y sin botón que falle.
-   - **Guardarla solo en este móvil** (como los audios de más de 95 MB): funciona ya, pero no sale en la web ni en otros aparatos y se pierde al desinstalar.
-   - **No mostrar nada:** cumple «oculto», pero parece que la app no hace caso.
-   - Recomendada porque es lo único que responde a algo que la persona ha hecho a propósito.
-4. **Carpetas, portadas, ordenar y fijar (Worker < 0.6.0):**
-   - **No esconderlas (Recomendada):** todos los Worker de amigos salen del asistente, que llegó en la 0.6.0.
-   - **Esconderlas también:** más trabajo en arrastrar y en tres menús para casos que no existen.
-   - Recomendada por no añadir código para algo que nadie tiene.
+1. **«Reanudar sin abrir la app» cuando la app está cerrada del todo.** El audio vive en el WebView de la
+   app: si Android ha cerrado el proceso, no hay nada que pueda sonar sin arrancar la app.
+   - **Abrirla un momento y volver sola al inicio cuando ya suena (Recomendada):** se ve la app 1-3 s y
+     la música sigue en segundo plano. Inconveniente: un parpadeo.
+   - Abrirla y quedarse en ella: lo más seguro, pero no es «directo».
+     Recomendada porque es lo más parecido a lo que pidió sin arriesgar que Android corte el servicio
+     (solo se manda atrás cuando el servicio de reproducción ya ha arrancado). Con la app viva en segundo
+     plano los botones funcionan directamente, sin abrir nada.
+2. **Combinado 4x1 sin accesos.** En una fila de 4 celdas no caben miniatura, título, 3 controles y 3
+   accesos.
+   - **El combinado 4x1 es solo reproductor; los accesos salen al estirarlo a 4x2 (Recomendada):** limpio y legible.
+   - Cambiar anterior/siguiente por los 3 accesos en el 4x1: se pierden controles.
+     Recomendada porque el que quiera accesos en una fila tiene el widget «Accesos».
+3. **Qué abre «Buscar».**
+   - **Buscar en tu música (Biblioteca con el buscador abierto) (Recomendada):** encaja con un widget de reproductor.
+   - Buscar en YouTube para descargar (pantalla Descargar): útil para música nueva, pero sale de tu biblioteca.
+     Recomendada porque lo normal desde el inicio es poner algo que ya tienes.
+4. **Tamaños: 3 widgets estirables o 6 entradas.**
+   - **3 entradas que se estiran de 4x1 a 4x2 (Recomendada):** lista corta; Android los coloca en 4x1.
+   - 6 entradas fijas (cada tipo en 4x1 y 4x2): más visible el tamaño, pero lista larga.
+     Recomendada porque es lo habitual en Android y la lista queda más clara.
 
-- Riesgo: si un Worker se actualizó pero falló su migración, la versión dice «al día» y la función falla; se cubre con `markOutdated(feature)` al detectar el fallo.
-- Riesgo: las versiones mínimas salen de las notas de versión; T1 las confirma con git antes de escribirlas.
+- Riesgo: el Java no compila aquí. Todo lo nativo se valida con `gh workflow run android.yml --ref main`
+  (ahora también ejecuta JUnit) y en el móvil de Andoni: app viva, app en segundo plano, app cerrada a la
+  fuerza, ahorro de batería, radio sonando, canción sin portada.
+- Riesgo: T2 parte de un diagnóstico; si la causa no es la de las hipótesis, el arreglo puede tocar otro
+  componente del reproductor. Si necesita un archivo de otra tarea del grupo A, que espere al grupo B.
+- Riesgo: algunos lanzadores (MIUI, One UI) tardan en repintar widgets; no es un fallo nuestro.

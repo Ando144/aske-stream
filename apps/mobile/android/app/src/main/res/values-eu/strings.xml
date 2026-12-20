@@ -5,4 +5,21 @@
     <string name="auto_opening">Aske Stream irekitzen ari da…</string>
     <string name="auto_channel">Autoa</string>
     <string name="auto_notification">Ukitu hemen Aske Stream autoan erabiltzeko</string>
+    <string name="widget_combo_name">Aske Stream</string>
+    <string name="widget_combo_description">Erreproduzitzailea eta lasterbideak widget batean. Luzatu lasterbideak ikusteko</string>
+    <string name="widget_player_name">Erreproduzitzailea</string>
+    <string name="widget_player_description">Entzuten ari zaren abestia erakusten du, erreproduzitzeko, pausatzeko eta saltatzeko botoiekin</string>
+    <string name="widget_shortcuts_name">Lasterbideak</string>
+    <string name="widget_shortcuts_description">Botoi azkarrak zure liburutegia irekitzeko, bilatzeko edo dena ausaz jartzeko</string>
+    <string name="widget_empty">Ukitu musika aukeratzeko</string>
+    <string name="widget_tap_to_resume">Ukitu entzuten jarraitzeko</string>
+    <string name="widget_play">Erreproduzitu</string>
+    <string name="widget_pause">Pausatu</string>
+    <string name="widget_next">Hurrengo abestia</string>
+    <string name="widget_previous">Aurreko abestia</string>
+    <string name="widget_library">Liburutegia</string>
+    <string name="widget_search">Bilatu</string>
+    <string name="widget_shuffle">Ausazkoa</string>
+    <string name="widget_channel">Widgeta</string>
+    <string name="widget_notification">Ukitu hemen entzuten jarraitzeko</string>
 </resources>

@@ -2,6 +2,7 @@ package io.github.ando144.askestream;
 
 import android.os.Handler;
 import android.os.Looper;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.json.JSONObject;
 
 /**
@@ -29,6 +30,11 @@ final class AutoHub {
         void onConnection(boolean connected);
     }
 
+    /** Extra listeners (home-screen widgets) told when anything they paint may have changed. */
+    interface Observer {
+        void onHubChanged();
+    }
+
     private static final AutoHub INSTANCE = new AutoHub();
 
     static AutoHub get() {
@@ -36,6 +42,8 @@ final class AutoHub {
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
+
+    private final CopyOnWriteArrayList<Observer> observers = new CopyOnWriteArrayList<>();
 
     private ServiceListener serviceListener;
     private PluginListener pluginListener;
@@ -76,6 +84,14 @@ final class AutoHub {
         pluginListener = listener;
     }
 
+    void addObserver(Observer observer) {
+        observers.addIfAbsent(observer);
+    }
+
+    void removeObserver(Observer observer) {
+        observers.remove(observer);
+    }
+
     void setTree(JSONObject value) {
         tree = value;
         post(() -> {
@@ -87,6 +103,7 @@ final class AutoHub {
         nowPlaying = value;
         post(() -> {
             if (serviceListener != null) serviceListener.onNowPlayingChanged();
+            notifyObservers();
         });
     }
 
@@ -94,6 +111,7 @@ final class AutoHub {
         playback = value;
         post(() -> {
             if (serviceListener != null) serviceListener.onPlaybackChanged();
+            notifyObservers();
         });
     }
 
@@ -107,6 +125,7 @@ final class AutoHub {
         }
         post(() -> {
             if (serviceListener != null) serviceListener.onPluginAliveChanged();
+            notifyObservers();
         });
     }
 
@@ -123,6 +142,10 @@ final class AutoHub {
         post(() -> {
             if (pluginListener != null) pluginListener.onAction(action);
         });
+    }
+
+    private void notifyObservers() {
+        for (Observer observer : observers) observer.onHubChanged();
     }
 
     private void post(Runnable r) {

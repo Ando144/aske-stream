@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-19
+Actualizado: 2026-12-20
 
 ## Hecho
 
@@ -16,8 +16,9 @@ Actualizado: 2026-12-19
 
 - Desplegar la web con `npm run deploy` (el Hub no cambió: sin `deploy:hub` ni migración).
 - Probar en Android real: parecidas nuevas (espera, reposición), fundido con la pantalla apagada, Cloudflare viejo de verdad, SoundCloud, Bandcamp, motor de reserva, Android Auto, QR, «Bajar otra vez», Drive en dos dispositivos, restaurar copia, «Sin internet» con red.
-- Ideas aprobadas, **sin empezar** (antes, preguntas de aclaración): widget de Android.
-- Medios de la revisión de la fase 15, sin arreglar: el cartel vuelve si la lista de lo que falta solo se acorta; el artículo `cloudflare-update` aún cita el cartel viejo y quedan claves `serverUpdate.banner` y `serverUpdate.outdated` sin uso; falta el test de `pickSearchRoute` sin Cloudflare ni Hub.
+- Fase 16, widgets de Android (en curso, **sin probar en móvil**): tres widgets (Aske Stream, Reproductor, Accesos) de 4x1 a 4x2. Con la app viva mandan órdenes por `AutoHub`; con la app cerrada abren la app, reanudan la última canción y vuelven solos al inicio; si Android lo impide, el widget dice «Toca para seguir escuchando». Falta probar en el móvil: añadir los tres, estirarlos, play/pausa/siguiente con la app viva, play con la app cerrada del todo, Aleatorio, Buscar, Biblioteca, y con ahorro de batería. Ver `docs/android.md` y la ayuda `android-widget`. El workflow `android.yml` corre los tests JUnit y compila.
+- Arreglado en la web (sin desplegar): se puede abrir el detalle y el reproductor grande de la canción que suena (y borrarla desde ahí).
+- Medios de la revisión de la fase 15: arreglados (cartel, artículo `cloudflare-update`, claves sin uso y test de `pickSearchRoute`).
 - Andoni: guardar `.secrets/admin-key` en su gestor (valorar cambiarla); subir `docs/media/social-preview.png`.
 
 ## Decisiones tomadas (y por qué)

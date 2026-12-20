@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget palette: same dark background and amber accent as the app. -->
+<resources>
+    <color name="widget_bg">#14110F</color>
+    <color name="widget_accent">#F59E0B</color>
+    <color name="widget_text">#F5EDE3</color>
+    <color name="widget_text_dim">#A8998A</color>
+    <color name="widget_art_bg">#3A2A12</color>
+</resources>

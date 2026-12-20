@@ -63,6 +63,7 @@ import { ImportHelpSheet } from './components/importHelp/ImportHelpSheet';
 import { useImportHelp } from './stores/importHelp';
 import { StatsPromptCard } from './components/stats/StatsPromptCard';
 import { startShareIn } from './stores/shareIn';
+import { startWidgetLaunch } from './widget/launch';
 import { useParcel } from './stores/parcel';
 import { startAutoSync } from './auto/sync';
 import { isNative } from './native/platform';
@@ -324,6 +325,9 @@ function Shell() {
   const studyPhase = useStudy((s) => s.phase);
   const [location, navigate] = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+
+  // Android app: a widget button can open the app with something to do.
+  useEffect(() => (isNative ? startWidgetLaunch(navigate) : undefined), [navigate]);
 
   useEffect(() => {
     const pending = sessionStorage.getItem(PENDING_LINK_KEY);

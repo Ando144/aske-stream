@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amber drawing shown when a song has no cover: a title never appears without an image. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="@color/widget_art_bg" android:pathData="M8,0h32a8,8 0 0,1 8,8v32a8,8 0 0,1 -8,8H8a8,8 0 0,1 -8,-8V8a8,8 0 0,1 8,-8z" />
+    <path android:fillColor="@color/widget_accent" android:pathData="M26,12v14.1c-0.9,-0.6 -1.9,-0.9 -3,-0.9 -2.8,0 -5,2.2 -5,5s2.2,5 5,5 5,-2.2 5,-5V18h6v-6h-8z" />
+</vector>

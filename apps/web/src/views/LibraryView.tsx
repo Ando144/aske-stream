@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheck, Library, Play, Search, Timer } from 'lucide-react';
 import { Link, useSearch } from 'wouter';
 import { isNative } from '../native/platform';
@@ -39,6 +39,12 @@ export function LibraryView() {
   const target = useUi((s) => s.selectionTarget);
   const playlists = useLibrary((s) => s.playlists);
   const search = useSearch();
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  // The widget's «Search» opens the library as /?focus=search.
+  useEffect(() => {
+    if (new URLSearchParams(search).get('focus') === 'search') searchInput.current?.focus();
+  }, [search, loaded]);
 
   // "Add songs" from a playlist opens the library in picking mode: ?addTo=<playlistId>
   useEffect(() => {
@@ -125,6 +131,7 @@ export function LibraryView() {
           <div className="search">
             <Search size={18} />
             <input
+              ref={searchInput}
               className="input"
               type="search"
               value={query}

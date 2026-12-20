@@ -66,6 +66,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: npm run apk -w @aske/mobile -- --no-daemon
 
+      - name: Unit tests
+        run: cd apps/mobile/android && ./gradlew testReleaseUnitTest --no-daemon
+
       - name: Verify the signatures and name the files
         run: |
           OUT=apps/mobile/android/app/build/outputs/apk/release

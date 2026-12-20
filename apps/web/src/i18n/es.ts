@@ -5,6 +5,7 @@ import { movedEs } from './moved';
 import { backupEs } from './backup';
 import { repairEs } from './repair';
 import { oldWorkerEs } from './oldWorker';
+import { widgetEs } from './widget';
 import { deviceLinkEs } from './deviceLink';
 import { lyricsEs } from './lyrics';
 import { autoEs } from './auto';
@@ -775,6 +776,7 @@ export const es: Messages = {
   ...backupEs,
   ...repairEs,
   ...oldWorkerEs,
+  ...widgetEs,
   ...deviceLinkEs,
   ...lyricsEs,
   ...autoEs,

@@ -18,6 +18,8 @@ export interface AutoNowPlaying {
   durationMs: number;
   /** JPEG data URL. */
   artwork?: string;
+  /** Absent means a song; the widget only remembers songs. */
+  kind?: 'track' | 'radio';
 }
 export interface AutoPlayback {
   state: 'none' | 'paused' | 'playing';

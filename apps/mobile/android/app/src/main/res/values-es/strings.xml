@@ -5,4 +5,21 @@
     <string name="auto_opening">Aske Stream se está abriendo…</string>
     <string name="auto_channel">Coche</string>
     <string name="auto_notification">Toca aquí para usar Aske Stream en el coche</string>
+    <string name="widget_combo_name">Aske Stream</string>
+    <string name="widget_combo_description">Reproductor y accesos en un solo widget. Estíralo para ver los accesos</string>
+    <string name="widget_player_name">Reproductor</string>
+    <string name="widget_player_description">Muestra la canción que suena, con botones de reproducir, pausa y saltar</string>
+    <string name="widget_shortcuts_name">Accesos</string>
+    <string name="widget_shortcuts_description">Botones rápidos para abrir tu biblioteca, buscar o poner todo en aleatorio</string>
+    <string name="widget_empty">Toca para elegir música</string>
+    <string name="widget_tap_to_resume">Toca para seguir escuchando</string>
+    <string name="widget_play">Reproducir</string>
+    <string name="widget_pause">Pausa</string>
+    <string name="widget_next">Siguiente canción</string>
+    <string name="widget_previous">Canción anterior</string>
+    <string name="widget_library">Biblioteca</string>
+    <string name="widget_search">Buscar</string>
+    <string name="widget_shuffle">Aleatorio</string>
+    <string name="widget_channel">Widget</string>
+    <string name="widget_notification">Toca aquí para seguir escuchando</string>
 </resources>
