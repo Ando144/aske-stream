@@ -5,25 +5,28 @@ Actualizado: 2026-12-20
 ## Hecho
 
 - **Hasta v0.19.0:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; SoundCloud/Bandcamp solo móvil; Hub y `/admin`; Recap; estudio; podcasts; sin internet; Spotify; copia; letras; Android Auto; QR; volumen parejo; parecidas; Cloudflare viejo (fase 15). No renombrar el subdominio workers.dev.
-- **v0.20.0 (release publicada con 2 APK; web desplegada el 2026-12-20, versión `d051e6be`; sin migraciones, Hub sin cambios):** fase 16 con tres widgets de Android; detalle y reproductor grande de la canción que suena; auditoría de seguridad (homepage/favicon validados, `LinkRules` solo https y `ytsearch`, permisos de `android.yml` por job, cleartext documentado, artículo `lost-device`, trim de enlaces pegados, wrangler 4.176). CI compila y pasa el Java de widgets y `LinkRules` con JUnit.
-
+- **v0.20.0:** fase 16 con tres widgets de Android; reproductor grande de la canción que suena; auditoría de seguridad (`LinkRules`, permisos de `android.yml`, artículo `lost-device`, etc.).
 - **v0.20.1 (release publicada con 2 APK; web desplegada el 2026-12-20, versión `d03fbc3a`; sin migraciones, Hub sin cambios):** desplegable de ayuda en el paso 1 de Cloudflare (el enlace abre `dash.cloudflare.com/`; que arregle el bucle de Google no está comprobado), segundo intento antes del aviso «Sin buena conexión», reposición de Parecidas tras «Añadir parecidas», portada del widget guardada solo al cambiar de canción, textos de widgets en euskera y `docs/android.md` en inglés.
+- Probado en el móvil con la 0.20.1: widgets (estirar, play/pausa/siguiente, app cerrada, Aleatorio, Buscar, Biblioteca). Imagen social de GitHub subida.
 
 ## En curso / siguiente
 
-- Abrir la web desplegada en el navegador para confirmarla (desde este Linux no se puede por IPv6).
-- Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis) y probar en el móvil: los widgets con restricciones de batería activas (el resto de los widgets ya se probó en el móvil con la 0.20.1 y va bien), fundido con pantalla apagada, Cloudflare viejo, SoundCloud, Bandcamp, Android Auto, QR, Drive en dos dispositivos, restaurar copia, «Sin internet».
-- Fases aparte: Capacitor 9 completo con Node 24 (cerraría el aviso de `tar`) y sesiones revocables en D1 (fase 17 en `docs/v2/architecture.md`).
+- Probar los widgets con restricciones de batería activas (debe salir «Toca para seguir escuchando»).
+- Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis) y probar en el móvil: fundido con pantalla apagada, Cloudflare viejo, SoundCloud, Bandcamp, Android Auto, QR, Drive en dos dispositivos, restaurar copia, «Sin internet».
+- Mañana sin partidos: mirar en Ajustes → Cloudflare si servidor y app marcan 0.20.1 y si siguen saliendo el aviso de actualizar y el de conexión.
+- Fases aparte: Capacitor 9 completo con Node 24 (cerraría el aviso de `tar`) y sesiones revocables en D1 (fase 17).
 
 ## Decisiones tomadas (y por qué)
 
 - Drive `drive.file`, yt-dlp en el móvil, Opus sin recodificar; Cloudflare 10 GB, playlists de 1000 — plan gratuito y calidad. Estadísticas con un solo Sí/No (RGPD, desactivadas por defecto).
-- Widgets: la música suena dentro de la app, así que con la app cerrada del todo se abre la app (plan B, nunca un botón muerto). `WidgetDisplay` y `LinkRules` no importan `android.*` para probarlos con JUnit.
-- Token de 400 días sin revocación individual, mitigado con el artículo `lost-device` — las sesiones por dispositivo son una fase propia.
-- Node 22 y CLI 8: el CLI 9 con core/android 8 rompe Gradle (`cdvPluginPostBuildExtras`, e2ec311 revertido) — hay que subir Capacitor entero.
+- Widgets: con la app cerrada del todo se abre la app (plan B, nunca un botón muerto); `WidgetDisplay` y `LinkRules` sin `android.*` para probarlos con JUnit.
+- Token de 400 días sin revocación individual, mitigado con `lost-device` — las sesiones por dispositivo son una fase propia.
+- Node 22 y CLI 8: el CLI 9 con core/android 8 rompe Gradle — hay que subir Capacitor entero.
 - Una versión ya publicada no se retagea: lo nuevo va en una versión nueva.
+- No añadir aviso de «tu operador puede bloquear Cloudflare» ni ignorar el aviso de actualizar si no se pudo comprobar la versión (propuesto el 2026-12-20, Andoni lo dejó) — sin pruebas de que sea el bloqueo.
 
 ## Problemas conocidos
 
-- Parecidas puede no encontrar nada si YouTube no da relacionadas nuevas (sin arreglar: depende de lo que devuelva YouTube).
+- El 2026-12-20 (domingo, tarde) `workers.dev` iba a ratos: por la IP `188.114.96.5` se agotaba el tiempo y por `172.67.135.190` respondía bien. Posible bloqueo de IPs de Cloudflare por LaLiga; sin confirmar. Si falla la comprobación de versión, la app se fía de la última guardada y puede pedir actualizar el servidor sin necesidad.
+- Parecidas puede no encontrar nada si YouTube no da relacionadas nuevas (depende de YouTube).
 - `npm audit`: 5 avisos solo de herramientas de desarrollo: `tar` (alta, por `@capacitor/cli` 8) y 4 moderadas (`glob`, `workbox-build`, `minimatch`, `vite-plugin-pwa`; el arreglo baja `vite-plugin-pwa` a 1.1.0, incompatible).
