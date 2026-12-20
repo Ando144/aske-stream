@@ -27,6 +27,8 @@ A request is authenticated by the first of these that applies:
 - When a `Bearer` header is present, only that header is checked.
 - A device token has the form `v1.<issuedAt>.<signature>`, signed with HMAC-SHA-256 using
   `ACCESS_KEY`. It is stateless, lasts up to 400 days, and rotating the key invalidates every token.
+  There is no per-device revocation: to lock out a lost device you must change the key (help article
+  `lost-device`).
 - The cookie holds the same token. It is `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` when
   the Worker is served over HTTPS.
 - Every path under `/api` and `/media` requires authentication, except `GET /api/health`,

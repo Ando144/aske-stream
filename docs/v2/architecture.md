@@ -92,39 +92,40 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 
 ## Phases
 
-| #   | Phase                                                                                                                                                                            | Status |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1   | Storage layer: local library, home + destinations, device mode, device tokens                                                                                                    | ✅     |
-| 2   | Android app (Capacitor): native audio, device files, in-app updater, CI APK builds                                                                                               | ✅     |
-| 3   | YouTube search & download (songs, playlists, queue, engine updates) + Send to phone                                                                                              | ✅     |
-| 4   | Onboarding, tutorial, help centre, plain-language explanations everywhere                                                                                                        | ✅     |
-| 5   | Google Drive home & destination                                                                                                                                                  | ✅     |
-| 5.1 | Real-use fixes: batch counter, full imported playlists, sleep timer, tombstone prune                                                                                             | ✅     |
-| 5.2 | Copy in every direction when switching storage                                                                                                                                   | ✅     |
-| 5.3 | One-level folders, covers, merge playlists                                                                                                                                       | ✅     |
-| 5.4 | Folder order, screen-width fixes, drag clean-up                                                                                                                                  | ✅     |
-| 5.5 | Playlist order & pin, header buttons, battery                                                                                                                                    | ✅     |
-| 6   | Cloudflare guided setup inside the app (+ QR pairing)                                                                                                                            | ✅     |
-| 7   | Hub: shared playlists and in-person Jams                                                                                                                                         | ✅     |
-| 7.1 | Send to phone through the Hub: computer → phone and phone → phone (one-time code/QR, 24 h, no music stored)                                                                      | ✅     |
-| 7.2 | Reliability: download notification, slow-network start (splash + offline mode), shuffle cycles                                                                                   |        |
-| 7.3 | Send whole YouTube playlists to the phone (pick songs, Hub reads the list, parcel with a name)                                                                                   |        |
-| 8a  | Local listening stats (opt-in, on this device only) and monthly/yearly Recap                                                                                                     | ✅     |
-| 8   | Telemetry (opt-in) and admin dashboard                                                                                                                                           | ✅     |
-| 8b  | Friend groups through the Hub                                                                                                                                                    | ✅     |
-| 9   | Study mode: pin the app + focus screen, soft bell and "Time's up" card at the end                                                                                                | ✅     |
-| 9.1 | v0.9.3 daily use: unstuck downloads, phone-only big audio, podcast shows, fixed shuffle, gestures, Jam                                                                           | ✅     |
-| 9.2 | v0.9.4: Jam as a remote control for everyone, group name and photo                                                                                                               | ✅     |
-| 9.3 | v0.9.5: pictures everywhere, swipe preview, logo-only start, "Share → Aske Stream", "Load more"                                                                                  | ✅     |
-| 9.4 | v0.9.6: known bugs fixed (safe download cancel, single share notice, narrow screens, library store split)                                                                        | ✅     |
-| 9.5 | v0.9.7: animated logo at start, pending cancel clean-ups, tolerant migrations                                                                                                    | ✅     |
-| 10  | v0.12.0: import Spotify playlists (link or Exportify file). Published                                                                                                            | ✅     |
-| 11  | v0.16.0: lyrics with LRCLIB (synced, cached) and Android Auto. Published                                                                                                         | ✅     |
-| 12  | YouTube fallback engine (several player clients) and SoundCloud/Bandcamp single-song links. v0.17.0                                                                              | ✅     |
-| 13  | Volume levelling (measured on play, IndexedDB) and optional crossfade (0–12 s, off by default)                                                                                   |        |
-| 14  | "Add similar songs" in the queue: only new YouTube songs by default (switch to include your own), waits for the download, refills itself, max 10, Android only                   |        |
-| 15  | Old Cloudflare Worker: hides what it cannot do, one banner (once per news) plus detail in Settings, web search "Load more" through the Hub. Goes in v0.19.0                      | ✅     |
-| 16  | Android widgets (Aske Stream, Player, Shortcuts; 4x1 to 4x2): song, play/pause/skip, shortcuts; resumes the last song, opening the app if it is closed. Still to test on a phone |        |
+| #   | Phase                                                                                                                                                                            | Status  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 1   | Storage layer: local library, home + destinations, device mode, device tokens                                                                                                    | ✅      |
+| 2   | Android app (Capacitor): native audio, device files, in-app updater, CI APK builds                                                                                               | ✅      |
+| 3   | YouTube search & download (songs, playlists, queue, engine updates) + Send to phone                                                                                              | ✅      |
+| 4   | Onboarding, tutorial, help centre, plain-language explanations everywhere                                                                                                        | ✅      |
+| 5   | Google Drive home & destination                                                                                                                                                  | ✅      |
+| 5.1 | Real-use fixes: batch counter, full imported playlists, sleep timer, tombstone prune                                                                                             | ✅      |
+| 5.2 | Copy in every direction when switching storage                                                                                                                                   | ✅      |
+| 5.3 | One-level folders, covers, merge playlists                                                                                                                                       | ✅      |
+| 5.4 | Folder order, screen-width fixes, drag clean-up                                                                                                                                  | ✅      |
+| 5.5 | Playlist order & pin, header buttons, battery                                                                                                                                    | ✅      |
+| 6   | Cloudflare guided setup inside the app (+ QR pairing)                                                                                                                            | ✅      |
+| 7   | Hub: shared playlists and in-person Jams                                                                                                                                         | ✅      |
+| 7.1 | Send to phone through the Hub: computer → phone and phone → phone (one-time code/QR, 24 h, no music stored)                                                                      | ✅      |
+| 7.2 | Reliability: download notification, slow-network start (splash + offline mode), shuffle cycles                                                                                   |         |
+| 7.3 | Send whole YouTube playlists to the phone (pick songs, Hub reads the list, parcel with a name)                                                                                   |         |
+| 8a  | Local listening stats (opt-in, on this device only) and monthly/yearly Recap                                                                                                     | ✅      |
+| 8   | Telemetry (opt-in) and admin dashboard                                                                                                                                           | ✅      |
+| 8b  | Friend groups through the Hub                                                                                                                                                    | ✅      |
+| 9   | Study mode: pin the app + focus screen, soft bell and "Time's up" card at the end                                                                                                | ✅      |
+| 9.1 | v0.9.3 daily use: unstuck downloads, phone-only big audio, podcast shows, fixed shuffle, gestures, Jam                                                                           | ✅      |
+| 9.2 | v0.9.4: Jam as a remote control for everyone, group name and photo                                                                                                               | ✅      |
+| 9.3 | v0.9.5: pictures everywhere, swipe preview, logo-only start, "Share → Aske Stream", "Load more"                                                                                  | ✅      |
+| 9.4 | v0.9.6: known bugs fixed (safe download cancel, single share notice, narrow screens, library store split)                                                                        | ✅      |
+| 9.5 | v0.9.7: animated logo at start, pending cancel clean-ups, tolerant migrations                                                                                                    | ✅      |
+| 10  | v0.12.0: import Spotify playlists (link or Exportify file). Published                                                                                                            | ✅      |
+| 11  | v0.16.0: lyrics with LRCLIB (synced, cached) and Android Auto. Published                                                                                                         | ✅      |
+| 12  | YouTube fallback engine (several player clients) and SoundCloud/Bandcamp single-song links. v0.17.0                                                                              | ✅      |
+| 13  | Volume levelling (measured on play, IndexedDB) and optional crossfade (0–12 s, off by default)                                                                                   |         |
+| 14  | "Add similar songs" in the queue: only new YouTube songs by default (switch to include your own), waits for the download, refills itself, max 10, Android only                   |         |
+| 15  | Old Cloudflare Worker: hides what it cannot do, one banner (once per news) plus detail in Settings, web search "Load more" through the Hub. Goes in v0.19.0                      | ✅      |
+| 16  | Android widgets (Aske Stream, Player, Shortcuts; 4x1 to 4x2): song, play/pause/skip, shortcuts; resumes the last song, opening the app if it is closed. Still to test on a phone |         |
+| 17  | Security: revocable sessions in D1 (sign out one device without changing the key; today a token lasts 400 days)                                                                  | Pending |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,

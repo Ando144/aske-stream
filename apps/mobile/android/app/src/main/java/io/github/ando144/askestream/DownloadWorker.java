@@ -7,10 +7,8 @@ import com.yausername.youtubedl_android.YoutubeDLRequest;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.ByteArrayOutputStream;
-import java.net.URI;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import kotlin.Unit;
@@ -114,17 +112,7 @@ final class DownloadWorker {
 
     /** Only SoundCloud and Bandcamp links (https, exact hosts) may be downloaded by URL. */
     static boolean isAllowedAudioUrl(String url) {
-        if (url == null || url.isEmpty() || url.length() > 300) return false;
-        try {
-            URI uri = new URI(url);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getUserInfo() != null) return false;
-            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-            return host.equals("soundcloud.com") || host.equals("www.soundcloud.com")
-                || host.equals("m.soundcloud.com") || host.equals("on.soundcloud.com")
-                || host.matches("[a-z0-9-]+\\.bandcamp\\.com");
-        } catch (Exception e) {
-            return false;
-        }
+        return LinkRules.isAllowedAudioUrl(url);
     }
 
     private static YoutubeDLRequest buildRequest(DownloadQueue.Job job, File dir, String client) {

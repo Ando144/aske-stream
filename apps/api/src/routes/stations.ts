@@ -17,14 +17,28 @@ const streamUrl = z
   .url()
   .refine((u) => /^https?:\/\//.test(u), 'Stream URL must start with http:// or https://');
 
-const optionalUrl = z.string().trim().max(LIMITS.urlMax).default('');
+function toHttpUrlOrEmpty(value: string): string {
+  if (value === '' || value.length > LIMITS.urlMax) return '';
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:' ? value : '';
+  } catch {
+    return '';
+  }
+}
 
-const SaveStation = z.object({
+/**
+ * Homepage and favicon are decorative data from Radio Browser: an unsafe or broken
+ * value is dropped instead of rejected, so liking a station never fails because of it.
+ */
+export const optionalHttpUrl = z.string().trim().transform(toHttpUrlOrEmpty).default('');
+
+export const SaveStation = z.object({
   rbUuid: z.string().regex(RB_UUID_PATTERN).nullable().default(null),
   name: z.string().trim().min(1).max(LIMITS.nameMax),
   streamUrl,
-  homepage: optionalUrl,
-  favicon: optionalUrl,
+  homepage: optionalHttpUrl,
+  favicon: optionalHttpUrl,
   countryCode: z.string().trim().max(8).default(''),
   tags: z.array(z.string().trim().max(60)).max(20).default([]),
   codec: z.string().trim().max(30).default(''),

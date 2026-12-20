@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Cleartext is needed because many radio stations only broadcast over http://.
+         The app only loads http for those audio streams; see docs/android.md. -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

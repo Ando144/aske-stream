@@ -53,7 +53,9 @@ Más fácil: si ya tienes un dispositivo vinculado, no necesitas la clave. Mira 
 
 Consejo: mándate la clave a ti mismo por un medio privado y cópiala y pégala en el móvil, en vez de escribirla.
 
-Para desconectar un dispositivo: **Ajustes → Desconectar de Cloudflare**.`,
+Para desconectar un dispositivo: **Ajustes → Desconectar de Cloudflare**.
+
+¿Perdiste un móvil conectado? Mira [[lost-device|qué hacer]].`,
       en: `You need two things, and they are only asked once on each phone or computer:
 
 1. **The address** of your Aske Stream. It looks like **https://aske-stream.your-name.workers.dev**. It is shown at the end of the setup.
@@ -65,7 +67,9 @@ Easier: if you already have a linked device, you do not need the key. See [[link
 
 Tip: send the key to yourself privately and copy-paste it on the phone instead of typing it.
 
-To disconnect a device: **Settings → Disconnect from Cloudflare**.`,
+To disconnect a device: **Settings → Disconnect from Cloudflare**.
+
+Lost a connected phone? See [[lost-device|what to do]].`,
       eu: `Bi gauza behar dituzu, eta behin bakarrik eskatzen dira mugikor edo ordenagailu bakoitzean:
 
 1. Zure Aske Streamen **helbidea**. Itxura hau du: **https://aske-stream.zure-izena.workers.dev**. Instalazioaren amaieran agertzen da.
@@ -77,7 +81,9 @@ Errazagoa: dagoeneko gailu bat lotuta baduzu, ez duzu gakorik behar. Ikusi [[lin
 
 Aholkua: bidali gakoa zeure buruari bide pribatu batetik eta kopiatu eta itsatsi mugikorrean, idatzi beharrean.
 
-Gailu bat deskonektatzeko: **Ezarpenak → Deskonektatu Cloudflaretik**.`,
+Gailu bat deskonektatzeko: **Ezarpenak → Deskonektatu Cloudflaretik**.
+
+Konektatutako mugikor bat galdu duzu? Ikusi [[lost-device|zer egin]].`,
     },
   },
   {

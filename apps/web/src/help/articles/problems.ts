@@ -134,4 +134,60 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
 - **Ez dago lekurik** mugikorrean.`,
     },
   },
+  {
+    id: 'lost-device',
+    section: 'problems',
+    title: {
+      es: 'Si pierdes el móvil o te lo roban',
+      en: 'If you lose your phone or it is stolen',
+      eu: 'Telefonoa galdu edo lapurtzen badizute',
+    },
+    body: {
+      es: `Qué hacer depende de dónde guardas tu música.
+
+**Cloudflare**
+- El móvil perdido sigue pudiendo entrar hasta que cambies la clave.
+- Cambiarla desconecta **todos** los dispositivos. Después, vuelve a conectar los tuyos con la clave nueva ([[cloudflare-connect|cómo conectar Cloudflare]]).
+- Si montaste tú el Cloudflare, en el ordenador y dentro de la carpeta del proyecto: escribe \`npm run gen-key\` para crear una clave nueva. Luego, en la carpeta \`apps/api\`, escribe \`npx wrangler secret put ACCESS_KEY\` y pega la clave. Por último, cambia **ASKE_ACCESS_KEY** en el archivo **.env**. Tienes los pasos completos en la [guía](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
+- Si no lo montaste tú, pide a quien lo montó que lo haga.
+
+**Google Drive**
+- Entra en tu cuenta de Google desde otro dispositivo y cierra la sesión del móvil perdido en «Seguridad → Tus dispositivos» ([cuenta de Google](https://myaccount.google.com/device-activity)).
+- Si te preocupa, cambia también la contraseña.
+
+**Este dispositivo**
+- Tu música estaba solo en ese móvil. Nadie más puede entrar en tu Aske Stream desde otro sitio.
+- Para no perder tus listas la próxima vez, [[backup-file|haz una copia de seguridad]].`,
+      en: `What to do depends on where you keep your music.
+
+**Cloudflare**
+- The lost phone can still get in until you change the key.
+- Changing it disconnects **all** devices. Then connect yours again with the new key ([[cloudflare-connect|how to connect Cloudflare]]).
+- If you set up the Cloudflare yourself, on the computer and inside the project folder: type \`npm run gen-key\` to create a new key. Then, in the \`apps/api\` folder, type \`npx wrangler secret put ACCESS_KEY\` and paste the key. Finally, change **ASKE_ACCESS_KEY** in the **.env** file. The full steps are in the [guide](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
+- If you did not set it up, ask whoever did to do it.
+
+**Google Drive**
+- Sign in to your Google account from another device and sign out the lost phone in “Security → Your devices” ([Google account](https://myaccount.google.com/device-activity)).
+- If you are worried, change your password too.
+
+**This device**
+- Your music was only on that phone. Nobody else can get into your Aske Stream from elsewhere.
+- So you do not lose your playlists next time, [[backup-file|make a backup copy]].`,
+      eu: `Zer egin, zure musika non gordetzen duzunaren araberakoa da.
+
+**Cloudflare**
+- Galdutako mugikorrak sartzen jarraitu dezake, gakoa aldatu arte.
+- Gakoa aldatzean gailu **guztiak** deskonektatzen dira. Gero, konektatu berriro zureak gako berriarekin ([[cloudflare-connect|Cloudflare nola konektatu]]).
+- Cloudflare zuk prestatu bazenuen, ordenagailuan eta proiektuaren karpetaren barruan: idatzi \`npm run gen-key\` gako berri bat sortzeko. Gero, \`apps/api\` karpetan, idatzi \`npx wrangler secret put ACCESS_KEY\` eta itsatsi gakoa. Azkenik, aldatu **ASKE_ACCESS_KEY** **.env** fitxategian. Urrats guztiak [gidan](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md) daude.
+- Zuk prestatu ez bazenuen, eskatu prestatu zuenari hori egiteko.
+
+**Google Drive**
+- Sartu zure Google kontuan beste gailu batetik eta itxi galdutako mugikorraren saioa «Segurtasuna → Zure gailuak» atalean ([Google kontua](https://myaccount.google.com/device-activity)).
+- Kezkatuta bazaude, aldatu pasahitza ere.
+
+**Gailu hau**
+- Zure musika mugikor horretan bakarrik zegoen. Beste inork ezin du zure Aske Streamen sartu beste nonbaitetik.
+- Hurrengoan zure zerrendak ez galtzeko, [[backup-file|egin segurtasun-kopia bat]].`,
+    },
+  },
 ];

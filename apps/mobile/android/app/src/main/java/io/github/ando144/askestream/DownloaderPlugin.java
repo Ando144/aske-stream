@@ -100,13 +100,6 @@ public class DownloaderPlugin extends Plugin {
         });
     }
 
-    /** Searches, YouTube links and SoundCloud/Bandcamp links; anything else is refused. */
-    private static boolean isListable(String url) {
-        if (url.startsWith("ytsearch")) return true;
-        if (url.startsWith("https://") && DownloadWorker.isAllowedAudioUrl(url)) return true;
-        return !url.startsWith("http") || url.matches("(?i)^https?://([\\w-]+\\.)?(youtube\\.com|youtu\\.be)/.*");
-    }
-
     /**
      * Lists a playlist or runs a search ("ytsearch20:…") without downloading.
      * Returns a small JSON: {title, uploader, entries:[{id,title,uploader,duration}]}.
@@ -118,7 +111,7 @@ public class DownloaderPlugin extends Plugin {
             call.reject("url is required");
             return;
         }
-        if (!isListable(url)) {
+        if (!LinkRules.isListable(url)) {
             call.reject("this link is not allowed", "list_failed");
             return;
         }
