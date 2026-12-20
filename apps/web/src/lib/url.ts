@@ -11,3 +11,8 @@ export function normalizeServerUrl(raw: string): string | null {
     return null;
   }
 }
+
+/** Pasted or shared links often carry spaces or a newline; the phone's downloader rejects them. */
+export function cleanPastedLink(raw: string): string {
+  return raw.trim();
+}

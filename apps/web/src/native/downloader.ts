@@ -13,6 +13,7 @@ import {
   type PlaylistListing,
   type PlaylistRead,
 } from '../downloads/playlistReader';
+import { cleanPastedLink } from '../lib/url';
 import { withTimeout } from '../lib/timeout';
 import {
   buildRelatedRequest,
@@ -169,8 +170,9 @@ export async function relatedOnPhone(videoId: string, lang: string): Promise<Rel
 
 /** Title and uploader of a SoundCloud/Bandcamp track; null if the phone cannot read them. */
 export async function readAudioLinkInfo(
-  url: string,
+  rawUrl: string,
 ): Promise<{ title: string; author: string } | null> {
+  const url = cleanPastedLink(rawUrl);
   try {
     const info = await withTimeout(Downloader.list({ url }), YTDLP_LIST_TIMEOUT_MS);
     return info.title ? { title: info.title, author: info.uploader } : null;
@@ -215,10 +217,11 @@ async function readViaInnerTube(id: string, lang: string): Promise<PlaylistRead>
  * `onPartial` is called with the songs already read while yt-dlp is still working.
  */
 export async function listPlaylistOnPhone(
-  url: string,
+  rawUrl: string,
   lang = 'es',
   onPartial?: (partial: PlaylistListing) => void,
 ): Promise<PlaylistListing> {
+  const url = cleanPastedLink(rawUrl);
   const id = youtubePlaylistId(url);
   const inner = id ? await readViaInnerTube(id, lang) : emptyRead();
   const innerEntries = inner.entries;

@@ -49,6 +49,7 @@ import type { DownloadJob, JobStatus, NativePending, NativeResult } from '../dow
 import { t, useI18n } from '../i18n';
 import { formatBytes } from '../lib/format';
 import { loadValue, savePref } from '../lib/storage';
+import { cleanPastedLink } from '../lib/url';
 import { Downloader, latestStableEngineVersion, listPlaylistOnPhone } from '../native/downloader';
 import { isNative } from '../native/platform';
 import { countError } from '../telemetry/errors';
@@ -456,7 +457,8 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       return queued;
     },
 
-    async enqueueUrl(url, sendId = null) {
+    async enqueueUrl(rawUrl, sendId = null) {
+      const url = cleanPastedLink(rawUrl);
       const audio = parseAudioLink(url);
       if (audio?.kind === 'track') {
         const item = {
