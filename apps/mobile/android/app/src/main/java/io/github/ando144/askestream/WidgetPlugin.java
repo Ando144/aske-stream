@@ -31,6 +31,9 @@ public class WidgetPlugin extends Plugin {
 
     private final AutoHub.Observer observer = this::onHubChanged;
 
+    /** Last song written to disk: playback ticks every few seconds and must not rewrite the cover. */
+    private JSONObject savedNowPlaying;
+
     @Override
     public void load() {
         WidgetStore.appAlive = true;
@@ -73,7 +76,11 @@ public class WidgetPlugin extends Plugin {
     private void onHubChanged() {
         Context context = getContext();
         AutoHub hub = AutoHub.get();
-        WidgetStore.saveNowPlaying(context, hub.getNowPlaying());
+        JSONObject nowPlaying = hub.getNowPlaying();
+        if (nowPlaying != savedNowPlaying) {
+            WidgetStore.saveNowPlaying(context, nowPlaying);
+            savedNowPlaying = nowPlaying;
+        }
         JSONObject playback = hub.getPlayback();
         boolean playing = playback != null && "playing".equals(playback.optString("state"));
         WidgetStore.savePlaying(context, playing);
