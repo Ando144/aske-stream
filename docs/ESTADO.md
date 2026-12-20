@@ -9,6 +9,7 @@ Actualizado: 2026-12-20
 
 ## En curso / siguiente
 
+- Abrir la web desplegada en el navegador para confirmarla (desde este Linux no se puede por IPv6).
 - Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis) y probar en el móvil: los tres widgets (estirarlos, play/pausa/siguiente, play con la app cerrada, Aleatorio, Buscar, Biblioteca, batería), fundido con pantalla apagada, Cloudflare viejo, SoundCloud, Bandcamp, Android Auto, QR, Drive en dos dispositivos, restaurar copia, «Sin internet».
 - Andoni: subir `docs/media/social-preview.png`.
 - Fases aparte: Capacitor 9 completo con Node 24 (cerraría el aviso de `tar`) y sesiones revocables en D1 (fase 17 en `docs/v2/architecture.md`).
