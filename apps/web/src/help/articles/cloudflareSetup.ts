@@ -242,6 +242,8 @@ Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo
 3. Vuelve a la app, pulsa **Entrar en Cloudflare** e inicia sesión. Cuando veas tu panel de Cloudflare, vuelve a la app.
 4. Pulsa **Abrir la página de la llave**.
 
+**Si es Google el que se queda cargando:** entra con tu correo y una contraseña (si te registraste con Google, usa «¿Olvidaste la contraseña?» con ese mismo correo), prueba con los datos del móvil o desde otro dispositivo, y mira cloudflarestatus.com por si Cloudflare tiene problemas. La llave se puede crear en cualquier dispositivo.
+
 **Si sigue pasando,** abre **¿Se queda cargando o sale «Rate limit exceeded»?**, pulsa **Copiar el enlace** y ábrelo en otro navegador o en un ordenador donde ya hayas entrado en Cloudflare.
 
 **Crear la llave a mano** (la llave es lo que Cloudflare llama «token»):
@@ -264,6 +266,8 @@ Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo
 3. Go back to the app, tap **Sign in to Cloudflare** and sign in. When you see your Cloudflare dashboard, come back to the app.
 4. Tap **Open the key page**.
 
+**If it is Google that keeps loading:** sign in with your email and a password (if you signed up with Google, use “Forgot your password?” with that same email), try mobile data or another device, and check cloudflarestatus.com in case Cloudflare is having problems. The key can be created on any device.
+
 **If it keeps happening,** open **Does it keep loading or say “Rate limit exceeded”?**, tap **Copy the link** and open it in another browser or on a computer where you are already signed in to Cloudflare.
 
 **Create the key by hand** (the key is what Cloudflare calls a “token”):
@@ -285,6 +289,8 @@ Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo
 2. «Rate limit exceeded» atera bada, saiatu beranduago eta ez tematu bitartean.
 3. Itzuli aplikaziora, sakatu **Sartu Cloudflaren** eta hasi saioa. Zure Cloudflare panela ikustean, itzuli aplikaziora.
 4. Sakatu **Ireki gakoaren orria**.
+
+**Googlek kargatzen jarraitzen badu:** hasi saioa posta elektronikoarekin eta pasahitz batekin (Googlerekin eman baduzu izena, erabili «Pasahitza ahaztu duzu?» posta berarekin), saiatu mugikorreko datuekin edo beste gailu batekin, eta begiratu cloudflarestatus.com Cloudflarek arazorik duen. Gakoa edozein gailutan sor daiteke.
 
 **Gertatzen jarraitzen badu,** ireki **Kargatzen geratzen da edo «Rate limit exceeded» ateratzen da?**, sakatu **Kopiatu esteka** eta ireki beste nabigatzaile batean edo Cloudflaren dagoeneko sartuta zauden ordenagailu batean.
 

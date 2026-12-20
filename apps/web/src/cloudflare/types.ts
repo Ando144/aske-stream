@@ -47,7 +47,7 @@ export const TOKEN_PERMISSIONS = [
   { key: 'account_settings', type: 'read' },
 ];
 
-export const CF_LOGIN_URL = 'https://dash.cloudflare.com/login';
+export const CF_LOGIN_URL = 'https://dash.cloudflare.com/';
 export const CF_TOKENS_URL = 'https://dash.cloudflare.com/profile/api-tokens';
 
 /** Labels as Cloudflare shows them in "Create Custom Token", same order as TOKEN_PERMISSIONS. */

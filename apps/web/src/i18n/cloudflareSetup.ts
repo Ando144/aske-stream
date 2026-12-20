@@ -45,6 +45,16 @@ export const cloudflareSetupEn = {
   'cfsetup.token.loginTextSetup':
     'If you have just created the account, you are probably signed in already: you can go on to step 2.',
   'cfsetup.token.loginOpen': 'Sign in to Cloudflare',
+  'cfsetup.token.loginStuck.summary': 'Does Google keep loading and send you back to the sign-in?',
+  'cfsetup.token.loginStuck.why':
+    "It is a problem on Cloudflare's side, not yours, and your account is fine. Try these, in this order:",
+  'cfsetup.token.loginStuck.do1':
+    'Sign in with your email and a password instead of Google. If you signed up with Google, tap “Forgot your password?” with that same email to create one.',
+  'cfsetup.token.loginStuck.do2': 'Try with mobile data instead of wifi, or from another device.',
+  'cfsetup.token.loginStuck.do3':
+    'Check whether Cloudflare is having problems at cloudflarestatus.com.',
+  'cfsetup.token.loginStuck.do4':
+    'The key can be created on any device: once you are in, copy it and paste it here.',
   'cfsetup.token.createStep': '2. Create the key',
   'cfsetup.done.loginStep': '1. Sign in to Cloudflare (if you are not already)',
   'cfsetup.done.deleteStep': '2. Delete the temporary key',
@@ -190,6 +200,17 @@ export const cloudflareSetupEs: Record<keyof typeof cloudflareSetupEn, string> =
   'cfsetup.token.loginTextSetup':
     'Si acabas de crear la cuenta, seguramente ya has entrado: puedes pasar al paso 2.',
   'cfsetup.token.loginOpen': 'Entrar en Cloudflare',
+  'cfsetup.token.loginStuck.summary':
+    '¿Google se queda cargando y te devuelve al inicio de sesión?',
+  'cfsetup.token.loginStuck.why':
+    'Es un problema del lado de Cloudflare, no tuyo, y tu cuenta está bien. Prueba esto, por orden:',
+  'cfsetup.token.loginStuck.do1':
+    'Entra con tu correo y una contraseña en vez de con Google. Si te registraste con Google, pulsa «¿Olvidaste la contraseña?» con ese mismo correo para crear una.',
+  'cfsetup.token.loginStuck.do2':
+    'Prueba con los datos del móvil en vez del wifi, o desde otro dispositivo.',
+  'cfsetup.token.loginStuck.do3': 'Mira si Cloudflare tiene problemas en cloudflarestatus.com.',
+  'cfsetup.token.loginStuck.do4':
+    'La llave se puede crear en cualquier dispositivo: cuando hayas entrado, cópiala y pégala aquí.',
   'cfsetup.token.createStep': '2. Crea la llave',
   'cfsetup.done.loginStep': '1. Entra en Cloudflare (si no lo estás ya)',
   'cfsetup.done.deleteStep': '2. Borra la llave temporal',
@@ -337,6 +358,18 @@ export const cloudflareSetupEu: Record<keyof typeof cloudflareSetupEn, string> =
   'cfsetup.token.loginTextSetup':
     'Kontua sortu berri baduzu, ziurrenik sartuta zaude jada: 2. urratsera pasa zaitezke.',
   'cfsetup.token.loginOpen': 'Sartu Cloudflaren',
+  'cfsetup.token.loginStuck.summary':
+    'Googlek kargatzen jarraitzen du eta saio-hasierara itzularazten zaitu?',
+  'cfsetup.token.loginStuck.why':
+    'Cloudflare aldeko arazoa da, ez zurea, eta zure kontua ondo dago. Saiatu hau, ordena honetan:',
+  'cfsetup.token.loginStuck.do1':
+    'Hasi saioa zure posta elektronikoarekin eta pasahitz batekin, Google erabili ordez. Googlerekin eman baduzu izena, sakatu «Pasahitza ahaztu duzu?» posta berarekin, bat sortzeko.',
+  'cfsetup.token.loginStuck.do2':
+    'Saiatu wifiaren ordez mugikorreko datuekin, edo beste gailu batetik.',
+  'cfsetup.token.loginStuck.do3':
+    'Begiratu Cloudflarek arazorik duen cloudflarestatus.com helbidean.',
+  'cfsetup.token.loginStuck.do4':
+    'Gakoa edozein gailutan sor daiteke: barruan zaudenean, kopiatu eta itsatsi hemen.',
   'cfsetup.token.createStep': '2. Sortu gakoa',
   'cfsetup.done.loginStep': '1. Sartu Cloudflaren (oraindik ez bazaude)',
   'cfsetup.done.deleteStep': '2. Ezabatu aldi baterako gakoa',

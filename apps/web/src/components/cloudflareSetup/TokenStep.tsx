@@ -20,6 +20,16 @@ function KeyInstructions({ mode }: { mode: SetupMode }) {
         label={t('cfsetup.token.loginOpen')}
         variant="secondary"
       />
+      <details className="cfsetup-stuck">
+        <summary>{t('cfsetup.token.loginStuck.summary')}</summary>
+        <p>{t('cfsetup.token.loginStuck.why')}</p>
+        <ol className="cfsetup-list">
+          <li>{t('cfsetup.token.loginStuck.do1')}</li>
+          <li>{t('cfsetup.token.loginStuck.do2')}</li>
+          <li>{t('cfsetup.token.loginStuck.do3')}</li>
+          <li>{t('cfsetup.token.loginStuck.do4')}</li>
+        </ol>
+      </details>
       <h2>{t('cfsetup.token.createStep')}</h2>
       <ExternalButton href={TOKEN_CREATE_URL} label={t('cfsetup.token.open')} />
       <ol className="cfsetup-list">
