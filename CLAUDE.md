@@ -19,6 +19,8 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   - `StudyLock`: modo estudio (fijar pantalla y campanilla con alarma exacta). Los `.ogg` están en
     `.gitignore` salvo `apps/web/src/study/sounds/`.
   - `ShareTarget`: recibe «Compartir → Aske Stream» (`ACTION_SEND` de texto).
+  - Widgets (`Widget*`, `*WidgetProvider`, plugin `WidgetPlugin`): tres widgets que leen `AutoHub`. La lógica
+    pura vive en `WidgetDisplay` (sin `android.*`) con JUnit en `src/test`; esos tests solo corren en CI (`android.yml`).
 - `apps/hub`: Worker aparte (Hono, D1 y Durable Object) para playlists compartidas, Jams, estadísticas
   anónimas (`/hub/v1/telemetry`) y el panel `/admin` (secreto `ADMIN_KEY`; copia local en
   `.secrets/admin-key`). Nunca guarda música. API en `/hub/v1/*`; se despliega con

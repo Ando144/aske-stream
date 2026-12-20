@@ -4,37 +4,32 @@ Actualizado: 2026-12-20
 
 ## Hecho
 
-- **Hasta v0.17.0 (publicada: web, Hub, migración 0010, tag y APK):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube con recuperación y motor de reserva; SoundCloud/Bandcamp solo móvil; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; copia y «Música en otro dispositivo»; letras con LRCLIB; Android Auto; «Conectar con mi móvil» por QR. No renombrar el subdominio workers.dev (lo usan las apps antiguas).
-- **v0.18.0 (tag y APK publicados el 2026-12-19):** fase 13, volumen parejo (activado de serie) y transición suave de 0 a 12 s (desactivada de serie); y la primera versión de las «parecidas a esta» (fase 14).
-- **v0.19.0 (tag y APK publicados el 2026-12-19; la web NO se ha desplegado):**
-  - Parecidas, ahora solo canciones nuevas por defecto (interruptor en Ajustes, solo Android, para incluir las tuyas).
-  - Una sugerida aún sin descargar espera con «Preparando esta canción…» en vez de saltarse.
-  - Reposición automática cuando quedan 2 o menos por sonar.
-  - Fase 15, Cloudflare viejo: con un Worker sin actualizar se esconde lo que no funciona, un cartel avisa una vez por novedad y Ajustes → Tu servidor lo detalla (ayuda `cloudflare-old`). En la web, con Worker anterior a la 0.9.5, la búsqueda va por el Hub (explicado en `docs/PRIVACY.md`). Sin cambios en `apps/api` ni en el Hub.
+- **Hasta v0.19.0 (tags y APK publicados; la web de v0.19.0 NO se ha desplegado):** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube con motor de reserva; SoundCloud/Bandcamp solo móvil; Hub y `/admin`; Recap; estudio; podcasts; sin internet; importar de Spotify; copia; letras (LRCLIB); Android Auto; QR; volumen parejo y transición suave (fase 13); «parecidas» solo nuevas con espera y reposición (fase 14); Cloudflare viejo con un solo aviso (fase 15). No renombrar el subdominio workers.dev.
+- **Sin publicar, ya en commits locales (`9db8880`, `eb1f3d2`, sin push):**
+  - Web: el enlace del APK tiene margen; los medios de la fase 15 están arreglados; se puede abrir el detalle y el reproductor grande de la canción que suena (portada, título y artista abren el grande; botón ⋮ con «Eliminar»).
+  - Fase 16, tres widgets de Android (Aske Stream, Reproductor, Accesos) de 4x1 a 4x2. Con la app viva mandan órdenes por `AutoHub`. Con la app cerrada abren la app, reanudan la última canción y vuelven al inicio en 15 s; si Android lo impide, dicen «Toca para seguir escuchando». Ayuda `android-widget`, `docs/android.md`, JUnit en `android.yml`.
 
 ## En curso / siguiente
 
-- Desplegar la web con `npm run deploy` (el Hub no cambió: sin `deploy:hub` ni migración).
-- Probar en Android real: parecidas nuevas (espera, reposición), fundido con la pantalla apagada, Cloudflare viejo de verdad, SoundCloud, Bandcamp, motor de reserva, Android Auto, QR, «Bajar otra vez», Drive en dos dispositivos, restaurar copia, «Sin internet» con red.
-- Fase 16, widgets de Android (en curso, **sin probar en móvil**): tres widgets (Aske Stream, Reproductor, Accesos) de 4x1 a 4x2. Con la app viva mandan órdenes por `AutoHub`; con la app cerrada abren la app, reanudan la última canción y vuelven solos al inicio; si Android lo impide, el widget dice «Toca para seguir escuchando». Falta probar en el móvil: añadir los tres, estirarlos, play/pausa/siguiente con la app viva, play con la app cerrada del todo, Aleatorio, Buscar, Biblioteca, y con ahorro de batería. Ver `docs/android.md` y la ayuda `android-widget`. El workflow `android.yml` corre los tests JUnit y compila.
-- Arreglado en la web (sin desplegar): se puede abrir el detalle y el reproductor grande de la canción que suena (y borrarla desde ahí).
-- Medios de la revisión de la fase 15: arreglados (cartel, artículo `cloudflare-update`, claves sin uso y test de `pickSearchRoute`).
-- Andoni: guardar `.secrets/admin-key` en su gestor (valorar cambiarla); subir `docs/media/social-preview.png`.
+- `git push` (en Linux con `git -c credential.helper= -c credential.helper='!gh auth git-credential' push`) y después `gh workflow run android.yml --ref main`: **el Java de los widgets no se ha compilado nunca**; puede fallar a la primera.
+- Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis).
+- Probar widgets en el móvil: añadir los tres, estirarlos, play/pausa/siguiente con la app viva, play con la app cerrada del todo, Aleatorio, Buscar, Biblioteca, ahorro de batería.
+- Desplegar la web (`npm run deploy`; el Hub no cambió) y sacar v0.20.0 con los widgets.
+- Probar en Android real lo anterior: fundido con pantalla apagada, Cloudflare viejo, SoundCloud, Bandcamp, Android Auto, QR, Drive en dos dispositivos, restaurar copia, «Sin internet» con red.
+- Andoni: subir `docs/media/social-preview.png`.
 
 ## Decisiones tomadas (y por qué)
 
 - Drive `drive.file`, yt-dlp en el móvil, Opus sin recodificar; Cloudflare 10 GB, playlists de 1000 — límites del plan gratuito y no perder calidad.
-- Estadísticas con un solo Sí/No (RGPD, desactivadas por defecto); QR por el Hub, cifrado, solo código de un solo uso, solo web.
-- Motor de reserva en Java; SoundCloud/Bandcamp solo con lista blanca de dominios y sin «Enviar al móvil» desde la web.
-- Volumen parejo: el `<audio>` principal no pasa por Web Audio (rompería el segundo plano y la radio); se mide una copia con `OfflineAudioContext`.
-- Letras: solo título, artista, álbum y duración; nunca podcasts ni radio.
-- Parecidas: reposición perezosa (1 a 3 llamadas cada ~25 canciones) y no rellenar toda la cola, para no arriesgar límites de YouTube ni batería.
-- Cloudflare viejo: se oculta lo que no funciona y hay un solo aviso, sin botones muertos; lo único que pasa al Hub es «Cargar más» de la búsqueda web; no se esconde nada anterior a la 0.6.0 (nadie tiene un Worker así).
-- Descartados: Spotify Connect; actualizar el Worker solo con llave permanente; ecualizador; letra a pantalla completa.
+- Estadísticas con un solo Sí/No (RGPD, desactivadas por defecto); QR por el Hub, cifrado, solo web.
+- Volumen parejo: el `<audio>` principal no pasa por Web Audio (rompería segundo plano y radio).
+- Parecidas: reposición perezosa para no arriesgar límites de YouTube ni batería.
+- Widgets: la música suena dentro de la app, así que con la app cerrada del todo no se puede reanudar sin abrirla — plan B obligatorio, nunca un botón muerto. Combinado 4x1 solo reproductor (accesos al estirar a 4x2); «Buscar» busca en tu música; tres widgets estirables y no seis entradas.
+- La lógica del widget (`WidgetDisplay`) no importa `android.*` para poder probarla con JUnit sin SDK.
 - Una versión ya publicada no se retagea: lo nuevo va en una versión nueva.
 
 ## Problemas conocidos
 
-- La reposición puede no encontrar nada si las canciones de partida ya no dan relacionadas nuevas en YouTube; solo se ve en el móvil.
+- Medios de la revisión de widgets, sin arreglar: la portada se decodifica y reescribe cada 5 s mientras suena (guardar solo si cambia `getNowPlaying()`); el artículo `android-widget` en euskera dice «Sakatu» y `strings.xml` «Ukitu»; el comentario de `native/widget.ts` nombra `AskeWidgetPlugin.java` en vez de `WidgetPlugin.java`.
+- La reposición de parecidas puede no encontrar nada si YouTube no da relacionadas nuevas; solo se ve en el móvil.
 - Si «Añadir parecidas» bloquea una reposición, esta no se reevalúa hasta el siguiente cambio de canción.
-- Quien escuche casi todo por internet notará poco el volumen parejo hasta que se llene la caché.
