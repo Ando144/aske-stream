@@ -7,6 +7,8 @@ Actualizado: 2026-12-20
 - **Hasta v0.19.0:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; SoundCloud/Bandcamp solo móvil; Hub y `/admin`; Recap; estudio; podcasts; sin internet; Spotify; copia; letras; Android Auto; QR; volumen parejo; parecidas; Cloudflare viejo (fase 15). No renombrar el subdominio workers.dev.
 - **v0.20.0 (release publicada con 2 APK; web desplegada el 2026-12-20, versión `d051e6be`; sin migraciones, Hub sin cambios):** fase 16 con tres widgets de Android; detalle y reproductor grande de la canción que suena; auditoría de seguridad (homepage/favicon validados, `LinkRules` solo https y `ytsearch`, permisos de `android.yml` por job, cleartext documentado, artículo `lost-device`, trim de enlaces pegados, wrangler 4.176). CI compila y pasa el Java de widgets y `LinkRules` con JUnit.
 
+- **Tras v0.20.0 (solo web, sin versión nueva):** el paso 1 de Cloudflare abre `dash.cloudflare.com/` y trae un desplegable por si el login con Google se queda cargando (es/en/eu y artículo `cloudflare-stuck`). Que el cambio del enlace arregle el bucle no está comprobado.
+
 ## En curso / siguiente
 
 - Abrir la web desplegada en el navegador para confirmarla (desde este Linux no se puede por IPv6).
