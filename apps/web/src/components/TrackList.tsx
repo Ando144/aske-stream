@@ -22,6 +22,7 @@ import { useUi } from '../stores/ui';
 import { Cover } from './Cover';
 import { SwipeRing } from './gestures/SwipeRing';
 import { OnlyHereBadge } from './OnlyHereBadge';
+import { useWindowedRows } from './useWindowedRows';
 
 interface ListProps {
   tracks: Track[];
@@ -34,6 +35,7 @@ export function TrackList({ tracks, onPlay, playlistId }: ListProps) {
   const currentId = useCurrentTrackId();
   const selection = useUi((s) => s.selection);
   const selected = new Set(selection ?? []);
+  const { listRef, windowed, start, end, before, after } = useWindowedRows(tracks.length);
 
   // "Select all" acts on whatever list is on screen.
   useEffect(() => {
@@ -41,11 +43,14 @@ export function TrackList({ tracks, onPlay, playlistId }: ListProps) {
   }, [tracks]);
 
   return (
-    <div className="track-list" role="list">
-      {tracks.map((track) => (
+    <div ref={listRef} className={`track-list${windowed ? ' windowed' : ''}`} role="list">
+      {before > 0 && <div style={{ height: before }} aria-hidden />}
+      {tracks.slice(start, end).map((track, i) => (
         <TrackRow
           key={track.id}
           track={track}
+          position={start + i + 1}
+          total={tracks.length}
           current={track.id === currentId}
           onPlay={onPlay}
           playlistId={playlistId}
@@ -53,12 +58,16 @@ export function TrackList({ tracks, onPlay, playlistId }: ListProps) {
           selected={selected.has(track.id)}
         />
       ))}
+      {after > 0 && <div style={{ height: after }} aria-hidden />}
     </div>
   );
 }
 
 interface RowProps {
   track: Track;
+  /** Place in the whole list, for screen readers: not every row is drawn. */
+  position: number;
+  total: number;
   current: boolean;
   onPlay: (trackId: string) => void;
   playlistId?: string;
@@ -71,6 +80,8 @@ const LONG_PRESS_MS = 450;
 
 const TrackRow = memo(function TrackRow({
   track,
+  position,
+  total,
   current,
   onPlay,
   playlistId,
@@ -170,6 +181,8 @@ const TrackRow = memo(function TrackRow({
     <div
       className={`track${current ? ' current' : ''}${unavailable ? ' unavailable' : ''}${selected ? ' selected' : ''}`}
       role="listitem"
+      aria-posinset={position}
+      aria-setsize={total}
     >
       <SwipeRing progress={dx / SWIPE_TRIGGER} icon={toJam ? 'jam' : 'queue'} />
       <div

@@ -591,6 +591,11 @@ input[type='range'] {
   contain-intrinsic-size: auto 60px;
 }
 
+/* Here only the rows near the screen exist, and their real height has to be measured. */
+.track-list.windowed .track {
+  content-visibility: visible;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .track:hover {
     background: var(--bg-hover);
