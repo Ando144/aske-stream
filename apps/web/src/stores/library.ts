@@ -66,24 +66,90 @@ function createContext(set: LibraryCtx['set'], get: LibraryCtx['get']): LibraryC
   };
 }
 
+/** Home of the latest load asked for. */
+let requestedHome: ReturnType<typeof homeKind>;
+/** Home the songs in memory belong to. */
+let dataHome: ReturnType<typeof homeKind>;
+/** Goes up on every load: an older one still in flight is dropped. */
+let latestLoad = 0;
+
+interface Load {
+  home: ReturnType<typeof homeKind>;
+  key: string;
+  /** True when this load must not touch anything: a newer one or another home took over. */
+  stale(): boolean;
+}
+
+function startLoad({ set }: LibraryCtx): Load {
+  const run = ++latestLoad;
+  const home = homeKind();
+  requestedHome = home;
+  return {
+    home,
+    key: cacheKey(),
+    stale() {
+      if (run !== latestLoad) return true;
+      if (homeKind() === home) return false;
+      set({ loading: false });
+      return true;
+    },
+  };
+}
+
+/**
+ * The lists of another home leave at once. Its songs stay until the new ones replace them in one
+ * step: the player forgets every song that disappears, even one the new home also has.
+ */
+function hidePreviousHome({ set }: LibraryCtx, home: Load['home']) {
+  if (dataHome === undefined || dataHome === home) return;
+  set({ loaded: false, order: [], playlists: [], folders: [] });
+}
+
+/** The new home could not give anything: the songs of the previous one must go. */
+function dropPreviousHome({ set }: LibraryCtx, home: Load['home']) {
+  if (dataHome === undefined || dataHome === home) return;
+  dataHome = home;
+  set({ loaded: false, tracks: {}, order: [], playlists: [], folders: [] });
+}
+
+/** False when the load went stale meanwhile. */
+async function apply(
+  { set }: LibraryCtx,
+  load: Load,
+  library: CachedLibrary['library'],
+): Promise<boolean> {
+  const next = await fromSnapshotWithExtras(library);
+  if (load.stale()) return false;
+  dataHome = load.home;
+  set({ ...next, loaded: true });
+  return true;
+}
+
 /** Local copy first (instant start, works offline), then revalidate with the home. */
-async function loadLibrary({ set, get }: LibraryCtx) {
-  if (get().loading) return;
+async function loadLibrary(ctx: LibraryCtx) {
+  const { set, get } = ctx;
+  if (get().loading && requestedHome === homeKind()) return;
+  const load = startLoad(ctx);
   set({ loading: true, error: null });
-  const cached = await kvGet<CachedLibrary>(cacheKey());
-  if (cached && !get().loaded) {
-    set({ ...(await fromSnapshotWithExtras(cached.library)), loaded: true });
-  }
+  hidePreviousHome(ctx, load.home);
+  const cached = await kvGet<CachedLibrary>(load.key);
+  if (load.stale()) return;
+  if (cached && !get().loaded && !(await apply(ctx, load, cached.library))) return;
   try {
     const fresh = await withTimeout(getHome().load(cached?.etag || undefined), LOAD_TIMEOUT_MS);
+    if (load.stale()) return;
     if (fresh) {
       const { etag, ...library } = fresh;
-      set({ ...(await fromSnapshotWithExtras(library)), loaded: true });
-      await kvSet(cacheKey(), { etag, library, savedAt: Date.now() } satisfies CachedLibrary);
+      if (!(await apply(ctx, load, library))) return;
+      await kvSet(load.key, { etag, library, savedAt: Date.now() } satisfies CachedLibrary);
+      if (load.stale()) return;
     }
+    dropPreviousHome(ctx, load.home);
     set({ loading: false, loaded: true });
   } catch (err) {
+    if (load.stale()) return;
     if (isTimeout(err)) useConnectivity.getState().reportTrouble();
+    dropPreviousHome(ctx, load.home);
     set({
       loading: false,
       loaded: get().loaded || !!cached,

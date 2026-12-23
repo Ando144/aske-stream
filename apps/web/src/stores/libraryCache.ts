@@ -49,6 +49,8 @@ export async function fromSnapshotWithExtras(s: Omit<LibrarySnapshot, 'etag'>) {
 
 /** Saves the in-memory state locally (with an empty ETag, so the next load revalidates). */
 export async function persist(state: LibraryState, etag = '') {
+  // While another home is being read, memory holds nothing worth saving as its copy.
+  if (!state.loaded) return;
   const library = {
     // Extras have their own store: caching them here would bring deleted ones back.
     tracks: state.order
