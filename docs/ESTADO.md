@@ -12,7 +12,7 @@ Actualizado: 2026-12-23
 
 ## En curso / siguiente
 
-- Optimización, terminada, **sin publicar** (iría en la v0.23.1; solo web y app, sin Java, Worker ni Hub): las listas de más de 60 canciones solo dibujan las filas cercanas a la pantalla, el arranque ya no espera a un servidor lento si hay biblioteca que enseñar (1 s como mucho) y volver a la app no redibuja ni guarda si nada cambió. Con 2.500 canciones y la CPU frenada 4 veces, abrir baja de 8,3 a 2,5 s. Falta probarla en un móvil: deslizar rápido, texto grande y abrir con mala red.
+- Optimización, en la v0.23.1 (tag puesto el 2026-12-23; **falta comprobar que salieron los 2 APK y desplegar la web**; sin cambios en Java, Worker ni Hub): las listas de más de 60 canciones solo dibujan las filas cercanas a la pantalla, el arranque ya no espera a un servidor lento si hay biblioteca que enseñar (1 s como mucho) y volver a la app no redibuja ni guarda si nada cambió. Con 2.500 canciones y la CPU frenada 4 veces, abrir baja de 8,3 a 2,5 s. Falta probarla en un móvil: deslizar rápido, texto grande y abrir con mala red.
 - Optimización pendiente: partir el paquete web (495 KB comprimidos), que `/api/library` mire la versión antes de leerlo todo, miniaturas de portadas y avisar menos de la posición a la notificación.
 - Probar la fase 19 en un móvil: chispa y permiso, que las novedades se bajen solas con wifi, cambio de día y de lunes, y actualizar desde la 0.22 sin perder nada.
 - Por mirar, sin urgencia: con Cloudflare desvinculado, una descarga a medias puede frenar la descarga previa; `useSimilar` es una función demasiado larga.
