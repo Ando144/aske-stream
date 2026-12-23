@@ -125,7 +125,7 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 14  | "Add similar songs" in the queue: only new YouTube songs by default (switch to include your own), waits for the download, refills itself, max 10, Android only                   |        |
 | 15  | Old Cloudflare Worker: hides what it cannot do, one banner (once per news) plus detail in Settings, web search "Load more" through the Hub. Goes in v0.19.0                      | ✅     |
 | 16  | Android widgets (Aske Stream, Player, Shortcuts; 4x1 to 4x2): song, play/pause/skip, shortcuts; resumes the last song, opening the app if it is closed. Still to test on a phone |        |
-| 17  | Security: revocable sessions in D1 (list, rename and sign out devices without changing the key). Done, not published; goes in v0.21.0                                            | ✅     |
+| 17  | Security: revocable sessions in D1 (list, rename and sign out devices without changing the key). Published in v0.21.0                                                            | ✅     |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,
@@ -230,5 +230,5 @@ Phase 17 notes: every device token now belongs to a session in D1 (migration `00
 Settings, where it can be renamed or closed. Devices paired before keep working and appear on their
 next use. A signed-out device deletes its offline Cloudflare copy after confirming it with the
 server. Apply the migration before deploying the Worker. Checked with unit tests, the smoke test and
-`v21_sessions.py`. Pending: publishing, and checking on a real phone the automatic device name and
-the sign-out.
+`v21_sessions.py`. Published in v0.21.0. Pending: checking on a real phone the automatic device
+name and the sign-out.

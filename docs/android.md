@@ -135,8 +135,8 @@ The queue runs in JavaScript, so it only advances while the WebView renderer is 
 demotes (and can freeze or kill) the renderer of a hidden WebView that is not playing audio.
 While the queue is active, `Downloader.setNotification({ active: true })` starts the foreground
 service and sets the renderer priority to "important" without lowering it when hidden; with
-`active: false` it returns to the default. Capacitor keeps the WebView timers running on pause
-(`KeepRunning` defaults to true), so `MainActivity` needs no changes. If Android refuses to start
+`active: false` it returns to the default. Capacitor 9 never pauses the WebView
+timers when the app goes to the background, so `MainActivity` needs no changes. If Android refuses to start
 the service from the background, the reason is logged (`Log.w`) and downloads go on without it.
 A fully native queue would be the next step if this is not enough.
 
@@ -179,7 +179,7 @@ No contacts, location, microphone or storage-wide permission is requested. `allo
 
 - `pin()` / `unpin()` call `startLockTask()` / `stopLockTask()` (screen pinning). Android shows
   its own "Pin app?" dialog; the app cannot skip it. If "App pinning" is off in Settings, the
-  dialog may not appear on older Android (7-8), so `openPinSettings()` opens Security settings.
+  dialog may not appear on older Android (8), so `openPinSettings()` opens Security settings.
 - `scheduleChime()` sets an exact alarm for the end of the session; `chimeNow()` plays the three
   bells unless JS already did (`lastChimedEndsAt`). This is why the app declares
   `USE_EXACT_ALARM` (and `SCHEDULE_EXACT_ALARM` up to API 32): the bell must ring on time with
