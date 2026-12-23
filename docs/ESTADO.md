@@ -14,8 +14,8 @@ Actualizado: 2026-12-23
 
 - Probar en el móvil: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia.
 - Probar en un móvil real la v0.21.0: nombre automático del dispositivo y cierre de sesión.
-- **Capacitor 9 + Node 24: en la rama `capacitor-9`, sin fusionar.** Compila en CI (run 51328811958, APK en Artifacts 14 días), tests, smoke y revisor bien. Antes de fusionar, probar en el móvil: actualizar encima de la 0.21.0; play en frío unas 10 veces (que salga la notificación y siga con la pantalla apagada; el plugin multimedia 9 puede tener una carrera); barras del sistema en claro/oscuro y horizontal; Atrás, descargas, Drive, widgets y Android Auto.
-- Antes de publicar Capacitor 9: la app no mira la versión de Android al ofrecer actualizaciones, así que un Android 7 descargaría un APK que no puede instalar. Hay que decidir si sale antes una 0.21.x que lo compruebe, y poner «Android 8 o posterior» en los README y en las notas.
+- **Capacitor 9 + Node 24: en la rama `capacitor-9`, sin fusionar.** Compila en CI (run 51330709150, APK en Artifacts 14 días), tests, smoke y revisor bien. Antes de fusionar, probar en el móvil: actualizar encima de la 0.21.0; play en frío unas 10 veces (que salga la notificación y siga con la pantalla apagada; el plugin multimedia 9 puede tener una carrera); barras del sistema en claro/oscuro y horizontal; Atrás, descargas, Drive, widgets y Android Auto.
+- **v0.21.1 lista en la rama local `v0.21.1` (sale de `main`), sin subir ni publicar:** en Android 7, Ajustes explica que la 0.22 no se puede instalar en vez de ofrecerla. Tests y smoke bien. Publicarla antes que Capacitor 9 y dejar unos días para que los móviles la reciban; no lleva migraciones ni cambios del Hub. Capacitor 9 tiene que salir como 0.22.0 (`NEEDS_ANDROID_8` en `native/releases.ts`); antes, fusionar la 0.21.1 en `capacitor-9`.
 
 ## Decisiones tomadas (y por qué)
 
