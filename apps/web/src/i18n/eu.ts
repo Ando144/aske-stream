@@ -5,6 +5,7 @@ import { movedEu } from './moved';
 import { backupEu } from './backup';
 import { repairEu } from './repair';
 import { oldWorkerEu } from './oldWorker';
+import { updateAndroidEu } from './updateAndroid';
 import { widgetEu } from './widget';
 import { deviceLinkEu } from './deviceLink';
 import { lyricsEu } from './lyrics';
@@ -777,6 +778,7 @@ export const eu: Messages = {
   ...backupEu,
   ...repairEu,
   ...oldWorkerEu,
+  ...updateAndroidEu,
   ...widgetEu,
   ...deviceLinkEu,
   ...lyricsEu,

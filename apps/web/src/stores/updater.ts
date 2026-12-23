@@ -4,7 +4,12 @@ import { t } from '../i18n';
 import { loadValue, savePref } from '../lib/storage';
 import { AskeNative } from '../native/askeNative';
 import { isNative } from '../native/platform';
-import { compareVersions, toReleaseInfo, type ReleaseInfo } from '../native/releases';
+import {
+  compareVersions,
+  missingAndroid,
+  toReleaseInfo,
+  type ReleaseInfo,
+} from '../native/releases';
 import { toast } from './ui';
 
 /**
@@ -13,9 +18,17 @@ import { toast } from './ui';
  */
 
 type Status =
-  'idle' | 'checking' | 'upToDate' | 'available' | 'downloading' | 'needsPermission' | 'error';
+  | 'idle'
+  | 'checking'
+  | 'upToDate'
+  | 'available'
+  | 'unsupported'
+  | 'downloading'
+  | 'needsPermission'
+  | 'error';
 
 let deviceAbis: string[] = [];
+let deviceAndroid = '';
 
 interface UpdaterState {
   status: Status;
@@ -25,6 +38,8 @@ interface UpdaterState {
   progress: number | null;
   lastCheck: number;
   error: string | null;
+  /** Set with 'unsupported': the Android the new version needs and the one this phone has. */
+  android: { min: number; current: string } | null;
   init: () => Promise<void>;
   check: (manual?: boolean) => Promise<void>;
   update: () => Promise<void>;
@@ -43,12 +58,14 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
   progress: null,
   lastCheck: loadValue<number>('update-last-check', 0),
   error: null,
+  android: null,
 
   async init() {
     if (!isNative) return;
     try {
       const info = await AskeNative.appInfo();
       deviceAbis = info.abis ?? [];
+      deviceAndroid = info.androidVersion;
       set({ current: info.version });
     } catch {
       // keep the bundled version
@@ -76,7 +93,12 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
       const now = Date.now();
       savePref('update-last-check', now);
       if (latest?.version !== get().latest?.version) downloadedPath = null;
-      if (latest && compareVersions(latest.version, get().current) > 0) {
+      const newer = latest !== null && compareVersions(latest.version, get().current) > 0;
+      const min = newer ? missingAndroid(latest.version, deviceAndroid) : null;
+      if (min !== null) {
+        const android = { min, current: deviceAndroid };
+        set({ status: 'unsupported', latest, android, lastCheck: now });
+      } else if (newer) {
         set({ status: 'available', latest, lastCheck: now });
         const told = loadValue<string | null>('update-announced', null);
         if (!manual && told !== latest.version) {

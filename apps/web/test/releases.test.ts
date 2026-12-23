@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersions, parseVersion, toReleaseInfo } from '../src/native/releases';
+import {
+  compareVersions,
+  missingAndroid,
+  parseVersion,
+  toReleaseInfo,
+} from '../src/native/releases';
 
 describe('versions', () => {
   it('parses tags with or without v and ignores pre-release suffixes', () => {
@@ -12,6 +17,20 @@ describe('versions', () => {
     expect(compareVersions('0.10.0', '0.9.9')).toBeGreaterThan(0);
     expect(compareVersions('v0.2.0', '0.2.0')).toBe(0);
     expect(compareVersions('0.2.0', '0.2.1')).toBeLessThan(0);
+  });
+});
+
+describe('missingAndroid', () => {
+  it('blocks 0.22.0 and later on Android 7 only', () => {
+    expect(missingAndroid('0.22.0', '7.1.2')).toBe(8);
+    expect(missingAndroid('1.0.0', '7.0')).toBe(8);
+    expect(missingAndroid('0.22.0', '8.0.0')).toBeNull();
+    expect(missingAndroid('0.22.0', '16')).toBeNull();
+    expect(missingAndroid('0.21.9', '7.0')).toBeNull();
+  });
+
+  it('does not block when the Android version is unknown', () => {
+    expect(missingAndroid('0.22.0', '')).toBeNull();
   });
 });
 

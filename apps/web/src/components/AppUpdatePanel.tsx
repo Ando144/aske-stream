@@ -43,6 +43,8 @@ export function AppUpdatePanel() {
     );
   }
 
+  const canCheck = ['idle', 'upToDate', 'unsupported', 'error', 'checking'].includes(u.status);
+  const offersUpdate = !['upToDate', 'unsupported', 'checking'].includes(u.status);
   const busy = u.status === 'checking' || u.status === 'downloading';
   return (
     <div className="panel update-panel">
@@ -52,25 +54,30 @@ export function AppUpdatePanel() {
           <div>{t('update.version', { version: u.current })}</div>
           <div className="faint small">
             {u.status === 'upToDate' && t('update.upToDate')}
+            {u.status === 'unsupported' &&
+              t('update.needsAndroid', {
+                version: u.latest?.version ?? '',
+                min: u.android?.min ?? '',
+                current: u.android?.current ?? '',
+              })}
             {u.status === 'checking' && t('update.checking')}
             {u.status === 'error' && t('update.error', { error: u.error ?? '' })}
             {(u.status === 'idle' || u.status === 'error') && !u.latest && t('update.howItWorks')}
           </div>
         </div>
-        {(u.status === 'idle' || u.status === 'upToDate' || u.status === 'error' || busy) &&
-          u.status !== 'downloading' && (
-            <button className="btn small" disabled={busy} onClick={() => void u.check(true)}>
-              {u.status === 'checking' ? (
-                <LoaderCircle size={16} className="spin" />
-              ) : (
-                <RefreshCw size={16} />
-              )}
-              {t('update.check')}
-            </button>
-          )}
+        {canCheck && (
+          <button className="btn small" disabled={busy} onClick={() => void u.check(true)}>
+            {u.status === 'checking' ? (
+              <LoaderCircle size={16} className="spin" />
+            ) : (
+              <RefreshCw size={16} />
+            )}
+            {t('update.check')}
+          </button>
+        )}
       </div>
 
-      {u.latest && u.status !== 'upToDate' && u.status !== 'checking' && (
+      {u.latest && offersUpdate && (
         <div className="update-box">
           <strong>{t('update.available', { version: u.latest.version })}</strong>
           {u.latest.notes && (
