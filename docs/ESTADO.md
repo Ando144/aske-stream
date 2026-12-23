@@ -8,12 +8,12 @@ Actualizado: 2026-12-23
 - **v0.21.0 (2026-12-23, release con 2 APK; migración `0011` aplicada y web desplegada, versión `755efbaa`; Hub sin cambios):** fase 17, Ajustes → Dispositivos conectados (ver, renombrar, cerrar una sesión o todas las demás; el dispositivo cerrado borra su copia sin conexión de Cloudflare), y el reproductor grande se cierra al borrar la canción que suena.
 - **v0.21.1 (2026-12-23, release con 2 APK; web desplegada, versión `f31c7f59`; sin migraciones, Hub sin cambios):** en Android 7, Ajustes explica que la 0.22 no se puede instalar en vez de ofrecerla.
 - **v0.22.0 (2026-12-23, release con 2 APK; web desplegada, versión `da888edc`; sin migraciones, Hub sin cambios):** Capacitor 9, Node 24, AGP 9 y Gradle 9; mínimo Android 8. Probada en el móvil por Andoni y bien: actualización, play en frío con la pantalla apagada, barras del sistema, Atrás, descargas, Drive y widgets. Falta Android Auto.
+- **v0.23.0 (2026-12-23, release con 2 APK; web desplegada, versión `c2d7b336`; sin migraciones, Hub sin cambios):** fase 19: aprender en el móvil con permiso aparte (ADR 0014), chispa de Parecidas en el reproductor, «Mix de hoy» y «Novedades de la semana» (solo Android, interruptor en Ajustes, encendido). Al cambiar de almacenamiento ya no puede quedarse la biblioteca anterior, y un mix que cambia mientras suena conserva sus canciones hasta que se pone otra lista. Falta probarla en un móvil.
 
 ## En curso / siguiente
 
-- Fase 19, terminada y revisada, **sin publicar**: aprender en el móvil con permiso aparte (ADR 0014), chispa de Parecidas en el reproductor, «Mix de hoy» y «Novedades de la semana» (solo Android, interruptor en Ajustes, encendido). Arregla también que al cambiar de almacenamiento pudiera quedarse la biblioteca anterior. Sin cambios en Java, Worker ni Hub.
 - Probar la fase 19 en un móvil: chispa y permiso, que las novedades se bajen solas con wifi, cambio de día y de lunes, y actualizar desde la 0.22 sin perder nada.
-- Por mirar, sin urgencia: si el mix cambia mientras suena, las nuevas ya oídas hace 15 min se borran aunque sigan en la lista; con Cloudflare desvinculado, una descarga a medias puede frenar la descarga previa; `useSimilar` es una función demasiado larga.
+- Por mirar, sin urgencia: con Cloudflare desvinculado, una descarga a medias puede frenar la descarga previa; `useSimilar` es una función demasiado larga.
 - Probar en el móvil: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia; de la v0.21.0, nombre automático del dispositivo y cierre de sesión.
 
 ## Decisiones tomadas (y por qué)

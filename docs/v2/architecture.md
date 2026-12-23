@@ -127,7 +127,7 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 16  | Android widgets (Aske Stream, Player, Shortcuts; 4x1 to 4x2): song, play/pause/skip, shortcuts; resumes the last song, opening the app if it is closed. Tested on a phone | ✅     |
 | 17  | Security: revocable sessions in D1 (list, rename and sign out devices without changing the key). Published in v0.21.0                                                     | ✅     |
 | 18  | Capacitor 9 with Node 24, AGP 9 and Gradle 9; Android 8 or later. Published in v0.22.0 and tested on a phone, except Android Auto                                         | ✅     |
-| 19  | On-device taste learning (own permission), the similar-songs spark in the player and daily and weekly mixes. Android only                                                 |        |
+| 19  | On-device taste learning (own permission), the similar-songs spark in the player and daily and weekly mixes. Android only. Published in v0.23.0                           | ✅     |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,
