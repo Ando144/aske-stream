@@ -8,10 +8,10 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
 
 ## Stack
 
-- Monorepo npm workspaces, Node ≥ 22.12, TypeScript estricto, Prettier.
+- Monorepo npm workspaces, Node ≥ 24, TypeScript estricto, Prettier.
 - `apps/web`: React 19 + Vite 8 + zustand + wouter + idb. Vitest.
 - `apps/api`: Cloudflare Worker con Hono + zod, D1 (SQL) y R2 (audio). Vitest.
-- `apps/mobile`: Capacitor 8 (Android). Plugins Java propios en
+- `apps/mobile`: Capacitor 9 (Android 8 o posterior). Plugins Java propios en
   `android/app/src/main/java/io/github/ando144/askestream/`:
   - `AskeNative`: actualizaciones, almacenamiento y batería.
   - `Downloader`: yt-dlp vía youtubedl-android, servicio en primer plano.
@@ -55,7 +55,8 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   En Linux git no tiene credenciales para el remoto HTTPS; se usa la sesión de `gh` solo para ese comando:
   `git -c credential.helper= -c credential.helper='!gh auth git-credential' push …`.
   Si el push cambia `.github/workflows/*`, `gh` necesita el permiso `workflow`: `! gh auth refresh -h github.com -s workflow` (interactivo).
-  Subir Node 24 o `@capacitor/cli` 9 por separado rompe el APK: hace falta Capacitor 9 completo (core, android, plugins y CLI).
+  Capacitor se sube completo (core, android, plugins y CLI, también en `apps/web`) junto con Node, Gradle y AGP.
+  `targetSdk` se queda en 36 y R8 apagado hasta probarlos en un móvil: 37 limita el audio en segundo plano.
 
 ## Estructura
 

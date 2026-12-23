@@ -18,7 +18,7 @@ Beyond 10 GB it costs $0.015 per GB-month.
 
 ## 1. Prerequisites
 
-- **Node.js 22.12 or newer** — <https://nodejs.org> (or `winget install OpenJS.NodeJS.LTS`)
+- **Node.js 24 or newer** — <https://nodejs.org> (or `winget install OpenJS.NodeJS.LTS`)
 - **Git** — `winget install Git.Git`
 - A free **Cloudflare account** — <https://dash.cloudflare.com/sign-up>
 - For adding music: **ffmpeg** and **yt-dlp** (+ Deno, which yt-dlp now uses for YouTube's JavaScript challenges)

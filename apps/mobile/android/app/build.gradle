@@ -18,6 +18,18 @@ def signingValue = { String env, String prop -> System.getenv(env) ?: keystorePr
 def releaseStoreFile = System.getenv('ANDROID_KEYSTORE_FILE') ?:
     (keystoreProps.getProperty('storeFile') ? new File(secretsDir, keystoreProps.getProperty('storeFile')).path : null)
 
+// Gradle 10 stops looking these up in the root project by itself.
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def androidxMediaVersion = rootProject.ext.androidxMediaVersion
+def youtubedlAndroidVersion = rootProject.ext.youtubedlAndroidVersion
+def playServicesAuthVersion = rootProject.ext.playServicesAuthVersion
+def playServicesCodeScannerVersion = rootProject.ext.playServicesCodeScannerVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
 android {
     namespace = "io.github.ando144.askestream"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -62,15 +74,10 @@ android {
     buildTypes {
         release {
             if (releaseStoreFile) signingConfig signingConfigs.release
+            // R8 stays off: yt-dlp and our plugins have no keep rules yet.
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
-    }
-}
-
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
     }
 }
 
@@ -87,7 +94,6 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

@@ -14,7 +14,7 @@ contributing you agree that your work is published under that license, and that 
 
 ## Requirements
 
-- Node.js 22.12 or newer (`.nvmrc` selects the major version).
+- Node.js 24 or newer (`.nvmrc` selects the major version).
 - Git.
 - For the Android app: JDK 21 and the Android SDK.
 

@@ -11,7 +11,7 @@
 [![Latest release](https://img.shields.io/github/v/release/Ando144/aske-stream)](https://github.com/Ando144/aske-stream/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/Ando144/aske-stream/total)](https://github.com/Ando144/aske-stream/releases)
-[![Node.js 22.12 or newer](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.12-339933)](docs/development.md)
+[![Node.js 24 or newer](https://img.shields.io/badge/Node.js-%E2%89%A5%2024-339933)](docs/development.md)
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)](tsconfig.base.json)
 
 **[Deskargatu Android aplikazioa](https://github.com/Ando144/aske-stream/releases/latest)** ·
@@ -145,7 +145,7 @@ jarraitu [instalazio-gidari](docs/deployment.md) (ingelesez).
 
 ### Garapena zure ordenagailuan
 
-Node.js 22.12 edo berriagoarekin:
+Node.js 24 edo berriagoarekin:
 
 ```bash
 git clone https://github.com/Ando144/aske-stream.git
