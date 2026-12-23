@@ -393,8 +393,9 @@ any JavaScript loads.
 
 1. The logo animates in; if loading takes longer than the 1.4 s intro, its bars become an
    equalizer.
-2. The app is ready when the setup is loaded and the connection check has answered, or after 5 s
-   (`lib/boot.ts`).
+2. The app is ready when the setup is loaded and the connection check has answered. With a library
+   to show it waits 1 s at most, which fits inside the intro, and the checks go on behind; without
+   one, 5 s (`lib/boot.ts`, `stores/setup.ts`).
 3. `lib/bootSplash.ts` settles the bars, lets the app mount underneath, fades the screen out and
    removes it.
 

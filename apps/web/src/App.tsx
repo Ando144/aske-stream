@@ -76,7 +76,7 @@ import { toast, useUi } from './stores/ui';
 import { t } from './i18n';
 import { mayDoBackgroundWork, mayRotateOfflineNow } from './lib/power';
 import { ConnectionBanner } from './components/ConnectionBanner';
-import { BOOT_MAX_WAIT_MS, bootReady } from './lib/boot';
+import { BOOT_GRACE_MS, BOOT_MAX_WAIT_MS, bootReady } from './lib/boot';
 import { attachBootSplash, leaveBootSplash, settleBootSplash } from './lib/bootSplash';
 import { BOOT_TIMEOUT_MS, isTimeout, withTimeout } from './lib/timeout';
 import {
@@ -131,7 +131,7 @@ function takePendingJamCode(): string | null {
 }
 
 /** Starts setup and the connection watch; true once the app can be shown. */
-function useBootReady(setupLoading: boolean): boolean {
+function useBootReady(setupLoading: boolean, hasHome: boolean): boolean {
   const connection = useConnectivity((s) => s.status);
   const [startedAt] = useState(() => Date.now());
   const [, forceRender] = useState(0);
@@ -143,15 +143,18 @@ function useBootReady(setupLoading: boolean): boolean {
     void useSetup.getState().init();
     const stopWatch = startConnectivityWatch();
     void useConnectivity.getState().check();
-    const timer = setTimeout(() => forceRender((n) => n + 1), BOOT_MAX_WAIT_MS);
+    const timers = [BOOT_GRACE_MS, BOOT_MAX_WAIT_MS].map((ms) =>
+      // A little later: a timer may fire just before its time by the clock.
+      setTimeout(() => forceRender((n) => n + 1), ms + 20),
+    );
     return () => {
       stopSessions();
       stopWatch();
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
     };
   }, []);
 
-  return bootReady({ setupLoading, elapsedMs: Date.now() - startedAt, connection });
+  return bootReady({ setupLoading, hasHome, elapsedMs: Date.now() - startedAt, connection });
 }
 
 /** Settles the opening logo, then lets the app mount under it and fades it out. */
@@ -185,7 +188,7 @@ function useSplashHandover(ready: boolean): boolean {
 
 export function App() {
   const status = useSetup((s) => s.status);
-  const ready = useBootReady(status === 'loading');
+  const ready = useBootReady(status === 'loading', status === 'ready');
   const showApp = useSplashHandover(ready);
   if (!showApp) return null;
   return (

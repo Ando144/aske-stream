@@ -9,6 +9,7 @@ import {
   type ApiTarget,
   type AuthStatus,
 } from '../api/client';
+import { BOOT_GRACE_MS } from '../lib/boot';
 import { loadValue, savePref } from '../lib/storage';
 import { BOOT_TIMEOUT_MS, isTimeout, withTimeout } from '../lib/timeout';
 import { kvGet } from '../offline/db';
@@ -155,6 +156,31 @@ export function dropClosedConnection(): void {
   askToPairAgain();
 }
 
+type SavedCloudflare = Extract<Status, 'ready' | 'pair'>;
+
+/** Is this device still connected? Never rejects. */
+async function checkSavedCloudflare(saved: SetupConfig): Promise<SavedCloudflare> {
+  try {
+    const auth = await withTimeout(api.status(), BOOT_TIMEOUT_MS);
+    reportIfRevoked(auth, saved.cloudflare);
+    return auth.paired ? 'ready' : 'pair';
+  } catch (err) {
+    // Offline, too slow or failing: trust the saved configuration so downloaded music plays.
+    return isTemporary(err) ? 'ready' : 'pair';
+  }
+}
+
+/** Resolves after a short wait, and only if there is a library on this device to show. */
+function slowAnswerWithCopy(): Promise<'slow'> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      kvGet('library:cloudflare')
+        .then((copy) => copy && resolve('slow'))
+        .catch((err: unknown) => console.warn('Could not look for the saved library', err));
+    }, BOOT_GRACE_MS);
+  });
+}
+
 export const useSetup = create<SetupState>((set, get) => {
   /** Saves and starts using a configuration. */
   function use(config: SetupConfig) {
@@ -189,14 +215,15 @@ export const useSetup = create<SetupState>((set, get) => {
       set({ status: 'pair', sameOriginApi });
       return;
     }
-    try {
-      const auth = await withTimeout(api.status(), BOOT_TIMEOUT_MS);
-      reportIfRevoked(auth, saved.cloudflare);
-      set({ status: auth.paired ? 'ready' : 'pair', sameOriginApi });
-    } catch (err) {
-      // Offline, too slow or failing: trust the saved configuration so downloaded music plays.
-      set({ status: isTemporary(err) ? 'ready' : 'pair' });
+    const check = checkSavedCloudflare(saved);
+    const first = await Promise.race([check, slowAnswerWithCopy()]);
+    if (first !== 'slow') {
+      set({ status: first, sameOriginApi });
+      return;
     }
+    // The saved library opens now; only a clear "no" from the server takes it away later.
+    set({ status: 'ready', sameOriginApi });
+    if ((await check) === 'pair' && get().config === saved) askToPairAgain();
   }
 
   return {

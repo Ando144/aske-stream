@@ -197,7 +197,7 @@ export function LibraryView() {
           </p>
 
           {tracks.length === 0 ? (
-            <p className="empty">{t('library.noResults')}</p>
+            loaded && <p className="empty">{t('library.noResults')}</p>
           ) : (
             <TrackList tracks={tracks} onPlay={(id) => play(id)} />
           )}
