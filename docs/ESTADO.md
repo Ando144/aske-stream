@@ -9,14 +9,13 @@ Actualizado: 2026-12-23
 - **v0.20.1 (release publicada con 2 APK; web desplegada el 2026-12-20, versión `d03fbc3a`; sin migraciones, Hub sin cambios):** desplegable de ayuda en el paso 1 de Cloudflare (el enlace abre `dash.cloudflare.com/`; que arregle el bucle de Google no está comprobado), segundo intento antes del aviso «Sin buena conexión», reposición de Parecidas tras «Añadir parecidas», portada del widget guardada solo al cambiar de canción, textos de widgets en euskera y `docs/android.md` en inglés.
 - **v0.21.0 (2026-12-23, release con 2 APK; migración `0011` aplicada y web desplegada, versión `755efbaa`; Hub sin cambios):** fase 17, Ajustes → Dispositivos conectados (ver, renombrar, cerrar una sesión o todas las demás; el dispositivo cerrado borra su copia sin conexión de Cloudflare), y el reproductor grande se cierra al borrar la canción que suena.
 - **v0.21.1 (2026-12-23, release con 2 APK; web desplegada, versión `f31c7f59`; sin migraciones, Hub sin cambios):** en Android 7, Ajustes explica que la 0.22 no se puede instalar en vez de ofrecerla.
-- **v0.22.0 (2026-12-23, release con 2 APK; web desplegada, versión `da888edc`; sin migraciones, Hub sin cambios):** Capacitor 9, Node 24, AGP 9 y Gradle 9; mínimo Android 8. Publicada **sin probar en un móvil**, por decisión de Andoni (es casi el único usuario).
+- **v0.22.0 (2026-12-23, release con 2 APK; web desplegada, versión `da888edc`; sin migraciones, Hub sin cambios):** Capacitor 9, Node 24, AGP 9 y Gradle 9; mínimo Android 8. Probada en el móvil por Andoni y bien: actualización, play en frío con la pantalla apagada, barras del sistema, Atrás, descargas, Drive y widgets. Falta Android Auto.
 - Probado en el móvil con la 0.20.1: widgets (estirar, play/pausa/siguiente, app cerrada, Aleatorio, Buscar, Biblioteca), fundido con la pantalla apagada, canciones sin conexión, SoundCloud y Bandcamp.
 
 ## En curso / siguiente
 
 - Probar en el móvil: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia.
 - Probar en un móvil real la v0.21.0: nombre automático del dispositivo y cierre de sesión.
-- **Probar la v0.22.0 en el móvil:** actualizar sin perder datos; play en frío unas 10 veces (que salga la notificación y siga con la pantalla apagada; el plugin multimedia 9 puede tener una carrera: si falla, no reenviar un estado repetido desde `nativeControls()` en `native/mediaControls.ts`); barras del sistema en claro/oscuro y horizontal; Atrás, descargas, Drive, widgets y Android Auto. Si algo falla, arreglarlo en una 0.22.1.
 
 ## Decisiones tomadas (y por qué)
 
