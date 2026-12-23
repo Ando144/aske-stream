@@ -1,19 +1,19 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-20
+Actualizado: 2026-12-23
 
 ## Hecho
 
 - **Hasta v0.19.0:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; SoundCloud/Bandcamp solo móvil; Hub y `/admin`; Recap; estudio; podcasts; sin internet; Spotify; copia; letras; Android Auto; QR; volumen parejo; parecidas; Cloudflare viejo (fase 15). No renombrar el subdominio workers.dev.
 - **v0.20.0:** fase 16 con tres widgets de Android; reproductor grande de la canción que suena; auditoría de seguridad (`LinkRules`, permisos de `android.yml`, artículo `lost-device`, etc.).
 - **v0.20.1 (release publicada con 2 APK; web desplegada el 2026-12-20, versión `d03fbc3a`; sin migraciones, Hub sin cambios):** desplegable de ayuda en el paso 1 de Cloudflare (el enlace abre `dash.cloudflare.com/`; que arregle el bucle de Google no está comprobado), segundo intento antes del aviso «Sin buena conexión», reposición de Parecidas tras «Añadir parecidas», portada del widget guardada solo al cambiar de canción, textos de widgets en euskera y `docs/android.md` en inglés.
-- Probado en el móvil con la 0.20.1: widgets (estirar, play/pausa/siguiente, app cerrada, Aleatorio, Buscar, Biblioteca). Imagen social de GitHub subida.
+- Probado en el móvil con la 0.20.1: widgets (estirar, play/pausa/siguiente, app cerrada, Aleatorio, Buscar, Biblioteca), fundido con la pantalla apagada, canciones sin conexión, SoundCloud y Bandcamp. Imagen social de GitHub subida.
 
 ## En curso / siguiente
 
 - Probar los widgets con restricciones de batería activas (debe salir «Toca para seguir escuchando»).
-- Ejecutar `apps/web/test/browser/v20_now_playing.py` con Playwright (solo pasó la sintaxis) y probar en el móvil: fundido con pantalla apagada, Cloudflare viejo, SoundCloud, Bandcamp, Android Auto, QR, Drive en dos dispositivos, restaurar copia, «Sin internet».
-- Mañana sin partidos: mirar en Ajustes → Cloudflare si servidor y app marcan 0.20.1 y si siguen saliendo el aviso de actualizar y el de conexión.
+- Probar en el móvil: Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia.
+- Sin publicar (irá en la siguiente versión): al borrar la canción que suena desde el reproductor grande, este se cierra de verdad; antes la siguiente canción lo abría sola. Lo encontró `v20_now_playing.py`, que ya pasa en ordenador y en ancho de móvil.
 - Fases aparte: Capacitor 9 completo con Node 24 (cerraría el aviso de `tar`) y sesiones revocables en D1 (fase 17).
 
 ## Decisiones tomadas (y por qué)
@@ -27,6 +27,6 @@ Actualizado: 2026-12-20
 
 ## Problemas conocidos
 
-- El 2026-12-20 (domingo, tarde) `workers.dev` iba a ratos: por la IP `188.114.96.5` se agotaba el tiempo y por `172.67.135.190` respondía bien. Posible bloqueo de IPs de Cloudflare por LaLiga; sin confirmar. Si falla la comprobación de versión, la app se fía de la última guardada y puede pedir actualizar el servidor sin necesidad.
+- El 2026-12-20 (domingo, tarde) `workers.dev` iba a ratos: por la IP `188.114.96.5` se agotaba el tiempo y por `172.67.135.190` respondía bien. El 2026-12-23, sin partidos, el servidor salía al día y ya no aparecía el aviso de conexión: lo más probable es el bloqueo de IPs de Cloudflare por LaLiga, aunque no está demostrado. Si falla la comprobación de versión, la app se fía de la última guardada y puede pedir actualizar el servidor sin necesidad.
 - Parecidas puede no encontrar nada si YouTube no da relacionadas nuevas (depende de YouTube).
 - `npm audit`: 5 avisos solo de herramientas de desarrollo: `tar` (alta, por `@capacitor/cli` 8) y 4 moderadas (`glob`, `workbox-build`, `minimatch`, `vite-plugin-pwa`; el arreglo baja `vite-plugin-pwa` a 1.1.0, incompatible).
