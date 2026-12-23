@@ -58,6 +58,7 @@ export async function player() {
     currentId: null,
     queue: [] as string[],
     context: [] as string[],
+    original: [] as string[],
     index: 0,
     suggested: [] as string[],
     similarOn: false,

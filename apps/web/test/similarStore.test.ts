@@ -399,6 +399,21 @@ describe('cleanup', () => {
     expect(deleteSuggestionFiles).toHaveBeenCalledWith('sg-lost');
   });
 
+  it('keeps the played songs of a replaced mix until another list plays', async () => {
+    const heard = { playedAt: NOW - 16 * MIN };
+    const mix = ['o0', 'sg-mix', 'o1'];
+    // `sg-similar` was mixed in afterwards by "Add similar songs": it still expires.
+    play([...mix, 'sg-similar'], 2, { original: mix });
+    useSimilar.setState({
+      tracks: { 'sg-mix': sug('mix', heard), 'sg-similar': sug('similar', heard) },
+    });
+    await useSimilar.getState().cleanup();
+    expect(Object.keys(useSimilar.getState().tracks)).toEqual(['sg-mix']);
+    play(own(3), 0, { original: own(3) });
+    await useSimilar.getState().cleanup();
+    expect(useSimilar.getState().tracks).toEqual({});
+  });
+
   it('still deletes the temporary copy of a saved song (the saved one is a separate normal download)', async () => {
     useSimilar.setState({
       tracks: { 'sg-kept': sug('kept', { playedAt: NOW - 30 * MIN, keptAt: NOW - 20 * MIN }) },

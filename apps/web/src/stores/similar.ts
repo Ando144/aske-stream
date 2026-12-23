@@ -566,7 +566,9 @@ export const useSimilar = create<SimilarState>((set, get) => {
         Date.now(),
         inUse,
         p.currentId,
-        protectedSuggestions(),
+        // The list as it was opened: a mix that changes while it plays keeps its songs until
+        // another list replaces it. "Add similar songs" never puts its own ones there.
+        new Set([...protectedSuggestions(), ...p.original]),
       );
       if (!gone.length) return;
       const rest = { ...get().tracks };

@@ -52,6 +52,7 @@ export function play(ctx: string[], index = 0, extra: Record<string, unknown> = 
     context: ctx,
     index,
     currentId: ctx[index] ?? null,
+    original: [],
     queue: [],
     suggested: [],
     ...extra,
