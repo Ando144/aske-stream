@@ -1,7 +1,7 @@
 # Android app
 
 The Android app is the same React app as the web version, wrapped in
-[Capacitor 8](https://capacitorjs.com/) with a few native pieces. It is
+[Capacitor 9](https://capacitorjs.com/) with a few native pieces. It is
 distributed as an APK through GitHub Releases (not the Play Store) and updates
 itself from inside the app.
 
@@ -245,7 +245,7 @@ be updated (users would have to uninstall, losing music stored on the phone).
 
 ## Building locally (optional)
 
-Needs JDK 21 and the Android SDK (platform 36). With `ANDROID_HOME` set:
+Needs JDK 21 and the Android SDK (platform 37). With `ANDROID_HOME` set:
 
 ```bash
 npm run android:apk          # signed release APK if .secrets/ exists, else unsigned

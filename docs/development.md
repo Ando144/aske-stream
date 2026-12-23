@@ -8,11 +8,11 @@ To run your own instance instead of working on the code, see the
 
 | Tool                       | Needed for                                                                 |
 | -------------------------- | -------------------------------------------------------------------------- |
-| Node.js 24 or newer     | Everything. [`.nvmrc`](../.nvmrc) selects Node 24                          |
+| Node.js 24 or newer        | Everything. [`.nvmrc`](../.nvmrc) selects Node 24                          |
 | Git                        | Getting the code                                                           |
 | ffmpeg (optional)          | The [ingest CLI](ingest.md), documentation pictures and some browser tests |
 | yt-dlp and Deno (optional) | Adding YouTube links with the ingest CLI                                   |
-| JDK 21 and Android SDK     | Building the APK only (platform 36)                                        |
+| JDK 21 and Android SDK     | Building the APK only (platform 37)                                        |
 | Python 3 and Playwright    | Browser tests and documentation pictures (3.9 or newer for the pictures)   |
 
 A Cloudflare account is not needed for local development: Wrangler runs the Worker, D1 and R2 on

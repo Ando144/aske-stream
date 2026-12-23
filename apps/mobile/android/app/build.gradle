@@ -56,6 +56,8 @@ android {
             }
         }
     }
+    // AGP 9 only creates unit tests for this build type; CI runs testReleaseUnitTest.
+    testBuildType = 'release'
     // yt-dlp runs as a native program: its libraries must be extracted on install.
     packaging {
         jniLibs {

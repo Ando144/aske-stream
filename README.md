@@ -184,7 +184,7 @@ flowchart LR
 | App        | React 19, Vite 8, TypeScript (strict), zustand, wouter, IndexedDB |
 | Own server | Cloudflare Workers, Hono, zod, D1 (SQLite), R2                    |
 | Shared Hub | A separate Worker with D1 and a Durable Object over WebSocket     |
-| Android    | Capacitor 8, our own Java plugins, youtubedl-android              |
+| Android    | Capacitor 9, our own Java plugins, youtubedl-android              |
 | Tooling    | npm workspaces, Prettier, Vitest, Playwright, GitHub Actions      |
 
 ### Key decisions

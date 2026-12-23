@@ -62,7 +62,7 @@ flowchart LR
 | `apps/web`        | The app: React 19, Vite, zustand, wouter, IndexedDB (`idb`)                         |
 | `apps/api`        | The user's own Cloudflare Worker: Hono + zod, D1, R2                                |
 | `apps/hub`        | The Aske Hub: a separate Worker with its own D1 and the `JamRoom` Durable Object    |
-| `apps/mobile`     | Capacitor 8 Android project and its Java plugins                                    |
+| `apps/mobile`     | Capacitor 9 Android project and its Java plugins                                    |
 | `packages/shared` | Types, limits (`LIMITS`, `HUB_LIMITS`), pairing and YouTube InnerTube parsing       |
 | `tools/ingest`    | CLI that adds YouTube links and local files to a Cloudflare library                 |
 | `scripts`         | Development, smoke test, documentation checks and the Cloudflare bundle for the APK |
