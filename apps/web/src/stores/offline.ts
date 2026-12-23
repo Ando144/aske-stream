@@ -56,6 +56,8 @@ interface OfflineState {
   updateSettings: (patch: Partial<OfflineSettings>) => void;
   clearAuto: () => Promise<void>;
   refreshStorage: () => Promise<void>;
+  /** Deletes the offline audio of these songs, including what is being saved right now. */
+  forgetTracks: (shouldForget: (trackId: string) => boolean) => Promise<void>;
 }
 
 /** Tracks the player must keep (current + next), registered by the player store. */
@@ -99,10 +101,26 @@ export function rotationCandidates(
 
 let runTimer: ReturnType<typeof setTimeout> | undefined;
 
+/**
+ * One filter per `forgetTracks` call. Work that waits on something notes the length first, so it
+ * can tell whether its song was forgotten meanwhile and must not be saved again.
+ */
+const forgets: ((trackId: string) => boolean)[] = [];
+const forgottenSince = (mark: number, trackId: string) =>
+  forgets.slice(mark).some((shouldForget) => shouldForget(trackId));
+
 export const useOffline = create<OfflineState>((set, get) => {
-  async function putEntry(entry: OfflineEntry) {
-    await (await getDb()).put('offline', entry);
+  /** Returns false, leaving nothing behind, if the song was forgotten since `mark`. */
+  async function putEntry(entry: OfflineEntry, mark = forgets.length): Promise<boolean> {
+    const db = await getDb();
+    if (!forgottenSince(mark, entry.trackId)) await db.put('offline', entry);
+    if (forgottenSince(mark, entry.trackId)) {
+      await deleteAudio(entry.trackId);
+      await db.delete('offline', entry.trackId);
+      return false;
+    }
     set({ entries: { ...get().entries, [entry.trackId]: entry } });
+    return true;
   }
 
   async function removeEntry(trackId: string, rotated: boolean) {
@@ -120,6 +138,7 @@ export const useOffline = create<OfflineState>((set, get) => {
   ): Promise<OfflineEntry | null> {
     const track = useLibrary.getState().tracks[trackId];
     if (!track) return null;
+    const mark = forgets.length;
     set({ downloading: { ...get().downloading, [trackId]: true } });
     try {
       const { cloudflare, drive } = track.locations;
@@ -135,8 +154,7 @@ export const useOffline = create<OfflineState>((set, get) => {
         downloadedAt: Date.now(),
         listenedAt: null,
       };
-      await putEntry(entry);
-      return entry;
+      return (await putEntry(entry, mark)) ? entry : null;
     } finally {
       const { [trackId]: _done, ...downloading } = get().downloading;
       set({ downloading });
@@ -155,6 +173,7 @@ export const useOffline = create<OfflineState>((set, get) => {
 
     /** Loads entries and drops any whose audio the browser evicted behind our back. */
     async init() {
+      const mark = forgets.length;
       const db = await getDb();
       const stored = await db.getAll('offline');
       const cached = await listCachedAudio();
@@ -164,6 +183,7 @@ export const useOffline = create<OfflineState>((set, get) => {
         else await db.delete('offline', e.trackId);
       }
       const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
+      for (const id of Object.keys(entries)) if (forgottenSince(mark, id)) delete entries[id];
       set({
         entries,
         ready: true,
@@ -183,6 +203,8 @@ export const useOffline = create<OfflineState>((set, get) => {
       const lib = useLibrary.getState();
       if (get().running || !get().ready || !lib.loaded) return;
       set({ running: true });
+      const mark = forgets.length;
+      const stale = () => forgets.length !== mark;
       try {
         const db = await getDb();
         const { settings } = get();
@@ -191,6 +213,7 @@ export const useOffline = create<OfflineState>((set, get) => {
         for (const row of evictedRows) {
           if (now - row.evictedAt > COOLDOWN_MS * 2) await db.delete('evicted', row.trackId);
         }
+        if (stale()) return;
         const tracks = rotationCandidates(lib, get().entries);
 
         const plan = planRotation({
@@ -214,7 +237,7 @@ export const useOffline = create<OfflineState>((set, get) => {
         if (mayDownload && plan.download.length) {
           await requestPersistence();
           for (const id of plan.download) {
-            if (!navigator.onLine) break;
+            if (!navigator.onLine || stale()) break;
             try {
               const entry = await download(id, 'auto');
               if (entry) downloadedMs += entry.durationMs;
@@ -224,6 +247,7 @@ export const useOffline = create<OfflineState>((set, get) => {
           }
         }
 
+        if (stale()) return;
         const durations = new Map(
           Object.values(get().entries).map((e) => [e.trackId, e.durationMs]),
         );
@@ -266,15 +290,17 @@ export const useOffline = create<OfflineState>((set, get) => {
     },
 
     async adopt(trackId, blob, durationMs) {
+      const mark = forgets.length;
       const sizeBytes = await storeAudio(trackId, blob);
-      await putEntry({
+      const entry: OfflineEntry = {
         trackId,
         mode: 'pinned',
         durationMs,
         sizeBytes,
         downloadedAt: Date.now(),
         listenedAt: null,
-      });
+      };
+      await putEntry(entry, mark);
       void get().refreshStorage();
     },
 
@@ -304,6 +330,24 @@ export const useOffline = create<OfflineState>((set, get) => {
       for (const e of autos) if (!keep.has(e.trackId)) await removeEntry(e.trackId, true);
       if (!Object.keys(get().entries).length) await clearAllAudio();
       void get().refreshStorage();
+    },
+
+    async forgetTracks(shouldForget) {
+      clearTimeout(runTimer);
+      forgets.push(shouldForget);
+      const db = await getDb();
+      // What is really there, even if `init()` has not run.
+      const saved = new Set([
+        ...(await listCachedAudio()),
+        ...(await db.getAllKeys('offline')),
+        ...Object.keys(get().entries),
+      ]);
+      const results = await Promise.allSettled(
+        [...saved].filter(shouldForget).map((id) => removeEntry(id, false)),
+      );
+      void get().refreshStorage();
+      const failed = results.find((r) => r.status === 'rejected');
+      if (failed) throw failed.reason;
     },
 
     async refreshStorage() {

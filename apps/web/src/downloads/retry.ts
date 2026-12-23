@@ -16,6 +16,7 @@ export type RetryPlan =
 
 export type SaveFailurePlan =
   | { action: 'wait-network' }
+  | { action: 'wait-auth' }
   | { action: 'retry'; patch: Partial<DownloadJob> }
   | { action: 'to-phone' }
   | { action: 'end'; canceled: boolean };
@@ -80,6 +81,10 @@ export function planSaveFailure(
 ): SaveFailurePlan {
   // Writing on the phone needs no network: trying again by itself would not help.
   if (job.target === 'device-only') return { action: 'end', canceled: false };
+  // Cloudflare no longer accepts this device: the file waits until it is paired again.
+  if (home === 'cloudflare' && (err as FailureLike | null)?.status === 401) {
+    return { action: 'wait-auth' };
+  }
   const kind = classifyFailure(err);
   if (kind !== 'network') return { action: 'end', canceled: kind === 'canceled' };
   const bytes = job.file?.bytes ?? 0;

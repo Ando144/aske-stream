@@ -25,6 +25,7 @@ npm run db:migrate:local
 | `v19_old_worker.py`                     | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v19_old_worker.py --web`               | `npm run build -w @aske/web` (no `media/` copy)                                             |
 | `v20_now_playing.py`                    | `npm run build -w @aske/web` (no `media/` copy)                                             |
+| `v21_sessions.py`                       | `npm run build -w @aske/web` (no `media/` copy)                                             |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -38,7 +39,12 @@ to `shots/shots15/`. `v16_lyrics.py` answers LRCLIB itself and checks the synced
 when tapping a line, the cache after a reload and the setting that turns them off; it saves screenshots
 to `shots/shots16/`. `v17_audio.py` makes a loud and a quiet song with `ffmpeg`, checks the volume
 and crossfade settings, that the next song starts before the end with a 4 s crossfade (and not with
-0 s) and that both songs were measured; it saves screenshots to `shots/shots17/`. `v18_similar.py` checks "Add similar songs" in the queue: suggestions with a spark (at most 10, spaced out), only the next ones downloaded, changing them, playing and saving one, the 15-minute expiry (with `page.clock`), the YouTube failure notice, the tip, the shuffle and changing list, only new songs by default, waiting (not skipping) for a far suggestion to download, a failed download, the refill and the "include your own" switch; it saves screenshots to `shots/shots18/`. `v19_old_worker.py` simulates an old Cloudflare Worker by answering `/api/health` with version 0.9.0 (it needs `apps/api` running with the key from `.dev.vars.example`): the banner shows once and does not come back, Settings lists what is missing and opens the help article, the playlist menu has no "take out of the library" and a pasted SoundCloud link has no download button; then the version becomes the current one and all of it comes back. With `--web`, "Load more" goes through the Hub for 0.9.0 and through the Worker for the current version. It saves screenshots to `shots/shots19/`. Rebuild the normal `dist` afterwards.
+0 s) and that both songs were measured; it saves screenshots to `shots/shots17/`. `v18_similar.py` checks "Add similar songs" in the queue: suggestions with a spark (at most 10, spaced out), only the next ones downloaded, changing them, playing and saving one, the 15-minute expiry (with `page.clock`), the YouTube failure notice, the tip, the shuffle and changing list, only new songs by default, waiting (not skipping) for a far suggestion to download, a failed download, the refill and the "include your own" switch; it saves screenshots to `shots/shots18/`. `v19_old_worker.py` simulates an old Cloudflare Worker by answering `/api/health` with version 0.9.0 (it needs `apps/api` running with the key from `.dev.vars.example`): the banner shows once and does not come back, Settings lists what is missing and opens the help article, the playlist menu has no "take out of the library" and a pasted SoundCloud link has no download button; then the version becomes the current one and all of it comes back. With `--web`, "Load more" goes through the Hub for 0.9.0 and through the Worker for the current version. It saves screenshots to `shots/shots19/`. Rebuild the normal `dist` afterwards. `v21_sessions.py` checks closing the session of one device with two browsers (it needs
+`apps/api` running with the key from `.dev.vars.example`, or set `ACCESS_KEY`, and `ffmpeg`; it
+closes every session of that local server): a `v1` token that registers itself, rename, the states of
+the panel at phone width, that only a confirmed closed session deletes the offline Cloudflare copy,
+that the song of "This device" survives, close all the others, the notice and the toast, and an old
+server. It saves screenshots to `shots/shots21/` and takes about 70 s.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

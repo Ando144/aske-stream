@@ -1,6 +1,7 @@
 # 0003 — Single-owner device pairing
 
-**Status:** accepted; extended in v0.6.0 with one-time pairing codes (see the addendum)
+**Status:** accepted; extended in v0.6.0 with one-time pairing codes and in phase 17 with revocable
+sessions (see the addenda)
 
 ## Context
 
@@ -27,7 +28,14 @@ Addendum (phase 6): an already paired device can create a pairing code (8 charac
 minutes, single use, only its SHA-256 stored in D1, invalidated after 5 wrong attempts). It is shown
 as a QR (`/#code=…`) or typed, so new devices are linked without ever handling the key.
 
+Addendum (phase 17): a stateless token could not be withdrawn without changing the key, which signs
+every device out. Each token now belongs to a session in D1 (`v2.<id>.<hmac>`; older `v1` tokens
+register themselves on first use). Any connected device, a stolen one included while it is still in,
+can list, rename and close sessions. The price is one D1 read per request and failing closed with
+`503` when D1 cannot answer. Still no accounts. Details in
+[architecture](../architecture.md#sessions-and-signing-a-device-out).
+
 ## Consequences
 
-Rotating the key logs out every device. Losing the key only requires setting a new one. Cloudflare
+Rotating the key logs out every device; a single one can be signed out on its own. Losing the key only requires setting a new one. Cloudflare
 Access can still be added on top without code changes.

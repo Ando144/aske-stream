@@ -79,7 +79,14 @@ Commit the updated `apps/api/wrangler.jsonc` if you use a fork (the database id 
 2. Chrome menu → **Add to Home screen / Install app**.
 3. Open the app, play a song, lock the screen: playback continues and the controls appear on the lock screen.
 
-Repeat on any other device (desktop browsers work too). To log every device out, rotate the key:
+Repeat on any other device (desktop browsers work too).
+
+To sign out one device (lost, lent or unknown), open **Settings → Connected devices** on another
+one and close its session, or close all the others. It loses access at once and deletes its offline
+Cloudflare copy the next time it opens the app with a connection.
+
+Rotate the key only as a last resort: if no other device is connected, the server cannot be updated,
+or someone may have the key. It logs every device out:
 
 ```powershell
 npm run gen-key                       # prints a new key
@@ -115,6 +122,10 @@ npm ci
 npm run db:migrate:remote
 npm run deploy
 ```
+
+Keep that order: apply the migrations **before** deploying the Worker. Without the `sessions` table
+a new Worker answers `503 sessions_unavailable` to every paired device (nothing is deleted on them,
+and they work again once the migration is applied).
 
 Or use the **Deploy** GitHub Action (manual trigger) after adding the `CLOUDFLARE_API_TOKEN`
 and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Create the token from the

@@ -60,6 +60,7 @@ async function explainFailure(
 ): Promise<string> {
   if (!(err instanceof ApiError)) return t('pair.notAske');
   if (err.code === 'not_configured') return t('pair.notConfigured');
+  if (err.code === 'sessions_unavailable') return t('sessions.serverNotReady');
   if (err.status === 0) {
     const problem = needsUrl ? await diagnose(baseUrl) : 'noInternet';
     return t(`pair.problem.${problem}`);
@@ -134,6 +135,7 @@ export function PairView() {
         <img src="/icons/icon-192.png" alt="" />
         <h1>{t('pair.title')}</h1>
         <p className="muted">{t('pairing.subtitleCode')}</p>
+        <ClosedSessionNotice />
         {pairNeedsAddress && <p className="muted">{t('otherDevice.pairHint')}</p>}
         {!isNative && needsUrl && (
           <PhoneLinkPanel onReceived={(base, code) => void submit(code, 'code', base)} />
@@ -161,6 +163,19 @@ export function PairView() {
         />
         <PairFooter />
       </div>
+    </div>
+  );
+}
+
+/** Why this device has to pair again, and what happened to the songs saved on it. */
+function ClosedSessionNotice() {
+  const t = useT();
+  const closed = useSetup((s) => s.closedSession);
+  if (!closed) return null;
+  return (
+    <div className="panel" role="status">
+      <strong>{t('sessionClosed.title')}</strong>
+      <p className="small muted">{t(`sessionClosed.${closed}`)}</p>
     </div>
   );
 }

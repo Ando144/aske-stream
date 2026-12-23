@@ -11,6 +11,7 @@ export const oldWorkerEn = {
   'oldWorker.feature.redownload': 'Downloading again the songs that got broken',
   'oldWorker.feature.audioSites': 'Saving songs from SoundCloud and Bandcamp',
   'oldWorker.feature.pairing': 'Connecting another phone or a browser with a QR code',
+  'oldWorker.feature.sessions': 'Seeing your connected devices and signing them out',
   'oldWorker.keep': 'Your music, your playlists and the radio keep working as usual.',
   'oldWorker.howNative': 'Tap “Update”. It takes a few minutes and nothing is deleted.',
   'oldWorker.optional':
@@ -32,6 +33,7 @@ export const oldWorkerEs: Record<keyof typeof oldWorkerEn, string> = {
   'oldWorker.feature.redownload': 'Bajar otra vez las canciones que se han roto',
   'oldWorker.feature.audioSites': 'Guardar canciones de SoundCloud y Bandcamp',
   'oldWorker.feature.pairing': 'Conectar otro móvil o un navegador con un QR',
+  'oldWorker.feature.sessions': 'Ver tus dispositivos conectados y cerrar su sesión',
   'oldWorker.keep': 'Tu música, tus playlists y la radio siguen funcionando igual.',
   'oldWorker.howNative': 'Pulsa «Actualizar». Tarda unos minutos y no se borra nada.',
   'oldWorker.optional':
@@ -53,6 +55,7 @@ export const oldWorkerEu: Record<keyof typeof oldWorkerEn, string> = {
   'oldWorker.feature.redownload': 'Hautsi diren abestiak berriro deskargatzea',
   'oldWorker.feature.audioSites': 'SoundCloud eta Bandcampeko abestiak gordetzea',
   'oldWorker.feature.pairing': 'Beste mugikor bat edo nabigatzaile bat QR batekin konektatzea',
+  'oldWorker.feature.sessions': 'Konektatutako gailuak ikustea eta haien saioa ixtea',
   'oldWorker.keep': 'Zure musikak, zerrendek eta irratiak lehen bezala funtzionatzen dute.',
   'oldWorker.howNative': 'Sakatu «Eguneratu». Minutu batzuk behar ditu eta ez da ezer ezabatzen.',
   'oldWorker.optional':

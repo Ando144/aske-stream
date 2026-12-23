@@ -188,6 +188,7 @@ Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo
 - Bajar otra vez las canciones que se han roto.
 - Guardar canciones de SoundCloud y Bandcamp. Si pegas o compartes un enlace de esos sitios, la tarjeta no ofrece **Descargar** y te dice que hay que actualizar.
 - Conectar otro móvil o un navegador con un QR.
+- Ver tus dispositivos conectados y cerrar su sesión.
 - Si cancelas una descarga mientras se guarda, la canción puede quedarse en tu música.
 
 **Sigue funcionando:** tu música, tus playlists, la radio, enviar al móvil y todo lo demás.
@@ -202,6 +203,7 @@ Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo
 - Downloading again the songs that got broken.
 - Saving songs from SoundCloud and Bandcamp. If you paste or share a link from those sites, the card does not offer **Download** and tells you the server needs an update.
 - Connecting another phone or a browser with a QR code.
+- Seeing your connected devices and signing them out.
 - If you cancel a download while it is being saved, the song may stay in your music.
 
 **Keeps working:** your music, your playlists, the radio, sending to your phone and everything else.
@@ -216,6 +218,7 @@ Zerbaitek huts egiten badu, ez duzu ezer galtzen: sakatu **Saiatu berriro** (edo
 - Hautsi diren abestiak berriro deskargatzea.
 - SoundCloud eta Bandcampeko abestiak gordetzea. Gune horietako esteka bat itsasten edo partekatzen baduzu, txartelak ez du **Deskargatu** eskaintzen eta zerbitzaria eguneratu behar dela esaten dizu.
 - Beste mugikor bat edo nabigatzaile bat QR batekin konektatzea.
+- Konektatutako gailuak ikustea eta haien saioa ixtea.
 - Deskarga bat gordetzen ari den bitartean bertan behera uzten baduzu, abestia zure musikan gera daiteke.
 
 **Funtzionatzen jarraitzen du:** zure musikak, zerrendek, irratiak, mugikorrera bidaltzeak eta gainerako guztiak.

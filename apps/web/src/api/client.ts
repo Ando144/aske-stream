@@ -7,6 +7,7 @@ import type {
   Library,
   Playlist,
   SendItem,
+  SessionInfo,
   StorageStats,
   Station,
   Track,
@@ -46,6 +47,19 @@ export function configureApi(baseUrl: string, token: string | null) {
 type Listener = () => void;
 const unauthorizedListeners = new Set<Listener>();
 
+type RevokedListener = (conn: ApiTarget) => void;
+const revokedListeners = new Set<RevokedListener>();
+
+/** Another device closed this session. `conn` is the connection that was told so. */
+export function onSessionRevoked(listener: RevokedListener): () => void {
+  revokedListeners.add(listener);
+  return () => revokedListeners.delete(listener);
+}
+
+export function notifySessionRevoked(conn: ApiTarget): void {
+  revokedListeners.forEach((l) => l(conn));
+}
+
 /** Lets the setup store react when the server forgets this device. */
 export function onUnauthorized(listener: Listener): () => void {
   unauthorizedListeners.add(listener);
@@ -58,6 +72,19 @@ interface RequestOptions {
   form?: FormData;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+}
+
+async function readError(res: Response): Promise<ApiError> {
+  let code = 'http_error';
+  let message = res.statusText;
+  try {
+    const data = (await res.json()) as { error?: string; message?: string };
+    code = data.error ?? code;
+    message = data.message ?? message;
+  } catch {
+    // non-JSON error body
+  }
+  return new ApiError(res.status, code, message);
 }
 
 async function request(
@@ -86,22 +113,14 @@ async function request(
     if ((err as Error).name === 'AbortError') throw err;
     throw new ApiError(0, 'network_error', `No connection (${(err as Error).message})`);
   }
-  if (notifyUnauthorized && res.status === 401 && !path.startsWith('/api/auth/')) {
+  if (res.ok || res.status === 304) return res;
+  const error = await readError(res);
+  if (res.status === 401 && error.code === 'session_revoked') {
+    notifySessionRevoked(conn);
+  } else if (notifyUnauthorized && res.status === 401 && !path.startsWith('/api/auth/')) {
     unauthorizedListeners.forEach((l) => l());
   }
-  if (!res.ok && res.status !== 304) {
-    let code = 'http_error';
-    let message = res.statusText;
-    try {
-      const data = (await res.json()) as { error?: string; message?: string };
-      code = data.error ?? code;
-      message = data.message ?? message;
-    } catch {
-      // non-JSON error body
-    }
-    throw new ApiError(res.status, code, message);
-  }
-  return res;
+  throw error;
 }
 
 type JsonFn = <T>(path: string, opts?: RequestOptions) => Promise<T>;
@@ -140,6 +159,39 @@ function isUnknownEndpoint(err: ApiError): boolean {
   );
 }
 
+/** An old Worker answers 404 "Unknown endpoint" (or a non-JSON 404) to what it does not have. */
+async function orOutdated<T>(pending: Promise<T>): Promise<T> {
+  try {
+    return await pending;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404 && isUnknownEndpoint(err)) {
+      throw new ApiError(404, 'server_outdated', 'The Worker does not know this endpoint');
+    }
+    throw err;
+  }
+}
+
+export interface AuthStatus {
+  paired: boolean;
+  reason?: 'session_revoked';
+}
+
+/** Devices connected to this Cloudflare. */
+function sessionMethods(json: JsonFn) {
+  const path = (id: string) => `/api/auth/sessions/${encodeURIComponent(id)}`;
+  return {
+    sessions: async () =>
+      (await orOutdated(json<{ sessions: SessionInfo[] }>('/api/auth/sessions'))).sessions,
+    renameSession: (id: string, name: string) =>
+      orOutdated(json<SessionInfo>(path(id), { method: 'PATCH', json: { name } })),
+    closeSession: (id: string) => orOutdated(json<void>(path(id), { method: 'DELETE' })),
+    closeOtherSessions: async () => {
+      const done = json<{ closed: number }>('/api/auth/sessions/close-others', { method: 'POST' });
+      return (await orOutdated(done)).closed;
+    },
+  };
+}
+
 function createApi(
   getTarget: () => ApiTarget,
   { notifyUnauthorized }: { notifyUnauthorized: boolean },
@@ -154,7 +206,8 @@ function createApi(
 
   return {
     health: () => json<{ ok: boolean; version?: string }>('/api/health'),
-    status: () => json<{ paired: boolean }>('/api/auth/status'),
+    status: () => json<AuthStatus>('/api/auth/status'),
+    ...sessionMethods(json),
     pairWithCode: (code: string) =>
       json<{ paired: boolean; token: string }>('/api/auth/pair', {
         method: 'POST',
@@ -211,21 +264,14 @@ function createApi(
     uploadTrack: (form: FormData, signal?: AbortSignal) =>
       json<Track>('/api/ingest/tracks', { method: 'POST', form, signal }),
     /** PUT multipart: audio (Opus), cover (JPEG, optional). An old Worker has no such route. */
-    replaceAudio: async (trackId: string, form: FormData, signal?: AbortSignal) => {
-      try {
-        return await json<Track>(`/api/ingest/tracks/${encodeURIComponent(trackId)}/audio`, {
+    replaceAudio: (trackId: string, form: FormData, signal?: AbortSignal) =>
+      orOutdated(
+        json<Track>(`/api/ingest/tracks/${encodeURIComponent(trackId)}/audio`, {
           method: 'PUT',
           form,
           signal,
-        });
-      } catch (err) {
-        // An old Worker answers 404 "Unknown endpoint" (or a non-JSON 404); ours says "Track not found".
-        if (err instanceof ApiError && err.status === 404 && isUnknownEndpoint(err)) {
-          throw new ApiError(404, 'server_outdated', 'The Worker does not know this endpoint');
-        }
-        throw err;
-      }
-    },
+        }),
+      ),
     /**
      * Deletes the song of that upload, if stored, and blocks it if it arrives later. `legacy`
      * also finds the song an old Worker stored without noting its upload id.

@@ -1,6 +1,14 @@
 import { normalizePairingCode } from '@aske/shared/pairing';
 import { create } from 'zustand';
-import { api, ApiError, configureApi, onUnauthorized } from '../api/client';
+import {
+  api,
+  ApiError,
+  configureApi,
+  notifySessionRevoked,
+  onUnauthorized,
+  type ApiTarget,
+  type AuthStatus,
+} from '../api/client';
 import { loadValue, savePref } from '../lib/storage';
 import { BOOT_TIMEOUT_MS, isTimeout, withTimeout } from '../lib/timeout';
 import { kvGet } from '../offline/db';
@@ -28,6 +36,9 @@ export interface SetupConfig {
 
 type Status = 'loading' | 'choose' | 'pair' | 'ready' | 'cloudflareSetup';
 
+/** Another device closed this session: is its offline copy still being deleted here? */
+export type ClosedSession = 'pending' | 'wiped';
+
 interface SetupState {
   status: Status;
   config: SetupConfig | null;
@@ -44,6 +55,8 @@ interface SetupState {
    * Only "Unpair" forgets it.
    */
   savedCloudflare: CloudflareConnection | null;
+  /** Set from the moment this session is found closed until Cloudflare is used again. */
+  closedSession: ClosedSession | null;
   /** True while pairing must use the other device's address (QR or link), never the same origin. */
   pairNeedsAddress: boolean;
   init: () => Promise<void>;
@@ -78,6 +91,7 @@ interface SetupState {
 
 const STORAGE_KEY = 'setup';
 const CLOUDFLARE_KEY = 'cloudflare-connection';
+const CLOSED_KEY = 'session-closed';
 export const DRIVE_EMAIL_KEY = 'drive-email';
 
 function apply(config: SetupConfig | null) {
@@ -96,6 +110,51 @@ async function hasSameOriginApi(): Promise<boolean> {
   }
 }
 
+/** True when the server says this connection was closed from another device. */
+function reportIfRevoked(auth: AuthStatus, conn: ApiTarget | undefined): boolean {
+  if (auth.reason !== 'session_revoked') return false;
+  if (conn) notifySessionRevoked(conn);
+  return true;
+}
+
+/** No answer, or a server in trouble: neither says anything about this session. */
+function isTemporary(err: unknown): boolean {
+  return isTimeout(err) || (err instanceof ApiError && (err.status === 0 || err.status >= 500));
+}
+
+/** What localStorage knows before init(): used to finish an interrupted delete. */
+export function loadClosedSession(): { mark: ClosedSession | null; homeIsCloudflare: boolean } {
+  return {
+    mark: loadValue<ClosedSession | null>(CLOSED_KEY, null),
+    homeIsCloudflare: loadValue<SetupConfig | null>(STORAGE_KEY, null)?.home === 'cloudflare',
+  };
+}
+
+export function setClosedSession(mark: ClosedSession | null): void {
+  savePref(CLOSED_KEY, mark);
+  useSetup.setState({ closedSession: mark });
+}
+
+/** Asks to pair again, without forgetting anything. Only matters while Cloudflare is in use. */
+export function askToPairAgain(): void {
+  if (useSetup.getState().config?.home !== 'cloudflare') return;
+  useSetup.setState({ status: 'pair', changing: false });
+}
+
+/** Forgets a dead connection; the address stays, to pair with the same server again. */
+export function dropClosedConnection(): void {
+  const { config } = useSetup.getState();
+  savePref(CLOUDFLARE_KEY, null);
+  useSetup.setState({ savedCloudflare: null });
+  if (config?.home !== 'cloudflare') return;
+  const baseUrl = config.cloudflare?.baseUrl ?? '';
+  const bare: SetupConfig = { home: 'cloudflare', cloudflare: { baseUrl, token: null } };
+  savePref(STORAGE_KEY, bare);
+  apply(bare);
+  useSetup.setState({ config: bare });
+  askToPairAgain();
+}
+
 export const useSetup = create<SetupState>((set, get) => {
   /** Saves and starts using a configuration. */
   function use(config: SetupConfig) {
@@ -104,6 +163,8 @@ export const useSetup = create<SetupState>((set, get) => {
       savePref(CLOUDFLARE_KEY, config.cloudflare);
       set({ savedCloudflare: config.cloudflare });
     }
+    // Using Cloudflare again ends the notice; another storage only once the copy is gone.
+    if (config.home === 'cloudflare' || get().closedSession === 'wiped') setClosedSession(null);
     apply(config);
     set({ config, status: 'ready', changing: false, pairNeedsAddress: false });
   }
@@ -121,19 +182,41 @@ export const useSetup = create<SetupState>((set, get) => {
     }
   }
 
+  /** Start-up with Cloudflare in use: is this device still connected? */
+  async function openSavedCloudflare(saved: SetupConfig) {
+    const sameOriginApi = !saved.cloudflare?.baseUrl;
+    if (get().closedSession) {
+      set({ status: 'pair', sameOriginApi });
+      return;
+    }
+    try {
+      const auth = await withTimeout(api.status(), BOOT_TIMEOUT_MS);
+      reportIfRevoked(auth, saved.cloudflare);
+      set({ status: auth.paired ? 'ready' : 'pair', sameOriginApi });
+    } catch (err) {
+      // Offline, too slow or failing: trust the saved configuration so downloaded music plays.
+      set({ status: isTemporary(err) ? 'ready' : 'pair' });
+    }
+  }
+
   return {
     status: 'loading',
     config: null,
     sameOriginApi: false,
     changing: false,
     savedCloudflare: null,
+    closedSession: null,
     pairNeedsAddress: false,
 
     async init() {
       const saved = loadValue<SetupConfig | null>(STORAGE_KEY, null);
+      const closedSession = loadClosedSession().mark;
+      // A closed session's connection was forgotten on purpose: do not take it back from setup.
       const savedCloudflare =
-        loadValue<CloudflareConnection | null>(CLOUDFLARE_KEY, null) ?? saved?.cloudflare ?? null;
-      set({ savedCloudflare });
+        loadValue<CloudflareConnection | null>(CLOUDFLARE_KEY, null) ??
+        (closedSession ? null : saved?.cloudflare) ??
+        null;
+      set({ savedCloudflare, closedSession });
       if (saved) {
         apply(saved);
         set({ config: saved });
@@ -143,14 +226,7 @@ export const useSetup = create<SetupState>((set, get) => {
           set({ sameOriginApi: await hasSameOriginApi() });
           return;
         }
-        try {
-          const { paired } = await withTimeout(api.status(), BOOT_TIMEOUT_MS);
-          set({ status: paired ? 'ready' : 'pair', sameOriginApi: !saved.cloudflare?.baseUrl });
-        } catch (err) {
-          // Offline or too slow: trust the saved configuration so downloaded music keeps playing.
-          const offline = isTimeout(err) || (err instanceof ApiError && err.status === 0);
-          set({ status: offline ? 'ready' : 'pair' });
-        }
+        await openSavedCloudflare(saved);
         return;
       }
 
@@ -223,7 +299,8 @@ export const useSetup = create<SetupState>((set, get) => {
       if (candidate) {
         configureApi(candidate.baseUrl, candidate.token);
         try {
-          if ((await api.status()).paired) {
+          const auth = await api.status();
+          if (!reportIfRevoked(auth, candidate) && auth.paired) {
             use({ home: 'cloudflare', cloudflare: candidate });
             return;
           }
@@ -280,7 +357,8 @@ export const useSetup = create<SetupState>((set, get) => {
 
     closeCloudflareSetup() {
       apply(get().config);
-      set({ status: get().config?.home === 'cloudflare' ? 'ready' : 'pair' });
+      const connected = get().config?.home === 'cloudflare' && !get().closedSession;
+      set({ status: connected ? 'ready' : 'pair' });
     },
 
     async unpair() {

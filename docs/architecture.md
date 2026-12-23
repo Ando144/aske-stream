@@ -171,8 +171,20 @@ erDiagram
     text upload_id PK
     int canceled_at
   }
+  SESSIONS {
+    text id PK "not enough to get in"
+    text key_tag "which key signed it"
+    text name "null = automatic"
+    text kind "app or browser"
+    text os
+    text label "model or browser"
+    int created_at
+    int last_used_at
+    int ended_at "null while open"
+    text ended_reason "revoked or logout"
+  }
   META {
-    text key PK "library_version"
+    text key PK "library_version, v1_sessions_cutoff"
     text value
   }
 ```
@@ -231,14 +243,40 @@ sequenceDiagram
 ```
 
 - The code has 8 characters, lasts 10 minutes, works once and only one is active at a time.
-- The session is `v1.<issuedAt>.<HMAC-SHA-256>`, signed with `ACCESS_KEY` and valid for 400 days.
-  Changing the key signs every device out.
+- A new code or key exchange opens a session and returns `v2.<id>.<HMAC-SHA-256>`, signed with
+  `ACCESS_KEY`. The id is 128 random bits. Pairing codes are voided when a session is closed.
 - Same-origin browsers get it as an `HttpOnly`, `SameSite=Strict` cookie (`Secure` over HTTPS).
   The Android app sends it as a Bearer token. `<audio>` cannot send headers, so `/media/*` URLs
   also accept it as `?t=`.
 - The CLI sends the access key itself as a Bearer token.
 - **Fail closed:** a missing key, or one shorter than 24 characters, makes protected routes answer
   `500 not_configured`.
+
+### Sessions and signing a device out
+
+Each token belongs to a row of the `sessions` table, listed in Settings, where it can be renamed or
+closed from any connected device.
+
+- **Tokens.** The signature rejects forged tokens without touching D1. D1 keeps only the id: no
+  token or signature is stored or returned. Changing `ACCESS_KEY` still signs every device out.
+- **Older devices.** `v1.<issuedAt>.<signature>` tokens keep working. Their id is derived from the
+  token and the row is created on its first request (`ON CONFLICT DO NOTHING`, so a closed one
+  never comes back). Two `v1` tokens of the same millisecond are the same token and share a row.
+- **Cut-off.** "Close all the others" also records the moment in `meta`, so a `v1` token that was
+  never seen and was issued until then is revoked too.
+- **Expiry and cost.** 400 days without use. Each request with a token adds one primary-key read;
+  the last use is written at most once an hour per device. A cookie is renewed with it, only on
+  `GET /api/auth/status` and `GET /api/library`. Old rows are purged after 401 days.
+- **D1 unavailable or not migrated:** `503 sessions_unavailable`, and nobody gets in with a token.
+  The access key itself (CLI) does not read sessions.
+- **The signed-out device** gets `401 session_revoked`. The app deletes its offline Cloudflare copy
+  (audio, covers and cached library) only after `GET /api/auth/status` confirms the same reason with
+  the same connection. A network failure, a `5xx` or a plain `401` deletes nothing. A mark saved
+  first lets an interrupted delete finish on the next start, even offline. Songs of "This device",
+  Google Drive and songs kept only on that phone are not touched.
+- **It is not an instant remote wipe:** access is cut at once, but the copy is deleted when that
+  device opens the app with a connection. An app older than this feature asks to pair again and
+  keeps its copy. Someone who has the access key can get back in: change the key then.
 
 ### Other measures
 

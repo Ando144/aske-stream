@@ -1,6 +1,6 @@
 # Aske Stream: Privacy Policy / Política de privacidad
 
-Last updated / Última actualización: 2026-12-16
+Last updated / Última actualización: 2026-12-23
 
 Aske Stream is a free, open-source (MIT) music app. Source code:
 <https://github.com/Ando144/aske-stream>
@@ -19,7 +19,10 @@ You choose, and you can change it later:
 - **Your Google Drive**: the music is saved in your own Google account, in a private folder that
   is not shared with anyone.
 - **Your own Cloudflare account**: the music is saved in private storage in your own account.
-  Only devices that have your key can access it.
+  Only devices you have connected with your key or a one-time code can access it. So that you can
+  sign any of them out, your own Cloudflare keeps a list of them: whether it is the app or a
+  browser, the system and model or browser name, the name you give it, and when it was connected and
+  last used. Closed or unused entries are deleted after about 400 days. Nobody else receives it.
 
 ### Google user data
 
@@ -198,6 +201,10 @@ aceptas, estadísticas de uso anónimas.**
 
 - **Dónde se guarda tu música:** tú eliges. En este dispositivo, en tu propio Google Drive (en una
   carpeta privada que no se comparte) o en tu propia cuenta de Cloudflare.
+- **Dispositivos conectados a tu Cloudflare:** para que puedas cerrar la sesión de cualquiera, tu
+  propio Cloudflare guarda una lista: si es la app o un navegador, el sistema y el modelo o nombre
+  del navegador, el nombre que le pongas y cuándo se conectó y se usó por última vez. Las entradas
+  cerradas o sin usar se borran pasados unos 400 días. Nadie más la recibe.
 - **Datos de Google:** si eliges Drive, la app pide un único permiso (`drive.file`): ver y
   gestionar **solo los archivos que ella misma ha creado**. No puede ver el resto de tu Drive.
   Los datos van solo entre tu dispositivo y Google: no se envían a nosotros ni a nadie, no se

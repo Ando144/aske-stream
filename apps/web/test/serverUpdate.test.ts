@@ -1,4 +1,4 @@
-import { WORKER_FEATURES } from '@aske/shared/workerFeatures';
+import { missingWorkerFeatures, WORKER_FEATURES, workerHas } from '@aske/shared/workerFeatures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/stores/setup', () => ({
@@ -11,6 +11,10 @@ import { hasNewMissing, useServerUpdate } from '../src/stores/serverUpdate';
 import { useSetup } from '../src/stores/setup';
 
 const saved = new Map<string, string>();
+
+/** What the app can report as missing: nothing newer than itself. */
+const expectedMissing = (version: string) =>
+  missingWorkerFeatures(version).filter((f) => workerHas(__APP_VERSION__, f));
 
 beforeEach(() => {
   saved.clear();
@@ -38,23 +42,33 @@ describe('serverUpdate', () => {
     vi.mocked(api.health).mockResolvedValue({ ok: true });
     await useServerUpdate.getState().check();
     expect(useServerUpdate.getState().serverVersion).toBe('0.0.0');
-    expect(useServerUpdate.getState().missing).toEqual([...WORKER_FEATURES]);
+    expect(useServerUpdate.getState().missing).toEqual(expectedMissing('0.0.0'));
   });
 
-  it('is behind but shows no banner when nothing is missing', async () => {
+  it('shows a banner when behind only if something is missing', async () => {
     vi.mocked(api.health).mockResolvedValue({ ok: true, version: '0.17.0' });
     await useServerUpdate.getState().check();
     expect(useServerUpdate.getState()).toMatchObject({
       behind: true,
-      missing: [],
-      outdated: false,
+      missing: expectedMissing('0.17.0'),
+      outdated: expectedMissing('0.17.0').length > 0,
     });
   });
 
   it('does not flag an up-to-date server', async () => {
     vi.mocked(api.health).mockResolvedValue({ ok: true, version: __APP_VERSION__ });
     await useServerUpdate.getState().check();
-    expect(useServerUpdate.getState()).toMatchObject({ behind: false, outdated: false });
+    expect(useServerUpdate.getState()).toMatchObject({
+      behind: false,
+      missing: [],
+      outdated: false,
+    });
+  });
+
+  it('counts a feature detected at runtime even if this app is older than it', () => {
+    useServerUpdate.setState({ serverVersion: __APP_VERSION__ });
+    useServerUpdate.getState().markOutdated('sessions');
+    expect(useServerUpdate.getState()).toMatchObject({ missing: ['sessions'], outdated: true });
   });
 
   it('forgets the version when the storage is not Cloudflare', async () => {
@@ -88,12 +102,16 @@ describe('serverUpdate', () => {
     expect(useServerUpdate.getState().outdated).toBe(true);
     useServerUpdate.getState().dismiss();
     expect(useServerUpdate.getState().outdated).toBe(false);
-    expect(saved.get('aske:server-update-dismissed-v2')).toBe(JSON.stringify('audioSites'));
+    expect(saved.get('aske:server-update-dismissed-v2')).toBe(
+      JSON.stringify(expectedMissing('0.16.0').join(',')),
+    );
     await useServerUpdate.getState().check();
     expect(useServerUpdate.getState()).toMatchObject({ outdated: false, behind: true });
 
     useServerUpdate.getState().markOutdated('redownload');
-    expect(useServerUpdate.getState().missing).toEqual(['redownload', 'audioSites']);
+    expect(useServerUpdate.getState().missing).toEqual(
+      WORKER_FEATURES.filter((f) => f === 'redownload' || expectedMissing('0.16.0').includes(f)),
+    );
     expect(useServerUpdate.getState().outdated).toBe(true);
   });
 

@@ -146,10 +146,11 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
       es: `Qué hacer depende de dónde guardas tu música.
 
 **Cloudflare**
-- El móvil perdido sigue pudiendo entrar hasta que cambies la clave.
-- Cambiarla desconecta **todos** los dispositivos. Después, vuelve a conectar los tuyos con la clave nueva ([[cloudflare-connect|cómo conectar Cloudflare]]).
-- Si montaste tú el Cloudflare, en el ordenador y dentro de la carpeta del proyecto: escribe \`npm run gen-key\` para crear una clave nueva. Luego, en la carpeta \`apps/api\`, escribe \`npx wrangler secret put ACCESS_KEY\` y pega la clave. Por último, cambia **ASKE_ACCESS_KEY** en el archivo **.env**. Tienes los pasos completos en la [guía](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
-- Si no lo montaste tú, pide a quien lo montó que lo haga.
+1. Desde otro dispositivo conectado, ve a **Ajustes → Dispositivos conectados** y en el móvil perdido toca **Cerrar sesión**. No hace falta cambiar la clave y los demás siguen conectados. Mira [[cloudflare-sessions|Dispositivos conectados]].
+2. Si ahí pone que hay que actualizar el servidor, [[cloudflare-update|actualízalo]] primero. El móvil perdido aparecerá en la lista cuando se use; si no quieres esperar, toca **Cerrar todas las demás**.
+3. Cambia la clave solo si no tienes otro dispositivo conectado, si no puedes actualizar el servidor o si alguien puede tener la clave. Cambiarla desconecta **todos** los dispositivos, y después hay que volver a conectar los tuyos con la clave nueva ([[cloudflare-connect|cómo conectar Cloudflare]]).
+   - Si montaste tú el Cloudflare, en el ordenador y dentro de la carpeta del proyecto: escribe \`npm run gen-key\` para crear una clave nueva. Luego, en la carpeta \`apps/api\`, escribe \`npx wrangler secret put ACCESS_KEY\` y pega la clave. Por último, cambia **ASKE_ACCESS_KEY** en el archivo **.env**. Tienes los pasos completos en la [guía](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
+   - Si no lo montaste tú, pide a quien lo montó que lo haga.
 
 **Google Drive**
 - Entra en tu cuenta de Google desde otro dispositivo y cierra la sesión del móvil perdido en «Seguridad → Tus dispositivos» ([cuenta de Google](https://myaccount.google.com/device-activity)).
@@ -161,10 +162,11 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
       en: `What to do depends on where you keep your music.
 
 **Cloudflare**
-- The lost phone can still get in until you change the key.
-- Changing it disconnects **all** devices. Then connect yours again with the new key ([[cloudflare-connect|how to connect Cloudflare]]).
-- If you set up the Cloudflare yourself, on the computer and inside the project folder: type \`npm run gen-key\` to create a new key. Then, in the \`apps/api\` folder, type \`npx wrangler secret put ACCESS_KEY\` and paste the key. Finally, change **ASKE_ACCESS_KEY** in the **.env** file. The full steps are in the [guide](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
-- If you did not set it up, ask whoever did to do it.
+1. On another connected device, go to **Settings → Connected devices** and tap **Sign out** on the lost phone. You do not need to change the key and the others stay connected. See [[cloudflare-sessions|Connected devices]].
+2. If it says the server needs an update, [[cloudflare-update|update it]] first. The lost phone will appear in the list when it is used; if you do not want to wait, tap **Sign out all the others**.
+3. Change the key only if you have no other connected device, if you cannot update the server or if someone may have the key. Changing it disconnects **all** devices, and then you connect yours again with the new key ([[cloudflare-connect|how to connect Cloudflare]]).
+   - If you set up the Cloudflare yourself, on the computer and inside the project folder: type \`npm run gen-key\` to create a new key. Then, in the \`apps/api\` folder, type \`npx wrangler secret put ACCESS_KEY\` and paste the key. Finally, change **ASKE_ACCESS_KEY** in the **.env** file. The full steps are in the [guide](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
+   - If you did not set it up, ask whoever did to do it.
 
 **Google Drive**
 - Sign in to your Google account from another device and sign out the lost phone in “Security → Your devices” ([Google account](https://myaccount.google.com/device-activity)).
@@ -176,10 +178,11 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
       eu: `Zer egin, zure musika non gordetzen duzunaren araberakoa da.
 
 **Cloudflare**
-- Galdutako mugikorrak sartzen jarraitu dezake, gakoa aldatu arte.
-- Gakoa aldatzean gailu **guztiak** deskonektatzen dira. Gero, konektatu berriro zureak gako berriarekin ([[cloudflare-connect|Cloudflare nola konektatu]]).
-- Cloudflare zuk prestatu bazenuen, ordenagailuan eta proiektuaren karpetaren barruan: idatzi \`npm run gen-key\` gako berri bat sortzeko. Gero, \`apps/api\` karpetan, idatzi \`npx wrangler secret put ACCESS_KEY\` eta itsatsi gakoa. Azkenik, aldatu **ASKE_ACCESS_KEY** **.env** fitxategian. Urrats guztiak [gidan](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md) daude.
-- Zuk prestatu ez bazenuen, eskatu prestatu zuenari hori egiteko.
+1. Konektatutako beste gailu batetik, joan **Ezarpenak → Konektatutako gailuak** atalera eta sakatu **Itxi saioa** galdutako mugikorrean. Ez da gakoa aldatu behar eta besteak konektatuta geratzen dira. Ikusi [[cloudflare-sessions|Konektatutako gailuak]].
+2. Han zerbitzaria eguneratu behar dela jartzen badu, [[cloudflare-update|eguneratu]] lehenik. Galdutako mugikorra erabiltzen dutenean agertuko da zerrendan; itxaron nahi ez baduzu, sakatu **Itxi beste saio guztiak**.
+3. Aldatu gakoa soilik beste gailu konektaturik ez baduzu, zerbitzaria eguneratu ezin baduzu edo norbaitek gakoa izan badezake. Gakoa aldatzean gailu **guztiak** deskonektatzen dira, eta gero zureak gako berriarekin konektatu behar dituzu berriro ([[cloudflare-connect|Cloudflare nola konektatu]]).
+   - Cloudflare zuk prestatu bazenuen, ordenagailuan eta proiektuaren karpetaren barruan: idatzi \`npm run gen-key\` gako berri bat sortzeko. Gero, \`apps/api\` karpetan, idatzi \`npx wrangler secret put ACCESS_KEY\` eta itsatsi gakoa. Azkenik, aldatu **ASKE_ACCESS_KEY** **.env** fitxategian. Urrats guztiak [gidan](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md) daude.
+   - Zuk prestatu ez bazenuen, eskatu prestatu zuenari hori egiteko.
 
 **Google Drive**
 - Sartu zure Google kontuan beste gailu batetik eta itxi galdutako mugikorraren saioa «Segurtasuna → Zure gailuak» atalean ([Google kontua](https://myaccount.google.com/device-activity)).

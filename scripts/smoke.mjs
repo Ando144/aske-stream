@@ -7,6 +7,7 @@
  *   node scripts/smoke.mjs --url http://localhost:8787 --key <ACCESS_KEY>
  */
 import { spawn, spawnSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -113,6 +114,29 @@ async function api(path, init = {}) {
 }
 const json = async (res) => (res.status === 204 ? null : res.json());
 
+/** A device token as older servers issued them: no id, only the date, signed with the key. */
+function legacyToken(issuedAt) {
+  const payload = `v1.${issuedAt}`;
+  return `${payload}.${createHmac('sha256', key).update(payload).digest('base64url')}`;
+}
+
+/** A request from another device: only its token, never our cookie. */
+function asDevice(token, path, { method = 'GET', json: body } = {}) {
+  const headers = { authorization: `Bearer ${token}` };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  return fetch(baseUrl + path, { method, headers, body: body && JSON.stringify(body) });
+}
+
+async function pairDevice(credential = { key }) {
+  const res = await fetch(`${baseUrl}/api/auth/pair`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(credential),
+  });
+  const data = await res.json();
+  return { status: res.status, ...data, id: data.token?.split('.')[1] };
+}
+
 const results = [];
 async function step(name, fn) {
   try {
@@ -143,6 +167,108 @@ async function upload(meta, audio = fakeOgg(64 * 1024), withCover = true) {
     method: 'POST',
     headers: { authorization: `Bearer ${key}` },
     body: form,
+  });
+}
+
+async function assertRevoked(res) {
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, 'session_revoked');
+}
+
+const listSessions = async () => (await json(await api('/api/auth/sessions'))).sessions;
+
+/** The list, renaming and closing of devices. `api` is the cookie session of this browser. */
+async function sessionSteps(trackId) {
+  const state = {};
+
+  await step('sessions: a v1 token still works and shows up in the list', async () => {
+    state.old = legacyToken(Date.now() - 60_000);
+    const before = (await listSessions()).length;
+    assert.equal((await asDevice(state.old, '/api/library')).status, 200);
+    assert.equal((await asDevice(state.old, '/api/library')).status, 200);
+    const list = await listSessions();
+    assert.equal(list.length, before + 1, 'registered once');
+    state.oldId = list.find((s) => s.id.startsWith('v1_')).id;
+    assert.equal(list.filter((s) => s.current).length, 1);
+  });
+
+  await step('sessions: rename, with validation', async () => {
+    const rename = (name, id = state.oldId) =>
+      api(`/api/auth/sessions/${id}`, { method: 'PATCH', json: { name } });
+    const res = await rename('  Old phone\u202e ');
+    assert.equal(res.status, 200, await res.clone().text());
+    assert.equal((await res.json()).name, 'Old phone');
+    for (const bad of ['', 'x'.repeat(61), '\u0007']) {
+      assert.equal((await rename(bad)).status, 400);
+    }
+    const unknown = await rename('x', 'doesNotExist1234');
+    assert.equal(unknown.status, 404);
+    assert.equal((await unknown.json()).message, 'Session not found');
+  });
+
+  await step('sessions: the list holds no tokens', async () => {
+    const device = await pairDevice();
+    const text = await (await api('/api/auth/sessions')).text();
+    for (const token of [state.old, device.token]) {
+      assert.equal(text.includes(token), false);
+      assert.equal(text.includes(token.split('.')[2]), false, 'no signatures either');
+    }
+  });
+
+  await step('sessions: closing one cuts its access and voids its pairing code', async () => {
+    const other = await pairDevice();
+    const made = await asDevice(other.token, '/api/auth/pairing-codes', { method: 'POST' });
+    assert.equal(made.status, 201);
+    const { code } = await made.json();
+    const current = (await listSessions()).find((s) => s.current);
+    const own = await api(`/api/auth/sessions/${current.id}`, { method: 'DELETE' });
+    assert.equal(own.status, 400);
+    assert.equal((await own.json()).error, 'current_session');
+    const closed = await api(`/api/auth/sessions/${other.id}`, { method: 'DELETE' });
+    assert.equal(closed.status, 204);
+
+    await assertRevoked(await asDevice(other.token, '/api/library'));
+    await assertRevoked(await fetch(`${baseUrl}/media/audio/${trackId}?t=${other.token}`));
+    const status = await asDevice(other.token, '/api/auth/status');
+    assert.deepEqual(await status.json(), { paired: false, reason: 'session_revoked' });
+    assert.equal((await pairDevice({ code })).error, 'invalid_code');
+  });
+
+  await step('sessions: close all the others, including unseen v1 tokens', async () => {
+    const other = await pairDevice();
+    const unseen = legacyToken(Date.now() - 30_000);
+    const res = await api('/api/auth/sessions/close-others', { method: 'POST' });
+    assert.equal(res.status, 200, await res.clone().text());
+    assert.ok((await res.json()).closed >= 2);
+    for (const token of [state.old, other.token, unseen]) {
+      await assertRevoked(await asDevice(token, '/api/library'));
+    }
+    assert.deepEqual(
+      (await listSessions()).map((s) => s.current),
+      [true],
+    );
+  });
+
+  await step('sessions: CORS preflight allows PATCH and DELETE from the app', async () => {
+    for (const method of ['PATCH', 'DELETE']) {
+      const res = await fetch(`${baseUrl}/api/auth/sessions/${state.oldId}`, {
+        method: 'OPTIONS',
+        headers: {
+          origin: 'https://localhost',
+          'access-control-request-method': method,
+          'access-control-request-headers': 'authorization,content-type',
+        },
+      });
+      assert.equal(res.headers.get('access-control-allow-origin'), 'https://localhost');
+      assert.match(res.headers.get('access-control-allow-methods'), new RegExp(method));
+    }
+  });
+
+  await step('sessions: the CLI access key still works', async () => {
+    assert.equal((await asDevice(key, '/api/library')).status, 200);
+    const res = await asDevice(key, '/api/auth/sessions');
+    const { sessions } = await res.json();
+    assert.ok(sessions.every((s) => !s.current));
   });
 }
 
@@ -181,7 +307,7 @@ async function main() {
     assert.ok(expiresAt > Date.now());
     const paired = await pairWith(`${code.slice(0, 4)}-${code.slice(4).toLowerCase()}`);
     assert.equal(paired.status, 200, await paired.clone().text());
-    assert.match((await paired.json()).token, /^v1\./);
+    assert.match((await paired.json()).token, /^v2\./);
     const again = await pairWith(code);
     assert.equal(again.status, 401);
     assert.equal((await again.json()).error, 'invalid_code');
@@ -405,7 +531,7 @@ async function main() {
           body: JSON.stringify({ key }),
         })
       ).json();
-      assert.match(pair.token, /^v1\./);
+      assert.match(pair.token, /^v2\./);
       const auth = { authorization: `Bearer ${pair.token}` };
       assert.equal((await fetch(`${baseUrl}/api/library`, { headers: auth })).status, 200);
       assert.equal(
@@ -566,9 +692,15 @@ async function main() {
     assert.equal((await api('/api/send/nope-nope-nope', { method: 'DELETE' })).status, 404);
   });
 
-  await step('logout clears the session', async () => {
+  await sessionSteps(state.t2.id);
+
+  await step('logout clears the session and ends its token', async () => {
+    const token = cookie.slice(cookie.indexOf('=') + 1);
     await api('/api/auth/logout', { method: 'POST' });
     assert.deepEqual(await json(await api('/api/auth/status')), { paired: false });
+    const res = await asDevice(token, '/api/library');
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, 'unauthorized');
   });
 
   const failed = results.filter(([s]) => s === 'fail').length;

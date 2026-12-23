@@ -34,6 +34,7 @@ import { importHubEs } from './importHub';
 import { exportOutEs } from './exportOut';
 import { spotifyAccessEs } from './spotifyAccess';
 import { spotifyViewEs } from './spotifyView';
+import { sessionsEs } from './sessions';
 
 export const es: Messages = {
   'app.name': 'Aske Stream',
@@ -772,6 +773,7 @@ export const es: Messages = {
   'sleep.hoursLabel': 'Horas',
   'sleep.minutesLabel': 'Minutos',
   ...pairingEs,
+  ...sessionsEs,
   ...movedEs,
   ...backupEs,
   ...repairEs,

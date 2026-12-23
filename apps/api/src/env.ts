@@ -1,3 +1,5 @@
+import type { Auth } from './lib/auth';
+
 export interface Env {
   /** Library metadata: tracks, playlists, likes, saved stations. */
   DB: D1Database;
@@ -21,4 +23,6 @@ export interface Env {
 
 export interface AppEnv {
   Bindings: Env;
+  /** Set by `requireAuth`: who is making the request. */
+  Variables: { auth: Auth };
 }

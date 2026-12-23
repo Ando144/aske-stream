@@ -20,17 +20,22 @@ A request is authenticated by the first of these that applies:
 | Credential            | How it is sent                    | Typical client                               |
 | --------------------- | --------------------------------- | -------------------------------------------- |
 | Access key            | `Authorization: Bearer <key>`     | Ingest CLI                                   |
-| Device token (`v1.…`) | `Authorization: Bearer <token>`   | Apps on another origin, such as Android      |
+| Device token (`v2.…`) | `Authorization: Bearer <token>`   | Apps on another origin, such as Android      |
 | Device token in URL   | `?t=<token>`, only under `/media` | Media elements, which cannot send headers    |
 | Session cookie        | `aske_session` cookie             | Browser on the same origin as the deployment |
 
 - When a `Bearer` header is present, only that header is checked.
-- A device token has the form `v1.<issuedAt>.<signature>`, signed with HMAC-SHA-256 using
-  `ACCESS_KEY`. It is stateless, lasts up to 400 days, and rotating the key invalidates every token.
-  There is no per-device revocation: to lock out a lost device you must change the key (help article
-  `lost-device`).
+- A device token has the form `v2.<id>.<signature>`, signed with HMAC-SHA-256 using `ACCESS_KEY`.
+  Each one belongs to a session stored in D1, which can be closed from another device. It expires
+  after 400 days without use, and rotating the key invalidates every token.
+- `v1.<issuedAt>.<signature>` tokens from older servers keep working: their session is created on the
+  first request.
+- A token of a session closed from another device answers `401 session_revoked`. A logged-out or
+  expired one answers `401 unauthorized`. If D1 cannot be read, or the sessions table is missing,
+  requests with a token answer `503 sessions_unavailable`; the access key keeps working.
 - The cookie holds the same token. It is `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` when
-  the Worker is served over HTTPS.
+  the Worker is served over HTTPS. Its 400 days are renewed, at most once an hour, on
+  `GET /api/auth/status` and `GET /api/library`.
 - Every path under `/api` and `/media` requires authentication, except `GET /api/health`,
   `GET /api/auth/status`, `POST /api/auth/pair` and `POST /api/auth/logout`. Otherwise the answer is
   `401 unauthorized`.
@@ -40,7 +45,7 @@ A request is authenticated by the first of these that applies:
 A paired device can create a one-time code to link another device without typing the key. A code has
 8 symbols from `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (case, spaces and dashes are ignored on input),
 is valid for 10 minutes and works once. Only one code is active at a time, only its hash is stored,
-and it is dropped after 5 failed attempts.
+and it is dropped after 5 failed attempts. Closing a session voids the active code.
 
 ## Conventions
 
@@ -60,30 +65,33 @@ and it is dropped after 5 failed attempts.
 { "error": "not_found", "message": "Track not found" }
 ```
 
-| Status | `error`              | When                                                    |
-| ------ | -------------------- | ------------------------------------------------------- |
-| 400    | `invalid_json`       | The body is not valid JSON                              |
-| 400    | `validation_error`   | A body, query or part does not match the rules          |
-| 400    | `invalid_form`       | `multipart/form-data` was expected                      |
-| 400    | `missing_audio`      | No `audio` part in an upload                            |
-| 400    | `missing_cover`      | No `cover` part in a playlist cover upload              |
-| 400    | `folder_not_found`   | A playlist is moved to a folder that does not exist     |
-| 400    | `playlist_full`      | The playlist would exceed 1000 songs                    |
-| 400    | `not_a_permutation`  | A reorder does not contain exactly the same songs       |
-| 401    | `unauthorized`       | The request is not authenticated                        |
-| 401    | `invalid_key`        | Pairing with a wrong access key                         |
-| 401    | `invalid_code`       | Pairing with a wrong or expired code                    |
-| 404    | `not_found`          | Unknown resource, or unknown `/api` endpoint            |
-| 409    | `duplicate`          | The source is already in the library                    |
-| 410    | `upload_canceled`    | The upload was canceled before it was saved             |
-| 413    | `too_large`          | The audio file exceeds the size limit                   |
-| 415    | `unsupported_audio`  | The audio is not an Ogg or WebM file                    |
-| 415    | `unsupported_cover`  | The cover is not a JPEG of 2 MB or less                 |
-| 500    | `not_configured`     | `ACCESS_KEY` is missing or too short                    |
-| 500    | `internal_error`     | Unexpected error; details are only logged on the server |
-| 502    | `radio_unavailable`  | The radio catalog cannot be reached                     |
-| 502    | `search_unavailable` | YouTube search cannot be reached                        |
-| 507    | `storage_full`       | The upload would go over 95 % of the storage budget     |
+| Status | `error`                | When                                                    |
+| ------ | ---------------------- | ------------------------------------------------------- |
+| 400    | `invalid_json`         | The body is not valid JSON                              |
+| 400    | `validation_error`     | A body, query or part does not match the rules          |
+| 400    | `invalid_form`         | `multipart/form-data` was expected                      |
+| 400    | `missing_audio`        | No `audio` part in an upload                            |
+| 400    | `missing_cover`        | No `cover` part in a playlist cover upload              |
+| 400    | `folder_not_found`     | A playlist is moved to a folder that does not exist     |
+| 400    | `playlist_full`        | The playlist would exceed 1000 songs                    |
+| 400    | `not_a_permutation`    | A reorder does not contain exactly the same songs       |
+| 400    | `current_session`      | Closing your own session (use logout)                   |
+| 401    | `unauthorized`         | The request is not authenticated                        |
+| 401    | `session_revoked`      | The session was closed from another device              |
+| 401    | `invalid_key`          | Pairing with a wrong access key                         |
+| 401    | `invalid_code`         | Pairing with a wrong or expired code                    |
+| 404    | `not_found`            | Unknown resource, or unknown `/api` endpoint            |
+| 409    | `duplicate`            | The source is already in the library                    |
+| 410    | `upload_canceled`      | The upload was canceled before it was saved             |
+| 413    | `too_large`            | The audio file exceeds the size limit                   |
+| 415    | `unsupported_audio`    | The audio is not an Ogg or WebM file                    |
+| 415    | `unsupported_cover`    | The cover is not a JPEG of 2 MB or less                 |
+| 500    | `not_configured`       | `ACCESS_KEY` is missing or too short                    |
+| 500    | `internal_error`       | Unexpected error; details are only logged on the server |
+| 502    | `radio_unavailable`    | The radio catalog cannot be reached                     |
+| 502    | `search_unavailable`   | YouTube search cannot be reached                        |
+| 503    | `sessions_unavailable` | Sessions cannot be checked (D1 failure or migration)    |
+| 507    | `storage_full`         | The upload would go over 95 % of the storage budget     |
 
 ### Limits
 
@@ -112,6 +120,10 @@ budget with `507 storage_full`.
 | POST   | `/api/auth/pair`                     | key/code | 200           |
 | POST   | `/api/auth/pairing-codes`            | required | 201           |
 | POST   | `/api/auth/logout`                   | none     | 200           |
+| GET    | `/api/auth/sessions`                 | required | 200           |
+| PATCH  | `/api/auth/sessions/:id`             | required | 200           |
+| DELETE | `/api/auth/sessions/:id`             | required | 204           |
+| POST   | `/api/auth/sessions/close-others`    | required | 200           |
 | GET    | `/api/library`                       | required | 200, 304      |
 | GET    | `/api/library/storage`               | required | 200           |
 | PATCH  | `/api/tracks/:id`                    | required | 200           |
@@ -149,8 +161,8 @@ budget with `507 storage_full`.
 | PATCH  | `/api/send/:id`                      | required | 200           |
 | DELETE | `/api/send/:id`                      | required | 204           |
 
-Any authenticated endpoint can also answer `401 unauthorized` or `500`. Those are not repeated
-below.
+Any authenticated endpoint can also answer `401 unauthorized`, `401 session_revoked`,
+`503 sessions_unavailable` or `500`. Those are not repeated below.
 
 ## Health
 
@@ -162,15 +174,19 @@ Returns `{ "ok": true, "version": "<Worker version>" }`.
 
 ### `GET /api/auth/status`
 
-Returns `{ "paired": boolean }` for the credentials of the request.
+Returns `{ "paired": boolean }` for the credentials of the request. For a session closed from
+another device it is `{ "paired": false, "reason": "session_revoked" }`. It can answer
+`503 sessions_unavailable`.
 
 ### `POST /api/auth/pair`
 
 Exchanges the access key or a pairing code for a device token.
 
 - Body: `{ "key": string }` (1 to 512 characters) or `{ "code": string }` (1 to 64 characters).
-- 200: `{ "paired": true, "token": "v1.…" }`, and sets the `aske_session` cookie.
-- Errors: 400 `invalid_json` or `validation_error`, 401 `invalid_key` or `invalid_code`.
+- 200: `{ "paired": true, "token": "v2.…" }`, sets the `aske_session` cookie and opens a session,
+  named from the `User-Agent`.
+- Errors: 400 `invalid_json` or `validation_error`, 401 `invalid_key` or `invalid_code`, 503
+  `sessions_unavailable` (the code is not spent).
 
 ### `POST /api/auth/pairing-codes`
 
@@ -180,7 +196,33 @@ Creates a pairing code, replacing any previous one. No body.
 
 ### `POST /api/auth/logout`
 
-Clears the session cookie and returns `{ "paired": false }`. It does not revoke tokens.
+Closes the session of the request, clears the cookie and returns `{ "paired": false }`.
+
+### `GET /api/auth/sessions`
+
+The open sessions signed with the current key, last used first, at most 200.
+
+- 200: `{ "sessions": SessionInfo[] }`, where `SessionInfo` is `{ id, name, kind, os, label,
+createdAt, lastUsedAt, current }`. `name` is `null` until renamed; `kind` is `app` or `browser`;
+  `os` and `label` are `""` when unknown. No tokens. With the access key none is `current`.
+
+### `PATCH /api/auth/sessions/:id`
+
+- Body: `{ "name": string }`, 1 to 60 characters once control and text direction characters and
+  surrounding spaces are removed.
+- 200: the `SessionInfo`. Errors: 400, 404 `not_found` (`Session not found`).
+
+### `DELETE /api/auth/sessions/:id`
+
+- 204, also when it was already closed. It voids the active pairing code.
+- Errors: 400 `current_session`, 404.
+
+### `POST /api/auth/sessions/close-others`
+
+Closes every other session, including `v1` tokens that have never been seen. With the access key it
+closes all of them.
+
+- 200: `{ "closed": number }`.
 
 ## Library
 
@@ -498,7 +540,8 @@ Returns up to 200 queue items, newest first: pending and taken ones, plus others
 ## Data model (D1)
 
 Taken from `apps/api/migrations`. Only `playlist_tracks` declares foreign keys (with cascade
-delete); dashed lines are relations kept by the application. `meta` holds `library_version`.
+delete); dashed lines are relations kept by the application. `meta` holds `library_version` and the
+`v1_sessions_cutoff`.
 
 ```mermaid
 erDiagram
@@ -591,5 +634,17 @@ erDiagram
   canceled_uploads {
     text upload_id PK
     integer canceled_at
+  }
+  sessions {
+    text id PK
+    text key_tag
+    text name
+    text kind "app or browser"
+    text os
+    text label
+    integer created_at
+    integer last_used_at
+    integer ended_at
+    text ended_reason "revoked or logout"
   }
 ```

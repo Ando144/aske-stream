@@ -2,7 +2,13 @@ import { AUDIO_SITES_MIN_SERVER } from './audioLinks';
 import { compareVersions } from './version';
 
 export type WorkerFeature =
-  'searchMore' | 'uploadCancels' | 'hidePlaylists' | 'redownload' | 'audioSites' | 'pairing';
+  | 'searchMore'
+  | 'uploadCancels'
+  | 'hidePlaylists'
+  | 'redownload'
+  | 'audioSites'
+  | 'pairing'
+  | 'sessions';
 
 /** Display order in the notice. */
 export const WORKER_FEATURES: readonly WorkerFeature[] = [
@@ -12,6 +18,7 @@ export const WORKER_FEATURES: readonly WorkerFeature[] = [
   'redownload',
   'audioSites',
   'pairing',
+  'sessions',
 ];
 
 /** Minimum Worker version per feature (confirmed against migrations and git tags). */
@@ -22,6 +29,7 @@ export const WORKER_FEATURE_MIN: Readonly<Record<WorkerFeature, string>> = {
   hidePlaylists: '0.10.0',
   redownload: '0.16.0',
   audioSites: AUDIO_SITES_MIN_SERVER,
+  sessions: '0.21.0',
 };
 
 /** `null` means the version is not known yet, so nothing is considered missing. */

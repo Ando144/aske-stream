@@ -1228,6 +1228,7 @@ input[type='range'] {
   padding: 20px;
   margin-bottom: 30vh;
   animation: slide-up 0.18s ease-out;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 640px) {
@@ -1272,6 +1273,7 @@ input[type='range'] {
   border-radius: 10px;
   box-shadow: var(--shadow);
   animation: slide-up 0.18s ease-out;
+  overflow-wrap: anywhere;
 }
 
 .toast.error {

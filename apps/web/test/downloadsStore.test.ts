@@ -5,6 +5,8 @@ const h = vi.hoisted(() => ({
   listeners: {} as Record<string, (arg: never) => void>,
   home: 'device',
   saved: [] as unknown[],
+  conn: undefined as { token: string } | undefined,
+  closedSession: null as 'pending' | 'wiped' | null,
 }));
 
 const Downloader = {
@@ -61,7 +63,12 @@ vi.mock('../src/downloads/imports', () => ({
   settleImports: vi.fn(async () => undefined),
 }));
 vi.mock('../src/stores/setup', () => ({
-  useSetup: { getState: () => ({ config: { home: h.home } }) },
+  useSetup: {
+    getState: () => ({
+      config: { home: h.home, cloudflare: h.conn },
+      closedSession: h.closedSession,
+    }),
+  },
   getHome: () => ({ deleteTrack }),
 }));
 vi.mock('../src/stores/ui', () => ({ toast: vi.fn() }));
@@ -109,6 +116,8 @@ beforeEach(async () => {
   vi.stubGlobal('navigator', { onLine: true });
   h.home = 'device';
   h.saved = [];
+  h.conn = undefined;
+  h.closedSession = null;
   useDownloads.setState({ jobs: [], saving: [], waitingNetwork: false });
   await useDownloads.getState().init();
 });
@@ -561,5 +570,103 @@ describe('stuck and long saves', () => {
     await useDownloads.getState().remove(id);
     expect(useDownloads.getState().jobs).toEqual([]);
     expect(Downloader.ack).toHaveBeenCalledWith({ jobId: id });
+  });
+});
+
+describe('session closed while uploads were pending', () => {
+  const refused = (code = 'session_revoked') =>
+    Object.assign(new Error('x'), { status: 401, code });
+
+  /** Songs downloaded on the phone whose upload the server refuses. */
+  async function refuseUploads(count: number, code?: string) {
+    h.home = 'cloudflare';
+    saveDownloaded.mockRejectedValue(refused(code));
+    await queueSongs(count);
+    for (const j of useDownloads.getState().jobs) finish(j.id);
+    await vi.waitFor(() => expect(saveDownloaded).toHaveBeenCalled());
+    await vi.waitFor(() => expect(useDownloads.getState().saving).toEqual([]));
+  }
+
+  it.each(['session_revoked', 'unauthorized'])(
+    'keeps the file and the job on a 401 %s, without spending attempts',
+    async (code) => {
+      await refuseUploads(1, code);
+      expect(job(0)).toMatchObject({ status: 'downloaded' });
+      expect(job(0).attempts).toBeUndefined();
+      expect(job(0).retryAt).toBeUndefined();
+      expect(job(0).error).toBeUndefined();
+      expect(useDownloads.getState().waitingNetwork).toBe(false);
+      expect(Downloader.ack).not.toHaveBeenCalled();
+    },
+  );
+
+  it('stops the other uploads until resume, then saves them all', async () => {
+    await refuseUploads(3);
+    expect(saveDownloaded).toHaveBeenCalledTimes(2);
+    expect([status(0), status(1), status(2)]).toEqual(['downloaded', 'downloaded', 'downloaded']);
+    saveDownloaded.mockResolvedValue(saved);
+    await useDownloads.getState().resume();
+    await vi.waitFor(() =>
+      expect(useDownloads.getState().jobs.every((j) => j.status === 'done')).toBe(true),
+    );
+  });
+
+  it('uploads by itself when the app is opened again after pairing', async () => {
+    await refuseUploads(1);
+    saveDownloaded.mockResolvedValue(saved);
+    // Pairing again mounts the app screens anew, which calls init() without restarting.
+    await useDownloads.getState().init();
+    await vi.waitFor(() => expect(status(0)).toBe('done'));
+    expect(Downloader.ack).toHaveBeenCalledWith({ jobId: job(0).id });
+  });
+
+  it('keeps saving phone-only audio', async () => {
+    saveDeviceOnly.mockResolvedValue(saved);
+    await refuseUploads(1);
+    await useDownloads.getState().enqueue([{ videoId: 'p', title: 'p', author: '' }]);
+    finish(job(1).id, 100 * MB);
+    await vi.waitFor(() => expect(status(1)).toBe('done'));
+    expect(status(0)).toBe('downloaded');
+    expect(saveDownloaded).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['device', 'drive'])('saves to %s if that storage is chosen instead', async (home) => {
+    await refuseUploads(1);
+    h.home = home;
+    h.closedSession = 'wiped';
+    saveDownloaded.mockResolvedValue(saved);
+    await useDownloads.getState().init();
+    await vi.waitFor(() => expect(status(0)).toBe('done'));
+    expect(saveDownloaded.mock.calls.at(-1)![2]).toBe(home);
+  });
+
+  it('does not try to upload while the session is known to be closed', async () => {
+    h.home = 'cloudflare';
+    h.closedSession = 'wiped';
+    saveDownloaded.mockResolvedValue(saved);
+    await queueSongs(1);
+    finish(job(0).id);
+    await useDownloads.getState().resume();
+    expect(saveDownloaded).not.toHaveBeenCalled();
+    expect(status(0)).toBe('downloaded');
+    h.closedSession = null;
+    await useDownloads.getState().init();
+    await vi.waitFor(() => expect(status(0)).toBe('done'));
+  });
+
+  it('retries at once when the refused upload used an older connection', async () => {
+    h.home = 'cloudflare';
+    h.conn = { token: 'old' };
+    let refuse: () => void = () => undefined;
+    saveDownloaded.mockImplementationOnce(
+      () => new Promise((_resolve, reject) => (refuse = () => reject(refused()))),
+    );
+    saveDownloaded.mockResolvedValue(saved);
+    await queueSongs(1);
+    finish(job(0).id);
+    await vi.waitFor(() => expect(status(0)).toBe('saving'));
+    h.conn = { token: 'new' };
+    refuse();
+    await vi.waitFor(() => expect(status(0)).toBe('done'));
   });
 });

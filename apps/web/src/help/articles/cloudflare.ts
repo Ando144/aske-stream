@@ -53,7 +53,7 @@ Más fácil: si ya tienes un dispositivo vinculado, no necesitas la clave. Mira 
 
 Consejo: mándate la clave a ti mismo por un medio privado y cópiala y pégala en el móvil, en vez de escribirla.
 
-Para desconectar un dispositivo: **Ajustes → Desconectar de Cloudflare**.
+Para desconectar un dispositivo: **Ajustes → Desconectar de Cloudflare**. Para echar otro desde este, mira [[cloudflare-sessions|Dispositivos conectados]].
 
 ¿Perdiste un móvil conectado? Mira [[lost-device|qué hacer]].`,
       en: `You need two things, and they are only asked once on each phone or computer:
@@ -67,7 +67,7 @@ Easier: if you already have a linked device, you do not need the key. See [[link
 
 Tip: send the key to yourself privately and copy-paste it on the phone instead of typing it.
 
-To disconnect a device: **Settings → Disconnect from Cloudflare**.
+To disconnect a device: **Settings → Disconnect from Cloudflare**. To sign out another one from here, see [[cloudflare-sessions|Connected devices]].
 
 Lost a connected phone? See [[lost-device|what to do]].`,
       eu: `Bi gauza behar dituzu, eta behin bakarrik eskatzen dira mugikor edo ordenagailu bakoitzean:
@@ -81,9 +81,59 @@ Errazagoa: dagoeneko gailu bat lotuta baduzu, ez duzu gakorik behar. Ikusi [[lin
 
 Aholkua: bidali gakoa zeure buruari bide pribatu batetik eta kopiatu eta itsatsi mugikorrean, idatzi beharrean.
 
-Gailu bat deskonektatzeko: **Ezarpenak → Deskonektatu Cloudflaretik**.
+Gailu bat deskonektatzeko: **Ezarpenak → Deskonektatu Cloudflaretik**. Hemendik beste bat kanporatzeko, ikusi [[cloudflare-sessions|Konektatutako gailuak]].
 
 Konektatutako mugikor bat galdu duzu? Ikusi [[lost-device|zer egin]].`,
+    },
+  },
+  {
+    id: 'cloudflare-sessions',
+    section: 'cloudflare',
+    title: {
+      es: 'Dispositivos conectados: ver y cerrar sesiones',
+      en: 'Connected devices: seeing and signing them out',
+      eu: 'Konektatutako gailuak: ikusi eta saioak itxi',
+    },
+    body: {
+      es: `En **Ajustes → Dispositivos conectados** ves los móviles y ordenadores que pueden entrar en tu Cloudflare, con su nombre y cuándo se usaron por última vez. El tuyo lleva la marca **Este dispositivo**.
+
+- **Cambiar nombre:** ponle uno que reconozcas, como «Móvil de Ane».
+- **Cerrar sesión:** echa a ese dispositivo. No hace falta cambiar la clave y los demás siguen conectados.
+- **Cerrar todas las demás:** solo se queda dentro el que estás usando.
+
+Cualquier dispositivo conectado puede hacer esto.
+
+**Qué le pasa al otro dispositivo:** deja de entrar al momento. Cuando vuelva a tener internet, se borran de él las canciones de Cloudflare guardadas para escuchar sin conexión y pide conectar otra vez. La música de «Este dispositivo» y de Google Drive no se toca. Si su app es antigua, pide conectar pero no borra nada, y si nunca se conecta, conserva lo descargado.
+
+Una sesión se cierra sola tras **400 días sin usarla**.
+
+Un dispositivo conectado antes de actualizar el servidor aparece la próxima vez que lo uses. Si el servidor es antiguo, la lista no aparece: mira [[cloudflare-update|cómo actualizar tu Cloudflare]].`,
+      en: `In **Settings → Connected devices** you see the phones and computers that can get into your Cloudflare, with their name and when they were last used. Yours is marked **This device**.
+
+- **Rename:** give it a name you recognise, like “Ane’s phone”.
+- **Sign out:** throws that device out. You do not need to change the key and the others stay connected.
+- **Sign out all the others:** only the one you are using stays in.
+
+Any connected device can do this.
+
+**What happens to the other device:** it stops getting in at once. When it is online again, the Cloudflare songs saved on it to listen offline are deleted and it asks to connect again. The music in “This device” and Google Drive is not touched. If its app is old, it asks to connect but deletes nothing, and if it never goes online, it keeps what it downloaded.
+
+A session ends by itself after **400 days without being used**.
+
+A device connected before the server was updated appears the next time you use it. If the server is old, the list does not appear: see [[cloudflare-update|how to update your Cloudflare]].`,
+      eu: `**Ezarpenak → Konektatutako gailuak** atalean zure Cloudflarera sar daitezkeen mugikorrak eta ordenagailuak ikusten dituzu, beren izenarekin eta azkenekoz noiz erabili ziren. Zureak **Gailu hau** marka du.
+
+- **Aldatu izena:** jarri ezagutuko duzun bat, adibidez «Aneren mugikorra».
+- **Itxi saioa:** gailu hori kanporatzen du. Ez da gakoa aldatu behar eta besteak konektatuta geratzen dira.
+- **Itxi beste saio guztiak:** erabiltzen ari zarena bakarrik geratzen da barruan.
+
+Konektatutako edozein gailuk egin dezake hori.
+
+**Zer gertatzen zaio beste gailuari:** berehala uzten dio sartzeari. Berriro Internet duenean, konexiorik gabe entzuteko gordetako Cloudflareko abestiak ezabatzen dira bertatik eta berriro konektatzeko eskatzen du. «Gailu hau» ataleko eta Google Driveko musika ez da ukitzen. Aplikazio zaharra badu, konektatzeko eskatzen du baina ez du ezer ezabatzen, eta inoiz konektatzen ez bada, deskargatutakoa gordetzen du.
+
+Saio bat berez ixten da **400 egunez erabili gabe** egon ondoren.
+
+Zerbitzaria eguneratu aurretik konektatutako gailu bat erabiltzen duzun hurrengo aldian agertzen da. Zerbitzaria zaharra bada, zerrenda ez da agertzen: ikusi [[cloudflare-update|zure Cloudflare nola eguneratu]].`,
     },
   },
   {

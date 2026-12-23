@@ -15,6 +15,7 @@ import {
 } from '../components/settings/GeneralSections';
 import { GroupsSection } from '../components/settings/GroupsSection';
 import { DeviceSection } from '../components/settings/DeviceSection';
+import { SessionsPanel } from '../components/settings/SessionsPanel';
 import { AboutSection, HelpSection } from '../components/settings/HelpAboutSections';
 
 export function SettingsView() {
@@ -43,6 +44,7 @@ export function SettingsView() {
 
       <DeviceSection />
 
+      {home === 'cloudflare' && <SessionsPanel />}
       {home === 'cloudflare' && <ServerUpdatePanel />}
 
       <h2 className="section-title">{t('otherDevice.section')}</h2>

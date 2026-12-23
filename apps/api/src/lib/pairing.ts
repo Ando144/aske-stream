@@ -4,6 +4,7 @@ import {
   PAIRING_CODE_TTL_MS,
   PAIRING_MAX_ATTEMPTS,
 } from '@aske/shared/pairing';
+import { insertSessionFromCode, type NewSession } from './sessions';
 
 /** Largest multiple of the alphabet size that fits in a byte: avoids modulo bias. */
 const UNBIASED_LIMIT = 256 - (256 % PAIRING_CODE_ALPHABET.length);
@@ -26,40 +27,55 @@ export async function hashPairingCode(code: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Replaces any previous code: only one is active at a time. Returns its expiry. */
+/** True when the actor is the access key (null) or a session that is still open. Binds it twice. */
+const ACTOR_ACTIVE =
+  '(? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE id = ? AND ended_at IS NULL))';
+
+/**
+ * Replaces any previous code: only one is active at a time. Returns its expiry, or null if the
+ * session asking for it (`actorId`, null for the access key) is no longer open.
+ */
 export async function storePairingCode(
   db: D1Database,
   code: string,
+  actorId: string | null,
   now = Date.now(),
-): Promise<number> {
+): Promise<number | null> {
   const expiresAt = now + PAIRING_CODE_TTL_MS;
   const hash = await hashPairingCode(code);
-  await db.batch([
-    db.prepare('DELETE FROM pairing_codes'),
+  const [, inserted] = await db.batch([
+    db.prepare(`DELETE FROM pairing_codes WHERE ${ACTOR_ACTIVE}`).bind(actorId, actorId),
     db
-      .prepare('INSERT INTO pairing_codes (code_hash, expires_at) VALUES (?, ?)')
-      .bind(hash, expiresAt),
+      .prepare(
+        `INSERT INTO pairing_codes (code_hash, expires_at) SELECT ?, ? WHERE ${ACTOR_ACTIVE}`,
+      )
+      .bind(hash, expiresAt, actorId, actorId),
   ]);
-  return expiresAt;
+  return inserted!.meta.changes > 0 ? expiresAt : null;
 }
 
 /**
- * Consumes a code atomically (single use). On failure, counts the attempt
- * against the active codes and drops the expired or exhausted ones.
+ * Consumes a code (single use) and creates its session in the same transaction, so a code is
+ * never spent without a session. On failure, counts the attempt against the active codes and
+ * drops the expired or exhausted ones.
  */
 export async function claimPairingCode(
   db: D1Database,
   code: string,
+  session: NewSession,
   now = Date.now(),
 ): Promise<boolean> {
   const hash = await hashPairingCode(code);
-  const claimed = await db
-    .prepare(
-      'DELETE FROM pairing_codes WHERE code_hash = ? AND expires_at > ? AND attempts < ? RETURNING code_hash',
-    )
-    .bind(hash, now, PAIRING_MAX_ATTEMPTS)
-    .first();
-  if (claimed) return true;
+  const [, , created] = await db.batch([
+    insertSessionFromCode(db, session, hash, PAIRING_MAX_ATTEMPTS, now),
+    db
+      .prepare(
+        'DELETE FROM pairing_codes WHERE code_hash = ? AND EXISTS (SELECT 1 FROM sessions WHERE id = ?)',
+      )
+      .bind(hash, session.id),
+    db.prepare('SELECT id FROM sessions WHERE id = ?').bind(session.id),
+  ]);
+  if (created!.results.length > 0) return true;
   await db.batch([
     db.prepare('UPDATE pairing_codes SET attempts = attempts + 1 WHERE expires_at > ?').bind(now),
     db

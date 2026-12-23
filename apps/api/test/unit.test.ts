@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSessionToken, safeEqual, verifySessionToken } from '../src/lib/crypto';
+import { createSessionTokenV2, readSessionToken, safeEqual } from '../src/lib/crypto';
 import { newId } from '../src/lib/ids';
 import { ID_PATTERN } from '../src/lib/http';
 import { playlistCoverKey, toFolder, toPlaylist } from '../src/lib/db';
@@ -169,22 +169,22 @@ describe('folders and covers', () => {
 });
 
 describe('session tokens', () => {
+  const ID = 'AAAAAAAAAAAAAAAAAAAAAA';
+
   it('accepts a token signed with the same key', async () => {
-    const token = await createSessionToken(KEY);
-    expect(await verifySessionToken(KEY, token)).toBe(true);
+    const token = await createSessionTokenV2(KEY, ID);
+    expect(await readSessionToken(KEY, token)).toEqual({ version: 2, id: ID });
   });
 
   it('rejects tokens signed with another key (key rotation logs everyone out)', async () => {
-    const token = await createSessionToken('another-key-0123456789abcdefgh');
-    expect(await verifySessionToken(KEY, token)).toBe(false);
+    const token = await createSessionTokenV2('another-key-0123456789abcdefgh', ID);
+    expect(await readSessionToken(KEY, token)).toBeNull();
   });
 
-  it('rejects tampered and expired tokens', async () => {
-    const token = await createSessionToken(KEY, 1_000);
-    const [v, , sig] = token.split('.');
-    expect(await verifySessionToken(KEY, `${v}.2000.${sig}`, 5_000)).toBe(false);
-    expect(await verifySessionToken(KEY, token, 1_000 + 401 * 24 * 3600 * 1000)).toBe(false);
-    expect(await verifySessionToken(KEY, 'garbage')).toBe(false);
+  it('rejects tampered tokens', async () => {
+    const [v, , sig] = (await createSessionTokenV2(KEY, ID)).split('.');
+    expect(await readSessionToken(KEY, `${v}.BBBBBBBBBBBBBBBBBBBBBB.${sig}`)).toBeNull();
+    expect(await readSessionToken(KEY, 'garbage')).toBeNull();
   });
 
   it('compares strings in constant time without leaking length mismatches', async () => {

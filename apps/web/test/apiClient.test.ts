@@ -4,6 +4,8 @@ import {
   api,
   apiFor,
   configureApi,
+  notifySessionRevoked,
+  onSessionRevoked,
   onUnauthorized,
   playlistCoverUrl,
 } from '../src/api/client';
@@ -152,5 +154,122 @@ describe('replaceAudio', () => {
   it('keeps the 404 of a missing track', async () => {
     stubFetch(notFound('Track not found'));
     await expect(put()).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+const errorRes = (status: number, error: string, message = '') =>
+  new Response(JSON.stringify({ error, message }), { status });
+
+describe('closed session', () => {
+  const conn = { baseUrl: 'https://x', token: 'T' };
+
+  async function listen(run: () => Promise<unknown>) {
+    const revoked = vi.fn();
+    const unauthorized = vi.fn();
+    const offRevoked = onSessionRevoked(revoked);
+    const offUnauthorized = onUnauthorized(unauthorized);
+    await run().catch(() => undefined);
+    offRevoked();
+    offUnauthorized();
+    return { revoked, unauthorized };
+  }
+
+  it('tells only onSessionRevoked, with the connection used', async () => {
+    configureApi('https://active/', 'A');
+    stubFetch(() => errorRes(401, 'session_revoked'));
+    const heard = await listen(() => api.library());
+    expect(heard.revoked).toHaveBeenCalledWith({ baseUrl: 'https://active', token: 'A' });
+    expect(heard.unauthorized).not.toHaveBeenCalled();
+  });
+
+  it('also speaks up on /api/auth/*', async () => {
+    stubFetch(() => errorRes(401, 'session_revoked'));
+    const heard = await listen(() => api.sessions());
+    expect(heard.revoked).toHaveBeenCalledTimes(1);
+  });
+
+  it('apiFor reports its own connection and never signs the active one out', async () => {
+    configureApi('https://active', 'A');
+    stubFetch(() => errorRes(401, 'session_revoked'));
+    const heard = await listen(() => apiFor(conn).library());
+    expect(heard.revoked).toHaveBeenCalledWith(conn);
+    expect(heard.unauthorized).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a generic 401', () => errorRes(401, 'unauthorized')],
+    ['a 503', () => errorRes(503, 'sessions_unavailable')],
+    [
+      'a network failure',
+      (): Response => {
+        throw new TypeError('offline');
+      },
+    ],
+  ])('stays quiet on %s', async (_name, res) => {
+    stubFetch(res);
+    const heard = await listen(() => api.library());
+    expect(heard.revoked).not.toHaveBeenCalled();
+  });
+
+  it('can be unsubscribed and notified by hand', () => {
+    const listener = vi.fn();
+    const off = onSessionRevoked(listener);
+    notifySessionRevoked(conn);
+    off();
+    notifySessionRevoked(conn);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(conn);
+  });
+});
+
+describe('sessions', () => {
+  const client = () => apiFor({ baseUrl: 'https://x', token: 'T' });
+  const call = (fetchMock: ReturnType<typeof stubFetch>) =>
+    fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+
+  it('lists them', async () => {
+    const fetchMock = stubFetch(() => new Response('{"sessions":[{"id":"s1"}]}'));
+    await expect(client().sessions()).resolves.toEqual([{ id: 's1' }]);
+    expect(call(fetchMock)[0]).toBe('https://x/api/auth/sessions');
+  });
+
+  it('renames one', async () => {
+    const fetchMock = stubFetch(() => new Response('{"id":"s1","name":"Phone"}'));
+    await client().renameSession('s1', 'Phone');
+    const [url, init] = call(fetchMock);
+    expect(url).toBe('https://x/api/auth/sessions/s1');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body as string)).toEqual({ name: 'Phone' });
+  });
+
+  it('closes one', async () => {
+    const fetchMock = stubFetch(() => new Response(null, { status: 204 }));
+    await client().closeSession('s1');
+    const [url, init] = call(fetchMock);
+    expect(url).toBe('https://x/api/auth/sessions/s1');
+    expect(init.method).toBe('DELETE');
+  });
+
+  it('closes the others and returns how many', async () => {
+    const fetchMock = stubFetch(() => new Response('{"closed":3}'));
+    await expect(client().closeOtherSessions()).resolves.toBe(3);
+    const [url, init] = call(fetchMock);
+    expect(url).toBe('https://x/api/auth/sessions/close-others');
+    expect(init.method).toBe('POST');
+  });
+
+  it.each([
+    ['sessions', () => client().sessions()],
+    ['renameSession', () => client().renameSession('s1', 'a')],
+    ['closeSession', () => client().closeSession('s1')],
+    ['closeOtherSessions', () => client().closeOtherSessions()],
+  ])('%s turns the 404 of an old Worker into server_outdated', async (_name, run) => {
+    stubFetch(() => errorRes(404, 'not_found', 'Unknown endpoint'));
+    await expect(run()).rejects.toMatchObject({ status: 404, code: 'server_outdated' });
+  });
+
+  it('keeps the 404 of a missing session', async () => {
+    stubFetch(() => errorRes(404, 'not_found', 'Session not found'));
+    await expect(client().closeSession('s1')).rejects.toMatchObject({ code: 'not_found' });
   });
 });

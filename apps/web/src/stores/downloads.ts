@@ -108,6 +108,8 @@ export const useDownloads = create<DownloadsState>((set, get) => {
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set when a save failed for lack of internet: no more attempts until `resume()`. */
   let saveBlocked = false;
+  /** Set when Cloudflare refused this device: no more uploads until `resume()` or `init()`. */
+  let cloudBlocked = false;
   let nativeWaiting = false;
   let hadWork = false;
   /** Jobs whose download finished while the app was closed. */
@@ -237,10 +239,12 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     if (late) toast(t('dl.savedAfterClose', { count: late }));
   }
 
-  /** Jobs that may start now: without internet, only those that stay on this phone. */
+  /** Jobs that may start now: without internet or session, only those that stay on this phone. */
   function startable(home: HomeKind): DownloadJob[] {
     const { jobs, saving } = get();
-    if (!saveBlocked) return jobs;
+    const signedOut =
+      home === 'cloudflare' && (cloudBlocked || !!useSetup.getState().closedSession);
+    if (!saveBlocked && !signedOut) return jobs;
     return jobs.filter((j) => saving.includes(j.id) || targetFor(j, home) === 'device-only');
   }
 
@@ -253,13 +257,28 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     if (hadWork && !get().jobs.some(isActive)) finishQueue();
   }
 
-  /** A save failed: wait for internet, try again later, keep it on the phone, or give up. */
-  function handleSaveFailure(job: DownloadJob, home: HomeKind, err: unknown) {
+  /** Lets held saves try again: the internet may be back, or the device paired again. */
+  function unblockSaves() {
+    if (navigator.onLine) saveBlocked = false;
+    cloudBlocked = false;
+  }
+
+  /** A save failed: wait for internet or pairing, retry later, keep it on the phone, or give up. */
+  function handleSaveFailure(
+    job: DownloadJob,
+    home: HomeKind,
+    err: unknown,
+    usedConnection: unknown,
+  ) {
     const ctx = { home, online: navigator.onLine, now: Date.now() };
     const plan = planSaveFailure(job, err, ctx);
     if (plan.action === 'wait-network') {
       saveBlocked = true;
       set({ waitingNetwork: true });
+      update(job.id, { status: 'downloaded', retryAt: undefined });
+    } else if (plan.action === 'wait-auth') {
+      // Paired again while this upload was running: the new connection can try right away.
+      if (useSetup.getState().config?.cloudflare === usedConnection) cloudBlocked = true;
       update(job.id, { status: 'downloaded', retryAt: undefined });
     } else if (plan.action === 'retry') {
       update(job.id, { status: 'downloaded', ...plan.patch });
@@ -308,6 +327,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     const job: DownloadJob = { ...queued, target: targetFor(queued, home) };
     const control = controls.start(job.id);
     const { target } = job;
+    const connection = useSetup.getState().config?.cloudflare;
     update(job.id, { status: 'saving', error: undefined, target, savingSince: Date.now() });
     void notify();
     try {
@@ -316,7 +336,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       else await completeSave(job, outcome);
     } catch (err) {
       // A stopped save already has its final state: the error is just the abort.
-      if (!control.signal.aborted) handleSaveFailure(job, home, err);
+      if (!control.signal.aborted) handleSaveFailure(job, home, err, connection);
     } finally {
       if (controls.release(job.id, control)) {
         void notify();
@@ -397,6 +417,8 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       listenToNative();
       clearDoneOnOpen();
       retryCancels();
+      // The app screens mount again after pairing: held uploads go on without a restart.
+      unblockSaves();
       const pending = await Downloader.pending().catch(() => null);
       const native = pending ?? { queued: [], current: null, results: [], waitingNetwork: false };
       // Read after the await: `enqueue` may have added songs meanwhile.
@@ -557,7 +579,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
 
     async resume() {
       if (!isNative) return;
-      if (navigator.onLine) saveBlocked = false;
+      unblockSaves();
       const hasWork = get().jobs.some(isActive);
       set({ waitingNetwork: hasWork && (!navigator.onLine || nativeWaiting) });
       const pending = await Downloader.pending().catch(() => null);

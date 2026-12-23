@@ -190,6 +190,22 @@ export const LIMITS = {
   coverMaxBytes: 2 * 1024 * 1024,
   playlistCoverPx: 300,
   urlMax: 2048,
+  sessionNameMax: 60,
 } as const;
+
+/** One device connected to the owner's Cloudflare, as listed in Settings. */
+export interface SessionInfo {
+  id: string;
+  /** Set by the user; null = automatic. */
+  name: string | null;
+  kind: 'app' | 'browser';
+  /** 'Android', 'Windows'…; '' = unknown. */
+  os: string;
+  /** app: model ('Pixel 8'); browser: browser name ('Chrome'); '' = unknown. */
+  label: string;
+  createdAt: number;
+  lastUsedAt: number;
+  current: boolean;
+}
 
 export const SESSION_COOKIE = 'aske_session';

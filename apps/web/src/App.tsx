@@ -22,6 +22,7 @@ import { useLibrary } from './stores/library';
 import { useOffline } from './stores/offline';
 import { usePlayer } from './stores/player';
 import { useRadio } from './stores/radio';
+import { startSessionWatch } from './stores/sessionClosed';
 import { useSetup } from './stores/setup';
 import { LibraryView } from './views/LibraryView';
 import { OfflineView } from './views/OfflineView';
@@ -133,12 +134,15 @@ function useBootReady(setupLoading: boolean): boolean {
   const [, forceRender] = useState(0);
 
   useEffect(() => {
+    // Listening before init(): the first answer may already say this session was closed.
+    const stopSessions = startSessionWatch();
     // init() sets the storage home synchronously, before the first probe reads it.
     void useSetup.getState().init();
     const stopWatch = startConnectivityWatch();
     void useConnectivity.getState().check();
     const timer = setTimeout(() => forceRender((n) => n + 1), BOOT_MAX_WAIT_MS);
     return () => {
+      stopSessions();
       stopWatch();
       clearTimeout(timer);
     };
@@ -213,7 +217,15 @@ function AppScreens() {
     return <WelcomeView onDone={() => useTips.getState().finishWelcome()} />;
   }
   if (status === 'choose') return <SetupView />;
-  if (status === 'pair') return <PairView />;
+  if (status === 'pair') {
+    // Toasts too: a closed session can be found while choosing storage, outside the app.
+    return (
+      <>
+        <PairView />
+        <Toasts />
+      </>
+    );
+  }
   // connectCloudflare() marks the app "ready" before the assistant shows its "done" screen.
   if (status === 'cloudflareSetup' || setupFlowActive) return <CloudflareSetupView mode="setup" />;
   // Re-mount everything when the storage changes so no state leaks between libraries.

@@ -1,6 +1,7 @@
 import {
   missingWorkerFeatures,
   WORKER_FEATURES,
+  workerHas,
   type WorkerFeature,
 } from '@aske/shared/workerFeatures';
 import { isServerOutdated } from '@aske/shared/version';
@@ -32,7 +33,8 @@ interface ServerUpdateState {
 }
 
 function computeMissing(version: string | null, detected: WorkerFeature[]): WorkerFeature[] {
-  const byVersion = missingWorkerFeatures(version);
+  // A feature this app does not ship yet cannot be missed. Runtime detections always count.
+  const byVersion = missingWorkerFeatures(version).filter((f) => workerHas(__APP_VERSION__, f));
   return WORKER_FEATURES.filter((f) => byVersion.includes(f) || detected.includes(f));
 }
 

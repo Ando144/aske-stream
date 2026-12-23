@@ -97,6 +97,14 @@ describe('planSaveFailure', () => {
     });
   });
 
+  it('waits to be paired again after a 401 from Cloudflare', () => {
+    for (const code of ['session_revoked', 'unauthorized']) {
+      const plan = planSaveFailure(big(), { status: 401, code }, ctx);
+      expect(plan).toEqual({ action: 'wait-auth' });
+    }
+    expect(planSaveFailure(big(), { status: 401 }, { ...ctx, home: 'drive' }).action).toBe('end');
+  });
+
   it('never retries a failed phone-only save', () => {
     const job = big({ target: 'device-only' });
     expect(planSaveFailure(job, new TypeError('x'), ctx)).toEqual({
