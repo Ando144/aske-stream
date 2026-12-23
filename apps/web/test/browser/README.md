@@ -27,6 +27,7 @@ npm run db:migrate:local
 | `v20_now_playing.py`                    | `npm run build -w @aske/web` (no `media/` copy)                                             |
 | `v21_sessions.py`                       | `npm run build -w @aske/web` (no `media/` copy)                                             |
 | `v22_mixes.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v23_long_list.py`                      | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -51,6 +52,11 @@ server. It saves screenshots to `shots/shots21/` and takes about 70 s.
 cards, the mix view (also at 360 px), downloading ahead on Wi-Fi only, playing a new song, saving the week
 as a playlist, the day and Monday changes, turning the mixes off and that nothing is learnt without
 permission; it saves screenshots to `shots/shots22/`.
+
+`v23_long_list.py` fills the library with 1000 songs and checks that only the rows near the screen are
+drawn, without gaps (also with big text), that search, select all and play act on the whole list, that
+coming back to the app does not draw it again, and that a server that does not answer does not hold the
+opening screen.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not
