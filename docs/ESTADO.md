@@ -8,14 +8,15 @@ Actualizado: 2026-12-23
 - **v0.20.0:** fase 16 con tres widgets de Android; reproductor grande de la canción que suena; auditoría de seguridad (`LinkRules`, permisos de `android.yml`, artículo `lost-device`, etc.).
 - **v0.20.1 (release publicada con 2 APK; web desplegada el 2026-12-20, versión `d03fbc3a`; sin migraciones, Hub sin cambios):** desplegable de ayuda en el paso 1 de Cloudflare (el enlace abre `dash.cloudflare.com/`; que arregle el bucle de Google no está comprobado), segundo intento antes del aviso «Sin buena conexión», reposición de Parecidas tras «Añadir parecidas», portada del widget guardada solo al cambiar de canción, textos de widgets en euskera y `docs/android.md` en inglés.
 - **v0.21.0 (2026-12-23, release con 2 APK; migración `0011` aplicada y web desplegada, versión `755efbaa`; Hub sin cambios):** fase 17, Ajustes → Dispositivos conectados (ver, renombrar, cerrar una sesión o todas las demás; el dispositivo cerrado borra su copia sin conexión de Cloudflare), y el reproductor grande se cierra al borrar la canción que suena.
+- **v0.21.1 (2026-12-23, release con 2 APK; web desplegada, versión `f31c7f59`; sin migraciones, Hub sin cambios):** en Android 7, Ajustes explica que la 0.22 no se puede instalar en vez de ofrecerla.
 - Probado en el móvil con la 0.20.1: widgets (estirar, play/pausa/siguiente, app cerrada, Aleatorio, Buscar, Biblioteca), fundido con la pantalla apagada, canciones sin conexión, SoundCloud y Bandcamp.
 
 ## En curso / siguiente
 
 - Probar en el móvil: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia.
 - Probar en un móvil real la v0.21.0: nombre automático del dispositivo y cierre de sesión.
-- **Capacitor 9 + Node 24: en la rama `capacitor-9`, sin fusionar.** Compila en CI (run 51330709150, APK en Artifacts 14 días), tests, smoke y revisor bien. Antes de fusionar, probar en el móvil: actualizar encima de la 0.21.0; play en frío unas 10 veces (que salga la notificación y siga con la pantalla apagada; el plugin multimedia 9 puede tener una carrera); barras del sistema en claro/oscuro y horizontal; Atrás, descargas, Drive, widgets y Android Auto.
-- **v0.21.1 lista en la rama local `v0.21.1` (sale de `main`), sin subir ni publicar:** en Android 7, Ajustes explica que la 0.22 no se puede instalar en vez de ofrecerla. Tests y smoke bien. Publicarla antes que Capacitor 9 y dejar unos días para que los móviles la reciban; no lleva migraciones ni cambios del Hub. Capacitor 9 tiene que salir como 0.22.0 (`NEEDS_ANDROID_8` en `native/releases.ts`); antes, fusionar la 0.21.1 en `capacitor-9`.
+- **Capacitor 9 + Node 24: en la rama `capacitor-9`, sin fusionar en `main`; ya incluye la 0.21.1.** Compila en CI (run 51332400690, APK en Artifacts 14 días), tests, smoke y revisor bien. Antes de fusionar, probar en el móvil: actualizar encima de la 0.21.1; play en frío unas 10 veces (que salga la notificación y siga con la pantalla apagada; el plugin multimedia 9 puede tener una carrera); barras del sistema en claro/oscuro y horizontal; Atrás, descargas, Drive, widgets y Android Auto.
+- Capacitor 9 tiene que salir como **0.22.0** (`NEEDS_ANDROID_8` en `native/releases.ts`) y unos días después de la 0.21.1, para que los móviles con Android 7 la reciban antes.
 
 ## Decisiones tomadas (y por qué)
 
