@@ -24,6 +24,7 @@ npm run db:migrate:local
 | `v18_similar.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v19_old_worker.py`                     | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v19_old_worker.py --web`               | `npm run build -w @aske/web` (no `media/` copy)                                             |
+| `v20_now_playing.py`                    | `npm run build -w @aske/web` (no `media/` copy)                                             |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse

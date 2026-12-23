@@ -29,13 +29,13 @@ def start(browser, width):
     page.goto(BASE + "/")
     page.get_by_role("button", name="Saltar").click()
     page.locator(".setup-option").nth(0).locator("button.btn").click()
-    page.wait_for_selector(".sidebar, .tabbar")
+    page.wait_for_selector(".sidebar:visible, .tabbar:visible")
     path = os.path.join(HERE, "media", "song.webm")
     if not os.path.exists(path):
         path = {"name": "song.webm", "mimeType": "audio/webm", "buffer": song_bytes()}
     page.set_input_files("[data-testid=import-input]", path)
     page.locator(".track").first.wait_for(timeout=20000)
-    page.locator(".track").first.dblclick()
+    page.locator(".track .track-main").first.click()
     return page
 
 
@@ -50,7 +50,7 @@ def delete_from_menu(page):
     expect(page.locator(".track")).to_have_count(0)
     expect(page.locator(".now-playing")).to_have_count(0)
     expect(page.locator(".player-bar, .mini-player")).to_have_count(0)
-    assert not page.evaluate("() => history.state && history.state.nowPlaying")
+    page.wait_for_function("() => !history.state?.nowPlaying", timeout=5000)
 
 
 def check_desktop(browser):

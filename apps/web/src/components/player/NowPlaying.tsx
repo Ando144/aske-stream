@@ -43,7 +43,13 @@ export function NowPlaying() {
     };
   }, [isOpen]);
 
-  if (!isOpen || info.kind === 'none') return null;
+  // Nothing left to show (the song was deleted): close for real, or the next song would open it.
+  const isEmpty = info.kind === 'none';
+  useEffect(() => {
+    if (isOpen && isEmpty) close();
+  }, [isOpen, isEmpty]);
+
+  if (!isOpen || isEmpty) return null;
 
   return (
     <div
