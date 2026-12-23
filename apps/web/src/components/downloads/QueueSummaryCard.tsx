@@ -31,7 +31,8 @@ function EngineNotice({ onOpenSettings }: { onOpenSettings: () => void }) {
 function ActiveCard(props: { job: DownloadJob; count: number; onSee: () => void }) {
   const t = useT();
   const { job } = props;
-  const waitingNetwork = useDownloads((s) => s.waitingNetwork);
+  const network = useDownloads((s) => s.waitingNetwork);
+  const pairing = useDownloads((s) => s.waitingPairing);
   return (
     <div className="dlh-card dlh-col">
       <div className="dlh-sec">
@@ -54,7 +55,7 @@ function ActiveCard(props: { job: DownloadJob; count: number; onSee: () => void 
           <div className="dlh-bar" aria-hidden>
             <div style={{ width: `${job.progress}%` }} />
           </div>
-          <div className="muted small">{statusText(t, job, waitingNetwork)}</div>
+          <div className="muted small">{statusText(t, job, { network, pairing })}</div>
         </div>
       </div>
     </div>

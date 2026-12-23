@@ -26,6 +26,8 @@ export interface DownloadsState {
   keepOffline: boolean;
   /** true while the phone or the app is waiting for internet to come back. */
   waitingNetwork: boolean;
+  /** Cloudflare refused this device: no more uploads until `resume()` or `init()` (paired again). */
+  waitingPairing: boolean;
   /** jobIds being saved right now. */
   saving: string[];
   /** Set while YouTube downloads wait for an engine fix (parked until that time). */

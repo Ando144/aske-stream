@@ -12,13 +12,14 @@ import { NetworkBanner } from './NetworkBanner';
 export function statusText(
   t: ReturnType<typeof useT>,
   j: DownloadJob,
-  waitingNetwork = false,
+  waiting: { network?: boolean; pairing?: boolean } = {},
   now = Date.now(),
 ): string {
   if (j.status === 'downloaded' && j.retryAt && j.retryAt > now) return t('dl.st.retrying');
   const onPhone = j.target === 'device-only';
   const bytes = j.file?.bytes ?? 0;
-  if (waitingNetwork && ACTIVE_STATUSES.includes(j.status) && j.status !== 'saving' && !onPhone) {
+  if (waiting.pairing && j.status === 'downloaded' && !onPhone) return t('dl.st.waitingPairing');
+  if (waiting.network && ACTIVE_STATUSES.includes(j.status) && j.status !== 'saving' && !onPhone) {
     return t('dl.st.waitingNetwork');
   }
   switch (j.status) {
@@ -127,7 +128,8 @@ function useCancel(jobId: string) {
 
 export function JobRow({ job }: { job: DownloadJob }) {
   const t = useT();
-  const waitingNetwork = useDownloads((s) => s.waitingNetwork);
+  const network = useDownloads((s) => s.waitingNetwork);
+  const pairing = useDownloads((s) => s.waitingPairing);
   const preparing = useDownloads(
     (s) =>
       job.status === 'queued' &&
@@ -140,7 +142,7 @@ export function JobRow({ job }: { job: DownloadJob }) {
   const wraps = job.status === 'error' || job.status === 'saving';
   const status = () => {
     if (canceling && active) return t('dl.st.canceling');
-    return preparing ? t('dl.st.preparing') : statusText(t, job, waitingNetwork);
+    return preparing ? t('dl.st.preparing') : statusText(t, job, { network, pairing });
   };
   return (
     <div className={`card-row dl-job ${job.status}`}>

@@ -108,8 +108,6 @@ export const useDownloads = create<DownloadsState>((set, get) => {
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set when a save failed for lack of internet: no more attempts until `resume()`. */
   let saveBlocked = false;
-  /** Set when Cloudflare refused this device: no more uploads until `resume()` or `init()`. */
-  let cloudBlocked = false;
   let nativeWaiting = false;
   let hadWork = false;
   /** Jobs whose download finished while the app was closed. */
@@ -150,9 +148,19 @@ export const useDownloads = create<DownloadsState>((set, get) => {
   const recovery = createEngineRecovery({ get, set, update, resume: () => get().resume() });
   const { reportSend } = controls;
 
+  /** Cloudflare does not accept this device until it is paired again. */
+  const signedOut = (home: HomeKind) =>
+    home === 'cloudflare' && (get().waitingPairing || !!useSetup.getState().closedSession);
+
+  /** Waiting for the user, maybe for days: it must not keep the phone's notice and service on. */
+  function heldForPairing(job: DownloadJob): boolean {
+    const home = homeKind();
+    return job.status === 'downloaded' && signedOut(home) && targetFor(job, home) !== 'device-only';
+  }
+
   const warn = (what: string) => (err: unknown) => console.warn(what, err);
   const { notify, templates } = createDownloadNotifier({
-    getJobs: () => get().jobs,
+    getJobs: () => get().jobs.filter((j) => !heldForPairing(j)),
     getWaitingNetwork: () => get().waitingNetwork,
   });
 
@@ -242,9 +250,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
   /** Jobs that may start now: without internet or session, only those that stay on this phone. */
   function startable(home: HomeKind): DownloadJob[] {
     const { jobs, saving } = get();
-    const signedOut =
-      home === 'cloudflare' && (cloudBlocked || !!useSetup.getState().closedSession);
-    if (!saveBlocked && !signedOut) return jobs;
+    if (!saveBlocked && !signedOut(home)) return jobs;
     return jobs.filter((j) => saving.includes(j.id) || targetFor(j, home) === 'device-only');
   }
 
@@ -260,7 +266,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
   /** Lets held saves try again: the internet may be back, or the device paired again. */
   function unblockSaves() {
     if (navigator.onLine) saveBlocked = false;
-    cloudBlocked = false;
+    set({ waitingPairing: false });
   }
 
   /** A save failed: wait for internet or pairing, retry later, keep it on the phone, or give up. */
@@ -278,7 +284,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       update(job.id, { status: 'downloaded', retryAt: undefined });
     } else if (plan.action === 'wait-auth') {
       // Paired again while this upload was running: the new connection can try right away.
-      if (useSetup.getState().config?.cloudflare === usedConnection) cloudBlocked = true;
+      if (useSetup.getState().config?.cloudflare === usedConnection) set({ waitingPairing: true });
       update(job.id, { status: 'downloaded', retryAt: undefined });
     } else if (plan.action === 'retry') {
       update(job.id, { status: 'downloaded', ...plan.patch });
@@ -406,6 +412,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     engine: { status: 'idle', version: null, updatedAt: loadValue<number>(ENGINE_KEY, 0) },
     keepOffline: loadValue<boolean>('downloads-keep-offline', true),
     waitingNetwork: false,
+    waitingPairing: false,
     saving: [],
     youtubeBroken: null,
     engineRecovering: false,

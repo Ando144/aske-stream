@@ -16,7 +16,7 @@ const COLUMNS = 'id, key_tag, kind, os, label, created_at, last_used_at';
 const INFO_COLUMNS = 'id, name, kind, os, label, created_at, last_used_at';
 const READ_STATE = 'SELECT ended_at, ended_reason, last_used_at FROM sessions WHERE id = ?';
 /** True when the actor is the access key (null) or a session that is still open. Binds it twice. */
-const ACTOR_ACTIVE =
+export const ACTOR_ACTIVE =
   '(? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE id = ? AND ended_at IS NULL))';
 
 export interface NewSession extends DeviceInfo {

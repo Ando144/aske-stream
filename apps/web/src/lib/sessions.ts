@@ -12,6 +12,10 @@ export function sessionName(session: SessionInfo, t: Translate): string {
   return [os, label].filter(Boolean).join(' · ') || t('sessions.unknownDevice');
 }
 
+/** A browser on a phone is still a phone. */
+export const isPhone = ({ kind, os }: SessionInfo) =>
+  kind === 'app' || ['Android', 'iPhone', 'iPad'].includes(os);
+
 export function lastUsedText(at: number, now: number, language: Language, t: Translate): string {
   if (now - at < RECENT_MS) return t('sessions.usedRecently');
   const day = new Date(at).toDateString();

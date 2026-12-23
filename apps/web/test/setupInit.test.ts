@@ -94,6 +94,13 @@ describe('chooseCloudflare', () => {
     expect(notifySessionRevoked).toHaveBeenCalledWith(CONN);
     expect(useSetup.getState().status).toBe('pair');
   });
+
+  it.each([0, 500, 503])('uses the saved connection on a %i', async (status) => {
+    useSetup.setState({ config: { home: 'device' }, savedCloudflare: CONN, status: 'choose' });
+    vi.mocked(api.status).mockRejectedValue(new ApiError(status, 'sessions_unavailable', 'x'));
+    await useSetup.getState().chooseCloudflare();
+    expect(useSetup.getState()).toMatchObject({ status: 'ready', config: { home: 'cloudflare' } });
+  });
 });
 
 describe('the closed mark', () => {

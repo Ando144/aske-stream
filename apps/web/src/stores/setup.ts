@@ -305,8 +305,8 @@ export const useSetup = create<SetupState>((set, get) => {
             return;
           }
         } catch (err) {
-          // Offline with a connection that worked before: use it, it reconnects by itself.
-          if (savedCloudflare && err instanceof ApiError && err.status === 0) {
+          // No internet or the server fails for now: use the saved connection, it recovers by itself.
+          if (savedCloudflare && isTemporary(err)) {
             use({ home: 'cloudflare', cloudflare: candidate });
             return;
           }

@@ -13,7 +13,6 @@ Actualizado: 2026-12-23
 
 - Probar en el móvil: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia.
 - **Fase 17 (cerrar la sesión de un dispositivo): lista en local, sin publicar** (irá en v0.21.0). Ajustes → Dispositivos conectados: ver, renombrar, cerrar una o todas las demás; el dispositivo cerrado borra su copia sin conexión de Cloudflare. Las subidas pendientes esperan a volver a conectar. Aprobada por el revisor; probada con tests, smoke y `v21_sessions.py`.
-- Mejoras de la fase 17 pendientes: la notificación «Guardando» y su servicio de Android siguen encendidos mientras falta volver a conectar (arreglar antes de publicar); renombrar una sesión ya cerrada dice «Revisa tu conexión»; icono de ordenador para Chrome en Android; `chooseCloudflare` no explica un 5xx; `ACTOR_ACTIVE` duplicado; `smoke.mjs` deja wrangler vivo en Linux.
 - Para publicarla: subir la versión a 0.21.0 y escribir las notas; `npm run db:migrate:remote` **antes** de `npm run deploy` (sin la migración, los dispositivos reciben 503); probar en un móvil real el nombre automático y el cierre. Incluirá también el arreglo del reproductor grande, que ahora se cierra de verdad al borrar la canción que suena.
 - Fases aparte: Capacitor 9 completo con Node 24 (cerraría el aviso de `tar`).
 

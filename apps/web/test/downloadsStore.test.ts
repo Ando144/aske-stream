@@ -611,6 +611,18 @@ describe('session closed while uploads were pending', () => {
     );
   });
 
+  it('closes the notice while only held uploads are left, and shows it again after pairing', async () => {
+    await refuseUploads(1);
+    expect(useDownloads.getState().waitingPairing).toBe(true);
+    expect(Downloader.setNotification.mock.lastCall![0]).toMatchObject({ active: false });
+    Downloader.setNotification.mockClear();
+    saveDownloaded.mockResolvedValue(saved);
+    await useDownloads.getState().init();
+    await vi.waitFor(() => expect(status(0)).toBe('done'));
+    expect(useDownloads.getState().waitingPairing).toBe(false);
+    expect(Downloader.setNotification.mock.calls[0]![0]).toMatchObject({ active: true });
+  });
+
   it('uploads by itself when the app is opened again after pairing', async () => {
     await refuseUploads(1);
     saveDownloaded.mockResolvedValue(saved);

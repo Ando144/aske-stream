@@ -3,7 +3,7 @@ import { Monitor, MonitorSmartphone, Smartphone } from 'lucide-react';
 import { LIMITS, type SessionInfo } from '@aske/shared';
 import { api, ApiError } from '../../api/client';
 import { t as translateNow, useI18n, useT, type MessageKey } from '../../i18n';
-import { lastUsedText, sessionName } from '../../lib/sessions';
+import { isPhone, lastUsedText, sessionName } from '../../lib/sessions';
 import { useServerUpdate } from '../../stores/serverUpdate';
 import { confirmDialog, promptDialog, toast } from '../../stores/ui';
 import { HelpButton } from '../HelpSheet';
@@ -16,8 +16,10 @@ type State =
 
 const hasCode = (err: unknown, code: string) => err instanceof ApiError && err.code === code;
 
-const failureKey = (err: unknown, fallback: MessageKey): MessageKey =>
-  hasCode(err, 'sessions_unavailable') ? 'sessions.serverNotReady' : fallback;
+function failureKey(err: unknown, fallback: MessageKey): MessageKey {
+  if (hasCode(err, 'sessions_unavailable')) return 'sessions.serverNotReady';
+  return hasCode(err, 'not_found') ? 'sessions.alreadyClosed' : fallback;
+}
 
 async function loadSessions(): Promise<State> {
   try {
@@ -106,7 +108,7 @@ function SessionRow({ session, busy, run }: { session: SessionInfo; busy: boolea
   const t = useT();
   const language = useI18n((s) => s.language);
   const name = sessionName(session, t);
-  const Icon = session.kind === 'app' ? Smartphone : Monitor;
+  const Icon = isPhone(session) ? Smartphone : Monitor;
 
   return (
     <li className="setting">

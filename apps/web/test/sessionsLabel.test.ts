@@ -1,7 +1,7 @@
 import type { SessionInfo } from '@aske/shared';
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
-import { lastUsedText, sessionName } from '../src/lib/sessions';
+import { isPhone, lastUsedText, sessionName } from '../src/lib/sessions';
 
 const session = (data: Partial<SessionInfo>): SessionInfo => ({
   id: 'a',
@@ -13,6 +13,16 @@ const session = (data: Partial<SessionInfo>): SessionInfo => ({
   lastUsedAt: 0,
   current: false,
   ...data,
+});
+
+describe('isPhone', () => {
+  it('counts the app and browsers on phones and tablets', () => {
+    expect(isPhone(session({}))).toBe(true);
+    for (const os of ['Android', 'iPhone', 'iPad']) {
+      expect(isPhone(session({ kind: 'browser', os }))).toBe(true);
+    }
+    expect(isPhone(session({ kind: 'browser', os: 'Windows' }))).toBe(false);
+  });
 });
 
 describe('sessionName', () => {

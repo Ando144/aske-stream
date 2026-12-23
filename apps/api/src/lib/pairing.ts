@@ -4,7 +4,7 @@ import {
   PAIRING_CODE_TTL_MS,
   PAIRING_MAX_ATTEMPTS,
 } from '@aske/shared/pairing';
-import { insertSessionFromCode, type NewSession } from './sessions';
+import { ACTOR_ACTIVE, insertSessionFromCode, type NewSession } from './sessions';
 
 /** Largest multiple of the alphabet size that fits in a byte: avoids modulo bias. */
 const UNBIASED_LIMIT = 256 - (256 % PAIRING_CODE_ALPHABET.length);
@@ -26,10 +26,6 @@ export async function hashPairingCode(code: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-
-/** True when the actor is the access key (null) or a session that is still open. Binds it twice. */
-const ACTOR_ACTIVE =
-  '(? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE id = ? AND ended_at IS NULL))';
 
 /**
  * Replaces any previous code: only one is active at a time. Returns its expiry, or null if the

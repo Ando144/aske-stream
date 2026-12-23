@@ -64,7 +64,8 @@ async function startWorker() {
       'STORAGE_LIMIT_GB:0.002',
       '--show-interactive-dev-session=false',
     ],
-    { cwd: apiDir, stdio: ['ignore', 'pipe', 'pipe'], shell: isWin },
+    // Its own process group (not on Windows), so stopping it also ends wrangler and workerd.
+    { cwd: apiDir, stdio: ['ignore', 'pipe', 'pipe'], shell: isWin, detached: !isWin },
   );
   child.stdout.on('data', () => {});
   child.stderr.on('data', (d) => process.env.SMOKE_DEBUG && process.stderr.write(d));
@@ -85,7 +86,7 @@ async function stopWorker() {
   const exited = new Promise((done) => child.once('exit', done));
   // On Windows kill() only ends the cmd.exe shell and leaves wrangler and workerd running.
   if (isWin) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-  else child.kill();
+  else process.kill(-child.pid, 'SIGTERM');
   await Promise.race([exited, sleep(5000)]);
 }
 
@@ -708,10 +709,15 @@ async function main() {
   return failed;
 }
 
-process.on('SIGINT', async () => {
-  await stop();
-  process.exit(130);
-});
+for (const [signal, code] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+]) {
+  process.on(signal, async () => {
+    await stop();
+    process.exit(code);
+  });
+}
 
 main()
   .then(async (failed) => {
