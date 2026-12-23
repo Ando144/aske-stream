@@ -11,6 +11,7 @@ import { cacheKey, extrasStore, fromSnapshotWithExtras, homeKind, persist } from
 import { reportError } from './libraryErrors';
 import { createFolderActions } from './libraryFolderActions';
 import { createPlaylistActions } from './libraryPlaylistActions';
+import { reconcileLibrary, sameData } from './libraryReconcile';
 import type { LibraryCtx, LibraryState } from './libraryState';
 import { createTrackActions } from './libraryTrackActions';
 import { getHome } from './setup';
@@ -114,14 +115,14 @@ function dropPreviousHome({ set }: LibraryCtx, home: Load['home']) {
 
 /** False when the load went stale meanwhile. */
 async function apply(
-  { set }: LibraryCtx,
+  { set, get }: LibraryCtx,
   load: Load,
   library: CachedLibrary['library'],
 ): Promise<boolean> {
   const next = await fromSnapshotWithExtras(library);
   if (load.stale()) return false;
   dataHome = load.home;
-  set({ ...next, loaded: true });
+  set({ ...reconcileLibrary(get(), next), loaded: true });
   return true;
 }
 
@@ -141,8 +142,10 @@ async function loadLibrary(ctx: LibraryCtx) {
     if (fresh) {
       const { etag, ...library } = fresh;
       if (!(await apply(ctx, load, library))) return;
-      await kvSet(load.key, { etag, library, savedAt: Date.now() } satisfies CachedLibrary);
-      if (load.stale()) return;
+      if (cached?.etag !== etag || !sameData(cached.library, library)) {
+        await kvSet(load.key, { etag, library, savedAt: Date.now() } satisfies CachedLibrary);
+        if (load.stale()) return;
+      }
     }
     dropPreviousHome(ctx, load.home);
     set({ loading: false, loaded: true });

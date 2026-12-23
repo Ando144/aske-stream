@@ -189,6 +189,24 @@ describe('reloading the same home', () => {
     expect(Math.min(...seen)).toBe(2);
   });
 
+  it('changes nothing and saves nothing when the library is the same', async () => {
+    const { tracks, order, playlists, folders } = state();
+    const saved = fake.kv.get('library:device');
+    await loadHome('device', ['dev1', 'both']);
+    expect(state().tracks).toBe(tracks);
+    expect(state().order).toBe(order);
+    expect(state().playlists).toBe(playlists);
+    expect(state().folders).toBe(folders);
+    expect(fake.kv.get('library:device')).toBe(saved);
+  });
+
+  it('saves again a copy that lost its ETag', async () => {
+    const saved = fake.kv.get('library:device') as object;
+    fake.kv.set('library:device', { ...saved, etag: '' });
+    await loadHome('device', ['dev1', 'both']);
+    expect(fake.kv.get('library:device')).toMatchObject({ etag: 'e-dev1' });
+  });
+
   it('does not start a second load while one is running', async () => {
     const answer = deferred();
     fake.load.mockReturnValueOnce(answer.promise);
