@@ -47,21 +47,27 @@ Hortik aurrera eguneraketak aplikaziotik bertatik egiten dira.`,
 2. La primera vez, Android pide un permiso: pulsa **Dar permiso**, activa **Permitir de esta fuente** y vuelve con el botón Atrás.
 3. Android pregunta si quieres actualizar: pulsa **Actualizar**.
 
-Tu música, tus playlists y tus ajustes se mantienen.`,
+Tu música, tus playlists y tus ajustes se mantienen.
+
+La versión 0.22 y las siguientes necesitan **Android 8 o posterior**. Si tu móvil tiene Android 7, la app te lo dirá y podrás seguir usando la que tienes.`,
       en: `The app checks for a new version every day and tells you. You can also go to **Settings → App → Check for updates**.
 
 1. Tap **Update now**: the new version downloads.
 2. The first time, Android asks for a permission: tap **Give permission**, turn on **Allow from this source** and come back with the Back button.
 3. Android asks whether to update: tap **Update**.
 
-Your music, playlists and settings are kept.`,
+Your music, playlists and settings are kept.
+
+Version 0.22 and later need **Android 8 or later**. If your phone has Android 7, the app will tell you and you can keep using the one you have.`,
       eu: `Aplikazioak egunero begiratzen du bertsio berririk dagoen eta abisatzen dizu. **Ezarpenak → Aplikazioa → Bilatu eguneraketak** atalera ere joan zaitezke.
 
 1. Sakatu **Eguneratu orain**: bertsio berria deskargatzen da.
 2. Lehen aldian, Androidek baimen bat eskatzen du: sakatu **Eman baimena**, aktibatu **Baimendu iturburu honetatik** eta itzuli Atzera botoiarekin.
 3. Androidek eguneratu nahi duzun galdetzen du: sakatu **Eguneratu**.
 
-Zure musika, zerrendak eta ezarpenak mantentzen dira.`,
+Zure musika, zerrendak eta ezarpenak mantentzen dira.
+
+0.22 bertsioak eta hurrengoek **Android 8 edo berriagoa** behar dute. Zure mugikorrak Android 7 badu, aplikazioak esango dizu eta daukazuna erabiltzen jarraitu ahal izango duzu.`,
     },
   },
   {

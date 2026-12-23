@@ -4,6 +4,7 @@ import { movedEn } from './moved';
 import { backupEn } from './backup';
 import { repairEn } from './repair';
 import { oldWorkerEn } from './oldWorker';
+import { updateAndroidEn } from './updateAndroid';
 import { widgetEn } from './widget';
 import { deviceLinkEn } from './deviceLink';
 import { lyricsEn } from './lyrics';
@@ -763,6 +764,7 @@ export const en = {
   ...backupEn,
   ...repairEn,
   ...oldWorkerEn,
+  ...updateAndroidEn,
   ...widgetEn,
   ...deviceLinkEn,
   ...lyricsEn,

@@ -205,6 +205,8 @@ sending phone shows the QR. Only songs that come from YouTube can be sent. The l
    `api.github.com/repos/Ando144/aske-stream/releases/latest`.
 2. If the release is newer than the installed version and has an `.apk`
    asset, Settings shows it with its notes; a toast announces it once.
+   If the release needs a newer Android than the phone has (`missingAndroid` in
+   `native/releases.ts`), Settings says so instead of offering a download.
 3. **Update now** downloads the APK natively into the app's private cache
    (https only, redirects followed, size-capped, progress shown).
 4. The first time, Android requires "Install unknown apps" for Aske Stream.

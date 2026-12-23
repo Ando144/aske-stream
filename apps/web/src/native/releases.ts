@@ -23,6 +23,19 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** First version built with Capacitor 9, which cannot be installed on Android 7. */
+const NEEDS_ANDROID_8 = '0.22.0';
+
+/**
+ * The Android version a release needs when this phone's is older; null if it can be installed.
+ * An unreadable Android version never blocks an update: Android's installer has the last word.
+ */
+export function missingAndroid(version: string, androidVersion: string): number | null {
+  const phone = Number.parseInt(androidVersion, 10);
+  if (!phone || compareVersions(version, NEEDS_ANDROID_8) < 0) return null;
+  return phone < 8 ? 8 : null;
+}
+
 interface GitHubRelease {
   tag_name?: string;
   body?: string | null;
