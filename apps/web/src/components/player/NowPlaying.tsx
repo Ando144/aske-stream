@@ -13,6 +13,8 @@ import { LikeButton } from './MiniPlayer';
 import { canChangeSong, changeSong, NeighbourCard } from './Neighbour';
 import { LyricsPanel } from './LyricsPanel';
 import { QueuePanel } from './QueuePanel';
+import { SparkButton } from './SparkButton';
+import { TasteConsentSheet } from './TasteConsentSheet';
 import { usePlayingInfo, type PlayingInfo } from './usePlayingInfo';
 
 export function NowPlaying() {
@@ -22,6 +24,7 @@ export function NowPlaying() {
   const context = usePlayer((s) => s.contextInfo);
   const sleepActive = useSleepTimer((s) => s.endsAt !== null || s.endOfTrack);
   const [sleepOpen, setSleepOpen] = useState(false);
+  const [tasteAsk, setTasteAsk] = useState(false);
 
   // The Android back button should minimise the player, not leave the page:
   // opening pushes a history entry and "back" (button or gesture) pops it.
@@ -87,7 +90,7 @@ export function NowPlaying() {
           )}
         </div>
 
-        <SwipeableSong info={info} />
+        <SwipeableSong info={info} onAskTaste={() => setTasteAsk(true)} />
 
         <SeekBar />
         <TransportControls big />
@@ -101,12 +104,13 @@ export function NowPlaying() {
           allowEndOfTrack={info.kind === 'track'}
         />
       )}
+      {tasteAsk && <TasteConsentSheet onClose={() => setTasteAsk(false)} />}
     </div>
   );
 }
 
 /** Cover and title: the only part of the full screen player that can be swiped. */
-function SwipeableSong({ info }: { info: PlayingInfo }) {
+function SwipeableSong({ info, onAskTaste }: { info: PlayingInfo; onAskTaste: () => void }) {
   const t = useT();
   const { dx, phase, width, handlers } = useSwipe({ onSwipe: changeSong, allows: canChangeSong });
   const preparing = usePlayer((s) => s.preparingId !== null && s.preparingId === s.currentId);
@@ -136,8 +140,9 @@ function SwipeableSong({ info }: { info: PlayingInfo }) {
             {preparing && <div className="preparing-line ellipsis">{t('similar.preparing')}</div>}
           </div>
           {info.kind === 'track' && (
-            // Pressing the heart must not start a drag.
-            <span onPointerDown={(e) => e.stopPropagation()}>
+            // Pressing the spark or the heart must not start a drag.
+            <span className="row" onPointerDown={(e) => e.stopPropagation()}>
+              <SparkButton onAsk={onAskTaste} />
               <LikeButton trackId={info.trackId!} liked={info.liked} size={24} />
             </span>
           )}

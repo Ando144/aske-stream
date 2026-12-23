@@ -6,10 +6,11 @@ export function expiredSuggestions(
   now: number,
   inUse: ReadonlySet<string>,
   currentId: string | null,
+  protectedIds?: ReadonlySet<string>,
 ): string[] {
   return records
     .filter((r) => {
-      if (r.id === currentId) return false;
+      if (r.id === currentId || protectedIds?.has(r.id)) return false;
       if (r.playedAt !== null) return now - r.playedAt >= SUGGESTION_TTL_MS;
       return !inUse.has(r.id);
     })

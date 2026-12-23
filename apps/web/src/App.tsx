@@ -38,6 +38,9 @@ import { useStudy } from './stores/study';
 import { FolderView } from './views/FolderView';
 import { PlaylistsView } from './views/PlaylistsView';
 import { PlaylistView } from './views/PlaylistView';
+import { MixView } from './views/MixView';
+import { startMixWatch } from './mixes/watch';
+import { useMixes } from './stores/mixes';
 import { RadioView } from './views/RadioView';
 import { SettingsView } from './views/SettingsView';
 import { PodcastsView } from './views/PodcastsView';
@@ -257,7 +260,10 @@ function useBackgroundSync() {
       void useRadio.getState().load();
       // Android app: resume unfinished downloads, then pick up songs sent from the computer.
       await useDownloads.getState().init();
+      // Saved mixes first: their suggestions are protected from the first cleanup.
+      await useMixes.getState().load();
       await useSimilar.getState().init();
+      void useMixes.getState().refresh();
       resumeSpotifyImport();
       checkInbox();
     })();
@@ -331,6 +337,8 @@ function Shell() {
   useEffect(() => (isNative ? startShareIn() : undefined), []);
   // Android app: mirror the library and player into Android Auto.
   useEffect(() => startAutoSync(), []);
+  // Rebuilds the mixes when the day changes or the network comes back.
+  useEffect(() => startMixWatch(), []);
   const playerActive = usePlayer((s) => s.mode !== 'idle');
   const jamBarShown = useJamBarVisible();
   const hasPlayer = playerActive || jamBarShown;
@@ -424,6 +432,9 @@ function Shell() {
           <Route path="/liked">{() => <PlaylistView liked />}</Route>
           <Route path="/playlist/:id">
             {(params) => <PlaylistView key={params.id} id={params.id} />}
+          </Route>
+          <Route path="/mix/:kind">
+            {(params) => <MixView key={params.kind} kind={params.kind} />}
           </Route>
           <Route path="/shared/:id">
             {(params) => <SharedListView key={params.id} id={params.id} />}

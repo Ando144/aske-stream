@@ -192,3 +192,34 @@ describe('changing list', () => {
     expect(toastSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('stopSimilar', () => {
+  const playSuggestion = () =>
+    usePlayer.getState().playAt(usePlayer.getState().context.indexOf('sg-a'));
+
+  it.each([false, true])('keeps the playing suggestion, drops the pending (shuffle %s)', (on) => {
+    playSuggestion();
+    if (on) {
+      usePlayer.setState({ shuffle: false });
+      usePlayer.getState().toggleShuffle();
+    }
+    usePlayer.setState({ queue: ['sg-c'], position: 42 });
+    const before = usePlayer.getState();
+    toastSpy.mockClear();
+    before.stopSimilar();
+    const s = usePlayer.getState();
+    expect(s.currentId).toBe('sg-a');
+    expect(s.index).toBe(before.index);
+    expect(s.position).toBe(42);
+    expect(s.queue).toEqual(['sg-c']);
+    expect(s.original).toEqual(own);
+    expect(s.context.slice(0, s.index + 1)).toEqual(before.context.slice(0, before.index + 1));
+    expect(upcoming()).toEqual(
+      before.context.slice(before.index + 1).filter((id) => !isSuggestion(id)),
+    );
+    expect(s.suggested).toContain('sg-a');
+    expect(s.suggested.every((id) => s.context.indexOf(id) <= s.index)).toBe(true);
+    expect(s.similarOn).toBe(false);
+    expect(toastSpy).not.toHaveBeenCalled();
+  });
+});

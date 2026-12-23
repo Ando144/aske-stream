@@ -5,6 +5,7 @@ import type { PlayRecord } from '../stats/recap';
 import type { StudyRecord } from '../study/records';
 import type { OfflineEntry } from './planner';
 import type { CachedLyrics } from '../lyrics/cache';
+import type { TasteEvent } from '../taste/types';
 
 export interface CachedLibrary {
   etag: string;
@@ -33,12 +34,14 @@ interface AskeDB extends DBSchema {
   lyrics: { key: string; value: CachedLyrics };
   /** Integrated loudness (LUFS) measured when a song played from the device (v8). */
   loudness: { key: string; value: { trackId: string; lufs: number | null; measuredAt: number } };
+  /** What recommendations learn from, with its own permission (v9). */
+  taste: { key: string; value: TasteEvent; indexes: { 'by-at': number } };
 }
 
 let dbPromise: Promise<IDBPDatabase<AskeDB>> | null = null;
 
 export function getDb(): Promise<IDBPDatabase<AskeDB>> {
-  dbPromise ??= openDB<AskeDB>('aske', 8, {
+  dbPromise ??= openDB<AskeDB>('aske', 9, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('kv');
@@ -67,6 +70,9 @@ export function getDb(): Promise<IDBPDatabase<AskeDB>> {
       }
       if (oldVersion < 8) {
         db.createObjectStore('loudness', { keyPath: 'trackId' });
+      }
+      if (oldVersion < 9) {
+        db.createObjectStore('taste', { keyPath: 'id' }).createIndex('by-at', 'at');
       }
     },
     blocked() {

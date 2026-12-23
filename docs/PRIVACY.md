@@ -54,6 +54,30 @@ length of the song, and your IP address, as with any web request. Nothing from y
 library is sent. Lyrics are kept in a local cache on your device. You can turn this off at any time
 in Settings.
 
+### Learning what you like (Android app only)
+
+Off until you say yes. It is its own permission, separate from **Usage statistics**: you can accept
+either one without the other. The app asks the first time you turn on similar songs, and you can
+change your answer in Settings → Recommendations.
+
+- **What is saved, only on your phone:** for each listen or saved suggestion, the song's title,
+  artist and internal id, the share of it you listened to, whether it was a suggestion, the date and
+  whether you saved it. Radio and podcasts are left out.
+- **How long:** 180 days. Older records are deleted when you open the app.
+- **Never sent:** not to us, not to the Hub, not to anyone.
+- **What it is for:** ordering similar songs and building the daily and weekly mixes.
+- **How to turn it off or delete it:** switch off "Learn from what I listen to" (this deletes what
+  was learnt), or tap "Start from scratch" to delete it and keep learning.
+- **Legal basis:** your consent (GDPR art. 6.1.a).
+
+**With or without that permission**, your phone remembers up to 500 suggested songs that have
+already played (title, artist, YouTube id and date), only so they are not suggested again. The list
+never leaves the phone and is not used to learn.
+
+**What YouTube sees:** to find similar songs and to prepare the mixes, the app asks YouTube for
+songs related to some of yours. This also happens if you do not accept learning. YouTube sees those
+songs and your IP address. You can turn the mixes off in Settings → Recommendations.
+
 ### Android Auto
 
 Android Auto sends nothing to third parties: everything stays between your phone and your car.
@@ -217,6 +241,25 @@ aceptas, estadísticas de uso anónimas.**
   de letras. Recibe el título, el artista, el álbum y la duración, y tu IP, como en toda petición
   web. No se envía nada de tu cuenta ni de tu biblioteca. Las letras se guardan en una caché local
   de tu aparato. Puedes apagarlo cuando quieras en Ajustes.
+- **Aprender lo que te gusta (solo en la app de Android):** apagado hasta que digas que sí. Es un
+  permiso propio, aparte del de las estadísticas: puedes aceptar uno sin el otro. La app lo pregunta
+  la primera vez que enciendes las parecidas y puedes cambiar la respuesta en Ajustes →
+  Recomendaciones.
+  - **Qué se guarda, solo en tu móvil:** de cada escucha o sugerida guardada, el título, el artista
+    y el identificador interno de la canción, qué porcentaje has escuchado, si era sugerida, la
+    fecha y si la guardaste. La radio y los podcasts no cuentan.
+  - **Cuánto tiempo:** 180 días. Lo más antiguo se borra al abrir la app.
+  - **Nunca se envía:** ni a nosotros, ni al Hub, ni a nadie.
+  - **Para qué:** ordenar las parecidas y preparar los mixes diario y semanal.
+  - **Cómo apagarlo o borrarlo:** apaga «Aprender de lo que escucho» (borra lo aprendido) o pulsa
+    «Empezar de cero» para borrarlo y seguir aprendiendo.
+  - **Base legal:** tu consentimiento (RGPD art. 6.1.a).
+- **Sugeridas que ya sonaron:** con o sin ese permiso, tu móvil recuerda hasta 500 canciones
+  sugeridas que ya han sonado (título, artista, id de YouTube y fecha), solo para no volver a
+  sugerirlas. La lista no sale del móvil y no se usa para aprender.
+- **Lo que ve YouTube:** para buscar parecidas y preparar los mixes, la app pide a YouTube canciones
+  relacionadas con algunas de las tuyas. Pasa también si no aceptas que aprenda. YouTube ve esas
+  canciones y tu IP. Puedes apagar los mixes en Ajustes → Recomendaciones.
 - **Android Auto:** no envía nada a terceros: todo queda entre tu móvil y tu coche.
 - **Miniaturas y títulos de YouTube:** las imágenes de canciones que **no están en tu biblioteca**
   (Jam, listas compartidas, «Enviar», resultados de búsqueda y la ficha de «Compartir → Aske

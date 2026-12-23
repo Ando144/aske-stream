@@ -1,525 +1,569 @@
-# PLAN: Sesiones revocables en Cloudflare (fase 17)
+# PLAN: Recomendaciones que aprenden, chispa de Parecidas y mixes (fase 19)
 
 Fecha: 2026-12-23 · Estado: COMPLETADO
 
 ## Objetivo
 
-Poder cerrar la sesión de un dispositivo conectado a Cloudflare sin cambiar la clave. Ajustes muestra
-la lista de dispositivos (nombre, último uso, «Este dispositivo», renombrar, cerrar una, cerrar todas
-las demás). Los dispositivos ya conectados siguen funcionando y se apuntan solos. Un dispositivo con
-la sesión cerrada borra su copia sin conexión de Cloudflare y pide conectar otra vez.
-Todo queda en local: no se publica, no se despliega, no se migra producción y no se sube la versión.
+La app aprende, solo en el móvil y con permiso aparte, de lo que se escucha, se salta y se guarda.
+Parecidas pasa a encenderse y apagarse con una chispa en el reproductor grande y ordena mejor. En
+Playlists aparecen «Mix de hoy» y «Novedades de la semana». Todo solo en Android (`isNative`) y en la
+misma versión. No se publica, no se despliega y no se sube la versión.
+
+Dos partes en un solo plan: **parte 1, aprender y chispa** (T1–T5) y **parte 2, mixes** (T6–T10).
+Los grupos A–D mandan sobre el orden. Máximo 3 programadores a la vez.
+
+| Grupo | Tareas     | Depende de |
+| ----- | ---------- | ---------- |
+| A     | T1, T2, T3 | nada       |
+| B     | T4, T6, T7 | A          |
+| C     | T5, T8, T9 | B          |
+| D     | T10        | C          |
 
 ## Decisiones de arquitectura
 
-**Servidor**
+**Aprender**
 
-- Token nuevo `v2.<id>.<hmac>`: `id` aleatorio de 128 bits, firmado con `ACCESS_KEY`. — La firma
-  rechaza basura sin tocar D1, y cambiar la clave sigue desconectando a todos. D1 solo guarda el `id`,
-  que no sirve para entrar: ni el token ni su firma se guardan o se devuelven.
-- Los `v1` siguen valiendo. Su `id` sale del propio token (hash de `v1.<issuedAt>`) y la fila se crea
-  sola en la primera petición. — Es determinista, así que nadie puede apuntarse dos veces.
-- Dos `v1` emitidos en el mismo milisegundo son el **mismo** token: comparten fila y se cierran juntos.
-  — No se pueden distinguir; es el resultado seguro.
-- Una sesión cerrada no se borra: se marca (`ended_at`, `ended_reason`). El autorregistro usa
-  `ON CONFLICT DO NOTHING`, así que nunca revive una fila cerrada.
-- «Cerrar las demás» guarda además un corte en `meta` (`v1_sessions_cutoff`): un `v1` sin fila emitido
-  hasta ese momento queda revocado. El `INSERT` del autorregistro comprueba el corte en la misma sentencia.
-- Las filas viejas se limpian a los 401 días de cerrarse o de su último uso. — Para entonces un `v1`
-  ya está caducado por fecha y no puede volver a apuntarse.
-- `ended_reason` separa `revoked` (cerrada desde otro dispositivo) de `logout` (se desconectó él mismo).
-  Solo `revoked` responde `session_revoked`; `logout` da el 401 genérico.
-- Las acciones comprueban dentro del mismo `batch` de D1 (transacción) que quien las pide sigue activo.
-  — Si dos dispositivos se cierran a la vez, gana el primero y no caen los dos.
-- Cerrar una o todas borra los códigos de vinculación. Crear un código exige sesión activa en la misma
-  transacción, y canjearlo crea la sesión en la misma transacción que lo borra. — Así no se cuela un
-  código creado o canjeado justo durante el cierre.
-- Coste en D1: cada petición con token añade **1 lectura** por clave primaria. El último uso se escribe
-  como mucho **1 vez por hora** y dispositivo (máximo 24 escrituras al día).
-- Caducidad: 400 días desde `last_used_at`. Un `v1` sin fila: 400 días desde su emisión.
-- Con cookie, el último uso y el `maxAge` se renuevan juntos y **solo** en `GET /api/auth/status` y
-  `GET /api/library`. — La app llama a ambas al abrir; una respuesta lenta de otra ruta podría pisar
-  una cookie más nueva. Con Bearer o `?t=` se renueva en cualquier ruta.
-- Si D1 falla o falta la tabla: **503 `sessions_unavailable`**, nunca se deja pasar. La `ACCESS_KEY`
-  (CLI) no consulta sesiones y sigue funcionando. Si solo falla la renovación, se registra y se sigue.
-- El nombre automático lo saca el servidor del `User-Agent`. — Vale también para los `v1` y para apps
-  antiguas, sin cambiar la petición de vincular. Se guardan partes neutras y la app las traduce.
-- CORS: no cambia. `cors()` de Hono ya permite PATCH y DELETE por defecto; el smoke test lo comprueba.
+- Almacén nuevo `taste` (IndexedDB versión 9), separado de `plays`. — Es otro permiso: no se lee el
+  historial de estadísticas para el gusto ni al revés, y cada uno se borra por su lado.
+- Registrador propio (`taste/tracker.ts`) que reutiliza las funciones puras de `stats/listen.ts`, no
+  `createListenTracker`. — Aquel escribe a medias mientras suena; este escribe solo al cerrar la escucha.
+- Al cerrarse la app (`pagehide`) solo se guarda si ya va por el 80 %. — Un cierre nunca cuenta como salto.
+- No es salto si la escucha empezó avanzada (canción retomada) o si llegó al final adelantando.
+- Se calculan dos perfiles (vida media 7 y 60 días), cada uno acotado a −1…1, y se mezclan al 60/40.
+  — Si se sumaran sin acotar, el fondo acumulado aplastaría a la semana.
+- Un salto suelto se amortigua (`n / (n + 2)`), por canción y por artista. — Uno solo apenas pesa.
+- Los registros de más de 180 días se borran al arrancar. Con el permiso apagado no se registra nada.
+- Cerrar la hoja del permiso sin contestar no es una respuesta: Parecidas se enciende y se pregunta la
+  próxima vez.
 
-**App**
+**Parecidas**
 
-- Borrado solo con **doble confirmación**: un 401 con código `session_revoked` y después una consulta a
-  `/api/auth/status` con esa misma conexión que responda `reason: 'session_revoked'`. Un fallo de red,
-  un 5xx, un 401 genérico o una respuesta tardía de una sesión anterior no borran nada.
-- Se guarda una marca antes de borrar. Si la app se cierra a medias, termina al abrirse, también sin red.
-- Se borra: audio sin conexión y portadas de Cloudflare, y la biblioteca guardada (`library:cloudflare`).
-  No se toca: «Este dispositivo», Drive, canciones solo de este móvil (`local-extras`), historial ni letras.
-- Cambios sin sincronizar: con Cloudflare las ediciones van directas al servidor y se deshacen si fallan,
-  no hay cola que perder. Las descargas pendientes de subir, las cancelaciones (`uploadCancels`) y las
-  copias a medias **se conservan** y siguen al reconectar.
-- Clientes secundarios (`apiFor`): si su conexión es la guardada en este dispositivo, es la misma sesión:
-  se borra la copia de Cloudflare y se olvida la conexión, sin salir del almacenamiento en uso. Si es
-  otra conexión, no pasa nada. Un 401 genérico en ellos sigue sin afectar.
-- Un 5xx al arrancar deja la app abierta con lo guardado, en vez de mandar a vincular.
-- `WORKER_FEATURE_MIN.sessions = '0.21.0'`, y la app no anuncia como «falta» una función más nueva que
-  su propia versión. — Hoy la versión es 0.20.1: sin esto saldría el aviso en local. El panel no mira la
-  versión: prueba el endpoint, y un 404 «Unknown endpoint» significa servidor antiguo.
+- Semillas: la que suena y las 3 siguientes propias (4 en total, antes 3 de 6). La que suena pesa el
+  doble. Cada coincidencia entre semillas suma. — Más coincidencias sin disparar las peticiones.
+- El gusto multiplica la nota de parecido entre 0,5 y 1,5. — Reordena; no trae canciones ajenas a la que suena.
+- 1 de cada 5 sugeridas, si hay candidatas, es de un artista que no está en la biblioteca.
+- Apagar cambia un número de turno (`epoch`): una búsqueda o reposición en vuelo comprueba su turno
+  antes de tocar la cola y, si es viejo, no hace nada ni avisa. La chispa no se bloquea mientras busca:
+  un toque la cancela.
 
-**Despliegue parcial**
+**Mixes**
 
-| Situación                           | Qué pasa                                                                               |
-| ----------------------------------- | -------------------------------------------------------------------------------------- |
-| Migración aplicada, Worker antiguo  | Nada cambia (la tabla no se usa)                                                       |
-| Worker nuevo, migración sin aplicar | 503 `sessions_unavailable`; la app sigue con lo guardado; nada se borra                |
-| App nueva, servidor antiguo         | Todo igual; el panel explica que hay que actualizar el servidor                        |
-| App antigua, servidor nuevo         | Funciona (trata el token como opaco); si la cierran, pide vincular sin borrar la copia |
-| Vuelta atrás a un Worker antiguo    | Los tokens `v2` dan 401 genérico: hay que vincular otra vez, nada se borra             |
-
-El orden correcto (migración y después Worker) ya es el de `setup.ts` y el de `docs/deployment.md`.
+- `similar/protect.ts` es un registro sin dependencias: el almacén de mixes dice qué ids no se borran y
+  `stores/similar.ts` lo consulta. — Evita la importación circular; `similar` nunca importa `mixes`.
+- Las nuevas de los mixes viven en `useSimilar.tracks`. — Carátula, reproducción, espera y «Guardar» ya funcionan.
+- Mix de hoy: hasta 20 propias y 5 nuevas (nunca más de la mitad de las propias). Novedades: 15 nuevas.
+  — Son unos 200 MB a la semana y 100 MB ocupados, lo que Andoni aceptó.
+- Con menos de 5 canciones en la biblioteca no hay mixes ni tarjetas.
+- Sin internet, el Mix de hoy se hace solo con propias y se completa después. Las Novedades de la
+  semana pasada siguen hasta que se pueden hacer las nuevas.
+- Un mix guarda su almacenamiento (`home`). Si no coincide con el actual, se tira y se rehace.
+- Si un mix caduca mientras suena, lo que queda en la cola no se borra hasta dejar la lista (ya lo hace `inUse`).
+- Descarga previa de una en una, solo con `isOnWifi() === true`, sin descargas del usuario activas y con
+  `mayRotateOfflineNow`. Al pulsar play en un mix se perdona lo marcado como `failed`.
+- Fila propia para la vista del mix (`MixRow`), sin `TrackList` ni `TrackMenu`. — Ambos exigen canciones de la biblioteca.
+- `similar-seen-v1` (sugeridas que ya sonaron, para no repetirlas) se queda como está, también sin permiso.
+  Se cuenta en la política de privacidad.
 
 ## Contratos (interfaces compartidas)
 
-### D1: `apps/api/migrations/0011_sessions.sql`
-
-```sql
-CREATE TABLE IF NOT EXISTS sessions (
-  id TEXT PRIMARY KEY,
-  key_tag TEXT NOT NULL,
-  name TEXT,
-  kind TEXT NOT NULL DEFAULT 'browser',
-  os TEXT NOT NULL DEFAULT '',
-  label TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL,
-  last_used_at INTEGER NOT NULL,
-  ended_at INTEGER,
-  ended_reason TEXT CHECK (ended_reason IN ('revoked', 'logout'))
-);
-```
-
-`key_tag` identifica la clave con la que se firmó: la lista solo muestra las de la clave actual.
-Sin `;` dentro de textos ni comentarios al final de línea (lo exige `splitSql` de la app).
-
-### `@aske/shared` (`packages/shared/src/index.ts`)
+Rutas relativas a `apps/web/`. Código y comentarios en inglés.
 
 ```ts
-export interface SessionInfo {
+// src/taste/types.ts (T2)
+export interface SongRef { title: string; artist: string }
+/** -1 (skipped a lot) … 0 (unknown) … 1 (loved). */
+export type Affinity = (song: SongRef) => number;
+export interface TasteEvent {
   id: string;
-  name: string | null; // el que puso el usuario; null = automático
-  kind: 'app' | 'browser';
-  os: string; // 'Android', 'Windows'…; '' = desconocido
-  label: string; // app: modelo ('Pixel 8'); browser: navegador ('Chrome'); '' = desconocido
-  createdAt: number;
-  lastUsedAt: number;
-  current: boolean;
+  kind: 'listen' | 'keep';
+  trackId: string;
+  title: string;
+  artist: string;
+  /** True for temporary suggestions (`sg-…`). */
+  suggested: boolean;
+  at: number; // epoch ms
+  /** Share of the song really listened to, 0…1. Always 1 for 'keep'. */
+  ratio: number;
 }
-// LIMITS.sessionNameMax = 60
+
+// src/taste/score.ts (T2)
+export function artistKey(artist: string): string;
+export function buildAffinity(events: readonly TasteEvent[], now: number): Affinity;
+
+// src/taste/repo.ts (T2)
+export interface TasteRepo {
+  put(event: TasteEvent): Promise<void>;
+  list(): Promise<TasteEvent[]>;
+  purgeBefore(at: number): Promise<void>;
+  clear(): Promise<void>;
+}
+export const idbTasteRepo: TasteRepo;
+export function memoryTasteRepo(): TasteRepo;
+
+// src/taste/tracker.ts (T2)
+export function startTasteTracker(): () => void;
+
+// src/stores/taste.ts (T2) — must not import player, similar, library or mixes
+export type TasteConsent = 'unset' | 'on' | 'off';
+export const useTaste: UseBoundStore<StoreApi<{
+  consent: TasteConsent;
+  /** Off also deletes everything learnt; false if deleting failed (a toast says so). */
+  setEnabled(on: boolean): Promise<boolean>;
+  /** Deletes what was learnt and keeps the permission. */
+  clear(): Promise<boolean>;
+}>>;
+export function isLearning(): boolean;
+/** null without permission or if reading fails (logged): callers then work without taste. */
+export function loadAffinity(now?: number): Promise<Affinity | null>;
+/** Does nothing without permission; never throws. */
+export function recordKeep(song: SongRef & { trackId: string }): void;
+
+// src/similar/youtube.ts (T3)
+export interface Candidate extends RelatedVideo { relation: number } // > 0, higher is closer
+export function youtubeCandidates(
+  seeds: readonly LocalTrack[], lang: string,
+  opts?: { maxSeeds?: number; equalWeight?: boolean }, // defaults: 4, false
+): Promise<Candidate[] | null>;
+
+// src/similar/rank.ts (T3)
+export const SIMILAR_TASTE_WEIGHT = 0.5;
+export const MIX_TASTE_WEIGHT = 1;
+export function rankCandidates(
+  candidates: readonly Candidate[], affinity: Affinity | null, tasteWeight: number,
+): Candidate[];
+export function withNewArtists<T extends { author: string }>(
+  videos: readonly T[], limit: number, isNewArtist: (author: string) => boolean, share: number,
+): T[];
+
+// src/similar/pick.ts (T3): LibraryContext gains `affinity?: Affinity | null`
+
+// src/similar/protect.ts (T3)
+export function setProtectedSuggestions(provider: () => ReadonlySet<string>): void;
+export function protectedSuggestions(): ReadonlySet<string>;
+
+// src/similar/expiry.ts (T3): new last parameter
+expiredSuggestions(records, now, inUse, currentId, protectedIds?: ReadonlySet<string>): string[];
+
+// src/player/types.ts + src/stores/player.ts (T3): new action in PlayerState
+stopSimilar: () => void;
+
+// src/stores/similar.ts (T4): added to SimilarState (tracks, busy, init, shuffleIn, keep and cleanup stay)
+ready: boolean;                                   // init() finished
+toggle(): Promise<void>;                          // on or searching → turnOff(); otherwise shuffleIn()
+turnOff(): void;
+adopt(videos: readonly RelatedVideo[]): string[]; // adds the missing ones; returns their sg- ids
+preload(id: string): Promise<WaitOutcome>;        // clears `failed`, downloads, resolves at the end
+retryFailed(ids: readonly string[]): void;        // clears `failed`; downloads nothing
+known(): KnownSongs;                              // a fresh object on every call
+
+// src/mixes/types.ts (T6)
+export type MixKind = 'daily' | 'weekly';
+export const MIX_KINDS: readonly MixKind[];
+export interface Mix {
+  kind: MixKind;
+  key: string;          // dayKey or weekKey
+  builtAt: number;
+  ids: string[];        // playing order, own and sg- ids
+  newIds: string[];     // the sg- ones
+  pendingNew: boolean;  // daily built without its new songs
+}
+/** 'small': fewer than MIN_LIBRARY songs, so there is no card. */
+export type MixStatus = 'idle' | 'building' | 'needsNetwork' | 'failed' | 'small';
+
+// src/mixes/dates.ts (T6), local time
+export function dayKey(now: number): string;   // '2026-12-23'
+export function weekKey(now: number): string;  // the Monday of that week, '2026-12-21'
+
+// src/mixes/compose.ts (T6), pure
+export const MIN_LIBRARY = 5, DAILY_OWN = 20, DAILY_NEW = 5, WEEKLY_NEW = 15;
+export function seededRng(key: string): () => number;
+export interface OwnPool {
+  tracks: readonly LocalTrack[]; affinity: Affinity | null;
+  previousIds: ReadonlySet<string>; now: number; rng: () => number;
+}
+export function pickOwn(pool: OwnPool, limit: number): string[];
+export function pickSeeds(pool: OwnPool, count: number): LocalTrack[]; // one per artist
+export function newSongsFor(ownCount: number): number; // min(DAILY_NEW, floor(ownCount / 2))
+export function spreadNew(own: readonly string[], fresh: readonly string[]): string[];
+
+// src/stores/mixes.ts (T8)
+export const useMixes: UseBoundStore<StoreApi<{
+  mixes: Partial<Record<MixKind, Mix>>;
+  status: Record<MixKind, MixStatus>;
+  load(): Promise<void>;      // saved mixes of the current home; call before useSimilar.init()
+  refresh(): Promise<void>;   // builds what is missing or out of date, then downloads ahead
+  play(kind: MixKind, startId?: string | null): void;
+  saveAsPlaylist(kind: MixKind): Promise<boolean>;
+  setEnabled(on: boolean): Promise<void>;
+}>>;
+// src/mixes/watch.ts (T8)
+export function startMixWatch(): () => void;
+
+// src/stores/prefs.ts (T1): mixesEnabled: boolean (default true)
 ```
 
-`WorkerFeature` gana `'sessions'`, el último de `WORKER_FEATURES`, con mínimo `'0.21.0'`.
-
-### HTTP
-
-| Ruta                                   | Respuesta                                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /api/auth/status`                 | `{ paired: true }`, `{ paired: false }` o `{ paired: false, reason: 'session_revoked' }`   |
-| `POST /api/auth/pair`                  | Como hoy, con token `v2.…`                                                                 |
-| `GET /api/auth/sessions`               | 200 `{ sessions: SessionInfo[] }`, último uso primero                                      |
-| `PATCH /api/auth/sessions/:id`         | Cuerpo `{ name }`: 1 a 60 caracteres tras limpiar. 200 `SessionInfo`; 404 `not_found`      |
-| `DELETE /api/auth/sessions/:id`        | 204 (también si ya estaba cerrada); 404 `not_found`; 400 `current_session` si es la propia |
-| `POST /api/auth/sessions/close-others` | 200 `{ closed: number }`                                                                   |
-| `POST /api/auth/logout`                | `{ paired: false }`; cierra la sesión con motivo `logout` y borra la cookie                |
-
-- Las cuatro rutas de `sessions` exigen autenticación. Con la `ACCESS_KEY` no hay sesión propia:
-  ninguna sale como `current` y `close-others` las cierra todas.
-- Errores nuevos: **401 `session_revoked`** (cualquier ruta protegida) y **503 `sessions_unavailable`**.
-- El 404 de una sesión dice `Session not found`, nunca `Unknown endpoint`.
-- El nombre se limpia de caracteres de control (`\p{Cc}`) y de dirección (U+202A–202E, U+2066–2069).
-
-### Servidor: `lib/crypto.ts`, `lib/deviceInfo.ts`, `lib/sessions.ts`
-
-```ts
-// crypto.ts (SESSION_MAX_AGE_S no cambia)
-export type TokenClaims = { version: 1; issuedAt: number } | { version: 2; id: string };
-export function createSessionTokenV2(key: string, id: string): Promise<string>;
-export function readSessionToken(key: string, token: string): Promise<TokenClaims | null>; // solo formato y firma
-export function sessionKeyTag(key: string): Promise<string>; // HMAC de un texto fijo, 12 caracteres
-
-// deviceInfo.ts
-export interface DeviceInfo {
-  kind: 'app' | 'browser';
-  os: string;
-  label: string;
-}
-export function deviceFromUserAgent(ua: string | undefined): DeviceInfo;
-
-// sessions.ts
-export const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
-export interface NewSession extends DeviceInfo {
-  id: string;
-  keyTag: string;
-}
-export type SessionCheck =
-  | { status: 'active'; id: string; touchDue: boolean }
-  | { status: 'revoked' }
-  | { status: 'invalid' };
-export function newSessionId(): string; // 16 bytes en base64url (22 caracteres)
-export function legacySessionId(issuedAt: number): Promise<string>; // 'v1_' + 22 caracteres del SHA-256
-export function checkSession(
-  db: D1Database,
-  claims: TokenClaims,
-  ctx: { keyTag: string; device: DeviceInfo; now: number },
-): Promise<SessionCheck>;
-export function touchSession(
-  db: D1Database,
-  id: string,
-  keyTag: string,
-  now: number,
-): Promise<void>;
-export function createSession(db: D1Database, s: NewSession, now: number): Promise<void>;
-export function insertSessionFromCode(
-  db: D1Database,
-  s: NewSession,
-  codeHash: string,
-  maxAttempts: number,
-  now: number,
-): D1PreparedStatement;
-export function purgeSessions(db: D1Database, now: number): Promise<void>;
-export function listSessions(
-  db: D1Database,
-  keyTag: string,
-  currentId: string | null,
-  now: number,
-): Promise<SessionInfo[]>;
-export function renameSession(
-  db: D1Database,
-  id: string,
-  name: string,
-  currentId: string | null,
-): Promise<SessionInfo | null>;
-export function revokeSession(
-  db: D1Database,
-  id: string,
-  actorId: string | null,
-  now: number,
-): Promise<'ok' | 'not_found' | 'actor_inactive'>;
-export function revokeOthers(
-  db: D1Database,
-  actorId: string | null,
-  now: number,
-): Promise<number | null>; // null = quien lo pide ya no está activo
-export function endByLogout(db: D1Database, id: string, now: number): Promise<void>;
-```
-
-### App: `api/client.ts`, `stores/offline.ts`, `offline/cloudflareWipe.ts`, `stores/setup.ts`
-
-```ts
-// client.ts
-export interface AuthStatus { paired: boolean; reason?: 'session_revoked' }
-export function onSessionRevoked(listener: (conn: ApiTarget) => void): () => void;
-export function notifySessionRevoked(conn: ApiTarget): void;
-// métodos de `api` y `apiFor`: status(): Promise<AuthStatus>, sessions(): Promise<SessionInfo[]>,
-// renameSession(id, name): Promise<SessionInfo>, closeSession(id): Promise<void>,
-// closeOtherSessions(): Promise<number>
-// Con un servidor antiguo, los cuatro últimos lanzan ApiError(404, 'server_outdated').
-
-// offline.ts (acción de useOffline)
-forgetTracks(shouldForget: (trackId: string) => boolean): Promise<void>;
-
-// cloudflareWipe.ts
-export async function wipeCloudflareCopy(homeIsCloudflare: boolean): Promise<void>;
-
-// setup.ts (estado)
-closedSession: 'pending' | 'wiped' | null;
-// preferencia persistida con savePref: 'session-closed' (mismos valores)
-```
-
-### Textos: `apps/web/src/i18n/sessions.ts` (T3 los crea; T5 y T6 los usan)
-
-`sessions.` + `title`, `intro`, `current`, `browserOn` ({browser} {os}), `unknownDevice`, `usedRecently`,
-`usedToday`, `usedYesterday`, `usedOn` ({date}), `rename`, `renameTitle`, `renamePlaceholder`, `renameSave`,
-`renamed`, `close`, `closeConfirm` ({name}), `closed` ({name}), `closeOthers`, `closeOthersConfirm`,
-`closedOthers`, `actionFailed`, `loadFailed`, `retry`, `onlyThis`, `olderNote`, `outdated`, `serverNotReady`.
-`sessionClosed.` + `title`, `wiped`, `pending`, `toast`. Y `oldWorker.feature.sessions`.
+Claves guardadas: `aske:taste-consent-v1` (localStorage, con `loadValue`/`savePref`) y `mixes-v1`
+(almacén `kv`: `{ home, mixes }`). Ruta de la vista: `/mix/daily` y `/mix/weekly`.
 
 ## Tareas
 
-### T1 · Servidor: tabla, tokens y lógica de sesiones · Grupo A · Estado: HECHA
+### T1 · Textos y preferencia de mixes · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/api/migrations/0011_sessions.sql`, `apps/api/src/lib/crypto.ts`,
-  `apps/api/src/lib/deviceInfo.ts`, `apps/api/src/lib/sessions.ts`, `apps/api/test/sqliteD1.ts`,
-  `apps/api/test/sessions.test.ts`, `apps/api/test/deviceInfo.test.ts`
-- Leer como contexto: `apps/hub/test/sqliteD1.ts`, `apps/api/src/lib/pairing.ts`, `apps/api/test/uploads.test.ts` (primera línea y `createDb`)
+- Archivos (exclusivos): `src/i18n/recommend.ts` (nuevo), `src/i18n/es.ts`, `src/i18n/en.ts`,
+  `src/i18n/eu.ts`, `src/stores/prefs.ts`
+- Leer como contexto: `src/i18n/sessions.ts` (forma de un archivo de textos)
 - Qué hacer:
-  - Crear la migración y las funciones de «Contratos». `SessionInfo` se importa como tipo (lo crea T3).
-  - `crypto.ts`: añadir las funciones nuevas y dejar `createSessionToken` y `verifySessionToken`, que
-    todavía se usan (T4 las quita). `readSessionToken` valida formato exacto y firma con `safeEqual`.
-    No mira la caducidad.
-  - `checkSession`: una lectura por `id`. Fila cerrada: `revoked` si el motivo es `revoked`, `invalid` si
-    es `logout`. Fila sin uso en más de 400 días: `invalid`. Activa: `touchDue` si pasó ≥ 1 h.
-    `v2` sin fila: `invalid`. `v1` sin fila: `invalid` si se emitió hace más de 400 días o más de 60 s en
-    el futuro; si no, `batch` de un `INSERT … SELECT … WHERE issuedAt > corte ON CONFLICT(id) DO NOTHING`
-    y la relectura. Sin fila tras eso: `revoked`. Recién apuntada: `created_at = issuedAt`, `touchDue: true`.
-  - `touchSession`: `UPDATE` condicionado a `ended_at IS NULL`; actualiza también `key_tag`.
-  - `insertSessionFromCode`: `INSERT INTO sessions … SELECT … FROM pairing_codes` solo si el código existe,
-    no ha caducado y no agotó los intentos.
-  - `revokeSession` y `revokeOthers`: un solo `batch`, con cada sentencia condicionada a que `actorId` sea
-    null o siga activo. Marcan `revoked`, borran `pairing_codes` y, en `revokeOthers`, guardan el corte
-    en `meta`. `revokeOthers` afecta a filas de cualquier `key_tag`.
-  - `listSessions`: activas, no caducadas y con el `key_tag` actual; máximo 200.
-  - `purgeSessions`: borra las que llevan más de 401 días cerradas o sin uso.
-  - `deviceFromUserAgent`: WebView de Android (`; wv`) y Dalvik: `app` con el modelo. Navegadores: Chrome,
-    Edge, Firefox, Safari, Opera y Samsung Internet; sistemas: Android, iPhone, iPad, Windows, macOS, Linux
-    y ChromeOS. Lo desconocido, `''`. Sin caracteres de control y máximo 60 caracteres por parte.
-  - `test/sqliteD1.ts`: como el del Hub, pero con las migraciones de la API. En `batch`, un `SELECT` debe
-    devolver `results` y una escritura `meta.changes`.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Un `v1` se apunta solo una vez, también con dos `checkSession` a la vez.
-  - [ ] Un `v1` cerrado devuelve `revoked` siempre y no vuelve a apuntarse.
-  - [ ] Tras `revokeOthers`, un `v1` sin fila devuelve `revoked` y el dispositivo que lo pidió sigue activo.
-  - [ ] Dos `v1` del mismo milisegundo comparten `id` y se cierran juntos.
-  - [ ] Si A cierra las demás y después B, ya cerrada, lo intenta, A sigue activa (`actor_inactive` / null).
-  - [ ] Cerrar una o todas deja `pairing_codes` vacía; si quien lo pide no está activo, no cambia nada.
-  - [ ] 400 días se cuentan desde el último uso; `logout` da `invalid`, no `revoked`.
-  - [ ] La limpieza no permite que un `v1` cerrado vuelva a apuntarse.
-  - [ ] Ninguna columna contiene el token ni su firma.
-  - [ ] La migración se puede ejecutar dos veces.
-- Verificación: `npx vitest run test/sessions.test.ts test/deviceInfo.test.ts --root apps/api`
+  - `prefs.ts`: añadir `mixesEnabled: boolean`, con comentario y valor `true` por defecto.
+  - `recommend.ts`: exportar `recommendEn`, `recommendEs` y `recommendEu` y añadirlos con `...` a cada idioma.
+    Es la tabla de abajo, tal cual; el inglés se traduce con el mismo tono sencillo y el euskera viene dado.
+  - Cambiar en los tres idiomas (el inglés, equivalente):
+    - `similar.button`: «Canciones parecidas» / «Similar songs» / «Antzeko abestiak». Es el nombre de la chispa.
+    - `similar.nothingPlaying`: «Pon una canción y después pulsa la chispa.» / eu «Jarri abesti bat eta gero sakatu txinparta.»
+    - `settings.similarIncludeOwnHint`: «Apagado, solo se añaden canciones nuevas que aún no tienes.» /
+      eu «Itzalita dagoenean, oraindik ez dituzun abesti berriak bakarrik gehitzen dira.»
 
-### T2 · App: cliente de la API y borrado de la copia · Grupo A · Estado: HECHA
+| Clave                | es                                                                                                                                                                                                                                                                                      | eu                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `similar.turnedOff`  | Parecidas apagadas. Hemos quitado las que no habían sonado.                                                                                                                                                                                                                             | Antzekoak itzalita. Entzun gabeko iradokizunak kendu ditugu.                                                                                                                                                                                                                                                                              |
+| `taste.ask.title`    | ¿Aprendo de lo que escuchas?                                                                                                                                                                                                                                                            | Entzuten duzunetik ikasiko dut?                                                                                                                                                                                                                                                                                                           |
+| `taste.ask.body`     | Si dices que sí, la app apunta qué canciones escuchas enteras, cuáles saltas y cuáles guardas, para acertar más con las parecidas y los mixes. Todo se queda en este móvil: no se envía nada a nadie. Si dices que no, funcionan igual, pero sin aprender. Puedes cambiarlo en Ajustes. | Baietz esaten baduzu, aplikazioak apuntatzen du zein abesti entzuten dituzun osorik, zein saltatzen dituzun eta zein gordetzen dituzun, antzekoekin eta nahasketekin hobeto asmatzeko. Dena mugikor honetan geratzen da: ez zaio inori ezer bidaltzen. Ezetz esaten baduzu, berdin dabiltza, baina ikasi gabe. Ezarpenetan alda dezakezu. |
+| `taste.ask.yes`      | Sí, aprende                                                                                                                                                                                                                                                                             | Bai, ikasi                                                                                                                                                                                                                                                                                                                                |
+| `taste.ask.no`       | No, gracias                                                                                                                                                                                                                                                                             | Ez, eskerrik asko                                                                                                                                                                                                                                                                                                                         |
+| `recommend.section`  | Recomendaciones                                                                                                                                                                                                                                                                         | Gomendioak                                                                                                                                                                                                                                                                                                                                |
+| `taste.setting`      | Aprender de lo que escucho                                                                                                                                                                                                                                                              | Entzuten dudanetik ikasi                                                                                                                                                                                                                                                                                                                  |
+| `taste.settingHint`  | Apunta qué escuchas entero, qué saltas y qué guardas para acertar más. Se queda en este móvil y no se envía. Al apagarlo se borra lo aprendido.                                                                                                                                         | Osorik entzuten, saltatzen eta gordetzen duzuna apuntatzen du hobeto asmatzeko. Mugikor honetan geratzen da eta ez da bidaltzen. Itzaltzean ikasitakoa ezabatzen da.                                                                                                                                                                      |
+| `taste.offConfirm`   | ¿Dejo de aprender y borro lo aprendido? Tu música no se toca.                                                                                                                                                                                                                           | Ikasteari utzi eta ikasitakoa ezabatuko dut? Zure musika ez da ukitzen.                                                                                                                                                                                                                                                                   |
+| `taste.offButton`    | Apagar y borrar                                                                                                                                                                                                                                                                         | Itzali eta ezabatu                                                                                                                                                                                                                                                                                                                        |
+| `taste.clear`        | Empezar de cero                                                                                                                                                                                                                                                                         | Hutsetik hasi                                                                                                                                                                                                                                                                                                                             |
+| `taste.clearHint`    | Borra lo aprendido hasta hoy y sigue aprendiendo desde ahora.                                                                                                                                                                                                                           | Gaur arte ikasitakoa ezabatzen du eta hemendik aurrera ikasten jarraitzen du.                                                                                                                                                                                                                                                             |
+| `taste.clearConfirm` | ¿Borro lo aprendido hasta hoy? Tu música no se toca.                                                                                                                                                                                                                                    | Gaur arte ikasitakoa ezabatuko dut? Zure musika ez da ukitzen.                                                                                                                                                                                                                                                                            |
+| `taste.clearButton`  | Borrar                                                                                                                                                                                                                                                                                  | Ezabatu                                                                                                                                                                                                                                                                                                                                   |
+| `taste.cleared`      | Hemos borrado lo aprendido                                                                                                                                                                                                                                                              | Ikasitakoa ezabatu dugu                                                                                                                                                                                                                                                                                                                   |
+| `taste.err.clear`    | No hemos podido borrar lo aprendido. Prueba otra vez.                                                                                                                                                                                                                                   | Ezin izan dugu ikasitakoa ezabatu. Saiatu berriro.                                                                                                                                                                                                                                                                                        |
+| `mixes.daily`        | Mix de hoy                                                                                                                                                                                                                                                                              | Gaurko nahasketa                                                                                                                                                                                                                                                                                                                          |
+| `mixes.weekly`       | Novedades de la semana                                                                                                                                                                                                                                                                  | Asteko berriak                                                                                                                                                                                                                                                                                                                            |
+| `mixes.dailyHint`    | Tus canciones y alguna nueva. Cambia cada día.                                                                                                                                                                                                                                          | Zure abestiak eta berriren bat. Egunero aldatzen da.                                                                                                                                                                                                                                                                                      |
+| `mixes.weeklyHint`   | Canciones que aún no tienes. Cambia cada lunes.                                                                                                                                                                                                                                         | Oraindik ez dituzun abestiak. Astelehenero aldatzen da.                                                                                                                                                                                                                                                                                   |
+| `mixes.preparing`    | Preparando tu mix…                                                                                                                                                                                                                                                                      | Zure nahasketa prestatzen…                                                                                                                                                                                                                                                                                                                |
+| `mixes.needsNetwork` | Se prepara cuando tengas internet.                                                                                                                                                                                                                                                      | Internet duzunean prestatuko da.                                                                                                                                                                                                                                                                                                          |
+| `mixes.failed`       | No hemos podido prepararlo. Lo intentamos más tarde.                                                                                                                                                                                                                                    | Ezin izan dugu prestatu. Geroago saiatuko gara.                                                                                                                                                                                                                                                                                           |
+| `mixes.note`         | Las nuevas llevan una chispa y se borran cuando cambia el mix. Si te gusta una, guárdala en tu música.                                                                                                                                                                                  | Berriek txinparta bat dute eta nahasketa aldatzean ezabatzen dira. Bat gustatzen bazaizu, gorde zure musikan.                                                                                                                                                                                                                             |
+| `mixes.save`         | Guardar como playlist                                                                                                                                                                                                                                                                   | Gorde playlist gisa                                                                                                                                                                                                                                                                                                                       |
+| `mixes.saveName`     | {name} ({date})                                                                                                                                                                                                                                                                         | {name} ({date})                                                                                                                                                                                                                                                                                                                           |
+| `mixes.saved`        | Guardado en tus playlists. Las canciones nuevas se descargan ahora.                                                                                                                                                                                                                     | Zure playlistetan gordeta. Abesti berriak orain deskargatzen dira.                                                                                                                                                                                                                                                                        |
+| `mixes.setting`      | Mixes diario y semanal                                                                                                                                                                                                                                                                  | Eguneko eta asteko nahasketak                                                                                                                                                                                                                                                                                                             |
+| `mixes.settingHint`  | Prepara dos listas en Playlists y descarga sus canciones nuevas solo con wifi: unos 200 MB a la semana y 100 MB ocupados.                                                                                                                                                               | Bi zerrenda prestatzen ditu Playlistak atalean eta abesti berriak wifiarekin bakarrik deskargatzen ditu: 200 MB inguru astean eta 100 MB beteta.                                                                                                                                                                                          |
+| `mixes.offConfirm`   | ¿Quitamos los mixes y borramos sus canciones descargadas? Las que has guardado se quedan.                                                                                                                                                                                               | Nahasketak kendu eta deskargatutako abestiak ezabatuko ditugu? Gorde dituzunak geratzen dira.                                                                                                                                                                                                                                             |
+| `mixes.offButton`    | Quitar los mixes                                                                                                                                                                                                                                                                        | Kendu nahasketak                                                                                                                                                                                                                                                                                                                          |
 
-- Archivos (exclusivos): `apps/web/src/api/client.ts`, `apps/web/src/stores/offline.ts`,
-  `apps/web/src/offline/cloudflareWipe.ts`, `apps/web/test/apiClient.test.ts`, `apps/web/test/cloudflareWipe.test.ts`
-- Leer como contexto: `apps/web/src/offline/audioCache.ts`, `apps/web/src/offline/db.ts`,
-  `apps/web/src/stores/library.ts`, `apps/web/src/stores/libraryCache.ts`, `apps/web/src/player/libraryLinks.ts`
-- Qué hacer:
-  - `client.ts`: leer primero el cuerpo del error y avisar después. 401 con `session_revoked`: avisar a
-    `onSessionRevoked` con la conexión usada, desde `api` y desde `apiFor`, también en `/api/auth/*`, y
-    **no** a `onUnauthorized`. Cualquier otro 401: como hoy. Añadir los métodos de «Contratos»; la
-    conversión a `server_outdated` que hace `replaceAudio` pasa a una función común.
-  - `offline.ts`: acción `forgetTracks`. Trabaja sobre lo que hay de verdad (Cache Storage más el almacén
-    `offline`), aunque `init()` no haya corrido. Cancela la rotación programada y sube un contador; `run`,
-    `download` y `adopt` lo comprueban tras cada espera para no volver a guardar una canción ya borrada.
-  - `wipeCloudflareCopy(homeIsCloudflare)`:
-    1. Leer los ids de `library:cloudflare` y `library:drive` (almacén `kv`).
-    2. Si Cloudflare está en uso, vaciar `useLibrary` (`tracks`, `order`, `playlists`, `folders`,
-       `loaded: false`, `error: null`). El reproductor suelta esas canciones solo (`watchRemovals`).
-    3. `forgetTracks`: ids de Cloudflare y, solo si Cloudflare está en uso, los que tampoco sean de Drive.
-    4. Borrar `library:cloudflare` y la caché `aske-covers` (solo contiene portadas de Cloudflare).
-  - Se puede repetir sin problema. Si algo falla, lanza el error después de intentar los demás pasos.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] `session_revoked` avisa solo a `onSessionRevoked`; 401 genérico, 503 y fallo de red, nunca.
-  - [ ] `apiFor` avisa con su propia conexión y sigue sin avisar a `onUnauthorized`.
-  - [ ] Un 404 «Unknown endpoint» en `sessions()` da `server_outdated`.
-  - [ ] El borrado quita audio y biblioteca de Cloudflare y conserva las entradas de Drive, y los almacenes
-        `tracks`, `playlists` y `local-extras`.
-  - [ ] Una descarga en marcha durante el borrado no deja la canción guardada.
-- Verificación: `npx vitest run test/apiClient.test.ts test/cloudflareWipe.test.ts test/offlineHidden.test.ts --root apps/web`
-
-### T3 · Tipos compartidos, textos y ayuda · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): `packages/shared/src/index.ts`, `packages/shared/src/workerFeatures.ts`,
-  `packages/shared/test/workerFeatures.test.ts`, `apps/web/src/stores/serverUpdate.ts`,
-  `apps/web/test/serverUpdate.test.ts`, `apps/web/src/i18n/sessions.ts`, `apps/web/src/i18n/oldWorker.ts`,
-  `apps/web/src/i18n/es.ts`, `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/eu.ts`,
-  `apps/web/src/help/articles/problems.ts`, `apps/web/src/help/articles/cloudflare.ts`,
-  `apps/web/src/help/articles/cloudflareSetup.ts`
-- Leer como contexto: `apps/web/src/i18n/pairing.ts` (patrón), `apps/web/test/help.test.ts`
-- Qué hacer:
-  - Tipos, límite y función `sessions` de «Contratos».
-  - `serverUpdate.ts`: de lo que falta **por versión**, quitar las funciones que ni la propia app tiene
-    todavía (`workerHas(__APP_VERSION__, f)`). Lo detectado al usar la app (`detected`) cuenta siempre.
-    Ajustar los tests calculando lo esperado, para que pasen con 0.20.1 y también con 0.21.0.
-  - `i18n/sessions.ts` con todas las claves en en, es y eu, incluido en los tres diccionarios. Sin jerga.
-    Textos clave en español:
-    - `closeConfirm`: «¿Cerrar la sesión de «{name}»? Cuando ese dispositivo vuelva a tener internet, se
-      borrarán de él las canciones de Cloudflare guardadas para escuchar sin conexión. Tu música sigue en
-      tu Cloudflare.»
-    - `olderNote`: «Un dispositivo que conectaste antes de actualizar el servidor aparece aquí la próxima
-      vez que lo uses.»
-    - `outdated`: «Para ver tus dispositivos y cerrar su sesión hay que actualizar tu servidor. Tu música
-      sigue funcionando igual.»
-    - `serverNotReady`: «Tu servidor no puede comprobar los dispositivos ahora mismo. Espera un poco y
-      vuelve a intentarlo. Si sigue igual, puede que su actualización esté a medias.»
-    - `sessionClosed.wiped`: «Alguien ha cerrado la sesión de este dispositivo desde otro. Hemos borrado de
-      aquí las canciones de Cloudflare guardadas para escuchar sin conexión. Tu música sigue en Cloudflare,
-      y la de «Este dispositivo» y Google Drive no se ha tocado.»
-    - `sessionClosed.pending`: lo mismo, pero «Estamos borrando… Si no termina, seguirá al abrir la app».
-  - Artículo nuevo `cloudflare-sessions` en `cloudflare.ts`: ver la lista, renombrar, cerrar una o todas,
-    qué le pasa al otro dispositivo, 400 días sin uso, y que con el servidor antiguo no aparece
-    (enlace a `cloudflare-update`). Enlazarlo desde `cloudflare-connect`.
-  - `lost-device`, parte de Cloudflare, en este orden: (1) desde otro dispositivo conectado, **Ajustes →
-    Dispositivos conectados → Cerrar sesión**; no hace falta cambiar la clave y los demás siguen conectados;
-    (2) si ahí pone que hay que actualizar el servidor, actualizarlo primero, y el móvil perdido aparece
-    cuando se use, o usar «Cerrar todas las demás»; (3) cambiar la clave solo si no hay otro dispositivo
-    conectado, si no se puede actualizar o si alguien puede tener la clave, con los pasos actuales.
-    Drive y «Este dispositivo» no cambian.
-  - `cloudflare-old`: añadir la línea de los dispositivos conectados.
-  - Los enlaces entre artículos van en el mismo orden en los tres idiomas.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Paridad de claves y de `{variables}` en en, es y eu.
-  - [ ] Ningún artículo dice ya que cambiar la clave sea la única forma de echar un dispositivo.
-  - [ ] Con app 0.20.1 y servidor 0.20.1 no sale ningún aviso de actualizar.
-- Verificación: `npx vitest run test/i18n.test.ts test/help.test.ts test/serverUpdate.test.ts test/workerFeatures.test.ts --root apps/web && npx vitest run test/workerFeatures.test.ts --root packages/shared`
+  - [ ] Todas las claves existen en es, en y eu, y ningún texto usa jerga.
+  - [ ] No queda «Añadir parecidas» en `src/i18n`.
+  - [ ] `mixesEnabled` vale `true` también para quien ya tenía preferencias guardadas.
+- Verificación: `npx vitest run test/i18n.test.ts --root apps/web`
 
-### T4 · Servidor: autenticación, rutas y smoke test · Grupo B (tras T1 y T3) · Estado: HECHA
+### T2 · Gusto: guardar, medir y permiso · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/api/src/env.ts`, `apps/api/src/lib/auth.ts`, `apps/api/src/lib/crypto.ts`,
-  `apps/api/src/lib/pairing.ts`, `apps/api/src/routes/auth.ts`, `apps/api/test/unit.test.ts`,
-  `apps/api/test/authRoutes.test.ts`, `scripts/smoke.mjs`
-- Leer como contexto: `apps/api/src/lib/sessions.ts`, `apps/api/src/index.ts`, `apps/api/src/lib/http.ts`, `apps/api/test/sqliteD1.ts`
+- Archivos (exclusivos): `src/offline/db.ts`, `src/taste/types.ts`, `src/taste/score.ts`,
+  `src/taste/repo.ts`, `src/taste/tracker.ts`, `src/stores/taste.ts`, `src/main.tsx`,
+  `test/offlineDb.test.ts`, `test/tasteScore.test.ts`, `test/tasteTracker.test.ts`, `test/tasteStore.test.ts`
+- Leer como contexto: `src/stats/listen.ts`, `src/stats/tracker.ts`, `src/stats/repo.ts`,
+  `src/similar/dedupe.ts`, `src/similar/types.ts`, `src/lib/trackLookup.ts`, `src/lib/storage.ts`
 - Qué hacer:
-  - `auth.ts`: `authenticate(c)` devuelve `key`, sesión activa (con su `id` y si vino por Bearer, `?t=` o
-    cookie), `revoked` o `unauthorized`. Mismo orden que hoy: Bearer, `?t=` solo en `/media/`, cookie. Un
-    Bearer que no tenga forma exacta de token se compara con la clave, sin tocar D1.
-    Un error de D1 da 503 `sessions_unavailable`, con el detalle en `console.error`.
-  - `requireAuth`: 401 `session_revoked` o `unauthorized`; guarda el resultado en `c.set('auth', …)`
-    (`Variables` en `AppEnv`). Renovación según «Decisiones»; con cookie, `Set-Cookie` después de `next()`.
-    Si falla la renovación, se registra y la petición sigue.
-  - `/status`: responde según «Contratos» y renueva la cookie. **No** borrar la cookie de una sesión
-    revocada: la app la necesita para confirmar.
-  - `pairing.ts`: `claimPairingCode` recibe la `NewSession` y, en un `batch`, inserta la sesión, borra el
-    código solo si la sesión existe y la relee. Los intentos fallidos se cuentan como hoy.
-    `storePairingCode` recibe el `id` de quien lo pide (null con la clave) y solo guarda si sigue activo;
-    si no, 401 `session_revoked`.
-  - `/pair`: token `v2` y dispositivo según el `User-Agent`; después `purgeSessions`, sin que su fallo
-    impida vincular. Error de D1: 503. Un código válido no se gasta si no se pudo crear la sesión.
-  - `/logout`: cierra la sesión propia si la hay y borra la cookie siempre; un fallo de D1 se registra.
-  - Rutas `sessions` de «Contratos», validadas con zod y `assertId(id, 'Session')`.
-  - Quitar `createSessionToken` y `verifySessionToken` de `crypto.ts` y pasar sus tests a las nuevas.
-  - `smoke.mjs`: esperar `v2.`; pasos nuevos: `v1` firmado a mano que entra y sale en la lista, renombrar,
-    cerrar uno (401 `session_revoked` en `/api` y en `/media?t=`, y `reason` en `/status`), un `v1` nunca
-    visto tras «cerrar las demás», código de vinculación anulado, preflight de PATCH y DELETE, la lista no
-    contiene tokens, la CLI con la clave sigue entrando y `logout` invalida ese token con 401 genérico.
+  - `db.ts`: versión 9, almacén `taste` (`keyPath: 'id'`, índice `by-at` sobre `at`). No tocar los demás.
+  - `score.ts`:
+    - Clave de canción: `songKey` de `dedupe.ts`. `artistKey(a)`: primer artista (cortar en `,`, `feat.`,
+      `ft.`) y `songKey('', primero).slice(1)`. Ignorar claves vacías.
+    - Señal de una escucha: `ratio < 0.2` → −1 si es sugerida, −0.5 si es propia; `0.2 ≤ ratio < 0.8` → +0.1;
+      `ratio ≥ 0.8` → +1, o +1.5 si la misma canción ya tuvo otra ≥ 0.8 en las 24 h anteriores. `keep` → +2.
+    - Por cada clave (canción y, aparte, artista) y cada vida media H (7 y 60 días):
+      `S = Σ positivas·2^(−edad/H) + (Σ negativas·2^(−edad/H))·n/(n+2)`, con `n` = número de negativas de esa clave.
+      Valor acotado `S / (|S| + 2)`. Resultado de la clave: `0.6·valor(7 d) + 0.4·valor(60 d)`.
+    - Afinidad: `0.6·artista + 0.4·canción`, entre −1 y 1. Desconocidos, 0. Edades negativas (reloj cambiado) = 0.
+  - `tracker.ts`: separar `createTasteTracker(deps)` (puro, con `repo`, `isEnabled`, `lookup`, `newId`) de
+    `startTasteTracker()`, que lo conecta a `usePlayer`, `useTaste` y `pagehide`. Usa `startSession`,
+    `advanceSession` e `isRestart`. Solo `mode === 'track'` y sin podcasts; `lookup` usa `findTrack`, así
+    ve también las `sg-`. Al cerrar la escucha:
+    - no se guarda si se oyó menos de 3 s o no se sabe la duración;
+    - `ratio = min(1, oído / duración)`;
+    - si `ratio < 0.2` y (empezó pasado el 20 % de la canción o la última posición quedó a menos de 15 s del
+      final), no se guarda.
+    - En `pagehide` se guarda solo si `ratio ≥ 0.8`, con el mismo `id`, para que el cierre normal lo sobrescriba.
+    - Si se apaga el permiso, se tira la escucha abierta.
+    - Al arrancar, con permiso, `purgeBefore(now − 180 días)`.
+  - `stores/taste.ts`: según el contrato. `setEnabled(false)` guarda primero el «no» y después borra. Los
+    fallos van a `console.error` y al toast `taste.err.clear`. Exportar `setTasteRepo`/`getTasteRepo` para tests.
+  - `main.tsx`: `if (isNative) startTasteTracker();` junto al de estadísticas, con un comentario de una línea.
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] Sin la tabla `sessions`: 503 con token y normal con la `ACCESS_KEY`.
-  - [ ] Dos peticiones en la misma hora escriben en D1 como mucho una vez.
-  - [ ] `Set-Cookie` con 400 días sale en `status` y `library` cuando toca, y nunca en `/media/`.
-  - [ ] Un código creado o canjeado por una sesión ya cerrada no da acceso.
-  - [ ] Nombre vacío, de más de 60 caracteres o solo con caracteres de control: 400.
-  - [ ] `npm run test:e2e` pasa.
-- Verificación: `npx vitest run --root apps/api && npm run typecheck -w @aske/api && npm run test:e2e`
+  - [ ] Un salto suelto de una sugerida da una afinidad de su artista entre −0,1 y 0; cinco, por debajo de −0,3.
+  - [ ] Saltar una propia resta menos que saltar una sugerida; repetir suma más que oír una vez.
+  - [ ] Lo de hoy pesa más que lo de hace 30 días, y lo de hace 30 días sigue contando.
+  - [ ] Sin permiso no se escribe nada, ni escuchas ni `recordKeep`; apagarlo a mitad de canción tampoco escribe.
+  - [ ] Cerrar la app al 30 % no guarda nada; repetir una canción guarda dos escuchas.
+  - [ ] Retomar una canción en el 95 % y acabarla no cuenta como salto.
+  - [ ] Pasar de la versión 8 a la 9 solo crea `taste`.
+- Verificación: `npx vitest run test/offlineDb.test.ts test/tasteScore.test.ts test/tasteTracker.test.ts test/tasteStore.test.ts --root apps/web`
 
-### T5 · App: reaccionar a una sesión cerrada · Grupo B (tras T2 y T3) · Estado: HECHA
+### T3 · Motor de parecidas y acción del reproductor · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/stores/setup.ts`, `apps/web/src/stores/sessionClosed.ts`,
-  `apps/web/src/App.tsx`, `apps/web/src/views/PairView.tsx`, `apps/web/test/sessionClosed.test.ts`,
-  `apps/web/test/setupInit.test.ts`
-- Leer como contexto: `apps/web/src/api/client.ts`, `apps/web/src/offline/cloudflareWipe.ts`,
-  `apps/web/src/lib/timeout.ts`, `apps/web/src/lib/storage.ts`, `apps/web/test/pairing.test.ts`
+- Archivos (exclusivos): `src/similar/youtube.ts`, `src/similar/rank.ts` (nuevo), `src/similar/pick.ts`,
+  `src/similar/expiry.ts`, `src/similar/protect.ts` (nuevo), `src/stores/player.ts`, `src/player/types.ts`,
+  `test/similarYoutube.test.ts`, `test/similarRank.test.ts` (nuevo), `test/similarPick.test.ts`,
+  `test/similarExpiry.test.ts`, `test/playerSuggested.test.ts`
+- Leer como contexto: `src/similar/mix.ts`, `src/player/reorder.ts`
 - Qué hacer:
-  - `sessionClosed.ts` exporta `startSessionWatch(): () => void`, que `App.tsx` llama **antes** de `init()`.
-    Escucha `onSessionRevoked` y atiende un aviso cada vez:
-    1. Ignorar si la conexión (`baseUrl` y `token`) no es la activa ni la guardada.
-    2. Confirmar con `apiFor(conn).status()` y tiempo límite. Si falla o dice `paired: true`, no hacer nada.
-       Si no trae `reason`, pasar a `pair` sin borrar (solo si Cloudflare está en uso).
-    3. Volver a comprobar que la conexión sigue siendo la misma.
-    4. Guardar `session-closed = 'pending'`. Con Cloudflare en uso: `status: 'pair'`, quitar el token muerto
-       de la configuración y conservar `baseUrl`. Olvidar `savedCloudflare`.
-    5. `wipeCloudflareCopy(...)` y marcar `wiped`. Si falla, registrar el error y dejar `pending`.
-    6. Si Cloudflare no estaba en uso: `toast(t('sessionClosed.toast'))` y quitar la marca.
-  - Al arrancar con la marca en `pending`, repetir el borrado aunque no haya red.
-  - `setup.ts`: con marca y casa Cloudflare, `init()` va directo a `pair` sin red. Si `status()` responde
-    `session_revoked` (en `init` y `chooseCloudflare`), llamar a `notifySessionRevoked` y mostrar `pair`.
-    Un 5xx en `init` deja `ready`. `use()` con Cloudflare limpia la marca y `closedSession`; con otra casa,
-    solo si ya estaba en `wiped`.
-  - `PairView`: aviso con `sessionClosed.title` y el texto según `closedSession`; el código
-    `sessions_unavailable` muestra `sessions.serverNotReady`.
-- TDD: sí (menos el aviso visual)
+  - `youtubeCandidates`: hasta `maxSeeds` semillas (4 por defecto), en tandas de 3 peticiones. Cada vídeo sale
+    una vez, con `relation = Σ peso(semilla)·10/(10 + posición)`; posición desde 0. Peso 1 para la primera
+    semilla y 0.5 para las demás; con `equalWeight`, 1 para todas. Ordenar por `relation` y, a igualdad, por
+    aparición. `null` si fallan todas; `[]` si no hay nada.
+  - `rankCandidates`: nota `relation · (1 + tasteWeight · affinity({ title, artist: author }))`; sin afinidad,
+    mismo orden. Orden estable.
+  - `withNewArtists`: los `limit` primeros, pero con al menos `ceil(limit · share)` de artistas nuevos si los
+    hay: los que falten sustituyen a los últimos que no lo son. Conserva el orden relativo.
+  - `pickFromLibrary`: el corte `score >= 1` se mantiene; después se ordena por `score · (1 + 0.5 · affinity)`.
+  - `expiredSuggestions`: un id protegido no caduca nunca. `protect.ts`: proveedor en memoria; por defecto, vacío.
+  - `stopSimilar()` en el reproductor: quita de `context` las `suggested` que van después de `index`, deja en
+    `suggested` solo las que siguen en `context` hasta `index` incluido, pone `similarOn: false` y guarda. No
+    toca `queue`, `original`, la canción que suena ni la posición, y no enseña avisos.
+  - El tipo `Affinity` se importa con `import type` de `../taste/types`, que crea T2 a la vez.
+- TDD: sí
 - Criterios de aceptación:
-  - [ ] Sin confirmación no se llama a `wipeCloudflareCopy`: red caída, 503, 401 genérico, `paired: true`.
-  - [ ] Un aviso de una conexión anterior, tras vincular de nuevo, no borra nada.
-  - [ ] Con la casa en Drive o en el dispositivo se borra la copia de Cloudflare y la app sigue como estaba.
-  - [ ] Un borrado interrumpido termina en el siguiente arranque sin red.
-  - [ ] No se tocan `aske.uploadCancels.v1`, `downloads-v1` ni `copy-job`.
-- Verificación: `npx vitest run test/sessionClosed.test.ts test/setupInit.test.ts test/pairing.test.ts test/pairView.test.ts test/setupOtherDevice.test.ts --root apps/web`
+  - [ ] Un vídeo que sale en dos semillas supera a otro igual de alto que sale en una secundaria.
+  - [ ] Un artista muy saltado baja y uno querido sube, sin añadir ni quitar candidatas.
+  - [ ] `stopSimilar` con una sugerida sonando la deja sonar y quita las pendientes, con y sin aleatorio.
+  - [ ] Un id protegido con más de 15 minutos no caduca; sin protección, sí.
+- Verificación: `npx vitest run test/similarYoutube.test.ts test/similarRank.test.ts test/similarPick.test.ts test/similarExpiry.test.ts test/playerSuggested.test.ts --root apps/web`
 
-### T6 · App: lista de dispositivos en Ajustes · Grupo B (tras T2 y T3) · Estado: HECHA
+### T4 · Almacén de Parecidas: gusto, encender y apagar · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/components/settings/SessionsPanel.tsx`, `apps/web/src/lib/sessions.ts`,
-  `apps/web/src/views/SettingsView.tsx`, `apps/web/test/sessionsLabel.test.ts`
-- Leer como contexto: `apps/web/src/components/ServerUpdatePanel.tsx`, `apps/web/src/components/settings/DeviceSection.tsx`,
-  `apps/web/src/stores/ui.ts` (`confirmDialog`, `promptDialog`), `apps/web/src/i18n/sessions.ts`
+- Archivos (exclusivos): `src/stores/similar.ts`, `test/similarStore.test.ts`
+- Leer como contexto: los archivos de T3 en `src/similar/`, `src/stores/taste.ts`, `src/taste/score.ts`,
+  `src/similar/mix.ts`, `src/similar/wait.ts`
 - Qué hacer:
-  - `lib/sessions.ts`, funciones puras: `sessionName(session, t)` (nombre puesto; si no, «Android · Pixel 8» o
-    `browserOn`; si no hay datos, `unknownDevice`) y `lastUsedText(at, now, language, t)` (menos de 2 h, hoy,
-    ayer o fecha; el dato tiene una hora de margen, no fingir más precisión).
-  - Panel solo con casa Cloudflare, encima de `ServerUpdatePanel`. El actual primero, con su marca y sin botón
-    de cerrar (para eso está «Desconectar de Cloudflare»). Los demás: renombrar y cerrar, con confirmación.
-    El actual también se renombra. «Cerrar todas las demás» si hay otros o si puede haber antiguos sin
-    aparecer (mostrarlo siempre, con `olderNote`).
-  - Estados: cargando, sin conexión con «Reintentar», servidor antiguo (`server_outdated`: texto `outdated`,
-    ayuda `cloudflare-update` y `markOutdated('sessions')`) y lista. Tras cada acción, recargar. Botones
-    desactivados mientras se espera. Un 404 al cerrar cuenta como ya cerrada.
-  - Enlace de ayuda a `cloudflare-sessions`. Clases CSS que ya existen (`panel`, `setting`, `btn small`), a
-    390 px sin desbordar con un nombre de 60 caracteres. Etiquetas accesibles con el nombre del dispositivo.
-- TDD: no en el panel; tests normales de las dos funciones puras
+  - `SEED_LOOKAHEAD = 3`. En `refillSeeds`, no usar la última sugerida que sonó si su afinidad es negativa.
+  - En `mixIntoUpcoming` y `refill`: `loadAffinity()`, `rankCandidates(…, SIMILAR_TASTE_WEIGHT)`,
+    `filterYoutube(…, known, Infinity)` y `withNewArtists(…, límite de antes, esArtistaNuevo, 0.2)`. Es nuevo
+    el artista cuyo `artistKey` no está en la biblioteca. Pasar la afinidad también en `LibraryContext`.
+    Sacar lo común de las dos a una función.
+  - `epoch`: `turnOff()` lo sube, pone `busy: false`, da por terminada la reposición en curso
+    (`refilling = false`, `refillDone = Promise.resolve()`), llama a `player().stopSimilar()`, muestra
+    `similar.turnedOff` y lanza `cleanup()`. `shuffleIn` y `refill` guardan su `epoch` al empezar y, si ha
+    cambiado, no tocan la cola, no avisan (tampoco de errores) y no cambian `busy`, `refilling` ni
+    `lastRefillFailAt`.
+  - `toggle`, `adopt`, `preload` (con `waitForSuggestion` y `SUGGESTION_WAIT_MS`), `retryFailed`, `known` y
+    `ready` según el contrato. `adopt` no pisa las que ya existen.
+  - `keep(id)`: además, `recordKeep({ trackId: id, title, artist })`.
+  - `cleanup()`: pasar `protectedSuggestions()`. Si una que se borra se está descargando, `Downloader.cancel`
+    con el error registrado, sin romper nada.
+- TDD: sí
 - Criterios de aceptación:
-  - [ ] Los cuatro estados se ven con textos traducidos.
-  - [ ] Ninguna acción de cerrar se ejecuta sin confirmar.
-  - [ ] Los tests comparan con `t('clave')`, no con texto literal.
-- Verificación: `npx vitest run test/sessionsLabel.test.ts --root apps/web && npm run typecheck -w @aske/web`
+  - [ ] Apagar durante una búsqueda o una reposición: al llegar la respuesta, la cola no cambia y no hay avisos.
+  - [ ] Apagar y encender enseguida funciona sin esperar a la búsqueda anterior.
+  - [ ] Sin permiso, `loadAffinity` da `null` y todo funciona como antes.
+  - [ ] Una protegida que ya sonó no se borra a los 15 minutos.
+  - [ ] `preload` reintenta una marcada como `failed`. Los tests de antes siguen valiendo, salvo los de semillas.
+- Verificación: `npx vitest run test/similarStore.test.ts test/trackLookup.test.ts test/playerSuggestionWait.test.ts --root apps/web`
 
-### T7 · Test de navegador con dos dispositivos y documentación · Grupo C (tras T4, T5 y T6) · Estado: HECHA
+### T5 · Chispa, hoja de permiso y Ajustes · Grupo C · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/test/browser/v21_sessions.py`, `apps/web/test/browser/README.md`,
-  `docs/architecture.md`, `docs/api/worker.md`, `docs/v2/architecture.md`, `docs/adr/0003-single-owner-auth.md`,
-  `docs/deployment.md`, `docs/PRIVACY.md`, `docs/ESTADO.md`
-- Leer como contexto: `apps/web/test/browser/v19_old_worker.py`, `apps/web/test/browser/v20_now_playing.py`,
-  `apps/web/src/components/settings/SessionsPanel.tsx`, `apps/web/src/i18n/sessions.ts`
+- Archivos (exclusivos): `src/components/player/SparkButton.tsx` (nuevo),
+  `src/components/player/TasteConsentSheet.tsx` (nuevo), `src/components/player/NowPlaying.tsx`,
+  `src/components/player/SimilarButton.tsx`, `src/components/player/QueuePanel.tsx`,
+  `src/components/settings/RecommendationsSection.tsx` (nuevo), `src/views/SettingsView.tsx`
+- Leer como contexto: `src/components/stats/ConsentSheet.tsx`, `src/components/stats/StatsSettingsPanel.tsx`,
+  `src/components/player/MiniPlayer.tsx` (`LikeButton`), `src/stores/similar.ts`, `src/stores/taste.ts`
 - Qué hacer:
-  - `v21_sessions.py`, build normal, contra `wrangler dev` con la clave local; textos leídos por clave;
-    `aske:stats-consent-v2` = `"off"`; capturas en `shots/shots21/`. Dos contextos de Chromium, A y B:
-    1. B empieza en «Este dispositivo» e importa una canción; después pasa a Cloudflare.
-    2. Hay una canción en Cloudflare (subida con la clave) y B la guarda sin conexión.
-    3. B usa un token `v1` firmado en el test y puesto como cookie; aparece solo en la lista de A.
-    4. A renombra B a «Móvil de Ane»; sigue tras recargar.
-    5. En B, un 503 y un 401 genérico simulados no borran la copia.
-    6. A cierra B y confirma. B sin red conserva la música; al volver la red ve el aviso, la caché
-       `aske-audio-v1` queda sin esa canción y `library:cloudflare` no existe.
-    7. En B sigue la canción de «Este dispositivo» (almacén `tracks` y archivo).
-    8. B vuelve a vincularse con un código; A pulsa «Cerrar todas las demás» y sigue dentro.
-    9. Servidor antiguo (404 «Unknown endpoint» simulado): el panel lo explica y la biblioteca funciona.
-  - `architecture.md`: tabla `SESSIONS` en el diagrama de datos y la sección Security (tokens, autorregistro,
-    corte, 503, doble confirmación). `api/worker.md`: rutas, errores y tokens `v2`. ADR 0003: apéndice de la
-    fase 17. `deployment.md`: cerrar un dispositivo desde Ajustes, la clave como último recurso, y que la
-    migración va **antes** del Worker porque sin ella los dispositivos reciben 503. `PRIVACY.md` (es y en):
-    tu propio Cloudflare guarda el tipo o nombre de cada dispositivo y cuándo se usó; nadie más lo recibe.
-  - `v2/architecture.md`: fila 17 como hecha y sin publicar (irá en v0.21.0), más unas notas breves.
-    `ESTADO.md`: fase 17 lista en local, qué falta para publicarla, y quitar la decisión antigua del token
-    de 400 días sin revocación. No tocar versiones ni `docs/releases/`.
+  - `SparkButton({ onAsk })`: `Sparkles` de 24 px en `icon-btn`, dentro del mismo `span` del corazón que corta
+    `onPointerDown`. Solo si `isNative` y la canción no es un podcast. Encendida (`on`, `aria-pressed`) con
+    `similarOn || busy`; buscando, `Loader2` girando y etiqueta `similar.working`, pero **sin** desactivarse. La
+    etiqueta normal es `similar.button`. Al tocar para encender con `consent === 'unset'`, llama a `onAsk`; en
+    los demás casos, `toggle()`. Cortar también la propagación del clic.
+  - `TasteConsentSheet`: usa `Sheet`, los textos `taste.ask.*` y el enlace a la política (`stats.consent.privacy`).
+    «Sí» y «No» guardan la respuesta y encienden Parecidas; cerrarla solo enciende Parecidas. Se pinta en
+    `NowPlaying`, junto a `SleepTimerSheet`, fuera de `SwipeableSong`.
+  - `SimilarButton`: queda solo «Cambiar parecidas», visible con `similarOn` y alguna en `suggested`.
+  - `RecommendationsSection` (solo Android, después de `PlaybackSection`): interruptor de aprender
+    (`id="taste-enable"`, con confirmación al apagar), «Empezar de cero» si está encendido, e interruptor de
+    mixes (`id="mixes-enable"`, `prefs.mixesEnabled`, con confirmación al apagar) que llama a `useMixes.setEnabled`.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] El test pasa entero dos veces seguidas contra la misma base local.
-  - [ ] `npm run docs:check` pasa y ningún documento dice ya que no se puede cerrar un solo dispositivo.
-- Verificación: `npm run db:migrate:local && npm run build`, con `npm run dev:api` en marcha `python3 apps/web/test/browser/v21_sessions.py`, y `npm run docs:check`
+  - [ ] Tocar la chispa no arrastra la portada ni cambia de canción.
+  - [ ] La pregunta sale solo la primera vez, y no vuelve tras contestar sí o no.
+  - [ ] En la web no aparecen ni la chispa ni la sección de Ajustes.
+  - [ ] Con títulos largos a 360 px de ancho, la chispa y el corazón se ven enteros.
+- Verificación: revisión manual con el build `fakenative` y `npx vitest run test/i18n.test.ts --root apps/web`
+
+### T6 · Lógica pura de los mixes · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `src/mixes/types.ts`, `src/mixes/dates.ts`, `src/mixes/compose.ts`,
+  `test/mixesDates.test.ts`, `test/mixesCompose.test.ts`
+- Leer como contexto: `src/taste/types.ts`, `src/taste/score.ts` (`artistKey`), `src/storage/types.ts`
+- Qué hacer:
+  - Fechas con la hora local (`getFullYear`, `getDate`…), nunca con `toISOString`. La semana empieza el lunes.
+  - `seededRng(key)`: generador pequeño y estable a partir de un texto, para que un mismo día dé lo mismo.
+  - `pickOwn`: nota `1.5·afinidad + 0.5 si es favorita + 0.2 si se añadió en los últimos 30 días + 0.6·rng() − 0.5
+si estaba en el mix anterior`; de mayor a menor, máximo 3 por artista. Si así no se llega a `limit`, se
+    completa sin ese tope. Nunca repite.
+  - `pickSeeds`: la misma nota, una por artista.
+  - `spreadNew`: reparte las nuevas de forma uniforme, empieza por una propia y no pone dos nuevas seguidas
+    mientras haya propias de sobra. Sin propias, devuelve las nuevas.
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] El domingo a las 23:59 y el lunes a las 00:00 dan semanas distintas, también en el cambio de hora y de año.
+  - [ ] Misma clave y mismos datos, mismo resultado; al día siguiente, otro.
+  - [ ] Sin afinidad salen sobre todo favoritas; con afinidad manda lo escuchado y lo muy saltado queda fuera.
+  - [ ] Con 6 canciones propias salen 6 y como mucho 3 nuevas; con 0, lista vacía.
+- Verificación: `npx vitest run test/mixesDates.test.ts test/mixesCompose.test.ts --root apps/web`
+
+### T7 · Ayuda, privacidad y documentos · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `src/help/articles/listen.ts`, `src/help/articles/privacy.ts` y, en la raíz del
+  repositorio, `docs/PRIVACY.md`, `docs/adr/0014-on-device-taste.md` (nuevo), `docs/adr/README.md`,
+  `docs/v2/architecture.md`, `docs/ESTADO.md`
+- Leer como contexto: este plan (Decisiones), `src/i18n/recommend.ts`, `docs/adr/0013-opt-in-listening-stats.md`
+- Qué hacer (ayuda en es, en y eu, en lenguaje sencillo y con los mismos enlaces en los tres):
+  - Artículo `similar-songs`: chispa junto al corazón (un toque enciende, otro apaga y quita las que no han
+    sonado), «Cambiar parecidas» en la cola, **la que suena y las 3 siguientes**, qué aprende si dices que sí
+    (escuchar entera, saltar, guardar; esta semana pesa más), que un salto suelto casi no cuenta y cómo borrarlo.
+  - Artículo nuevo `mixes` (sección `listen`): qué son, cuándo cambian, 5 canciones como mínimo, solo wifi para
+    descargar antes, qué pasa sin wifi (se baja poco antes de su turno y gasta datos), que las nuevas se borran
+    al cambiar el mix, cómo guardar una o toda la lista, cómo apagarlos y que solo está en Android.
+  - Artículo `privacy`: un párrafo sobre lo aprendido, con enlace a `similar-songs`.
+  - `docs/PRIVACY.md` (en y es, y la fecha): permiso aparte del de estadísticas; qué se guarda (título,
+    artista, porcentaje, si era sugerida, fecha y si la guardaste); 180 días; nunca se envía; cómo apagarlo y
+    borrarlo. Decir también que, con o sin permiso, el móvil recuerda hasta 500 sugeridas que ya sonaron para no
+    repetirlas, y que para buscar parecidas y mixes se pregunta a YouTube por algunas de tus canciones.
+  - ADR 0014: por qué se aprende en el móvil, con permiso propio y porcentaje en vez de minutos. En «Introduced
+    in» poner «phase 19». Añadirlo a la tabla del README.
+  - `docs/v2/architecture.md`: fila 19 sin marcar y nota breve. `docs/ESTADO.md`: la fase 19 en curso, pendiente
+    de probar en un móvil: descarga con wifi, cambio de día y chispa.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] No queda «las 5 siguientes» ni «Añadir parecidas» en la ayuda, en ningún idioma.
+  - [ ] Ningún texto promete más de lo que hace la app (datos móviles, sugeridas recordadas).
+- Verificación: `npx vitest run test/help.test.ts --root apps/web && npm run docs:check`
+
+### T8 · Almacén de mixes y descarga previa · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `src/stores/mixes.ts`, `src/mixes/preload.ts`, `src/mixes/watch.ts`,
+  `test/mixesStore.test.ts`, `test/mixesPreload.test.ts`
+- Leer como contexto: `src/mixes/*`, `src/stores/similar.ts`, `src/similar/rank.ts`, `src/similar/protect.ts`,
+  `src/similar/pick.ts`, `src/lib/power.ts`, `src/lib/mainLibrary.ts`, `src/stores/libraryCache.ts` (`homeKind`),
+  `src/downloads/jobsStore.ts` (`isActive`, `enqueue`)
+- Qué hacer:
+  - Registrar la protección al crear el almacén: todos los `newIds` de los mixes en memoria.
+  - `load()`: leer `mixes-v1`; si `home` no es el actual o los mixes están apagados, empezar vacío y guardarlo.
+    Recordar para qué `home` se ha cargado.
+  - `refresh()`: no hace nada si no es Android, está apagado, ya hay otro en marcha, `load()` no se ha hecho para
+    el `home` actual, `useSimilar.ready` es falso o la biblioteca no está cargada, está cargando o tiene `error`.
+    Usa `mainLibraryIds`. Con menos de `MIN_LIBRARY`, estado `small`.
+  - Mix de hoy, si cambió `dayKey`: `pickOwn` (20) y `newSongsFor`. Las nuevas salen de `pickSeeds` (5),
+    `youtubeCandidates` con `equalWeight`, `rankCandidates` con `MIX_TASTE_WEIGHT`, `filterYoutube` con
+    `useSimilar.known()`, `withNewArtists` (0.2) y `spreadNew`. Sin red o si falla YouTube, se guarda con
+    `pendingNew: true` y se completa después, sin cambiar las propias.
+  - Novedades, si cambió `weekKey`: 8 semillas, 15 nuevas y cuota 0.4. Sin red, `needsNetwork`; si falla o no
+    sale ninguna, `failed`. En ambos casos se conserva el mix anterior.
+  - Tras un fallo de YouTube, no reintentar en 30 minutos.
+  - `adopt()` y el cambio de `mixes` van seguidos, sin `await` en medio, para que `cleanup()` no borre las nuevas.
+    Tras sustituir un mix, `useSimilar.cleanup()`.
+  - Una construcción en curso se descarta si cambia el `home` o se apagan los mixes.
+  - `play`: solo ids que `findTrack` encuentra; `retryFailed(newIds)` y `playTracks` con
+    `context: { label, path: '/mix/<kind>', cycleKey: 'mix:<kind>:<key>' }`.
+  - `saveAsPlaylist`: `createPlaylist(nombre con fecha local corta, ids propias)`; si da `null`, devolver `false`.
+    Después `enqueue(nuevas, { playlistId, quiet: true })` y el toast `mixes.saved`, o solo la playlist si no hay
+    nuevas. Los fallos se registran y se avisan con `toast.error`.
+  - `setEnabled(false)`: guarda la preferencia, vacía los mixes, los guarda y llama a `cleanup()`. `true`: `refresh()`.
+  - `preload.ts`: bucle con dependencias inyectadas, una canción cada vez, primero las de hoy. Antes de **cada**
+    una comprueba todo: encendido, `isOnWifi() === true`, `canUseNetwork()`, ninguna descarga del usuario activa y
+    `mayRotateOfflineNow`. Máximo 2 intentos por canción y sesión. Si el resultado es `timeout`, parar. Nunca dos
+    bucles a la vez.
+  - `watch.ts`: llama a `refresh()` al volver a la app, con `online`, cuando la biblioteca termina de cargar, cuando
+    `useSimilar.ready` pasa a verdadero y cada 15 minutos. Devuelve la limpieza. En la web no hace nada.
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] El mismo día no se rehace; al día siguiente sí, y las nuevas de ayer dejan de estar protegidas.
+  - [ ] Otro `home`, biblioteca sin cargar o red caída: nunca sale un mix con canciones de otra biblioteca.
+  - [ ] Sin wifi, o sin saber si la hay, no se descarga nada por adelantado.
+  - [ ] Apagar a mitad de una construcción no vuelve a crear el mix.
+  - [ ] Guardar las novedades crea la playlist y encola sus 15 canciones con ese `playlistId`.
+- Verificación: `npx vitest run test/mixesStore.test.ts test/mixesPreload.test.ts --root apps/web`
+
+### T9 · Tarjetas y vista de los mixes · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `src/components/mixes/MixArt.tsx`, `src/components/mixes/MixCards.tsx`,
+  `src/components/mixes/MixRow.tsx`, `src/views/MixView.tsx`, `src/mixes.css` (todos nuevos),
+  `src/views/PlaylistsView.tsx`, `src/App.tsx`
+- Leer como contexto: `src/views/PlaylistView.tsx`, `src/components/art/GeneratedArt.tsx`,
+  `src/lib/generatedArt.ts`, `src/components/player/MiniPlayer.tsx` (`LikeButton`), `src/lib/trackLookup.ts`
+- Qué hacer:
+  - `MixArt`: dibujo ámbar con `artColors` y `gen-art`; icono `Sun` para hoy y `CalendarDays` para la semana.
+  - `MixCards`: dos `card-row`, justo debajo del consejo de la pantalla y antes de `FriendsRow`. No se pinta en la
+    web, apagado o con estado `small`. Subtítulo: `dailyHint`/`weeklyHint` si hay mix; si no, `preparing`,
+    `needsNetwork` o `failed`. Con mix, enlace a `/mix/<kind>`; sin él, no es un enlace.
+  - `MixView`: cabecera como la de una playlist, play, `ShuffleToggle`, `mixes.save` (desactivado mientras guarda),
+    `mixes.note` y la lista. Un tipo desconocido, la web o los mixes apagados llevan a `/playlists`. Sin mix, el
+    estado correspondiente. Suscribirse a la biblioteca y a `useSimilar.tracks`; saltar los ids que ya no existen.
+  - `MixRow`: botón con `Cover`, chispa si es nueva (`similar.sparkLabel`), título y artista, resaltada si es la que
+    suena, y `LikeButton` a la derecha (en las nuevas ya es «Guardar en mi música»).
+  - `App.tsx`: ruta `/mix/:kind`; en `useBackgroundSync`, `await useMixes.getState().load()` **antes** de
+    `useSimilar.init()` y `void useMixes.getState().refresh()` después; en `Shell`, `useEffect(() => startMixWatch(), [])`.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] Toda canción lleva imagen, y tocar una reproduce el mix desde ella.
+  - [ ] `load()` termina antes de la primera limpieza de sugeridas.
+  - [ ] En la web, Playlists se ve igual que antes.
+- Verificación: revisión manual con el build `fakenative` y `npx vitest run test/autoSync.test.ts --root apps/web`
+
+### T10 · Tests de navegador · Grupo D · Estado: HECHA
+
+- Archivos (exclusivos): `test/browser/v18_similar.py`, `test/browser/v22_mixes.py` (nuevo),
+  `test/browser/README.md`
+- Leer como contexto: `test/browser/v9_095.py`, `test/fake-native/downloader.ts`, `src/i18n/recommend.ts`
+- Qué hacer:
+  - `v18`: mixes apagados (`aske:prefs` = `{"mixesEnabled":false}`) para que no pidan `related`; leer también
+    `recommend.ts` con su parte española; encender con la chispa; semillas de las 4 primeras (antes 6). Añadir: la
+    pregunta sale una vez, «Sí» la guarda, apagar quita las pendientes, y apagar durante la búsqueda no las devuelve.
+  - `v22`: biblioteca de 8 canciones, `navigator.connection.type = 'wifi'` y reloj de Playwright. Comprueba las dos
+    tarjetas, la vista, la descarga previa, reproducir una nueva, guardar como playlist, el cambio de día y de lunes,
+    sin wifi (no descarga antes, pero sí al reproducir), apagar en Ajustes y el almacén `taste` vacío sin permiso.
+    Capturas en `shots/shots22/`.
+  - Fijar `aske:stats-consent-v2` = `"off"` en los dos. Actualizar la tabla y el texto del README.
+  - Si un test descubre un fallo de la app, no lo arregles: apúntalo en tu respuesta con los pasos.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] Los dos acaban en `ALL OK`, sin errores de página.
+- Verificación: `npm run build -w @aske/web -- --mode fakenative`, reiniciar `wrangler dev` y
+  `python3 apps/web/test/browser/v18_similar.py && python3 apps/web/test/browser/v22_mixes.py`
 
 ## Verificación final (la ejecuta el revisor)
 
 ```
-npx prettier --write docs/plan/PLAN.md   # el arquitecto no puede ejecutarlo y `check` mira el formato
+npx prettier --write docs/plan/PLAN.md            # format:check también mira este archivo
 npm run check
+npm run build -w @aske/web -- --mode fakenative   # y reiniciar wrangler dev
+python3 apps/web/test/browser/v18_similar.py
+python3 apps/web/test/browser/v22_mixes.py
+python3 apps/web/test/browser/v9_095.py           # regresión: los mixes vienen encendidos
+npm run build                                     # deja el dist normal; reiniciar wrangler dev
 npm run test:e2e
-npm run db:migrate:local      # y reiniciar wrangler con el dist recién construido
-python3 apps/web/test/browser/v21_sessions.py
 ```
 
-Además, `v19_old_worker.py` y `v19_old_worker.py --web` siguen pasando (con el build que indica su README);
-al acabar, reconstruir el `dist` normal. Revisar a mano que ningún token sale en la lista ni en los registros.
+Revisar además que `stores/similar.ts` y `stores/taste.ts` no importan `stores/mixes.ts`, y que ninguna
+función pasa de 50 líneas ni ningún archivo de 800.
 
 ## Riesgos / dudas abiertas
 
-No hay dudas que bloqueen el trabajo. Límites que conviene conocer:
-
-- **No es un borrado remoto inmediato.** El acceso se corta al momento, pero la copia se borra cuando el
-  dispositivo abre la app o vuelve a ella con internet. Con la versión antigua de la app pide vincular, pero
-  no borra. Si nunca se conecta, conserva lo descargado.
-- El navegador puede guardar por su cuenta trozos de audio o portadas ya vistos (caché HTTP). La app no los
-  usa sin sesión y no puede borrarlos desde JavaScript.
-- Quien tenga la **clave de acceso** puede volver a entrar: en ese caso sí hay que cambiarla. El móvil no la guarda.
-- Volver a vincular un dispositivo crea una fila nueva; la anterior se queda hasta cerrarla o caducar.
-- Al publicar la v0.21.0, quien no haya actualizado su servidor verá una vez el aviso de actualizar (como en la fase 15).
-- El complemento de Android no cambia, pero el nombre automático («Android · Pixel 8») solo se confirma en un móvil real.
+- **Duda para Andoni: las sugeridas que ya sonaron.** La app guarda desde antes una lista de hasta 500, solo en el
+  móvil, para no repetirlas. Con «No» al permiso se seguiría guardando.
+  - Mantenerla y explicarla en la privacidad (recomendada, y es lo que hace el plan): no se repiten canciones.
+  - No guardarla sin permiso: «No» significa no guardar nada, pero las sugeridas se repetirán. Afecta a T4 y T7.
+- Detectar el wifi depende de `navigator.connection.type` en el WebView. Si un móvil no lo dice, no se descarga
+  antes y cada canción se baja poco antes de su turno. Hay que probarlo en un móvil.
+- El wifi compartido desde otro móvil cuenta como wifi. Si el wifi se corta a mitad de una canción, esa puede
+  terminar con datos.
+- Los mixes se preparan con la app abierta (o sonando), no con la app cerrada: el primer rato del día puede salir
+  «Preparando tu mix…».
+- Cada descarga previa enseña la notificación normal de descargas de Android.
+- Los pesos del gusto son un punto de partida; solo se ajustan bien con unas semanas de uso real.

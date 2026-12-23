@@ -401,42 +401,119 @@ Jakitea komeni da:
       eu: `Antzeko abestiak`,
     },
     body: {
-      es: `Con el botón **Añadir parecidas** de la cola, la app mezcla entre tus canciones otras que van bien con lo que escuchas. Solo está en la app de Android; en la web no aparece.
+      es: `Toca la **chispa**, junto al corazón en el reproductor grande, y la app mezcla entre tus canciones otras que van bien con lo que escuchas. Un toque la enciende; otro la apaga y quita las sugeridas que aún no han sonado. Solo está en la app de Android; en la web no aparece.
 
 - Por defecto trae **solo canciones nuevas** de YouTube, que aún no tienes. Si quieres que también mezcle canciones tuyas, actívalo en **Ajustes** («Parecidas: incluir también tus canciones»).
-- Se parte de la canción que suena y las 5 siguientes de la cola. Se intercala una sugerida cada 2 o 3 de tus canciones, hasta 10 pendientes a la vez.
-- **No se acaban**: cuando quedan pocas por sonar, la app añade otras nuevas sola, sin avisos.
-- Si pulsas el botón otra vez, cambia las sugeridas por otras nuevas.
-- Con el **aleatorio** puesto, las sugeridas siguen en la cola y se recolocan al mezclar. Solo se quitan si pones otra lista.
-- Las sugeridas llevan una **chispa**.
-- Las de YouTube se descargan solas cuando se acerca su turno y se borran **15 minutos después de sonar**. Si te gusta una, pulsa **Guardar en mi música**: se descarga a tu música como cualquier descarga y sustituye al corazón mientras suena.
+- Se parte de la canción que suena y las 3 siguientes tuyas. Se intercala una sugerida cada 2 o 3 de tus canciones, hasta 10 pendientes a la vez.
+- **No se acaban**: mientras la chispa está encendida y quedan pocas por sonar, la app añade otras nuevas sola, sin avisos.
+- Con **Cambiar parecidas**, en la cola, cambia las sugeridas por otras.
+- Con el **aleatorio** puesto, las sugeridas siguen en la cola y se recolocan al mezclar. Se quitan si apagas la chispa o pones otra lista.
+- En la cola, las sugeridas llevan una chispa.
+- Las de YouTube se descargan solas cuando se acerca su turno y se borran **15 minutos después de sonar** (las que están en un [[mixes|mix]] duran lo que el mix). Si te gusta una, pulsa **Guardar en mi música**: se descarga a tu música como cualquier descarga y sustituye al corazón mientras suena.
 - Si te toca una que aún se está preparando, verás **«Preparando esta canción…»** y la app espera unos segundos. Si no se puede preparar, te avisa y pasa a la siguiente.
 
+**Aprender de lo que escuchas.** La primera vez que enciendes la chispa, la app te pregunta si puede aprender. Si dices que sí, apunta qué parte de cada canción escuchas, también si la dejas a medias, y cuáles guardas con **Guardar en mi música**. Escucharla casi entera cuenta a favor y saltarla casi al empezar, en contra. Lo de esta semana pesa más que lo de antes, y un salto suelto casi no cuenta. Todo se queda en este móvil. Si dices que no, las parecidas funcionan igual, pero sin aprender.
+
+En **Ajustes → Recomendaciones** puedes encender o apagar **Aprender de lo que escucho** (al apagarlo se borra lo aprendido), o pulsar **Empezar de cero** para borrarlo y seguir aprendiendo. Con o sin permiso, el móvil recuerda las sugeridas que ya han sonado (hasta 500) para no repetirlas; esa lista no se usa para aprender.
+
 ¿Sale un aviso? Si dice que no hay internet, conéctate y prueba otra vez. Si dice que YouTube no responde, no se ha añadido nada: espera un rato y vuelve a pulsar.`,
-      en: `With the **Add similar songs** button in the queue, the app mixes in songs that go well with what you are listening to. It is only in the Android app; it does not show on the web.
+      en: `Tap the **spark**, next to the heart in the big player, and the app mixes in songs that go well with what you are listening to. One tap turns it on; another turns it off and removes the suggested songs that have not played yet. It is only in the Android app; it does not show on the web.
 
 - By default it brings **only new songs** from YouTube that you do not have yet. If you also want it to mix in your own songs, turn it on in **Settings** (“Similar songs: also include your songs”).
-- It starts from the song playing and the next 5 in the queue. One suggested song is mixed in every 2 or 3 of your songs, up to 10 waiting at a time.
-- **They do not run out**: when only a few are left to play, the app adds new ones by itself, with no warnings.
-- If you tap the button again, it swaps the suggested songs for new ones.
-- With **shuffle** on, suggested songs stay in the queue and are moved around when it mixes. They are only removed if you play another list.
-- Suggested songs have a **spark**.
-- The ones from YouTube download by themselves when their turn gets close and are deleted **15 minutes after they play**. If you like one, tap **Save to my music**: it downloads to your music like any download and replaces the heart while it plays.
+- It starts from the song playing and your next 3. One suggested song is mixed in every 2 or 3 of your songs, up to 10 waiting at a time.
+- **They do not run out**: while the spark is on and only a few are left to play, the app adds new ones by itself, with no warnings.
+- **Change similar songs**, in the queue, swaps the suggested songs for others.
+- With **shuffle** on, suggested songs stay in the queue and are moved around when it mixes. They are removed if you turn the spark off or play another list.
+- In the queue, suggested songs have a spark.
+- The ones from YouTube download by themselves when their turn gets close and are deleted **15 minutes after they play** (those in a [[mixes|mix]] last as long as the mix). If you like one, tap **Save to my music**: it downloads to your music like any download and replaces the heart while it plays.
 - If one is still getting ready when its turn comes, you will see **“Getting this song ready…”** and the app waits a few seconds. If it cannot be made ready, it tells you and moves on to the next one.
 
+**Learning from what you listen to.** The first time you turn the spark on, the app asks whether it may learn. If you say yes, it notes how much of each song you listen to, also when you leave it halfway, and which ones you keep with **Save to my music**. Listening to almost all of it counts in favour and skipping it near the start counts against. This week counts more than earlier ones, and a single skip hardly counts. It all stays on this phone. If you say no, similar songs work just the same, but without learning.
+
+In **Settings → Recommendations** you can turn **Learn from what I listen to** on or off (turning it off deletes what was learnt), or tap **Start from scratch** to delete it and keep learning. With or without permission, the phone remembers the suggested songs that have already played (up to 500) so they are not repeated; that list is not used to learn.
+
 Got a warning? If it says there is no internet, connect and try again. If it says YouTube is not responding, nothing was added: wait a while and tap again.`,
-      eu: `Ilarako **Gehitu antzekoak** botoiarekin, aplikazioak zure abestien artean entzuten ari zarenarekin ondo doazen beste batzuk sartzen ditu. Androideko aplikazioan bakarrik dago; webean ez da agertzen.
+      eu: `Sakatu **txinparta**, erreproduzigailu handian bihotzaren ondoan, eta aplikazioak zure abestien artean entzuten ari zarenarekin ondo doazen beste batzuk sartzen ditu. Sakaldi batek piztu egiten du; beste batek itzali eta oraindik entzun ez diren iradokitakoak kentzen ditu. Androideko aplikazioan bakarrik dago; webean ez da agertzen.
 
 - Berez, YouTubeko **abesti berriak bakarrik** ekartzen ditu, oraindik ez dituzunak. Zure abestiak ere sartzea nahi baduzu, aktibatu **Ezarpenetan** («Antzekoak: sartu zure abestiak ere»).
-- Entzuten ari zaren abestitik eta ilarako hurrengo 5etatik abiatzen da. Zure 2 edo 3 abestiro iradokitako bat sartzen da, aldi berean 10 zain arte.
-- **Ez dira amaitzen**: entzuteko gutxi geratzen direnean, aplikazioak beste berri batzuk gehitzen ditu berez, oharrik gabe.
-- Botoia berriro sakatzen baduzu, iradokitakoak berriekin ordezkatzen ditu.
-- **Ausazkoa** aktibatuta dagoenean, iradokitakoak ilaran jarraitzen dute eta nahastean lekuz aldatzen dira. Beste zerrenda bat jartzen baduzu bakarrik kentzen dira.
-- Iradokitakoek **txinparta** bat dute.
-- YouTubekoak beren txanda hurbiltzean bere kabuz deskargatzen dira eta **entzun eta 15 minutura** ezabatzen dira. Bat gustatzen bazaizu, sakatu **Gorde nire musikan**: zure musikara deskargatzen da edozein deskarga bezala eta entzuten ari den bitartean bihotzaren ordez agertzen da.
+- Entzuten ari zaren abestitik eta zure hurrengo 3etatik abiatzen da. Zure 2 edo 3 abestiro iradokitako bat sartzen da, aldi berean 10 zain arte.
+- **Ez dira amaitzen**: txinparta piztuta dagoela entzuteko gutxi geratzen direnean, aplikazioak beste berri batzuk gehitzen ditu berez, oharrik gabe.
+- Ilarako **Aldatu antzekoak** botoiak iradokitakoak beste batzuekin ordezkatzen ditu.
+- **Ausazkoa** aktibatuta dagoenean, iradokitakoak ilaran jarraitzen dute eta nahastean lekuz aldatzen dira. Txinparta itzaltzen baduzu edo beste zerrenda bat jartzen baduzu kentzen dira.
+- Ilaran, iradokitakoek txinparta bat dute.
+- YouTubekoak beren txanda hurbiltzean bere kabuz deskargatzen dira eta **entzun eta 15 minutura** ezabatzen dira ([[mixes|nahasketa]] batean daudenek nahasketak adina irauten dute). Bat gustatzen bazaizu, sakatu **Gorde nire musikan**: zure musikara deskargatzen da edozein deskarga bezala eta entzuten ari den bitartean bihotzaren ordez agertzen da.
 - Txanda iristean oraindik prestatzen ari bada, **«Abesti hau prestatzen…»** ikusiko duzu eta aplikazioak segundo batzuk itxaroten ditu. Prestatu ezin bada, ohartarazi eta hurrengora pasatzen da.
 
+**Entzuten duzunetik ikastea.** Txinparta pizten duzun lehen aldian, aplikazioak ikas dezakeen galdetzen dizu. Baietz esaten baduzu, apuntatzen du abesti bakoitzaren zer zati entzuten duzun, erdizka uzten duzunean ere bai, eta zein gordetzen dituzun **Gorde nire musikan** erabilita. Ia osorik entzutea aldekoa da eta hasi berritan saltatzea kontrakoa. Aste honetakoak lehengoak baino gehiago balio du, eta salto bakar batek ia ez du kontatzen. Dena mugikor honetan geratzen da. Ezetz esaten baduzu, antzekoak berdin dabiltza, baina ikasi gabe.
+
+**Ezarpenak → Gomendioak** atalean **Entzuten dudanetik ikasi** piztu edo itzal dezakezu (itzaltzean ikasitakoa ezabatzen da), edo **Hutsetik hasi** sakatu, ikasitakoa ezabatu eta ikasten jarraitzeko. Baimenarekin edo gabe, mugikorrak entzun diren iradokitako abestiak gogoratzen ditu (500 arte), ez errepikatzeko; zerrenda hori ez da ikasteko erabiltzen.
+
 Oharrik agertu da? Internet ez dagoela esaten badu, konektatu eta saiatu berriro. YouTube ez dela erantzuten esaten badu, ez da ezer gehitu: itxaron pixka bat eta sakatu berriro.`,
+    },
+  },
+  {
+    id: 'mixes',
+    section: 'listen',
+    title: {
+      es: `Mix de hoy y Novedades de la semana`,
+      en: `Today’s mix and New this week`,
+      eu: `Gaurko nahasketa eta Asteko berriak`,
+    },
+    body: {
+      es: `En **Playlists** tienes dos listas que la app prepara sola. Solo están en la app de Android; en la web no aparecen.
+
+- **Mix de hoy**: hasta 20 canciones tuyas y unas pocas nuevas (5 como mucho). Cambia cada día.
+- **Novedades de la semana**: hasta 15 canciones que aún no tienes. Cambia cada lunes.
+
+Hacen falta **al menos 5 canciones** en tu música. Se preparan con la app abierta o mientras suena, así que al principio del día puede salir **«Preparando tu mix…»**. Si has dejado que la app [[similar-songs|aprenda de lo que escuchas]], los tiene en cuenta. Para buscar canciones nuevas, la app pregunta a YouTube por algunas de las tuyas.
+
+**Wifi y datos**
+- La app descarga las canciones nuevas por adelantado **solo con wifi**. Si el móvil no le dice que hay wifi, no las adelanta.
+- Si pones una que aún no se ha descargado, se baja poco antes de su turno y **gasta datos** si no hay wifi.
+- Sin internet, el Mix de hoy se hace solo con tus canciones y las nuevas llegan después. Las Novedades de la semana anterior se quedan hasta que se pueden hacer las nuevas.
+
+**Guardar lo que te gusta**
+- Las nuevas llevan una chispa y **se borran cuando cambia el mix**. Si lo estás escuchando en ese momento, se borran después de dejar la lista.
+- Para quedarte una canción, tócala y pulsa **Guardar en mi música**.
+- Para quedarte la lista entera, pulsa **Guardar como playlist**. Las canciones nuevas se descargan en ese momento, también si no hay wifi.
+
+Para apagarlos, ve a **Ajustes → Recomendaciones → Mixes diario y semanal**. Se quitan las dos listas y sus canciones descargadas; las que has guardado se quedan.`,
+      en: `In **Playlists** there are two lists the app gets ready by itself. They are only in the Android app; they do not show on the web.
+
+- **Today’s mix**: up to 20 of your songs and a few new ones (5 at most). It changes every day.
+- **New this week**: up to 15 songs you do not have yet. It changes every Monday.
+
+You need **at least 5 songs** in your music. They are prepared while the app is open or playing, so early in the day you may see **“Getting your mix ready…”**. If you have let the app [[similar-songs|learn from what you listen to]], they take it into account. To find new songs, the app asks YouTube about some of yours.
+
+**Wi-Fi and data**
+- The app downloads the new songs ahead of time **only on Wi-Fi**. If the phone does not tell it that there is Wi-Fi, it does not download ahead.
+- If you play one that has not been downloaded yet, it downloads shortly before its turn and **uses your data** when there is no Wi-Fi.
+- Without internet, Today’s mix is made of your songs only and the new ones arrive later. Last week’s New this week stays until the new one can be made.
+
+**Keeping what you like**
+- New songs have a spark and are **deleted when the mix changes**. If you are listening to it at that moment, they are deleted after you leave the list.
+- To keep a song, tap it and then **Save to my music**.
+- To keep the whole list, tap **Save as playlist**. The new songs download right then, even without Wi-Fi.
+
+To turn them off, go to **Settings → Recommendations → Daily and weekly mixes**. Both lists and their downloaded songs are removed; the ones you have saved stay.`,
+      eu: `**Zerrendak** atalean aplikazioak bere kabuz prestatzen dituen bi zerrenda dituzu. Androideko aplikazioan bakarrik daude; webean ez dira agertzen.
+
+- **Gaurko nahasketa**: zure 20 abesti arte eta berri gutxi batzuk (5 gehienez). Egunero aldatzen da.
+- **Asteko berriak**: oraindik ez dituzun 15 abesti arte. Astelehenero aldatzen da.
+
+Zure musikan **gutxienez 5 abesti** behar dira. Aplikazioa irekita dagoela edo musika jotzen ari dela prestatzen dira; beraz, egunaren hasieran **«Zure nahasketa prestatzen…»** ager daiteke. Aplikazioari [[similar-songs|entzuten duzunetik ikasten]] utzi badiozu, kontuan hartzen du. Abesti berriak bilatzeko, aplikazioak zure abesti batzuei buruz galdetzen dio YouTuberi.
+
+**Wifia eta datuak**
+- Aplikazioak abesti berriak aldez aurretik **wifiarekin bakarrik** deskargatzen ditu. Mugikorrak wifia dagoela esaten ez badio, ez ditu aurreratzen.
+- Oraindik deskargatu gabeko bat jartzen baduzu, bere txanda baino pixka bat lehenago deskargatzen da, eta wifirik ez badago **datuak gastatzen ditu**.
+- Internetik gabe, Gaurko nahasketa zure abestiekin bakarrik egiten da eta berriak geroago iristen dira. Aurreko asteko berriak geratzen dira berriak egin daitezkeen arte.
+
+**Gustuko duzuna gordetzea**
+- Berriek txinparta bat dute eta **nahasketa aldatzean ezabatzen dira**. Une horretan entzuten ari bazara, zerrenda uzten duzunean ezabatzen dira.
+- Abesti bat gordetzeko, sakatu eta gero sakatu **Gorde nire musikan**.
+- Zerrenda osoa gordetzeko, sakatu **Gorde playlist gisa**. Abesti berriak une horretan deskargatzen dira, wifirik gabe ere.
+
+Itzaltzeko, joan **Ezarpenak → Gomendioak → Eguneko eta asteko nahasketak** atalera. Bi zerrendak eta deskargatutako abestiak kentzen dira; gorde dituzunak geratzen dira.`,
     },
   },
 ];

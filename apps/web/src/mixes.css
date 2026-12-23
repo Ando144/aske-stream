@@ -1,0 +1,14 @@
+/* ---------- Daily and weekly mixes ---------- */
+
+.mix-cards {
+  margin-bottom: 2px;
+}
+
+/* A mix still being prepared cannot be opened, so it does not light up like a link. */
+.card-row.mix-pending:hover {
+  background: none;
+}
+
+.mix-note {
+  margin: 0 0 10px;
+}

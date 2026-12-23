@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface Library {
+  loaded: boolean;
+  loading: boolean;
+  order: string[];
+}
+
+const h = vi.hoisted(() => ({
+  library: { loaded: true, loading: false, order: [] as string[] },
+  listeners: new Set<(s: unknown, prev: unknown) => void>(),
+  status: { daily: 'small', weekly: 'small' },
+  refresh: vi.fn(async () => undefined),
+}));
+
+vi.mock('../src/native/platform', () => ({ isNative: true }));
+vi.mock('../src/stores/connectivity', () => ({ onReconnect: () => () => {} }));
+vi.mock('../src/stores/library', () => ({
+  useLibrary: {
+    subscribe: (fn: (s: unknown, prev: unknown) => void) => {
+      h.listeners.add(fn);
+      return () => h.listeners.delete(fn);
+    },
+  },
+}));
+vi.mock('../src/stores/mixes', () => ({
+  useMixes: { getState: () => ({ status: h.status, refresh: h.refresh }) },
+}));
+vi.mock('../src/stores/similar', () => ({ useSimilar: { subscribe: () => () => {} } }));
+
+function change(patch: Partial<Library>) {
+  const prev = h.library;
+  h.library = { ...prev, ...patch };
+  h.listeners.forEach((fn) => fn(h.library, prev));
+}
+
+let stop: () => void;
+
+beforeEach(async () => {
+  vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
+  vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
+  h.library = { loaded: true, loading: false, order: ['a'] };
+  h.status = { daily: 'small', weekly: 'small' };
+  h.refresh.mockClear();
+  const { startMixWatch } = await import('../src/mixes/watch');
+  stop = startMixWatch();
+});
+
+afterEach(() => {
+  stop();
+  vi.unstubAllGlobals();
+});
+
+describe('mix watch', () => {
+  it('refreshes as soon as a song is added to a library that was too small', () => {
+    change({ order: ['b', 'a'] });
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores new songs once there are enough', () => {
+    h.status = { daily: 'idle', weekly: 'idle' };
+    change({ order: ['b', 'a'] });
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+
+  it('ignores library changes that leave the songs as they were', () => {
+    change({});
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+
+  it('refreshes when the library finishes loading', () => {
+    h.status = { daily: 'idle', weekly: 'idle' };
+    change({ loading: true });
+    change({ loading: false });
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+});

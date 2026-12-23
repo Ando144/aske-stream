@@ -649,6 +649,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
       persist();
     },
 
+    stopSimilar() {
+      const { context, index, suggested } = get();
+      const marked = new Set(suggested);
+      const kept = context.filter((id, i) => i <= index || !marked.has(id));
+      const played = new Set(context.slice(0, index + 1));
+      set({ context: kept, suggested: suggested.filter((id) => played.has(id)), similarOn: false });
+      persist();
+    },
+
     playStation(station, list) {
       persist();
       set({ ...dropSuggestions(), stationList: list ?? [station] });

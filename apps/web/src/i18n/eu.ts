@@ -36,6 +36,7 @@ import { exportOutEu } from './exportOut';
 import { spotifyAccessEu } from './spotifyAccess';
 import { spotifyViewEu } from './spotifyView';
 import { sessionsEu } from './sessions';
+import { recommendEu } from './recommend';
 
 export const eu: Messages = {
   'app.name': 'Aske Stream',
@@ -604,7 +605,7 @@ export const eu: Messages = {
   'toast.movedToMusic': 'Musikara eramanda',
   'queue.title': 'Ilara',
   'queue.clear': 'Hustu',
-  'similar.button': 'Gehitu antzekoak',
+  'similar.button': 'Antzeko abestiak',
   'similar.buttonAgain': 'Aldatu antzekoak',
   'similar.working': 'Antzeko abestiak bilatzen…',
   'similar.added': '{count} antzeko abesti gehitu dira',
@@ -613,7 +614,7 @@ export const eu: Messages = {
   'similar.offline': 'Antzekoak bilatzeko internet behar da. Konektatu eta saiatu berriro.',
   'similar.youtubeFailed':
     'YouTube ez da erantzuten orain. Ez dugu ezer gehitu; saiatu berriro geroago.',
-  'similar.nothingPlaying': 'Jarri abesti bat eta gero sakatu «Gehitu antzekoak».',
+  'similar.nothingPlaying': 'Jarri abesti bat eta gero sakatu txinparta.',
   'similar.sparkLabel': 'Iradokia',
   'similar.removed': 'Iradokitako abestiak kendu ditugu zerrenda aldatu duzulako',
   'similar.keep': 'Gorde nire musikan',
@@ -622,7 +623,7 @@ export const eu: Messages = {
     'Txinpartak iradokitako abestiak markatzen ditu. YouTubekoak bere kabuz deskargatzen dira eta entzun eta 15 minutura ezabatzen dira, «Gorde nire musikan» sakatzen ez baduzu.',
   'settings.similarIncludeOwn': 'Antzekoak: sartu zure abestiak ere',
   'settings.similarIncludeOwnHint':
-    'Itzalita dagoenean, «Gehitu antzekoak»-ek oraindik ez dituzun abesti berriak bakarrik ekartzen ditu.',
+    'Itzalita dagoenean, oraindik ez dituzun abesti berriak bakarrik gehitzen dira.',
   'similar.preparing': 'Abesti hau prestatzen… Segundo batzuk behar ditu.',
   'similar.couldNotPrepare': 'Ezin izan dugu «{title}» prestatu. Hurrengora pasatzen gara.',
   'similar.noneNew':
@@ -809,4 +810,5 @@ export const eu: Messages = {
   ...importHubEu,
   ...exportOutEu,
   ...spotifyViewEu,
+  ...recommendEu,
 };

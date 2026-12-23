@@ -64,14 +64,55 @@ describe('youtubeCandidates', () => {
     expect(relatedOnPhone).not.toHaveBeenCalled();
   });
 
-  it('only uses the first 3 seeds and mixes their results by turns', async () => {
-    const yt = (n: number) => track(String(n), { source: 'youtube', sourceRef: `S${n}` });
-    relatedOnPhone.mockImplementation(async (id: string) =>
-      id === 'S1' ? [vid('a1'), vid('a2')] : id === 'S2' ? [vid('b1')] : [vid('c1'), vid('c2')],
-    );
-    const out = await youtubeCandidates([yt(1), yt(2), yt(3), yt(4)], 'es');
-    expect(relatedOnPhone).toHaveBeenCalledTimes(3);
-    expect(out?.map((v) => v.id)).toEqual(['a1', 'b1', 'c1', 'a2', 'c2']);
+  const yt = (n: number) => track(String(n), { source: 'youtube', sourceRef: `S${n}` });
+  const lists = (bySeed: Record<string, string[]>) =>
+    relatedOnPhone.mockImplementation(async (id: string) => (bySeed[id] ?? []).map(vid));
+  const ids = (out: { id: string }[] | null) => out?.map((v) => v.id);
+
+  it('uses 4 seeds by default, at most 3 requests at a time', async () => {
+    let running = 0;
+    let most = 0;
+    relatedOnPhone.mockImplementation(async () => {
+      most = Math.max(most, ++running);
+      await Promise.resolve();
+      running--;
+      return [];
+    });
+    await youtubeCandidates([1, 2, 3, 4, 5].map(yt), 'es');
+    expect(relatedOnPhone).toHaveBeenCalledTimes(4);
+    expect(most).toBe(3);
+  });
+
+  it('respects maxSeeds', async () => {
+    relatedOnPhone.mockResolvedValue([]);
+    await youtubeCandidates([1, 2, 3, 4, 5, 6, 7, 8, 9].map(yt), 'es', { maxSeeds: 8 });
+    expect(relatedOnPhone).toHaveBeenCalledTimes(8);
+  });
+
+  it('scores by seed weight and position, and adds up repeated videos', async () => {
+    lists({ S1: ['a', 'b'], S2: ['c', 'b'] });
+    const out = await youtubeCandidates([yt(1), yt(2)], 'es');
+    expect(ids(out)).toEqual(['b', 'a', 'c']);
+    expect(out?.map((v) => v.relation)).toEqual([10 / 11 + (0.5 * 10) / 11, 1, 0.5]);
+  });
+
+  it('ranks a video of two seeds above one equally high in a secondary seed', async () => {
+    lists({ S1: ['x'], S2: ['both'], S3: ['both'], S4: ['single'] });
+    const out = await youtubeCandidates([1, 2, 3, 4].map(yt), 'es');
+    expect(ids(out)).toEqual(['x', 'both', 'single']);
+  });
+
+  it('counts a video once per seed', async () => {
+    lists({ S1: ['a', 'a'] });
+    const out = await youtubeCandidates([yt(1)], 'es');
+    expect(out?.map((v) => v.relation)).toEqual([1]);
+  });
+
+  it('weighs all seeds the same with equalWeight, breaking ties by appearance', async () => {
+    lists({ S1: ['a1', 'a2'], S2: ['b1'] });
+    const out = await youtubeCandidates([yt(1), yt(2)], 'es', { equalWeight: true });
+    expect(ids(out)).toEqual(['a1', 'b1', 'a2']);
+    expect(out?.map((v) => v.relation)).toEqual([1, 1, 10 / 11]);
   });
 
   it('returns null when every call fails (offline)', async () => {

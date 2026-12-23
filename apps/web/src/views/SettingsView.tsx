@@ -15,6 +15,7 @@ import {
 } from '../components/settings/GeneralSections';
 import { GroupsSection } from '../components/settings/GroupsSection';
 import { DeviceSection } from '../components/settings/DeviceSection';
+import { RecommendationsSection } from '../components/settings/RecommendationsSection';
 import { SessionsPanel } from '../components/settings/SessionsPanel';
 import { AboutSection, HelpSection } from '../components/settings/HelpAboutSections';
 
@@ -32,6 +33,7 @@ export function SettingsView() {
       <LanguageSection />
       <AppearanceSection />
       <PlaybackSection />
+      <RecommendationsSection />
 
       <h2 className="section-title">{t('stats.settings.section')}</h2>
       <StatsSettingsPanel />

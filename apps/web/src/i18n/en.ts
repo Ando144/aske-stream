@@ -35,6 +35,7 @@ import { exportOutEn } from './exportOut';
 import { spotifyAccessEn } from './spotifyAccess';
 import { spotifyViewEn } from './spotifyView';
 import { sessionsEn } from './sessions';
+import { recommendEn } from './recommend';
 /** English is the source of truth: the other languages must define every key. */
 export const en = {
   'app.name': 'Aske Stream',
@@ -593,7 +594,7 @@ export const en = {
   'toast.movedToMusic': 'Moved to Music',
   'queue.title': 'Queue',
   'queue.clear': 'Clear',
-  'similar.button': 'Add similar songs',
+  'similar.button': 'Similar songs',
   'similar.buttonAgain': 'Change similar songs',
   'similar.working': 'Looking for similar songs…',
   'similar.added': 'Added {count} similar songs',
@@ -602,7 +603,7 @@ export const en = {
   'similar.offline': 'You need internet to look for similar songs. Connect and try again.',
   'similar.youtubeFailed':
     'YouTube is not responding right now. We have not added anything; try again in a while.',
-  'similar.nothingPlaying': 'Play a song and then tap “Add similar songs”.',
+  'similar.nothingPlaying': 'Play a song and then tap the spark.',
   'similar.sparkLabel': 'Suggested',
   'similar.removed': 'We removed the suggested songs because you changed list',
   'similar.keep': 'Save to my music',
@@ -610,8 +611,7 @@ export const en = {
   'similar.tip':
     'The spark marks suggested songs. The ones from YouTube download by themselves and are deleted 15 minutes after they play, unless you tap “Save to my music”.',
   'settings.similarIncludeOwn': 'Similar songs: also include your songs',
-  'settings.similarIncludeOwnHint':
-    'When off, “Add similar songs” only brings new songs you do not have yet.',
+  'settings.similarIncludeOwnHint': 'When off, only new songs you do not have yet are added.',
   'similar.preparing': 'Getting this song ready… It takes a few seconds.',
   'similar.couldNotPrepare': 'We could not get “{title}” ready. Moving on to the next one.',
   'similar.noneNew':
@@ -795,6 +795,7 @@ export const en = {
   ...importHubEn,
   ...exportOutEn,
   ...spotifyViewEn,
+  ...recommendEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

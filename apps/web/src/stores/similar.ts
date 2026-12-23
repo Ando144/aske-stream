@@ -25,18 +25,28 @@ import {
   suggestionCount,
 } from '../similar/mix';
 import { filterYoutube, pickFromLibrary, type LibraryContext } from '../similar/pick';
+import { protectedSuggestions } from '../similar/protect';
+import { rankCandidates, SIMILAR_TASTE_WEIGHT, withNewArtists } from '../similar/rank';
 import { addSeen, seenAsSongs, type SeenMap } from '../similar/seen';
-import { SUGGESTION_WAIT_MS, waitForSuggestion, type SuggestionState } from '../similar/wait';
+import {
+  SUGGESTION_WAIT_MS,
+  waitForSuggestion,
+  type SuggestionState,
+  type WaitOutcome,
+} from '../similar/wait';
 import { isSuggestionId, suggestionIdFor, type EphemeralTrack } from '../similar/types';
-import { youtubeCandidates } from '../similar/youtube';
+import { youtubeCandidates, type Candidate } from '../similar/youtube';
 import { idbStatsRepo } from '../stats/repo';
 import type { LocalTrack } from '../storage/types';
+import { artistKey } from '../taste/score';
+import type { Affinity } from '../taste/types';
 import type { RelatedVideo } from '@aske/shared/youtubeRelated';
 import { canUseNetwork } from './connectivity';
 import { useDownloads } from './downloads';
 import { useLibrary } from './library';
 import { usePlayer } from './player';
 import { usePrefs } from './prefs';
+import { loadAffinity, recordKeep } from './taste';
 import { toast } from './ui';
 
 /**
@@ -49,17 +59,33 @@ const SEEN_KEY = 'similar-seen-v1';
 const REFILL_RETRY_MS = 5 * 60_000;
 const REFILL_SEEDS = 3;
 const CLEANUP_MS = 60_000;
-const SEED_LOOKAHEAD = 5;
+const SEED_LOOKAHEAD = 3;
+/** Share of the YouTube picks reserved for artists the library does not have. */
+const NEW_ARTIST_SHARE = 0.2;
 const PLAYS_WINDOW_MS = 90 * 24 * 3600 * 1000;
 
 const player = () => usePlayer.getState();
 
 interface SimilarState {
   tracks: Record<string, EphemeralTrack>;
-  /** The button shows a spinner and is disabled. */
+  /** A search is running: the button shows a spinner. */
   busy: boolean;
+  /** `init()` finished. */
+  ready: boolean;
   init(): Promise<void>;
+  /** Turns off if on or searching; otherwise `shuffleIn()`. */
+  toggle(): Promise<void>;
+  /** Cancels any search and removes the suggestions that had not played. */
+  turnOff(): void;
   shuffleIn(): Promise<void>;
+  /** Adds the videos not stored yet; returns the `sg-` ids of all of them. */
+  adopt(videos: readonly RelatedVideo[]): string[];
+  /** Downloads one now, retrying a failed one, and resolves when it ends. */
+  preload(id: string): Promise<WaitOutcome>;
+  /** Forgets the failed mark so they are tried again; downloads nothing. */
+  retryFailed(ids: readonly string[]): void;
+  /** Songs never to suggest again; a fresh object on every call. */
+  known(): KnownSongs;
   keep(id: string): Promise<void>;
   cleanup(): Promise<void>;
 }
@@ -96,14 +122,44 @@ function toEphemeral(video: RelatedVideo, now: number): EphemeralTrack {
   };
 }
 
-async function libraryContext(now: number): Promise<LibraryContext> {
+async function libraryContext(now: number, affinity: Affinity | null): Promise<LibraryContext> {
   const { tracks, order, playlists } = useLibrary.getState();
   const plays = await idbStatsRepo.listBetween(now - PLAYS_WINDOW_MS, now);
   return {
     tracks: mainLibraryIds(order, tracks, playlists).map((id) => tracks[id]!),
     playlists,
     plays: plays.map((r) => ({ trackId: r.trackId, startedAt: r.startedAt })),
+    affinity,
   };
+}
+
+interface Search {
+  /** Closest and most liked first. */
+  candidates: Candidate[];
+  /** Null when only new songs are wanted. */
+  library: LibraryContext | null;
+}
+
+/** Everything a choice needs that takes time to get; null when YouTube failed. */
+async function searchSimilar(
+  seeds: readonly LocalTrack[],
+  affinity: Affinity | null,
+  now: number,
+): Promise<Search | null> {
+  const includeOwn = usePrefs.getState().similarIncludeOwn;
+  const candidates = await youtubeCandidates(seeds, useI18n.getState().language);
+  if (candidates === null) return null;
+  return {
+    candidates: rankCandidates(candidates, affinity, SIMILAR_TASTE_WEIGHT),
+    library: includeOwn ? await libraryContext(now, affinity) : null,
+  };
+}
+
+/** Tells whether an artist is missing from the library. */
+function newArtistCheck(): (author: string) => boolean {
+  const own = Object.values(useLibrary.getState().tracks);
+  const keys = new Set(own.map((track) => artistKey(track.artist)));
+  return (author) => !keys.has(artistKey(author));
 }
 
 export const useSimilar = create<SimilarState>((set, get) => {
@@ -112,7 +168,11 @@ export const useSimilar = create<SimilarState>((set, get) => {
   let refilling = false;
   let refillDone: Promise<void> = Promise.resolve();
   let lastRefillFailAt = -Infinity;
+  /** Goes up on every turn off: a search started before it must not touch anything. */
+  let epoch = 0;
   const inFlight = new Set<string>();
+  /** Already asked again after a canceled result: a second one in a row counts as a failure. */
+  const retriedAfterCancel = new Set<string>();
 
   const save = () => void kvSet(STORE_KEY, get().tracks).catch(warn('save similar'));
   const warn = (what: string) => (err: unknown) => console.warn(what, err);
@@ -168,17 +228,48 @@ export const useSimilar = create<SimilarState>((set, get) => {
     return state === 'pending' ? 'pending' : 'failed';
   };
 
+  const waitFor = (id: string, signal: AbortSignal): Promise<WaitOutcome> =>
+    waitForSuggestion(id, {
+      state: gateState,
+      subscribe: (listener) => useSimilar.subscribe(listener),
+      request: startDownload,
+      signal,
+      timeoutMs: SUGGESTION_WAIT_MS,
+    });
+
+  function retryFailed(ids: readonly string[]) {
+    for (const id of ids) {
+      retriedAfterCancel.delete(id);
+      const track = get().tracks[id];
+      if (track?.suggestion.failed)
+        patchTrack(id, { suggestion: { ...track.suggestion, failed: false } });
+    }
+  }
+
+  function cancelDownload(id: string) {
+    retriedAfterCancel.delete(id);
+    if (inFlight.delete(id)) void Downloader.cancel({ jobId: id }).catch(warn('cancel suggestion'));
+  }
+
   async function onFinished(result: Parameters<typeof applySuggestionResult>[0]) {
     const patch = await applySuggestionResult(result);
-    inFlight.delete(result.jobId);
+    // Cancelling takes it out of `inFlight`: still being there means it was asked for again.
+    const wanted = inFlight.delete(result.jobId);
     const track = get().tracks[result.jobId];
     if (!track) {
       await deleteSuggestionFiles(result.jobId);
       return;
     }
-    if ('failed' in patch)
+    if (!('failed' in patch)) {
+      retriedAfterCancel.delete(track.id);
+      patchTrack(track.id, patch);
+    } else if (result.code === 'canceled' && !retriedAfterCancel.has(track.id)) {
+      // A late answer to our own cancel: the song was adopted again, so it has not failed.
+      retriedAfterCancel.add(track.id);
+      if (wanted) startDownload(track.id);
+    } else {
       patchTrack(track.id, { suggestion: { ...track.suggestion, failed: true } });
-    else patchTrack(track.id, patch);
+    }
     prefetch();
   }
 
@@ -218,51 +309,69 @@ export const useSimilar = create<SimilarState>((set, get) => {
     save();
   }
 
-  /** Current song, the last suggestion that played, then the next own song; at most 3. */
-  function refillSeeds(p: PlayerState): LocalTrack[] {
+  /** Current song, the last suggestion that played (unless disliked), the next own one. */
+  function refillSeeds(p: PlayerState, affinity: Affinity | null): LocalTrack[] {
     const lastPlayed = Object.values(get().tracks)
       .filter((x) => x.suggestion.playedAt !== null && x.id !== p.currentId)
       .sort((a, b) => b.suggestion.playedAt! - a.suggestion.playedAt!)[0];
+    const disliked = !!lastPlayed && !!affinity && affinity(lastPlayed) < 0;
     const nextOwn = stripSuggestions(upcomingIds(p), new Set(p.suggested))[0];
-    const ids = [...new Set([p.currentId, lastPlayed?.id, nextOwn])];
+    const ids = [...new Set([p.currentId, disliked ? undefined : lastPlayed?.id, nextOwn])];
     return ids
       .map((id) => (id ? lookup(id) : undefined))
       .filter((track): track is LocalTrack => !!track)
       .slice(0, REFILL_SEEDS);
   }
 
+  /** Picks from a search that still applies, and stores the YouTube ones. */
+  function choosePicks(
+    search: Search,
+    seeds: readonly LocalTrack[],
+    exclude: ReadonlySet<string>,
+    count: number,
+    now: number,
+  ): string[] {
+    const { library } = search;
+    const own = library ? pickFromLibrary(seeds, library, exclude, count) : [];
+    const videos = withNewArtists(
+      filterYoutube(search.candidates, knownToUser(), Infinity),
+      library ? Math.ceil(count / 2) : count,
+      newArtistCheck(),
+      NEW_ARTIST_SHARE,
+    );
+    const picks = mergePicks(
+      own,
+      videos.map((v) => suggestionIdFor(v.id)),
+      count,
+    );
+    if (picks.length) {
+      addToStore(
+        videos.filter((v) => picks.includes(suggestionIdFor(v.id))),
+        now,
+      );
+    }
+    return picks;
+  }
+
   const sameSpot = (a: PlayerState, b: PlayerState) =>
     a.currentId === b.currentId && a.context === b.context && a.index === b.index;
 
   /** Quietly asks for new suggestions so the list never runs out of them. */
-  async function refill() {
+  async function refill(stale: () => boolean) {
     const p = player();
     const size = refillSize(pendingCount(p));
-    const seeds = refillSeeds(p);
-    if (!size || !seeds.length) return;
+    if (!size) return;
     const now = Date.now();
-    const includeOwn = usePrefs.getState().similarIncludeOwn;
-    const candidates = await youtubeCandidates(seeds, useI18n.getState().language);
-    if (candidates === null) throw new Error('YouTube related songs failed');
-    const libraryCtx = includeOwn ? await libraryContext(now) : null;
+    const affinity = await loadAffinity(now);
+    const seeds = refillSeeds(p, affinity);
+    if (stale() || !seeds.length) return;
+    const search = await searchSimilar(seeds, affinity, now);
+    if (stale()) return;
+    if (!search) throw new Error('YouTube related songs failed');
     if (!sameSpot(p, player())) return;
     const exclude = new Set([...(p.currentId ? [p.currentId] : []), ...upcomingIds(p)]);
-    const library = libraryCtx ? pickFromLibrary(seeds, libraryCtx, exclude, size) : [];
-    const videos = filterYoutube(
-      candidates,
-      knownToUser(),
-      includeOwn ? Math.ceil(size / 2) : size,
-    );
-    const picks = mergePicks(
-      library,
-      videos.map((v) => suggestionIdFor(v.id)),
-      size,
-    );
+    const picks = choosePicks(search, seeds, exclude, size, now);
     if (!picks.length) throw new Error('No new similar songs');
-    addToStore(
-      videos.filter((v) => picks.includes(suggestionIdFor(v.id))),
-      now,
-    );
     const placed = placeRefill(
       p.context.slice(p.index + 1),
       new Set(p.suggested),
@@ -279,13 +388,15 @@ export const useSimilar = create<SimilarState>((set, get) => {
       return;
     if (!canUseNetwork() || Date.now() - lastRefillFailAt < REFILL_RETRY_MS) return;
     refilling = true;
-    refillDone = refill()
+    const run = epoch;
+    const stale = () => run !== epoch;
+    refillDone = refill(stale)
       .catch((err: unknown) => {
         console.warn('Could not refill similar songs', err);
-        lastRefillFailAt = Date.now();
+        if (!stale()) lastRefillFailAt = Date.now();
       })
       .finally(() => {
-        refilling = false;
+        if (!stale()) refilling = false;
       });
   }
 
@@ -315,7 +426,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
       if (isSuggestionId(result.jobId)) await onFinished(result);
   }
 
-  /** The seeds are the current song and the next 5 that are the user's own. */
+  /** The seeds are the current song and the next 3 that are the user's own. */
   function seedsFor(own: readonly string[]): LocalTrack[] {
     const p = player();
     const ids = [p.currentId, ...stripSuggestions([...p.queue, ...own], new Set(p.suggested))];
@@ -326,7 +437,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
   }
 
   /** Builds the new suggestions and mixes them into the upcoming songs. */
-  async function mixIntoUpcoming() {
+  async function mixIntoUpcoming(stale: () => boolean) {
     const p = player();
     const now = Date.now();
     const own = stripSuggestions(p.context.slice(p.index + 1), new Set(p.suggested));
@@ -334,30 +445,17 @@ export const useSimilar = create<SimilarState>((set, get) => {
     const seeds = seedsFor(own);
     const exclude = new Set([...(p.currentId ? [p.currentId] : []), ...p.queue, ...own]);
     const { currentId, context, index } = p;
-    const candidates = await youtubeCandidates(seeds, useI18n.getState().language);
-    if (candidates === null) return toast(t('similar.youtubeFailed'), 'error');
-    const libraryCtx = await libraryContext(now);
+    const affinity = await loadAffinity(now);
+    if (stale()) return;
+    const search = await searchSimilar(seeds, affinity, now);
+    if (stale()) return;
+    if (!search) return toast(t('similar.youtubeFailed'), 'error');
     // The search can take seconds: if the song or the list changed meanwhile, `own` is stale and
     // applying it would repeat the current song or mix in the old list. Drop it silently.
     const now2 = player();
     if (now2.currentId !== currentId || now2.context !== context || now2.index !== index) return;
-    const includeOwn = usePrefs.getState().similarIncludeOwn;
-    const library = includeOwn ? pickFromLibrary(seeds, libraryCtx, exclude, count) : [];
-    const videos = filterYoutube(
-      candidates,
-      knownToUser(),
-      includeOwn ? Math.ceil(count / 2) : count,
-    );
-    const picks = mergePicks(
-      library,
-      videos.map((v) => suggestionIdFor(v.id)),
-      count,
-    );
-    if (!picks.length) return toast(t(includeOwn ? 'similar.none' : 'similar.noneNew'));
-    addToStore(
-      videos.filter((v) => picks.includes(suggestionIdFor(v.id))),
-      now,
-    );
+    const picks = choosePicks(search, seeds, exclude, count, now);
+    if (!picks.length) return toast(t(search.library ? 'similar.none' : 'similar.noneNew'));
     player().setUpcoming(interleave(own, picks, Math.random), picks);
     toast(t('similar.added', { count: picks.length }));
     await get().cleanup();
@@ -366,6 +464,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
   return {
     tracks: {},
     busy: false,
+    ready: false,
 
     async init() {
       if (!isNative || started) return;
@@ -374,14 +473,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
       seen = (await kvGet<SeenMap>(SEEN_KEY)) ?? {};
       registerSuggestionGate({
         status: gateStatus,
-        wait: (id, signal) =>
-          waitForSuggestion(id, {
-            state: gateState,
-            subscribe: (listener) => useSimilar.subscribe(listener),
-            request: startDownload,
-            signal,
-            timeoutMs: SUGGESTION_WAIT_MS,
-          }),
+        wait: waitFor,
       });
       void Downloader.addListener('finished', (result) => {
         if (isSuggestionId(result.jobId)) void onFinished(result);
@@ -391,6 +483,22 @@ export const useSimilar = create<SimilarState>((set, get) => {
       await get().cleanup();
       setInterval(() => void get().cleanup(), CLEANUP_MS);
       prefetch();
+      set({ ready: true });
+    },
+
+    async toggle() {
+      if (get().busy || player().similarOn) get().turnOff();
+      else await get().shuffleIn();
+    },
+
+    turnOff() {
+      epoch++;
+      refilling = false;
+      refillDone = Promise.resolve();
+      set({ busy: false });
+      player().stopSimilar();
+      toast(t('similar.turnedOff'));
+      void get().cleanup().catch(warn('clean similar'));
     },
 
     async shuffleIn() {
@@ -398,19 +506,38 @@ export const useSimilar = create<SimilarState>((set, get) => {
       if (!player().currentId) return toast(t('similar.nothingPlaying'));
       if (!canUseNetwork()) return toast(t('similar.offline'), 'error');
       set({ busy: true });
+      const run = epoch;
+      const stale = () => run !== epoch;
       try {
         // A refill in flight would overwrite (or be overwritten by) this result: let it finish.
         await refillDone;
-        await mixIntoUpcoming();
+        if (!stale()) await mixIntoUpcoming(stale);
       } catch (err) {
         console.error('Could not add similar songs', err);
-        toast(t('toast.error'), 'error');
+        if (!stale()) toast(t('toast.error'), 'error');
       } finally {
-        set({ busy: false });
-        // A refill skipped while this ran would otherwise wait for the next song change.
-        maybeRefill();
+        if (!stale()) {
+          set({ busy: false });
+          // A refill skipped while this ran would otherwise wait for the next song change.
+          maybeRefill();
+        }
       }
     },
+
+    adopt(videos) {
+      const missing = videos.filter((v) => !get().tracks[suggestionIdFor(v.id)]);
+      if (missing.length) addToStore(missing, Date.now());
+      return videos.map((v) => suggestionIdFor(v.id));
+    },
+
+    preload(id) {
+      retryFailed([id]);
+      return waitFor(id, new AbortController().signal);
+    },
+
+    retryFailed,
+
+    known: knownToUser,
 
     async keep(id) {
       const track = get().tracks[id];
@@ -422,6 +549,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
           quiet: true,
         });
       patchTrack(id, { suggestion: { ...track.suggestion, keptAt: Date.now() } });
+      recordKeep({ trackId: id, title: track.title, artist: track.artist });
       toast(t('similar.kept'));
     },
 
@@ -433,12 +561,19 @@ export const useSimilar = create<SimilarState>((set, get) => {
         addedAt: x.suggestion.addedAt,
         playedAt: x.suggestion.playedAt,
       }));
-      const gone = expiredSuggestions(records, Date.now(), inUse, p.currentId);
+      const gone = expiredSuggestions(
+        records,
+        Date.now(),
+        inUse,
+        p.currentId,
+        protectedSuggestions(),
+      );
       if (!gone.length) return;
       const rest = { ...get().tracks };
       for (const id of gone) delete rest[id];
       set({ tracks: rest });
       save();
+      gone.forEach(cancelDownload);
       await Promise.all(gone.map((id) => deleteSuggestionFiles(id)));
     },
   };

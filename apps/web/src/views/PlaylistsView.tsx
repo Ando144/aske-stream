@@ -20,6 +20,7 @@ import { groupPlaylists } from '../storage/playlistOps';
 import { useAllTracks, useLibrary } from '../stores/library';
 import { promptDialog, useUi } from '../stores/ui';
 import '../playlistSelect.css';
+import { MixCards } from '../components/mixes/MixCards';
 import { FriendsRow } from '../components/playlists/FriendsRow';
 import { FolderMenu } from '../components/FolderMenu';
 import { DraggablePlaylist, PlaylistDnd, SortableFolder } from '../components/PlaylistDnd';
@@ -86,6 +87,7 @@ export function PlaylistsView() {
         </div>
       </header>
       <ScreenTip id="playlists" text="tips.playlists" helpId="playlists" />
+      <MixCards />
       <FriendsRow onReceive={() => setOpenLink(true)} />
       <ScreenTip id="playlists-friends" text="share.tipFriends" helpId="share-playlist" />
       {groups.loose.length > 0 && (

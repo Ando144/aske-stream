@@ -1,149 +1,43 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EphemeralTrack } from '../src/similar/types';
-
-const h = vi.hoisted(() => ({
-  online: true,
-  kv: new Map<string, unknown>(),
-  library: { tracks: {} as Record<string, unknown>, order: [] as string[], playlists: [] },
-  pending: { queued: [] as string[], current: null as string | null, results: [] as unknown[] },
-  finished: null as null | ((r: unknown) => void),
-  unsubscribers: [] as (() => void)[],
-}));
-
-const toast = vi.fn();
-const enqueue = vi.fn(async () => undefined);
-const downloadSuggestion = vi.fn(async (_t: unknown) => undefined);
-const applySuggestionResult = vi.fn();
-const deleteSuggestionFiles = vi.fn(async (_id: string) => undefined);
-const youtubeCandidates = vi.fn();
-const pickFromLibrary = vi.fn();
-const filterYoutube = vi.fn();
-
-vi.mock('../src/native/platform', () => ({ isNative: true }));
-vi.mock('../src/native/downloader', () => ({
-  Downloader: {
-    pending: async () => h.pending,
-    addListener: async (_e: string, cb: (r: unknown) => void) => {
-      h.finished = cb;
-      return { remove: () => undefined };
-    },
-  },
-}));
-vi.mock('../src/offline/db', () => ({
-  kvGet: async (k: string) => h.kv.get(k),
-  kvSet: async (k: string, v: unknown) => void h.kv.set(k, v),
-}));
-vi.mock('../src/stats/repo', () => ({ idbStatsRepo: { listBetween: async () => [] } }));
-vi.mock('../src/stores/library', () => ({ useLibrary: { getState: () => h.library } }));
-vi.mock('../src/stores/connectivity', () => ({ canUseNetwork: () => h.online }));
-vi.mock('../src/stores/downloads', () => ({ useDownloads: { getState: () => ({ enqueue }) } }));
-vi.mock('../src/stores/ui', () => ({ toast }));
-vi.mock('../src/similar/download', () => ({
-  downloadSuggestion,
+import {
   applySuggestionResult,
   deleteSuggestionFiles,
-}));
-vi.mock('../src/similar/youtube', () => ({ youtubeCandidates }));
-vi.mock('../src/similar/pick', () => ({ pickFromLibrary, filterYoutube }));
-vi.mock('../src/stores/prefs', async () => {
-  const { create } = await import('zustand');
-  return { usePrefs: create(() => ({ similarIncludeOwn: false })) };
-});
-vi.mock('../src/stores/player', async () => {
-  const { create } = await import('zustand');
-  const usePlayer = create<Record<string, unknown>>((set, get) => ({
-    currentId: null,
-    queue: [] as string[],
-    context: [] as string[],
-    index: 0,
-    suggested: [] as string[],
-    similarOn: false,
-    setUpcoming: (upcoming: string[], suggested: string[]) => {
-      const s = get() as { context: string[]; index: number };
-      set({ context: [...s.context.slice(0, s.index + 1), ...upcoming], suggested });
-    },
-  }));
-  // Stores created by earlier tests must stop reacting to the shared player.
-  const subscribe = usePlayer.subscribe;
-  usePlayer.subscribe = (listener: Parameters<typeof subscribe>[0]) => {
-    const off = subscribe(listener);
-    h.unsubscribers.push(off);
-    return off;
-  };
-  return { usePlayer };
-});
+  downloadSuggestion,
+  enqueue,
+  filterYoutube,
+  h,
+  pickFromLibrary,
+  toast,
+  youtubeCandidates,
+} from './similarStoreMocks';
+import { setupSimilarStore, NOW, MIN, sug, video, own, play } from './similarStoreSetup';
 
+const m = await vi.hoisted(() => import('./similarStoreMocks'));
+
+vi.mock('../src/native/platform', () => m.platform);
+vi.mock('../src/native/downloader', () => m.downloader);
+vi.mock('../src/offline/db', () => m.db);
+vi.mock('../src/stats/repo', () => m.statsRepo);
+vi.mock('../src/stores/library', () => m.library);
+vi.mock('../src/stores/connectivity', () => m.connectivity);
+vi.mock('../src/stores/downloads', () => m.downloads);
+vi.mock('../src/stores/ui', () => m.ui);
+vi.mock('../src/stores/taste', () => m.taste);
+vi.mock('../src/similar/download', () => m.download);
+vi.mock('../src/similar/youtube', () => m.youtube);
+vi.mock('../src/similar/pick', () => m.pick);
+vi.mock('../src/stores/prefs', () => m.prefs());
+vi.mock('../src/stores/player', () => m.player());
+
+const { t } = await import('../src/i18n');
 const actualPick =
   await vi.importActual<typeof import('../src/similar/pick')>('../src/similar/pick');
-const { t } = await import('../src/i18n');
 const { usePrefs } = await import('../src/stores/prefs');
 const { usePlayer } = await import('../src/stores/player');
 const { useSimilar } = await import('../src/stores/similar');
 
-const NOW = Date.UTC(2026, 0, 1, 12);
-const MIN = 60_000;
-
-function sug(id: string, over: Partial<EphemeralTrack['suggestion']> = {}, locations = {}) {
-  return {
-    id: `sg-${id}`,
-    title: id,
-    artist: 'x',
-    locations,
-    suggestion: {
-      videoId: id,
-      thumbnail: '',
-      addedAt: NOW,
-      playedAt: null,
-      keptAt: null,
-      ...over,
-    },
-  } as unknown as EphemeralTrack;
-}
-const video = (id: string) => ({ id, title: id, author: `au-${id}`, duration: 60, thumbnail: 't' });
-const own = (n: number) => Array.from({ length: n }, (_, i) => `o${i}`);
-
-function play(ctx: string[], index = 0, extra: Record<string, unknown> = {}) {
-  usePlayer.setState({
-    context: ctx,
-    index,
-    currentId: ctx[index] ?? null,
-    queue: [],
-    suggested: [],
-    ...extra,
-  });
-}
-
-beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-  vi.setSystemTime(NOW);
-  h.online = true;
-  h.kv.clear();
-  h.pending = { queued: [], current: null, results: [] };
-  for (const f of [
-    toast,
-    enqueue,
-    downloadSuggestion,
-    applySuggestionResult,
-    deleteSuggestionFiles,
-    youtubeCandidates,
-    pickFromLibrary,
-    filterYoutube,
-  ])
-    f.mockClear();
-  pickFromLibrary.mockReturnValue([]);
-  filterYoutube.mockReturnValue([]);
-  youtubeCandidates.mockResolvedValue([]);
-  h.library.tracks = Object.fromEntries(own(20).map((id) => [id, { id, title: id, artist: 'a' }]));
-  h.library.order = own(20);
-  useSimilar.setState({ tracks: {}, busy: false });
-  usePrefs.setState({ similarIncludeOwn: true });
-  play(own(10));
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-});
-afterEach(() => {
-  for (const off of h.unsubscribers.splice(0)) off();
-  vi.useRealTimers();
-});
+setupSimilarStore();
 
 describe('shuffleIn', () => {
   it('warns and does nothing when no song is playing', async () => {
@@ -250,10 +144,10 @@ describe('shuffleIn', () => {
     expect(pickFromLibrary.mock.calls[0]![3]).toBe(3);
   });
 
-  it('uses the current song and the next 5 own songs as seeds', async () => {
+  it('uses the current song and the next 3 own songs as seeds', async () => {
     await useSimilar.getState().shuffleIn();
     const seeds = youtubeCandidates.mock.calls[0]![0] as { id: string }[];
-    expect(seeds.map((s) => s.id)).toEqual(['o0', 'o1', 'o2', 'o3', 'o4', 'o5']);
+    expect(seeds.map((s) => s.id)).toEqual(['o0', 'o1', 'o2', 'o3']);
   });
 
   it('replaces the old suggestions when pressed again (they are not seeds nor excluded)', async () => {

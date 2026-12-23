@@ -89,6 +89,8 @@ export interface PlayerState {
   removeUpcoming: (upcomingIndex: number) => void;
   /** Replaces what comes after the current song in the list; `suggested` marks the added ones. */
   setUpcoming: (upcoming: string[], suggested: string[]) => void;
+  /** Turns similar songs off and removes the suggestions not played yet. */
+  stopSimilar: () => void;
   playStation: (station: RadioItem, list?: RadioItem[]) => void;
 }
 

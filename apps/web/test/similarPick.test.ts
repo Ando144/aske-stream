@@ -66,6 +66,12 @@ describe('pickFromLibrary', () => {
     expect(pickFromLibrary([seed], ctx(tracks), none, 1)).toEqual(['a']);
   });
 
+  it('reorders by taste without adding or dropping songs', () => {
+    const tracks = [seed, track('a', 'Ámbar'), track('b', 'Ámbar'), track('z', 'Nada')];
+    const affinity = ({ title }: { title: string }) => (title === 'a' ? -1 : 1);
+    expect(pickFromLibrary([seed], ctx(tracks, { affinity }), none, 5)).toEqual(['b', 'a']);
+  });
+
   it('is deterministic', () => {
     const tracks = [seed, track('b', 'Ámbar'), track('a', 'Ámbar')];
     expect(pickFromLibrary([seed], ctx(tracks), none, 5)).toEqual(['a', 'b']);

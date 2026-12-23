@@ -13,8 +13,10 @@ interface Prefs {
   normalizeVolume: boolean;
   /** Seconds of overlap between songs; 0 means no transition. */
   crossfadeSeconds: number;
-  /** "Add similar songs" may also mix in songs from the user's own library. */
+  /** Similar songs may also mix in songs from the user's own library. */
   similarIncludeOwn: boolean;
+  /** Prepare the daily and weekly mixes and download their new songs on wifi. */
+  mixesEnabled: boolean;
 }
 
 interface PrefsState extends Prefs {
@@ -28,6 +30,7 @@ const DEFAULTS: Prefs = {
   normalizeVolume: true,
   crossfadeSeconds: 0,
   similarIncludeOwn: false,
+  mixesEnabled: true,
 };
 
 const media = window.matchMedia?.('(prefers-color-scheme: light)');

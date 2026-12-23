@@ -83,11 +83,12 @@ describe('offline db', () => {
       'local-extras',
       'lyrics',
       'loudness',
+      'taste',
     ]);
     expect(createIndex).toHaveBeenCalledWith('by-startedAt', 'startedAt');
   });
 
-  it('only creates plays, study, local-extras lyrics and loudness when upgrading from version 3', async () => {
+  it('only creates plays, study, local-extras lyrics, loudness and taste when upgrading from version 3', async () => {
     const { getDb } = await loadModule();
     await getDb();
     const { db, createIndex } = fakeDb();
@@ -98,11 +99,12 @@ describe('offline db', () => {
       'local-extras',
       'lyrics',
       'loudness',
+      'taste',
     ]);
     expect(createIndex).toHaveBeenCalledWith('by-startedAt', 'startedAt');
   });
 
-  it('only creates study, local-extras lyrics and loudness when upgrading from version 4', async () => {
+  it('only creates study, local-extras lyrics, loudness and taste when upgrading from version 4', async () => {
     const { getDb } = await loadModule();
     await getDb();
     const { db } = fakeDb();
@@ -112,6 +114,17 @@ describe('offline db', () => {
       'local-extras',
       'lyrics',
       'loudness',
+      'taste',
     ]);
+  });
+
+  it('only creates taste when upgrading from version 8', async () => {
+    const { getDb } = await loadModule();
+    await getDb();
+    expect(state.openDB.mock.calls[0]![1]).toBe(9);
+    const { db, createIndex } = fakeDb();
+    (state.options as OpenOptions).upgrade(db, 8);
+    expect(db.createObjectStore.mock.calls).toEqual([['taste', { keyPath: 'id' }]]);
+    expect(createIndex).toHaveBeenCalledWith('by-at', 'at');
   });
 });

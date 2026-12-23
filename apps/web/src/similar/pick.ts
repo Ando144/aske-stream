@@ -1,6 +1,8 @@
 import type { RelatedVideo } from '@aske/shared/youtubeRelated';
 import type { LocalTrack } from '../storage/types';
+import type { Affinity } from '../taste/types';
 import { isKnown, remember, type KnownSongs } from './dedupe';
+import { SIMILAR_TASTE_WEIGHT } from './rank';
 import type { PlayMark } from './types';
 
 export interface LibraryContext {
@@ -9,6 +11,8 @@ export interface LibraryContext {
   playlists: readonly { trackIds: readonly string[] }[];
   /** Last 90 days, any order. */
   plays: readonly PlayMark[];
+  /** What was learnt from listening; absent without permission. */
+  affinity?: Affinity | null;
 }
 
 const CO_PLAY_WINDOW_MS = 30 * 60 * 1000;
@@ -67,6 +71,9 @@ function scoreOf(
   return score;
 }
 
+const tasteFactor = (track: LocalTrack, affinity: Affinity | null | undefined): number =>
+  1 + SIMILAR_TASTE_WEIGHT * (affinity?.({ title: track.title, artist: track.artist }) ?? 0);
+
 /** Library songs most related to the seeds, best first (at most 2 per artist). */
 export function pickFromLibrary(
   seeds: readonly LocalTrack[],
@@ -83,6 +90,7 @@ export function pickFromLibrary(
     .filter((t) => !seedIds.has(t.id) && !exclude.has(t.id))
     .map((t) => ({ track: t, score: scoreOf(t, artists, albums, playlists, coPlays) }))
     .filter((c) => c.score >= 1)
+    .map((c) => ({ track: c.track, score: c.score * tasteFactor(c.track, ctx.affinity) }))
     .sort((a, b) => b.score - a.score || (a.track.id < b.track.id ? -1 : 1));
   const perArtist = new Map<string, number>();
   const out: string[] = [];

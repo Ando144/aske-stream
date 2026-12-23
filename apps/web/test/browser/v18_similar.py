@@ -1,4 +1,8 @@
-"""v0.19: "Add similar songs" in the queue (suggestions with a spark, YouTube ones downloaded on time).
+"""Similar songs: the spark in the full screen player (suggestions with a spark, YouTube ones
+downloaded on time), "Change similar songs" in the queue and the question about learning.
+
+The daily and weekly mixes are off here (v22_mixes.py checks them), so that only similar songs ask
+YouTube for related videos.
 
 Needs the fakenative build (see README.md). The fake phone answers `related` with six fixed videos.
 SHOTS overrides the screenshot folder. Texts are read from the app's Spanish file by key, so the
@@ -10,13 +14,14 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from v9_095 import BASE, CHROME, HERE, PHONE, Network
-from v9_095 import open_tab, player, set_up_phone_library, wait_downloads, wait_for
+from v9_095 import BASE, CHROME, HERE, PHONE, Finger, Network, middle
+from v9_095 import open_tab, player, set_up_phone_library, stored, wait_downloads, wait_for
 
 OUT = os.environ.get("SHOTS") or os.path.join(HERE, "shots", "shots18")
 I18N = os.path.join(HERE, "..", "..", "src", "i18n")
 ES_FILE = os.path.join(I18N, "es.ts")
 PLAYBACK_FILE = os.path.join(I18N, "playback.ts")
+RECOMMEND_FILE = os.path.join(I18N, "recommend.ts")
 VIDEO_IDS = [f"song000000{n}" for n in range(1, 9)]
 MAX_SUGGESTED = 10
 PREFETCH_AHEAD = 3
@@ -27,19 +32,28 @@ OWN_VIDEO_ID = "song0000002"  # in the library and offered by the fake phone
 OWN_TITLE_ID = "duptitle001"  # same title and artist as a library song, other id
 REFILL_ROUNDS = 2
 
-INIT_SCRIPT = """localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));"""
+INIT_SCRIPT = """
+localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));
+if (!localStorage.getItem('aske:prefs'))
+  localStorage.setItem('aske:prefs', JSON.stringify({ mixesEnabled: false }));
+"""
+TASTE_KEY = "aske:taste-consent-v1"
+NARROW = {"width": 360, "height": 780}
+LONG_TITLE = "Una canción con un título larguísimo que no cabe de ninguna manera en la pantalla"
 
 
 def spanish_part(path):
     text = open(path, encoding="utf-8").read()
-    if not path.endswith("playback.ts"):
-        return text
-    # playback.ts holds en, es and eu objects: keep only the Spanish one.
-    return text.split("export const playbackEs")[1].split("export const playbackEu")[0]
+    # playback.ts and recommend.ts hold en, es and eu objects: keep only the Spanish one.
+    for name in ("playback", "recommend"):
+        if path.endswith(f"{name}.ts"):
+            return text.split(f"export const {name}Es")[1].split(f"export const {name}Eu")[0]
+    return text
 
 
 def load_messages():
-    text = spanish_part(ES_FILE) + "\n" + spanish_part(PLAYBACK_FILE)
+    files = (ES_FILE, PLAYBACK_FILE, RECOMMEND_FILE)
+    text = "\n".join(spanish_part(path) for path in files)
     pattern = r"^\s*'([\w.]+)':\s*\n?\s*'((?:[^'\\]|\\.)*)',?$"
     return {m.group(1): m.group(2).replace("\\'", "'") for m in re.finditer(pattern, text, re.M)}
 
@@ -130,12 +144,51 @@ def next_song(page):
     page.wait_for_timeout(300)
 
 
-def check_button_and_tip(page):
+def spark(page):
+    """The spark next to the heart; its label changes while it searches."""
+    labels = (msg("similar.button"), msg("similar.working"))
+    selector = ", ".join(f".np-swipe button[aria-label='{label}']" for label in labels)
+    return page.locator(selector)
+
+
+def wait_search_done(page):
+    expect(spark(page)).to_have_attribute("aria-label", msg("similar.button"))
+
+
+def turn_on(page):
+    spark(page).click()
+    expect(spark(page)).to_have_attribute("aria-pressed", "true")
+    wait_search_done(page)
+
+
+def turn_off(page):
+    spark(page).click()
+    expect(spark(page)).to_have_attribute("aria-pressed", "false")
+
+
+def question(page):
+    return page.get_by_text(msg("taste.ask.title"))
+
+
+def check_question(page):
     open_queue(page)
-    button = page.locator(".queue-panel .similar-row .btn", has_text=msg("similar.button"))
-    expect(button).to_be_visible()
-    press_similar(page, "similar.button")
-    wait_for(page, lambda: len(suggested_ids(page)) > 0, "suggestions in the player")
+    expect(spark(page)).to_have_attribute("aria-pressed", "false")
+    assert stored(page, TASTE_KEY) is None
+    spark(page).click()
+    expect(question(page)).to_be_visible()
+    assert not suggested_ids(page), "similar songs started before the answer"
+    shot(page, "00-pregunta")
+    page.get_by_role("button", name=msg("taste.ask.yes")).click()
+    expect(question(page)).to_have_count(0)
+    assert stored(page, TASTE_KEY) == "on", stored(page, TASTE_KEY)
+    wait_for(page, lambda: suggested_ids(page), "suggestions after answering")
+    wait_search_done(page)
+    print("ok question: asked on the first tap, 'yes' is stored and similar songs start")
+
+
+def check_button_and_tip(page):
+    expect(spark(page)).to_have_attribute("aria-pressed", "true")
+    page.locator(".queue-panel").scroll_into_view_if_needed()
     ids = suggested_ids(page)
     assert 1 <= len(ids) <= MAX_SUGGESTED, ids
     assert any(is_suggestion(i) for i in ids), f"no YouTube suggestion among {ids}"
@@ -259,6 +312,101 @@ def check_failure(page):
     print("ok failure: the notice shows and the queue does not change")
 
 
+def check_off(page):
+    pending = set(pending_suggestions(page))
+    assert pending, "needs suggestions to remove"
+    own = [i for i in upcoming(page) if i not in set(suggested_ids(page))]
+    turn_off(page)
+    expect(page.locator(".toast", has_text=msg("similar.turnedOff"))).to_be_visible()
+    wait_for(page, lambda: not pending & set(upcoming(page)), "pending suggestions to go")
+    assert [i for i in upcoming(page) if not is_suggestion(i)] == own, "own songs changed"
+    expect(page.locator(".queue-panel .similar-row .btn")).to_have_count(0)
+    shot(page, "07-apagadas")
+    print(f"ok off: the {len(pending)} pending suggestions are removed, own songs stay")
+
+
+# Taps the spark again while the phone is answering the first related search.
+TAP_DURING_SEARCH = """(labels) => {
+  const calls = window.__fakeNative.calls;
+  calls.push = (entry) => {
+    const length = Array.prototype.push.call(calls, entry);
+    if (entry.startsWith('related ') && !window.__tappedDuringSearch) {
+      window.__tappedDuringSearch = true;
+      const selector = labels.map((l) => `.np-swipe button[aria-label='${l}']`).join(', ');
+      document.querySelector(selector).click();
+    }
+    return length;
+  };
+}"""
+
+
+def check_off_while_searching(page):
+    before = upcoming(page)
+    page.evaluate(TAP_DURING_SEARCH, [msg("similar.button"), msg("similar.working")])
+    spark(page).click()
+    wait_for(page, lambda: page.evaluate("() => !!window.__tappedDuringSearch"), "the search")
+    expect(question(page)).to_have_count(0)
+    page.wait_for_timeout(2000)
+    expect(spark(page)).to_have_attribute("aria-pressed", "false")
+    assert upcoming(page) == before, "a cancelled search changed the queue"
+    assert not pending_suggestions(page)
+    page.evaluate("() => delete window.__fakeNative.calls.push")
+    turn_on(page)
+    wait_for(page, lambda: pending_suggestions(page), "suggestions after turning on again")
+    expect(question(page)).to_have_count(0)
+    print("ok off while searching: nothing comes back; turning on again does not ask")
+
+
+def check_spark_touch(page):
+    """A drag starting on the spark does not move the cover; a tap does not change song."""
+    finger = Finger(page)
+    spark(page).scroll_into_view_if_needed()
+    before = current_id(page)
+    box = spark(page).bounding_box()
+    title = page.locator(".np-swipe .np-title").first
+    resting = title.bounding_box()["x"]
+    finger.down(box["x"] + box["width"] / 2, middle(spark(page)))
+    finger.move_to(40)
+    expect(page.locator(".np-swipe .swipe-neighbour")).to_have_count(0)
+    assert abs(title.bounding_box()["x"] - resting) < 1, "the song was dragged by the spark"
+    finger.up()
+    page.wait_for_timeout(600)
+    assert current_id(page) == before, "dragging from the spark changed the song"
+    pressed = spark(page).get_attribute("aria-pressed")
+    spark(page).tap()
+    expect(spark(page)).to_have_attribute("aria-pressed", "false" if pressed == "true" else "true")
+    wait_search_done(page)
+    spark(page).tap()
+    expect(spark(page)).to_have_attribute("aria-pressed", pressed)
+    wait_search_done(page)
+    assert current_id(page) == before, "tapping the spark changed the song"
+    print("ok spark touch: no drag, no song change")
+
+
+def assert_whole(page, locator, width):
+    box = locator.bounding_box()
+    assert box["width"] >= 24 and box["height"] >= 24, box
+    assert box["x"] >= 0 and box["x"] + box["width"] <= width, f"cut at {width}px: {box}"
+
+
+def check_narrow(page):
+    """360 px and a very long title: the spark and the heart are whole."""
+    page.set_viewport_size(NARROW)
+    title = page.locator(".np-swipe .np-title").first
+    title.evaluate("(e, text) => { e.firstChild.data = text; }", LONG_TITLE)
+    spark(page).scroll_into_view_if_needed()
+    heart = page.locator(".np-swipe span.row > button").last
+    assert_whole(page, spark(page), NARROW["width"])
+    assert_whole(page, heart, NARROW["width"])
+    text, mark = title.bounding_box(), spark(page).bounding_box()
+    assert text["x"] + text["width"] <= mark["x"] + 1, f"title under the spark: {text} {mark}"
+    overflow = page.evaluate("() => document.documentElement.scrollWidth")
+    assert overflow <= NARROW["width"], f"the page scrolls sideways: {overflow}"
+    shot(page, "08-estrecho")
+    page.set_viewport_size(PHONE)
+    print("ok narrow: spark and heart whole at 360 px with a long title")
+
+
 def check_tip(page):
     tip = page.locator(".queue-panel .screen-tip")
     expect(tip).to_be_visible()
@@ -329,11 +477,11 @@ def check_shuffle(page):
     own = [i for i in state["context"][state["index"] + 1 :] if i not in state["suggested"]]
     expected = [state["currentId"]] + state["queue"] + own
     refs = source_refs(page)
-    allowed = {refs[i] for i in expected[:6] if i in refs}
+    allowed = {refs[i] for i in expected[:4] if i in refs}
     new_calls = calls(page)[calls_before:]
     new_seeds = {c.split(" ", 1)[1] for c in new_calls if c.startswith("related ")}
     assert new_seeds and new_seeds <= allowed, f"seeds {new_seeds} are not the first songs {allowed}"
-    print(f"ok shuffle: kept, spaced and re-mixed in shuffled order, seeds {len(new_seeds)} from the first six")
+    print(f"ok shuffle: kept, spaced and re-mixed in shuffled order, seeds {len(new_seeds)} from the first four")
     shuffle_button(page).click()
     page.wait_for_timeout(300)
 
@@ -497,8 +645,13 @@ def run(browser):
     page.on("pageerror", lambda e: errors.append(str(e)))
     set_up_library(page)
     play_library(page)
+    check_question(page)
     ids = check_button_and_tip(page)
     check_tip(page)
+    check_off(page)
+    check_off_while_searching(page)
+    check_spark_touch(page)
+    check_narrow(page)
     check_prefetch(page)
     check_change(page, ids)
     played = check_play_and_keep(page)
