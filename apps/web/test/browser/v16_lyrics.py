@@ -15,7 +15,8 @@ OUT = os.environ.get("SHOTS") or os.path.join(HERE, "shots", "shots16")
 VIDEO_ID = "lyrics00001"
 TRACK_SECONDS = 4  # what the fake downloader reports as the song length
 LINES = ["First line", "Second line", "Third line", "Last line"]
-LINE_SECONDS = [0, 2, 5, 8]
+# The app shows lyrics as plain text when they run more than 3 s past the end of the song.
+LINE_SECONDS = [0, 2, 4, 6]
 
 # The consent sheet would otherwise open by itself and cover the screen.
 INIT_SCRIPT = """localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));"""
