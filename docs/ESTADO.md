@@ -4,18 +4,17 @@ Actualizado: 2026-12-23
 
 ## Hecho
 
-- **Hasta v0.19.0:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; SoundCloud/Bandcamp solo móvil; Hub y `/admin`; Recap; estudio; podcasts; sin internet; Spotify; copia; letras; Android Auto; QR; volumen parejo; parecidas; Cloudflare viejo (fase 15). No renombrar el subdominio workers.dev.
-- **v0.20.0:** fase 16 con tres widgets de Android; reproductor grande de la canción que suena; auditoría de seguridad (`LinkRules`, permisos de `android.yml`, artículo `lost-device`, etc.).
-- **v0.20.1 (release publicada con 2 APK; web desplegada el 2026-12-20, versión `d03fbc3a`; sin migraciones, Hub sin cambios):** desplegable de ayuda en el paso 1 de Cloudflare (el enlace abre `dash.cloudflare.com/`; que arregle el bucle de Google no está comprobado), segundo intento antes del aviso «Sin buena conexión», reposición de Parecidas tras «Añadir parecidas», portada del widget guardada solo al cambiar de canción, textos de widgets en euskera y `docs/android.md` en inglés.
+- **Hasta v0.20.1:** biblioteca en dispositivo, Cloudflare o Drive; Android; YouTube; SoundCloud/Bandcamp solo móvil; Hub y `/admin`; Recap; estudio; podcasts; sin internet; Spotify; copia; letras; Android Auto; QR; volumen parejo; parecidas; Cloudflare viejo (fase 15); tres widgets de Android (fase 16); auditoría de seguridad. Widgets, fundido, SoundCloud y Bandcamp probados en el móvil. No renombrar el subdominio workers.dev.
 - **v0.21.0 (2026-12-23, release con 2 APK; migración `0011` aplicada y web desplegada, versión `755efbaa`; Hub sin cambios):** fase 17, Ajustes → Dispositivos conectados (ver, renombrar, cerrar una sesión o todas las demás; el dispositivo cerrado borra su copia sin conexión de Cloudflare), y el reproductor grande se cierra al borrar la canción que suena.
 - **v0.21.1 (2026-12-23, release con 2 APK; web desplegada, versión `f31c7f59`; sin migraciones, Hub sin cambios):** en Android 7, Ajustes explica que la 0.22 no se puede instalar en vez de ofrecerla.
 - **v0.22.0 (2026-12-23, release con 2 APK; web desplegada, versión `da888edc`; sin migraciones, Hub sin cambios):** Capacitor 9, Node 24, AGP 9 y Gradle 9; mínimo Android 8. Probada en el móvil por Andoni y bien: actualización, play en frío con la pantalla apagada, barras del sistema, Atrás, descargas, Drive y widgets. Falta Android Auto.
-- Probado en el móvil con la 0.20.1: widgets (estirar, play/pausa/siguiente, app cerrada, Aleatorio, Buscar, Biblioteca), fundido con la pantalla apagada, canciones sin conexión, SoundCloud y Bandcamp.
 
 ## En curso / siguiente
 
-- Probar en el móvil: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia.
-- Probar en un móvil real la v0.21.0: nombre automático del dispositivo y cierre de sesión.
+- Fase 19, terminada y revisada, **sin publicar**: aprender en el móvil con permiso aparte (ADR 0014), chispa de Parecidas en el reproductor, «Mix de hoy» y «Novedades de la semana» (solo Android, interruptor en Ajustes, encendido). Arregla también que al cambiar de almacenamiento pudiera quedarse la biblioteca anterior. Sin cambios en Java, Worker ni Hub.
+- Probar la fase 19 en un móvil: chispa y permiso, que las novedades se bajen solas con wifi, cambio de día y de lunes, y actualizar desde la 0.22 sin perder nada.
+- Por mirar, sin urgencia: si el mix cambia mientras suena, las nuevas ya oídas hace 15 min se borran aunque sigan en la lista; con Cloudflare desvinculado, una descarga a medias puede frenar la descarga previa; `useSimilar` es una función demasiado larga.
+- Probar en el móvil: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia; de la v0.21.0, nombre automático del dispositivo y cierre de sesión.
 
 ## Decisiones tomadas (y por qué)
 
@@ -24,6 +23,7 @@ Actualizado: 2026-12-23
 - Sesiones por dispositivo en D1 (fase 17): caducan a los 400 días sin usarlas, cualquiera conectado puede cerrar las demás y no hay aviso al conectarse uno nuevo — una sola persona y sin cuentas.
 - Capacitor 9: mínimo Android 8 (lo exige), `targetSdk` 36 (37 limita el audio en segundo plano) y R8 apagado (podría romper yt-dlp y los plugins propios).
 - No añadir aviso de «tu operador puede bloquear Cloudflare» ni ignorar el aviso de actualizar si no se pudo comprobar la versión (propuesto el 2026-12-20, Andoni lo dejó) — sin pruebas de que sea el bloqueo.
+- Gusto (fase 19): porcentaje escuchado, no minutos; 60 % reciente (vida media 7 días) y 40 % de fondo (60 días), sin reinicio semanal — se adapta a la semana sin olvidar. La lista de sugeridas ya sonadas se guarda aunque se diga «No», solo para no repetirlas.
 
 ## Problemas conocidos
 
