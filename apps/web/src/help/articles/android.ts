@@ -10,7 +10,7 @@ export const androidArticles: HelpArticle[] = [
       eu: 'Aplikazioa Androiden instalatu',
     },
     body: {
-      es: `La app no está en Play Store: se instala con un archivo (APK).
+      es: `La app no está en Play Store: se instala con un archivo (APK). Necesita Android 8 o posterior.
 
 1. En el móvil, abre la [página de versiones](https://github.com/Ando144/aske-stream/releases) y descarga **aske-stream-X.apk** (el que no pone «armv7»; ese es solo para móviles muy antiguos).
 2. Abre el archivo descargado.
@@ -18,7 +18,7 @@ export const androidArticles: HelpArticle[] = [
 4. Si **Play Protect** avisa de que la app es desconocida, pulsa **Más detalles → Instalar de todas formas**. Avisa porque no viene de Play Store.
 
 Después las actualizaciones se hacen desde la propia app.`,
-      en: `The app is not on the Play Store: you install it with a file (APK).
+      en: `The app is not on the Play Store: you install it with a file (APK). It needs Android 8 or later.
 
 1. On the phone, open the [releases page](https://github.com/Ando144/aske-stream/releases) and download **aske-stream-X.apk** (the one without “armv7”; that one is only for very old phones).
 2. Open the downloaded file.
@@ -26,7 +26,7 @@ Después las actualizaciones se hacen desde la propia app.`,
 4. If **Play Protect** warns that the app is unknown, tap **More details → Install anyway**. It warns because it does not come from the Play Store.
 
 From then on, updates happen from inside the app.`,
-      eu: `Aplikazioa ez dago Play Storen: fitxategi batekin (APK) instalatzen da.
+      eu: `Aplikazioa ez dago Play Storen: fitxategi batekin (APK) instalatzen da. Android 8 edo berriagoa behar du.
 
 1. Mugikorrean, ireki [bertsioen orria](https://github.com/Ando144/aske-stream/releases) eta deskargatu **aske-stream-X.apk** («armv7» jartzen ez duena; hori mugikor oso zaharrentzat bakarrik da).
 2. Ireki deskargatutako fitxategia.

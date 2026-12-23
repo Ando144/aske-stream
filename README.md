@@ -130,7 +130,7 @@ These use the [Aske Hub](docs/hub.md), a small shared server that never stores m
 
 Download the APK from the [latest release](https://github.com/Ando144/aske-stream/releases/latest)
 and open it on your phone. Android asks you to allow installing from that source. The file named
-`armv7` is only for old 32-bit phones.
+`armv7` is only for old 32-bit phones. It needs Android 8 or later.
 
 ### Use your own Cloudflare
 

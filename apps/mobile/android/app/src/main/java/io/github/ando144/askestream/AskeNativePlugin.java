@@ -196,7 +196,7 @@ public class AskeNativePlugin extends Plugin {
     /* ------------------------------ updates ------------------------------- */
 
     private boolean canInstall() {
-        return Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls();
+        return getContext().getPackageManager().canRequestPackageInstalls();
     }
 
     /** Downloads an APK (https only) into the app's private cache, reporting progress. */
@@ -317,12 +317,7 @@ public class AskeNativePlugin extends Plugin {
     @PluginMethod
     public void openInstallSettings(PluginCall call) {
         try {
-            Intent intent;
-            if (Build.VERSION.SDK_INT >= 26) {
-                intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
-            } else {
-                intent = new Intent(Settings.ACTION_SECURITY_SETTINGS);
-            }
+            Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(intent);
             call.resolve();

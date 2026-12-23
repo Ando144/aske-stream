@@ -372,7 +372,7 @@ public class DownloaderPlugin extends Plugin {
      * which would stop the JS download queue. Back to the default when the queue is idle.
      */
     private void setRendererPriority(boolean downloading) {
-        if (Build.VERSION.SDK_INT < 26 || getBridge() == null) return;
+        if (getBridge() == null) return;
         getBridge().executeOnMainThread(() -> {
             WebView webView = getBridge().getWebView();
             if (webView != null) {

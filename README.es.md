@@ -135,7 +135,7 @@ música.
 
 Descarga el APK de la [última versión](https://github.com/Ando144/aske-stream/releases/latest) y
 ábrelo en el móvil. Android te pedirá permiso para instalar desde ese origen. El archivo que lleva
-`armv7` es solo para móviles antiguos de 32 bits.
+`armv7` es solo para móviles antiguos de 32 bits. Necesita Android 8 o posterior.
 
 ### Usar tu propio Cloudflare
 

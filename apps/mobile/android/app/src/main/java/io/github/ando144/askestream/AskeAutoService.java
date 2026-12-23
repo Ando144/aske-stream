@@ -164,7 +164,7 @@ public class AskeAutoService extends MediaBrowserServiceCompat implements AutoHu
                                 == PackageManager.PERMISSION_GRANTED;
         if (!allowed) return;
         NotificationManager nm = getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CAR_CHANNEL) == null) {
+        if (nm.getNotificationChannel(CAR_CHANNEL) == null) {
             nm.createNotificationChannel(
                     new NotificationChannel(
                             CAR_CHANNEL,

@@ -136,7 +136,7 @@ gordetzen.
 
 Deskargatu APKa [azken bertsiotik](https://github.com/Ando144/aske-stream/releases/latest) eta
 ireki mugikorrean. Androidek jatorri horretatik instalatzeko baimena eskatuko dizu. Izenean `armv7`
-duen fitxategia 32 biteko mugikor zaharretarako bakarrik da.
+duen fitxategia 32 biteko mugikor zaharretarako bakarrik da. Android 8 edo berriagoa behar du.
 
 ### Zure Cloudflare erabili
 

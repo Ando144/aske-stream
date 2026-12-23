@@ -3,7 +3,7 @@
 The Android app is the same React app as the web version, wrapped in
 [Capacitor 9](https://capacitorjs.com/) with a few native pieces. It is
 distributed as an APK through GitHub Releases (not the Play Store) and updates
-itself from inside the app.
+itself from inside the app. It needs Android 8 (API 26) or later.
 
 ```
 apps/mobile/

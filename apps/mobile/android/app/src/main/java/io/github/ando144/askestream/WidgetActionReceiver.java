@@ -75,7 +75,7 @@ public class WidgetActionReceiver extends BroadcastReceiver {
                                 == PackageManager.PERMISSION_GRANTED;
         if (!allowed) return;
         NotificationManager nm = context.getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+        if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
                     new NotificationChannel(
                             CHANNEL,
