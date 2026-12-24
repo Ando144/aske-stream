@@ -184,6 +184,7 @@ export const en = {
   'offline.autoCount': 'Automatic: {count}',
   'offline.pinned': 'Picked by you',
   'offline.auto': 'Automatic',
+  'offline.modeMix': 'From a mix',
   'offline.heard': 'Heard',
   'offline.rotatesIn': 'swapped {time}',
   'offline.rotatesSoon': 'swapped at the next update',

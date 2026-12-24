@@ -15,8 +15,10 @@ interface Prefs {
   crossfadeSeconds: number;
   /** Similar songs may also mix in songs from the user's own library. */
   similarIncludeOwn: boolean;
-  /** Prepare the daily and weekly mixes and download their new songs on wifi. */
+  /** Prepare the daily and weekly mixes and download their songs ahead. */
   mixesEnabled: boolean;
+  /** Mixes may also download on mobile data, not only on Wi-Fi. */
+  mixesOnMobileData: boolean;
 }
 
 interface PrefsState extends Prefs {
@@ -31,6 +33,7 @@ const DEFAULTS: Prefs = {
   crossfadeSeconds: 0,
   similarIncludeOwn: false,
   mixesEnabled: true,
+  mixesOnMobileData: false,
 };
 
 const media = window.matchMedia?.('(prefers-color-scheme: light)');

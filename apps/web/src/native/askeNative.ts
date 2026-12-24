@@ -21,6 +21,8 @@ export interface AskeNativePlugin {
   }): Promise<{ path: string; bytes: number }>;
   installUpdate(options: { path: string }): Promise<void>;
   openInstallSettings(): Promise<void>;
+  /** After another app cut the music: watch the phone to tell when that app stops sounding. */
+  watchInterruption(options: { active: boolean }): Promise<void>;
   /** Saves to Downloads (Android 10+) or opens the share sheet (older). `fileName` is the final name. */
   saveTextFile(options: {
     fileName: string;
@@ -31,6 +33,10 @@ export interface AskeNativePlugin {
     event: 'updateProgress',
     listener: (p: { received: number; total: number }) => void,
   ): Promise<PluginListenerHandle>;
+  /** Only when the interruption really ended; watching stops by itself afterwards. */
+  addListener(event: 'interruptionEnded', listener: () => void): Promise<PluginListenerHandle>;
+  /** Headphones unplugged, while music plays or a cut is being watched. */
+  addListener(event: 'becomingNoisy', listener: () => void): Promise<PluginListenerHandle>;
 }
 
 export const AskeNative = registerPlugin<AskeNativePlugin>('AskeNative');

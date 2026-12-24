@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { PRIORITY, type DownloadPriority } from '../downloads/types';
 import { t, useI18n } from '../i18n';
 import { kvGet, kvSet } from '../offline/db';
 import { mainLibraryIds } from '../lib/mainLibrary';
@@ -29,6 +30,7 @@ import { protectedSuggestions } from '../similar/protect';
 import { rankCandidates, SIMILAR_TASTE_WEIGHT, withNewArtists } from '../similar/rank';
 import { addSeen, seenAsSongs, type SeenMap } from '../similar/seen';
 import {
+  MIX_WAIT_MS,
   SUGGESTION_WAIT_MS,
   waitForSuggestion,
   type SuggestionState,
@@ -80,7 +82,7 @@ interface SimilarState {
   shuffleIn(): Promise<void>;
   /** Adds the videos not stored yet; returns the `sg-` ids of all of them. */
   adopt(videos: readonly RelatedVideo[]): string[];
-  /** Downloads one now, retrying a failed one, and resolves when it ends. */
+  /** Downloads one for a mix, retrying a failed one, and resolves when it ends. */
   preload(id: string): Promise<WaitOutcome>;
   /** Forgets the failed mark so they are tried again; downloads nothing. */
   retryFailed(ids: readonly string[]): void;
@@ -170,7 +172,10 @@ export const useSimilar = create<SimilarState>((set, get) => {
   let lastRefillFailAt = -Infinity;
   /** Goes up on every turn off: a search started before it must not touch anything. */
   let epoch = 0;
-  const inFlight = new Set<string>();
+  /** Downloads asked to the phone and not finished, with the highest priority asked. */
+  const inFlight = new Map<string, DownloadPriority>();
+  /** Finished ones being stored: asking again now could download them twice. */
+  const storing = new Set<string>();
   /** Already asked again after a canceled result: a second one in a row counts as a failure. */
   const retriedAfterCancel = new Set<string>();
 
@@ -190,15 +195,30 @@ export const useSimilar = create<SimilarState>((set, get) => {
 
   const needsDownload = (id: string) => {
     const track = get().tracks[id];
-    return !!track && !track.locations.device && !track.suggestion.failed && !inFlight.has(id);
+    return !!track && !track.locations.device && !track.suggestion.failed;
   };
 
-  /** Starts one suggestion's download if it has not started; safe to call twice. */
-  function startDownload(id: string) {
-    if (!needsDownload(id)) return;
-    inFlight.add(id);
-    downloadSuggestion(get().tracks[id]!).catch((err: unknown) => {
+  /** Whether the phone still has to be told: not asked yet, or asked with a lower priority. */
+  function mustAsk(id: string, priority: DownloadPriority) {
+    const asked = inFlight.get(id);
+    if (asked === undefined) return true;
+    if (storing.has(id)) return false;
+    // `now` is always repeated: the phone lowers it to `soon` when another song is touched.
+    return priority > asked || priority === PRIORITY.now;
+  }
+
+  /** Starts a suggestion's download, or raises its priority; safe to call twice. */
+  function startDownload(id: string, priority: DownloadPriority) {
+    if (!needsDownload(id) || !mustAsk(id, priority)) return;
+    const asked = inFlight.get(id);
+    inFlight.set(id, priority);
+    downloadSuggestion(get().tracks[id]!, priority).catch((err: unknown) => {
       console.warn('Suggestion download failed', err);
+      if (asked !== undefined) {
+        // Only the raise failed: the phone still has the job as it was.
+        if (inFlight.has(id)) inFlight.set(id, asked);
+        return;
+      }
       inFlight.delete(id);
       const track = get().tracks[id];
       if (track) patchTrack(id, { suggestion: { ...track.suggestion, failed: true } });
@@ -209,9 +229,9 @@ export const useSimilar = create<SimilarState>((set, get) => {
   function prefetch() {
     const p = player();
     const ahead = [...(p.currentId ? [p.currentId] : []), ...upcomingIds(p)];
-    for (const id of idsToPrefetch(ahead, (x) => isSuggestionId(x) && needsDownload(x))) {
-      startDownload(id);
-    }
+    const wanted = (id: string) =>
+      isSuggestionId(id) && needsDownload(id) && mustAsk(id, PRIORITY.soon);
+    for (const id of idsToPrefetch(ahead, wanted)) startDownload(id, PRIORITY.soon);
   }
 
   function gateState(id: string): SuggestionState {
@@ -228,13 +248,18 @@ export const useSimilar = create<SimilarState>((set, get) => {
     return state === 'pending' ? 'pending' : 'failed';
   };
 
-  const waitFor = (id: string, signal: AbortSignal): Promise<WaitOutcome> =>
+  const waitFor = (
+    id: string,
+    priority: DownloadPriority,
+    timeoutMs: number,
+    signal: AbortSignal,
+  ): Promise<WaitOutcome> =>
     waitForSuggestion(id, {
       state: gateState,
       subscribe: (listener) => useSimilar.subscribe(listener),
-      request: startDownload,
+      request: (wantedId) => startDownload(wantedId, priority),
       signal,
-      timeoutMs: SUGGESTION_WAIT_MS,
+      timeoutMs,
     });
 
   function retryFailed(ids: readonly string[]) {
@@ -252,9 +277,12 @@ export const useSimilar = create<SimilarState>((set, get) => {
   }
 
   async function onFinished(result: Parameters<typeof applySuggestionResult>[0]) {
+    storing.add(result.jobId);
     const patch = await applySuggestionResult(result);
+    storing.delete(result.jobId);
     // Cancelling takes it out of `inFlight`: still being there means it was asked for again.
-    const wanted = inFlight.delete(result.jobId);
+    const wanted = inFlight.get(result.jobId);
+    inFlight.delete(result.jobId);
     const track = get().tracks[result.jobId];
     if (!track) {
       await deleteSuggestionFiles(result.jobId);
@@ -266,7 +294,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
     } else if (result.code === 'canceled' && !retriedAfterCancel.has(track.id)) {
       // A late answer to our own cancel: the song was adopted again, so it has not failed.
       retriedAfterCancel.add(track.id);
-      if (wanted) startDownload(track.id);
+      if (wanted !== undefined) startDownload(track.id, wanted);
     } else {
       patchTrack(track.id, { suggestion: { ...track.suggestion, failed: true } });
     }
@@ -420,8 +448,9 @@ export const useSimilar = create<SimilarState>((set, get) => {
   async function applyNativeResults() {
     const pending = await Downloader.pending().catch(() => null);
     if (!pending) return;
+    // Their priority is unknown here: 0, so that any request reaches the phone again.
     for (const id of [...pending.queued, pending.current])
-      if (id && isSuggestionId(id)) inFlight.add(id);
+      if (id && isSuggestionId(id) && !inFlight.has(id)) inFlight.set(id, PRIORITY.normal);
     for (const result of pending.results)
       if (isSuggestionId(result.jobId)) await onFinished(result);
   }
@@ -473,7 +502,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
       seen = (await kvGet<SeenMap>(SEEN_KEY)) ?? {};
       registerSuggestionGate({
         status: gateStatus,
-        wait: waitFor,
+        wait: (id, signal) => waitFor(id, PRIORITY.now, SUGGESTION_WAIT_MS, signal),
       });
       void Downloader.addListener('finished', (result) => {
         if (isSuggestionId(result.jobId)) void onFinished(result);
@@ -532,7 +561,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
 
     preload(id) {
       retryFailed([id]);
-      return waitFor(id, new AbortController().signal);
+      return waitFor(id, PRIORITY.mix, MIX_WAIT_MS, new AbortController().signal);
     },
 
     retryFailed,

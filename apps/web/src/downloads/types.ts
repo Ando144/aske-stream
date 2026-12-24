@@ -83,6 +83,10 @@ export interface DownloadJob {
   url?: string;
 }
 
+/** 3 now · 2 soon · 1 mix · 0 normal (default). Same numbers as DownloadOrder.java. */
+export type DownloadPriority = 0 | 1 | 2 | 3;
+export const PRIORITY = { normal: 0, mix: 1, soon: 2, now: 3 } as const;
+
 export interface NativeJob {
   jobId: string;
   videoId: string;
@@ -90,6 +94,8 @@ export interface NativeJob {
   title?: string;
   /** SoundCloud/Bandcamp link: the phone downloads it and ignores `videoId`. */
   url?: string;
+  /** Queuing a job the phone already has only raises it. */
+  priority?: DownloadPriority;
 }
 
 export interface NativeResult {

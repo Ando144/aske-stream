@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIORITY } from '../src/downloads/types';
 import type { EphemeralTrack } from '../src/similar/types';
 
 const Downloader = {
@@ -36,21 +37,21 @@ beforeEach(() => {
 
 describe('downloadSuggestion', () => {
   it('queues one job whose id is the suggestion id', async () => {
-    await downloadSuggestion(track());
+    await downloadSuggestion(track(), PRIORITY.soon);
     expect(Downloader.queue).toHaveBeenCalledWith({
-      jobs: [{ jobId: 'sg-V1', videoId: 'V1', title: 'Song' }],
+      jobs: [{ jobId: 'sg-V1', videoId: 'V1', title: 'Song', priority: 2 }],
       texts: { progress: 'p' },
     });
   });
 
   it('cuts titles to 200 characters', async () => {
-    await downloadSuggestion(track('x'.repeat(500)));
+    await downloadSuggestion(track('x'.repeat(500)), PRIORITY.soon);
     expect(Downloader.queue.mock.calls[0]![0].jobs[0].title).toHaveLength(200);
   });
 
   it('does not start the engine again once it started (earlier tests already did)', async () => {
-    await downloadSuggestion(track());
-    await downloadSuggestion(track());
+    await downloadSuggestion(track(), PRIORITY.soon);
+    await downloadSuggestion(track(), PRIORITY.soon);
     expect(Downloader.init).not.toHaveBeenCalled();
   });
 });

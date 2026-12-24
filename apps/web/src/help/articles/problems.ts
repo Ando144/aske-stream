@@ -112,6 +112,50 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
     },
   },
   {
+    id: 'music-stops',
+    section: 'problems',
+    title: {
+      es: 'La música se para al abrir otra app',
+      en: 'Music stops when you open another app',
+      eu: 'Musika gelditu egiten da beste aplikazio bat irekitzean',
+    },
+    body: {
+      es: `Si otra app se pone a sonar (un vídeo, una llamada), Android para tu música. En la app de Android, **suele seguir sola** un par de segundos después de que la otra deje de sonar.
+
+**No sigue sola** si:
+- la pausaste tú;
+- se quitaron los auriculares;
+- el corte duró más de 30 minutos;
+- la app no llegó a notar que otra estaba sonando.
+
+No siempre acierta: entre un vídeo y otro puede volver un momento, y si la otra app mantiene el sonido abierto aunque no se oiga, tardará o no seguirá. En esos casos pulsa **play**.
+
+**¿El play de la notificación no responde?** Abre Aske Stream y pulsa play dentro. Para que no vuelva a pasar, deja que la app use la batería sin restricciones: mira [[background|si la música se para con la pantalla apagada]].`,
+      en: `If another app starts playing sound (a video, a call), Android stops your music. In the Android app, it **usually carries on by itself** a couple of seconds after the other one goes quiet.
+
+It **does not carry on by itself** if:
+- you paused it;
+- your headphones were unplugged;
+- the interruption lasted more than 30 minutes;
+- the app did not notice that another one was playing.
+
+It does not always get it right: between two videos it may come back for a moment, and if the other app keeps its sound open even in silence, it will take longer or not carry on. In those cases tap **play**.
+
+**Does the play button in the notification not respond?** Open Aske Stream and tap play inside. To stop it happening again, let the app use the battery without restrictions: see [[background|if music stops with the screen off]].`,
+      eu: `Beste aplikazio bat soinua ateratzen hasten bada (bideo bat, dei bat), Androidek zure musika gelditzen du. Android aplikazioan, **normalean berez jarraitzen du** bestea isildu eta segundo pare batera.
+
+**Ez du berez jarraitzen**:
+- zuk pausatu bazenuen;
+- aurikularrak kendu baziren;
+- etenaldiak 30 minutu baino gehiago iraun bazuen;
+- aplikazioa ez bazen konturatu beste bat jotzen ari zela.
+
+Ez du beti asmatzen: bi bideoren artean une batez itzul daiteke, eta beste aplikazioak soinua irekita mantentzen badu entzun ez arren, gehiago beharko du edo ez du jarraituko. Orduan sakatu **play**.
+
+**Jakinarazpeneko play botoiak ez du erantzuten?** Ireki Aske Stream eta sakatu play barruan. Berriro gerta ez dadin, utzi aplikazioari bateria murrizketarik gabe erabiltzen: ikusi [[background|musika pantaila itzalita gelditzen bada]].`,
+    },
+  },
+  {
     id: 'app-not-installed',
     section: 'problems',
     title: {

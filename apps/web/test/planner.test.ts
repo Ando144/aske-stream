@@ -144,6 +144,24 @@ describe('planRotation', () => {
   });
 });
 
+describe('planRotation with mix songs', () => {
+  const mix = (id: string) => entry(id, { mode: 'mix', listenedAt: NOW - 99 * HOUR });
+  const entries = Array.from({ length: 5 }, (_, i) => mix(`t${i}`));
+
+  it('never rotates them out nor counts them in a full quota', () => {
+    const plan = planRotation(base({ entries, quotaMs: 8 * MIN }));
+    expect(plan.removeNow).toEqual([]);
+    expect(plan.swapOut).toEqual([]);
+    expect(minutesOf(plan.download)).toBe(8);
+    expect(plan.download.some((id) => entries.some((e) => e.trackId === id))).toBe(false);
+  });
+
+  it('removes them once the song has left the library', () => {
+    const plan = planRotation(base({ entries: [mix('gone')] }));
+    expect(plan.removeNow).toEqual(['gone']);
+  });
+});
+
 describe('selectSwapOut', () => {
   const durations = new Map([
     ['a', 4 * MIN],

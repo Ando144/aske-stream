@@ -13,6 +13,12 @@ import { useSetup } from '../stores/setup';
 import { SettingsLink } from '../components/SettingsLink';
 import { ScreenTip } from '../components/ScreenTip';
 
+const MODE_LABEL = {
+  pinned: 'offline.pinned',
+  auto: 'offline.auto',
+  mix: 'offline.modeMix',
+} as const;
+
 const quotaLabel = (t: Translate, min: number) =>
   min >= 60 ? formatLongDuration(min * 60_000) : t('offline.minutes', { n: min });
 const rotateLabel = (t: Translate, h: number) =>
@@ -50,7 +56,7 @@ export function OfflineView() {
         .filter((x): x is { entry: (typeof x)['entry']; track: Track } => !!x.track)
         .sort(
           (a, b) =>
-            Number(a.entry.mode === 'auto') - Number(b.entry.mode === 'auto') ||
+            Number(a.entry.mode !== 'pinned') - Number(b.entry.mode !== 'pinned') ||
             b.entry.downloadedAt - a.entry.downloadedAt,
         ),
     [entries, tracks],
@@ -221,8 +227,8 @@ export function OfflineView() {
               <div className="grow track-text">
                 <div className="track-title">{track.title}</div>
                 <div className="track-sub">
-                  <span className={`pill ${entry.mode}`}>
-                    {entry.mode === 'pinned' ? t('offline.pinned') : t('offline.auto')}
+                  <span className={`pill ${entry.mode === 'pinned' ? 'pinned' : 'auto'}`}>
+                    {t(MODE_LABEL[entry.mode])}
                   </span>
                   <span>
                     {track.artist}

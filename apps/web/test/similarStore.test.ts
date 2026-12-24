@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIORITY } from '../src/downloads/types';
 import type { EphemeralTrack } from '../src/similar/types';
 import {
   applySuggestionResult,
@@ -353,11 +354,11 @@ describe('suggestion gate', () => {
     await expect(done).resolves.toBe('ready');
   });
 
-  it('wait does not start a second download', async () => {
+  it('every wait asks as `now` again: the phone may have lowered it meanwhile', async () => {
     const ctl = new AbortController();
     const first = gate.waitForSuggestionReady('sg-new', ctl.signal);
     void gate.waitForSuggestionReady('sg-new', ctl.signal);
-    expect(downloadSuggestion).toHaveBeenCalledTimes(1);
+    expect(downloadSuggestion.mock.calls.map((c) => c[1])).toEqual([PRIORITY.now, PRIORITY.now]);
     ctl.abort();
     await expect(first).resolves.toBe('cancelled');
   });

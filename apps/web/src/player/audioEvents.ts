@@ -72,6 +72,7 @@ function attachProgress(deps: AudioEventDeps): void {
 function attachPlayState(deps: AudioEventDeps): void {
   const { store } = deps;
   audio.addEventListener('play', () => {
+    rt.ownPause = false;
     store.setState({ isPlaying: true });
     deps.setPlaybackState('playing');
   });
@@ -86,10 +87,11 @@ function attachPlayState(deps: AudioEventDeps): void {
   audio.addEventListener('waiting', () => store.setState({ buffering: true }));
   audio.addEventListener('pause', () => {
     rt.reloading = false; // a pause (user or watchdog give-up) ends any reload in flight
-    // While a suggestion is being prepared the player owns these flags ("Preparing...").
-    if (store.getState().preparingId === null)
-      store.setState({ isPlaying: false, buffering: false });
-    deps.setPlaybackState('paused');
+    // While a suggestion is being prepared the player owns these flags ("Preparing..."),
+    // and the notification shows what the user wants.
+    const { preparingId, isPlaying } = store.getState();
+    if (preparingId === null) store.setState({ isPlaying: false, buffering: false });
+    deps.setPlaybackState(preparingId !== null && isPlaying ? 'playing' : 'paused');
     const s = store.getState();
     if (s.mode === 'track' && deps.isPodcast(s.currentId)) {
       usePodcasts.getState().save(s.currentId!, audio.currentTime, audio.duration || 0);

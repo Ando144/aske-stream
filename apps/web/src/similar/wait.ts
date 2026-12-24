@@ -1,4 +1,6 @@
 export const SUGGESTION_WAIT_MS = 180_000;
+/** Nobody is listening to a song of a mix being prepared, so it can take longer. */
+export const MIX_WAIT_MS = 10 * 60_000;
 
 export type WaitOutcome = 'ready' | 'failed' | 'timeout' | 'cancelled';
 export type SuggestionState = 'ready' | 'pending' | 'failed' | 'missing';

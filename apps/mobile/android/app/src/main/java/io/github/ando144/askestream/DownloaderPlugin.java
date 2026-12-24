@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.util.Log;
-import android.webkit.WebView;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -208,6 +207,7 @@ public class DownloaderPlugin extends Plugin {
             return;
         }
         List<DownloadQueue.Job> parsed = new ArrayList<>();
+        boolean urgent = false;
         for (int i = 0; i < jobs.length(); i++) {
             JSONObject j = jobs.optJSONObject(i);
             String jobId = j == null ? "" : j.optString("jobId");
@@ -221,10 +221,14 @@ public class DownloaderPlugin extends Plugin {
             }
             String title = j.optString("title", "");
             if (title.length() > 200) title = title.substring(0, 200);
-            parsed.add(new DownloadQueue.Job(jobId, url.isEmpty() ? videoId : "", title, url, 0));
+            DownloadQueue.Job job = new DownloadQueue.Job(jobId, url.isEmpty() ? videoId : "", title, url, 0);
+            job.priority = Math.max(DownloadOrder.NORMAL, Math.min(j.optInt("priority", 0), DownloadOrder.NOW));
+            urgent |= job.priority == DownloadOrder.NOW;
+            parsed.add(job);
         }
         DownloadQueue.get(getContext()).add(parsed, texts);
         startService(null);
+        if (urgent) DownloadService.urgentArrived();
         call.resolve();
     }
 
@@ -286,7 +290,7 @@ public class DownloaderPlugin extends Plugin {
         }
         DownloadQueue q = DownloadQueue.get(getContext());
         boolean canceled = q.remove(jobId);
-        if (!canceled && q.isCurrent(jobId)) canceled = YoutubeDL.getInstance().destroyProcessById(jobId);
+        if (!canceled && q.isCurrent(jobId)) canceled = DownloadService.cancelRunning(jobId);
         JSObject ret = new JSObject();
         ret.put("canceled", canceled);
         call.resolve(ret);
@@ -367,26 +371,14 @@ public class DownloaderPlugin extends Plugin {
     /* ------------------------- progress notification ------------------------- */
 
     /**
-     * While downloading, keep the WebView renderer at important priority even when hidden: Android
-     * demotes (and may freeze or kill) the renderer of a hidden WebView that is not playing audio,
-     * which would stop the JS download queue. Back to the default when the queue is idle.
+     * Shows/updates (active=true) or hands the notification back to the phone (active=false).
+     * The WebView renderer priority is deliberately left alone: by default it is never given up when
+     * the app is hidden, and waiving it after a download left the page frozen and deaf to play.
      */
-    private void setRendererPriority(boolean downloading) {
-        if (getBridge() == null) return;
-        getBridge().executeOnMainThread(() -> {
-            WebView webView = getBridge().getWebView();
-            if (webView != null) {
-                webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !downloading);
-            }
-        });
-    }
-
-    /** Shows/updates (active=true) or hands the notification back to the phone (active=false). */
     @PluginMethod
     public void setNotification(PluginCall call) {
         Context ctx = getContext();
         boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
-        setRendererPriority(active);
         DownloadService.jsKeepAlive = active;
         if (!active) {
             String doneText = call.getString("doneText", "");

@@ -1,287 +1,349 @@
-import type { RelatedVideo } from '@aske/shared/youtubeRelated';
 import { create } from 'zustand';
-import { isActive } from '../downloads/jobsStore';
 import { t, useI18n } from '../i18n';
 import { mainLibraryIds } from '../lib/mainLibrary';
-import { isOnWifi, mayRotateOfflineNow } from '../lib/power';
 import { findTrack } from '../lib/trackLookup';
 import {
-  DAILY_OWN,
-  MIN_LIBRARY,
-  newSongsFor,
-  pickOwn,
-  pickSeeds,
-  seededRng,
-  spreadNew,
-  WEEKLY_NEW,
-  type OwnPool,
-} from '../mixes/compose';
-import { dayKey, weekKey } from '../mixes/dates';
-import { createPreloader } from '../mixes/preload';
-import { MIX_KINDS, type Mix, type MixKind, type MixStatus } from '../mixes/types';
+  arrange,
+  BLOCKED_STATUS,
+  buildMix,
+  holdOff,
+  measure,
+  MIX_LABEL,
+  missingByUrgency,
+  preloadBlock,
+  savePlaylist,
+  type BuildContext,
+  type Draft,
+  type Progress,
+} from '../mixes/build';
+import { MIN_LIBRARY, spreadNew } from '../mixes/compose';
+import { fromV1, keptDoubts, MIN_SONGS, shouldPrepare, withFailures } from '../mixes/cycle';
+import { createPreloader, type PreloadBlock } from '../mixes/preload';
+import {
+  MIX_KINDS,
+  type Doubts,
+  type Mix,
+  type MixKind,
+  type MixStatus,
+  type NextMix,
+} from '../mixes/types';
 import { isNative } from '../native/platform';
 import { kvGet, kvSet } from '../offline/db';
-import { filterYoutube } from '../similar/pick';
 import { setProtectedSuggestions } from '../similar/protect';
-import { MIX_TASTE_WEIGHT, rankCandidates, withNewArtists } from '../similar/rank';
-import { youtubeCandidates } from '../similar/youtube';
-import type { LocalTrack } from '../storage/types';
-import { artistKey } from '../taste/score';
-import type { Affinity } from '../taste/types';
-import { canUseNetwork } from './connectivity';
-import { useDownloads } from './downloads';
+import { isSuggestionId } from '../similar/types';
+import type { WaitOutcome } from '../similar/wait';
 import { useLibrary } from './library';
 import { homeKind } from './libraryCache';
+import { useOffline } from './offline';
 import { usePlayer } from './player';
 import { usePrefs } from './prefs';
 import { useSimilar } from './similar';
 import { loadAffinity } from './taste';
-import { toast, useUi } from './ui';
+import { toast } from './ui';
 
 /**
- * The daily and weekly mixes (Android). Their new songs are stored as suggestions of the similar
- * store, which is told here not to delete them.
+ * The daily and weekly mixes (Android). Each has two slots: the visible one and the next one,
+ * shown only once all its audio is on the phone. Their new songs are stored as suggestions of the
+ * similar store, which is told here not to delete them.
  */
 
-const STORE_KEY = 'mixes-v1';
-const YOUTUBE_RETRY_MS = 30 * 60_000;
-const DAILY_SEEDS = 5;
-const DAILY_NEW_ARTISTS = 0.2;
-const WEEKLY_SEEDS = 8;
-const WEEKLY_NEW_ARTISTS = 0.4;
-const LABEL = { daily: 'mixes.daily', weekly: 'mixes.weekly' } as const;
+const STORE_KEY = 'mixes-v2';
+/** The 0.23 one, read once. */
+const OLD_STORE_KEY = 'mixes-v1';
 
 type Mixes = Partial<Record<MixKind, Mix>>;
+type NextMixes = Partial<Record<MixKind, NextMix>>;
 
 interface MixesState {
   mixes: Mixes;
+  next: NextMixes;
+  progress: Progress;
   status: Record<MixKind, MixStatus>;
   /** Saved mixes of the current home; call before useSimilar.init(). Never rejects. */
   load(): Promise<void>;
-  /** Builds what is missing or out of date, then downloads ahead. */
+  /** Shows what is ready, prepares what comes next and downloads it ahead. */
   refresh(): Promise<void>;
   play(kind: MixKind, startId?: string | null): void;
   saveAsPlaylist(kind: MixKind): Promise<boolean>;
   setEnabled(on: boolean): Promise<void>;
 }
 
-/** One build: what it works with, and whether its result still applies. */
-interface Run {
-  tracks: LocalTrack[];
-  affinity: Affinity | null;
-  now: number;
-  stale(): boolean;
-}
-
 /** Home the saved mixes were loaded for; null until `load()`. */
 let loadedFor: { home: ReturnType<typeof homeKind> } | null = null;
-/** Goes up when the mixes are reset: a build started before it is dropped. */
+/** Goes up when the mixes are reset: work started before it is dropped. */
 let epoch = 0;
-let buildingEpoch: number | null = null;
-let lastYoutubeFailAt = -Infinity;
+let refreshing: { epoch: number; again: boolean } | null = null;
+let downloading: { again: boolean } | null = null;
+/** The 0.23 data is still there, to be cleared once the new one is saved. */
+let clearOld = false;
+/** Songs whose failures are still in doubt, saved with the mixes. */
+let doubts: Doubts = {};
 
 const bothStatus = (status: MixStatus) => ({ daily: status, weekly: status });
 const enabled = () => usePrefs.getState().mixesEnabled;
-const throttled = () => Date.now() - lastYoutubeFailAt < YOUTUBE_RETRY_MS;
+const warn = (what: string) => (err: unknown) => console.warn(what, err);
 
 function setStatus(kind: MixKind, status: MixStatus) {
   useMixes.setState((s) => ({ status: { ...s.status, [kind]: status } }));
 }
 
-function save() {
-  const value = { home: homeKind(), mixes: useMixes.getState().mixes };
-  void kvSet(STORE_KEY, value).catch((err: unknown) => console.warn('Could not save mixes', err));
+async function write() {
+  const { mixes, next } = useMixes.getState();
+  doubts = keptDoubts(doubts, allMixes());
+  await kvSet(STORE_KEY, { home: homeKind(), mixes, next, doubts });
+  if (!clearOld) return;
+  await kvSet(OLD_STORE_KEY, null);
+  clearOld = false;
 }
 
-const cleanup = () =>
-  useSimilar
-    .getState()
-    .cleanup()
-    .catch((err: unknown) => console.warn('Could not clean old mix songs', err));
+const save = () => void write().catch(warn('Could not save mixes'));
+
+const allMixes = (): Mix[] => {
+  const { mixes, next } = useMixes.getState();
+  return [...Object.values(mixes), ...Object.values(next)];
+};
+
+/** Lets go of the songs no mix needs, except those of the list that is playing. */
+async function releaseSongs() {
+  const { ready, entries, syncMixSongs } = useOffline.getState();
+  if (!ready) return;
+  const playing = usePlayer.getState().original.filter((id) => entries[id]?.mode === 'mix');
+  const keep = new Set([...allMixes().flatMap((mix) => mix.ids), ...playing]);
+  await syncMixSongs(keep).catch(warn('Could not release old mix songs'));
+}
+
+async function housekeep() {
+  await releaseSongs();
+  await useSimilar.getState().cleanup().catch(warn('Could not clean old mix songs'));
+}
+
+/** Drops deleted songs and shows the next mixes that are complete; true if a slot changed. */
+function tidy(): boolean {
+  const { mixes, next } = useMixes.getState();
+  const slots = arrange(mixes, next, Date.now());
+  for (const kind of slots.shown) setStatus(kind, 'idle');
+  useMixes.setState({
+    ...(slots.changed && { mixes: slots.mixes, next: slots.next }),
+    progress: measure(slots.next),
+  });
+  if (slots.changed) save();
+  return slots.changed;
+}
 
 async function load() {
   loadedFor = null;
+  clearOld = false;
   const run = ++epoch;
   const home = homeKind();
-  let saved: { home: typeof home; mixes?: Mixes } | undefined;
+  type Saved = { home: typeof home; mixes?: Mixes; next?: NextMixes; doubts?: unknown };
+  let saved: Saved | undefined;
+  let old: Saved | null | undefined;
   let readFailed = false;
   try {
-    saved = await kvGet(STORE_KEY);
+    saved = await kvGet<Saved>(STORE_KEY);
+    if (!saved) old = await kvGet<Saved | null>(OLD_STORE_KEY);
   } catch (err) {
     console.warn('Could not read the saved mixes', err);
     readFailed = true;
   }
   if (run !== epoch || homeKind() !== home) return;
-  const usable = enabled() && !!saved && saved.home === home;
-  useMixes.setState({ mixes: (usable && saved?.mixes) || {}, status: bothStatus('idle') });
+  const usable = enabled() && saved?.home === home;
+  const migrated = enabled() && old?.home === home ? fromV1(old, Date.now()) : {};
+  useMixes.setState({
+    mixes: (usable && saved?.mixes) || {},
+    next: (usable && saved?.next) || migrated,
+    progress: {},
+    status: bothStatus('idle'),
+  });
+  doubts = keptDoubts(usable && saved?.doubts, allMixes());
   loadedFor = { home };
+  clearOld = !!old;
   // What could not be read is not saved over: it may be readable next time.
   if (!usable && !readFailed) save();
 }
 
+const isLoaded = () => !!loadedFor && loadedFor.home === homeKind();
+
 function canRefresh(): boolean {
-  if (!isNative || !enabled() || buildingEpoch === epoch) return false;
-  if (!loadedFor || loadedFor.home !== homeKind() || !useSimilar.getState().ready) return false;
+  if (!isNative || !enabled() || !isLoaded()) return false;
+  if (!useSimilar.getState().ready || !useOffline.getState().ready) return false;
   const library = useLibrary.getState();
   return library.loaded && !library.loading && !library.error;
 }
 
 /** Too few songs: no mixes, and the ones there were go away. */
-function dropSmall() {
-  const had = Object.keys(useMixes.getState().mixes).length > 0;
-  useMixes.setState({ mixes: {}, status: bothStatus('small') });
+async function dropSmall() {
+  const had = allMixes().length > 0;
+  useMixes.setState({ mixes: {}, next: {}, progress: {}, status: bothStatus('small') });
   if (!had) return;
   save();
-  void cleanup();
-}
-
-/** YouTube songs new to the user for these seeds; null when the build no longer applies. */
-async function findNew(
-  run: Run,
-  seeds: readonly LocalTrack[],
-  count: number,
-  share: number,
-): Promise<RelatedVideo[] | 'offline' | 'failed' | null> {
-  if (!canUseNetwork()) return 'offline';
-  if (throttled()) return 'failed';
-  const candidates = await youtubeCandidates(seeds, useI18n.getState().language, {
-    maxSeeds: seeds.length,
-    equalWeight: true,
-  });
-  if (run.stale()) return null;
-  if (candidates === null) {
-    lastYoutubeFailAt = Date.now();
-    return 'failed';
-  }
-  const ranked = rankCandidates(candidates, run.affinity, MIX_TASTE_WEIGHT);
-  const fresh = filterYoutube(ranked, useSimilar.getState().known(), Infinity);
-  const artists = new Set(run.tracks.map((track) => artistKey(track.artist)));
-  return withNewArtists(fresh, count, (author) => !artists.has(artistKey(author)), share);
+  await housekeep();
 }
 
 /** Stores the new songs and the mix in one go, so that no cleanup can run in between. */
-function commit(run: Run, mix: Mix, videos: readonly RelatedVideo[]) {
-  if (run.stale()) return;
-  const replaced = !!useMixes.getState().mixes[mix.kind];
-  const newIds = useSimilar.getState().adopt(videos);
-  const next: Mix = { ...mix, newIds, ids: spreadNew(mix.ids, newIds) };
-  useMixes.setState((s) => ({ mixes: { ...s.mixes, [mix.kind]: next } }));
-  setStatus(mix.kind, 'idle');
+function commit(kind: MixKind, draft: Draft, now: number) {
+  const newIds = useSimilar.getState().adopt(draft.videos);
+  const ids = spreadNew(draft.own, newIds);
+  const mix: NextMix = { kind, key: draft.key, builtAt: now, ids, newIds, fails: {} };
+  useMixes.setState((s) => ({ next: { ...s.next, [kind]: mix } }));
+  useMixes.setState((s) => ({ progress: measure(s.next) }));
+  setStatus(kind, 'downloading');
   save();
-  if (replaced) void cleanup();
 }
 
-function poolFor(run: Run, seed: string, previousIds: readonly string[]): OwnPool {
-  return {
-    tracks: run.tracks,
-    affinity: run.affinity,
-    previousIds: new Set(previousIds),
-    now: run.now,
-    rng: seededRng(seed),
-  };
+async function prepareOne(kind: MixKind, ctx: BuildContext) {
+  const { mixes, next } = useMixes.getState();
+  if (next[kind]) return;
+  if (!shouldPrepare(kind, mixes[kind], ctx.now)) return setStatus(kind, 'idle');
+  setStatus(kind, 'building');
+  const result = await buildMix(kind, ctx, mixes[kind]);
+  if (result === null || ctx.stale()) return;
+  if (result === 'offline') return setStatus(kind, 'needsNetwork');
+  if (result === 'failed') return setStatus(kind, 'failed');
+  commit(kind, result, ctx.now);
 }
 
-async function buildDaily(run: Run) {
-  const key = dayKey(run.now);
-  const previous = useMixes.getState().mixes.daily;
-  const sameDay = previous?.key === key;
-  // Today's is done, or it lacks the new songs and there is no way to get them yet.
-  if (sameDay && (!previous.pendingNew || !canUseNetwork() || throttled())) {
-    return setStatus('daily', 'idle');
-  }
-  setStatus('daily', 'building');
-  const pool = poolFor(run, `daily:${key}`, sameDay ? [] : (previous?.ids ?? []));
-  // Completing today's mix keeps its own songs.
-  const own = sameDay ? previous.ids : pickOwn(pool, DAILY_OWN);
-  const seeds = pickSeeds(pool, DAILY_SEEDS);
-  const found = await findNew(run, seeds, newSongsFor(own.length), DAILY_NEW_ARTISTS);
-  if (found === null) return;
-  const pendingNew = typeof found === 'string';
-  const mix: Mix = { kind: 'daily', key, builtAt: run.now, ids: own, newIds: [], pendingNew };
-  commit(run, mix, typeof found === 'string' ? [] : found);
-}
-
-async function buildWeekly(run: Run) {
-  const key = weekKey(run.now);
-  if (useMixes.getState().mixes.weekly?.key === key) return setStatus('weekly', 'idle');
-  setStatus('weekly', 'building');
-  const seeds = pickSeeds(poolFor(run, `weekly:${key}`, []), WEEKLY_SEEDS);
-  const found = await findNew(run, seeds, WEEKLY_NEW, WEEKLY_NEW_ARTISTS);
-  if (found === null) return;
-  // Last week's mix stays until the new one can be made.
-  if (found === 'offline') return setStatus('weekly', 'needsNetwork');
-  if (found === 'failed') return setStatus('weekly', 'failed');
-  if (!found.length) {
-    lastYoutubeFailAt = Date.now();
-    return setStatus('weekly', 'failed');
-  }
-  const mix: Mix = {
-    kind: 'weekly',
-    key,
-    builtAt: run.now,
-    ids: [],
-    newIds: [],
-    pendingNew: false,
-  };
-  commit(run, mix, found);
-}
-
-/** False when there is nothing to download afterwards. */
-async function buildDue(): Promise<boolean> {
-  const { tracks, order, playlists } = useLibrary.getState();
-  const own = mainLibraryIds(order, tracks, playlists).map((id) => tracks[id]!);
-  if (own.length < MIN_LIBRARY) {
-    dropSmall();
-    return false;
-  }
+async function prepare(tracks: BuildContext['tracks']) {
   const started = epoch;
   const home = homeKind();
   const stale = () => started !== epoch || homeKind() !== home || !enabled();
   const now = Date.now();
-  const affinity = await loadAffinity(now);
-  const run: Run = { tracks: own, affinity, now, stale };
-  if (!stale()) await buildDaily(run);
-  if (!stale()) await buildWeekly(run);
-  return !stale();
+  const ctx: BuildContext = { tracks, affinity: await loadAffinity(now), now, stale };
+  for (const kind of MIX_KINDS) {
+    if (!stale()) await prepareOne(kind, ctx);
+  }
 }
 
-async function refresh() {
-  if (!canRefresh()) return;
+async function update() {
   const started = epoch;
-  buildingEpoch = started;
-  let download = false;
+  const { tracks, order, playlists } = useLibrary.getState();
+  const own = mainLibraryIds(order, tracks, playlists).map((id) => tracks[id]!);
+  if (own.length < MIN_LIBRARY) return dropSmall();
+  // Before anything that needs the network: a complete mix shows at once.
+  tidy();
+  await housekeep();
+  if (started !== epoch) return;
   try {
-    download = await buildDue();
+    await prepare(own);
   } catch (err) {
     console.error('Could not build the mixes', err);
     for (const kind of MIX_KINDS) {
       if (useMixes.getState().status[kind] === 'building') setStatus(kind, 'failed');
     }
-  } finally {
-    if (buildingEpoch === started) buildingEpoch = null;
   }
+  if (started !== epoch || !canRefresh()) return;
+  tidy();
+  await housekeep();
   // Not awaited: the downloads can take minutes.
-  if (download) void preloadAhead();
+  downloadAhead();
 }
 
-function missingAudio(): string[] {
-  const { mixes } = useMixes.getState();
-  const songs = useSimilar.getState().tracks;
-  return MIX_KINDS.flatMap((kind) => mixes[kind]?.newIds ?? []).filter((id) => {
-    const song = songs[id];
-    return !!song && !song.locations.device;
-  });
+/** A call during a run makes it go round once more, so that nothing is done twice at once. */
+async function refresh() {
+  if (!canRefresh()) {
+    if (isNative && !enabled() && isLoaded()) await releaseSongs();
+    return;
+  }
+  if (refreshing?.epoch === epoch) {
+    refreshing.again = true;
+    return;
+  }
+  const run = { epoch, again: false };
+  refreshing = run;
+  try {
+    do {
+      run.again = false;
+      await update();
+    } while (run.again && run.epoch === epoch && canRefresh());
+  } catch (err) {
+    console.error('Could not refresh the mixes', err);
+  } finally {
+    if (refreshing === run) refreshing = null;
+  }
 }
 
-const preloadAhead = createPreloader({
-  pending: missingAudio,
-  enabled,
-  onWifi: isOnWifi,
-  online: canUseNetwork,
-  userDownloading: () => useDownloads.getState().jobs.some(isActive),
-  mayRunNow: () => mayRotateOfflineNow(usePlayer.getState().isPlaying),
-  download: (id) => useSimilar.getState().preload(id),
+function missingSongs(): string[] {
+  if (!enabled() || !isLoaded()) return [];
+  const { mixes, next } = useMixes.getState();
+  return missingByUrgency(mixes, next);
+}
+
+async function downloadSong(id: string): Promise<WaitOutcome> {
+  for (const kind of MIX_KINDS) {
+    if (useMixes.getState().next[kind]) setStatus(kind, 'downloading');
+  }
+  if (isSuggestionId(id)) return useSimilar.getState().preload(id);
+  return (await useOffline.getState().downloadForMix(id)) ? 'ready' : 'failed';
+}
+
+/** After a download: progress, and the following mix if one has just been shown. */
+function advance() {
+  if (canRefresh() && tidy()) void refresh();
+}
+
+/** A next mix left with too few songs is thrown away and made again later. */
+function countFailures(ids: readonly string[]) {
+  // While another home is loading, what is in memory is not its own.
+  if (!isLoaded()) return;
+  const next = { ...useMixes.getState().next };
+  for (const kind of MIX_KINDS) {
+    const mix = next[kind];
+    if (!mix) continue;
+    const counted = withFailures(mix, ids);
+    if (counted.ids.length >= MIN_SONGS) next[kind] = counted;
+    else {
+      delete next[kind];
+      holdOff();
+      setStatus(kind, 'failed');
+    }
+  }
+  useMixes.setState({ next, progress: measure(next) });
+  save();
+  void refresh();
+}
+
+function setDoubts(changed: Doubts) {
+  // While another home is loading, what is in memory is not its own.
+  if (!isLoaded()) return;
+  doubts = changed;
+  save();
+}
+
+const preload = createPreloader({
+  pending: missingSongs,
+  blocked: preloadBlock,
+  download: downloadSong,
+  onSettled: advance,
+  onFailed: countFailures,
+  doubts: () => doubts,
+  setDoubts,
+  now: () => Date.now(),
 });
+
+function explain(result: PreloadBlock | 'broken' | 'done') {
+  const status = BLOCKED_STATUS[result];
+  if (!status) return;
+  for (const kind of MIX_KINDS) {
+    if (useMixes.getState().next[kind]) setStatus(kind, status);
+  }
+}
+
+/** A call while a pass is ending would be lost with it: it gets another pass. */
+function downloadAhead() {
+  if (downloading) {
+    downloading.again = true;
+    return;
+  }
+  const run = { again: false };
+  downloading = run;
+  void preload()
+    .then(explain)
+    .catch(warn('Could not download the mixes ahead'))
+    .finally(() => {
+      downloading = null;
+      if (run.again) downloadAhead();
+    });
+}
 
 function play(kind: MixKind, startId: string | null = null) {
   const mix = useMixes.getState().mixes[kind];
@@ -289,47 +351,11 @@ function play(kind: MixKind, startId: string | null = null) {
   if (!mix || !ids.length) return;
   useSimilar.getState().retryFailed(mix.newIds);
   const context = {
-    label: t(LABEL[kind]),
+    label: t(MIX_LABEL[kind]),
     path: `/mix/${kind}`,
     cycleKey: `mix:${kind}:${mix.key}`,
   };
   usePlayer.getState().playTracks(ids, startId, { context });
-}
-
-/** Removes the playlist's own notice: the mix gives a single one that covers both things. */
-function dismissPlaylistNotice(name: string) {
-  const own = [t('toast.addedToPlaylist', { name }), t('toast.playlistCreated')];
-  const { toasts, dismissToast } = useUi.getState();
-  for (const notice of toasts) {
-    if (own.includes(notice.message)) dismissToast(notice.id);
-  }
-}
-
-async function savePlaylist(mix: Mix): Promise<boolean> {
-  const { tracks, createPlaylist } = useLibrary.getState();
-  const own = mix.ids.filter((id) => !mix.newIds.includes(id) && tracks[id]);
-  const fresh = mix.newIds.flatMap((id) => {
-    const song = useSimilar.getState().tracks[id];
-    if (!song) return [];
-    const { videoId, thumbnail } = song.suggestion;
-    return [{ videoId, thumbnail, title: song.title, author: song.artist }];
-  });
-  const { language } = useI18n.getState();
-  const date = new Date(mix.builtAt).toLocaleDateString(language, {
-    day: 'numeric',
-    month: 'short',
-  });
-  const name = t('mixes.saveName', { name: t(LABEL[mix.kind]), date });
-  const playlist = await createPlaylist(name, own);
-  if (!playlist) return false;
-  if (!fresh.length) return true;
-  dismissPlaylistNotice(playlist.name);
-  const queued = await useDownloads
-    .getState()
-    .enqueue(fresh, { playlistId: playlist.id, quiet: true });
-  // Nothing queued when the phone already had them all.
-  toast(queued ? t('mixes.saved') : t('toast.playlistCreated'));
-  return true;
 }
 
 async function saveAsPlaylist(kind: MixKind): Promise<boolean> {
@@ -348,13 +374,15 @@ async function setEnabled(on: boolean) {
   usePrefs.getState().set({ mixesEnabled: on });
   if (on) return refresh();
   epoch++;
-  useMixes.setState({ mixes: {}, status: bothStatus('idle') });
+  useMixes.setState({ mixes: {}, next: {}, progress: {}, status: bothStatus('idle') });
   save();
-  await cleanup();
+  await housekeep();
 }
 
 export const useMixes = create<MixesState>()(() => ({
   mixes: {},
+  next: {},
+  progress: {},
   status: bothStatus('idle'),
   load,
   refresh,
@@ -363,6 +391,4 @@ export const useMixes = create<MixesState>()(() => ({
   setEnabled,
 }));
 
-setProtectedSuggestions(
-  () => new Set(Object.values(useMixes.getState().mixes).flatMap((mix) => mix.newIds)),
-);
+setProtectedSuggestions(() => new Set(allMixes().flatMap((mix) => mix.newIds)));

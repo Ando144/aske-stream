@@ -19,7 +19,7 @@ import org.json.JSONObject;
  */
 final class DownloadQueue {
 
-    static final class Job {
+    static final class Job implements DownloadOrder.Item {
         final String jobId;
         final String videoId;
         /** Song title for the notification when the app is closed; may be empty. */
@@ -27,6 +27,8 @@ final class DownloadQueue {
         /** Canonical SoundCloud/Bandcamp link; empty for YouTube jobs (and for jobs saved before it existed). */
         final String url;
         int attempts;
+        /** A DownloadOrder level; read by the service while the plugin thread may raise it. */
+        volatile int priority = DownloadOrder.NORMAL;
 
         Job(String jobId, String videoId, String title, String url, int attempts) {
             this.jobId = jobId;
@@ -34,6 +36,21 @@ final class DownloadQueue {
             this.title = title == null ? "" : title;
             this.url = url == null ? "" : url;
             this.attempts = attempts;
+        }
+
+        @Override
+        public String id() {
+            return jobId;
+        }
+
+        @Override
+        public int priority() {
+            return priority;
+        }
+
+        @Override
+        public void setPriority(int value) {
+            priority = value;
         }
     }
 
@@ -58,14 +75,17 @@ final class DownloadQueue {
         load();
     }
 
-    /** Appends jobs, skipping ids already queued, running or finished. Keeps the latest texts. */
+    /**
+     * Queues jobs by priority, skipping finished ids. A queued or running id only has its priority
+     * raised. Keeps the latest texts.
+     */
     synchronized void add(List<Job> jobs, JSObject newTexts) {
         for (Job j : jobs) {
             if (!isUsable(j)) {
                 Log.w(TAG, "Skipping a job with an empty id");
                 continue;
             }
-            if (!isKnown(j.jobId)) queue.addLast(j);
+            if (!isFinished(j.jobId)) place(j);
         }
         if (newTexts != null) texts = newTexts;
         save();
@@ -75,11 +95,39 @@ final class DownloadQueue {
         return DownloadWorker.isValidJobId(j.jobId) && (!j.videoId.isEmpty() || !j.url.isEmpty());
     }
 
-    private boolean isKnown(String jobId) {
-        if (current != null && current.jobId.equals(jobId)) return true;
-        for (Job q : queue) if (q.jobId.equals(jobId)) return true;
+    private boolean isFinished(String jobId) {
         for (JSObject r : results) if (jobId.equals(r.optString("jobId"))) return true;
         return false;
+    }
+
+    private boolean isQueued(String jobId) {
+        for (Job q : queue) if (q.jobId.equals(jobId)) return true;
+        return false;
+    }
+
+    private void place(Job j) {
+        if (current != null && current.jobId.equals(j.jobId)) {
+            raiseCurrent(j.priority);
+            return;
+        }
+        // A newer urgent song takes over from the one downloading, which may then be interrupted.
+        if (j.priority == DownloadOrder.NOW && current != null && current.priority == DownloadOrder.NOW) {
+            current.priority = DownloadOrder.SOON;
+        }
+        if (isQueued(j.jobId)) DownloadOrder.raise(queue, j.jobId, j.priority);
+        else DownloadOrder.insert(queue, j);
+    }
+
+    private void raiseCurrent(int priority) {
+        if (priority <= current.priority) return;
+        current.priority = priority;
+        if (priority == DownloadOrder.NOW) DownloadOrder.demoteNow(queue);
+    }
+
+    /** Whether an urgent song is waiting for its turn. */
+    synchronized boolean hasUrgentWaiting() {
+        Job first = queue.peekFirst();
+        return first != null && first.priority == DownloadOrder.NOW;
     }
 
     /** Takes the next job and marks it as the one being downloaded. */
@@ -90,11 +138,11 @@ final class DownloadQueue {
         return current;
     }
 
-    /** Puts the running job back at the front (network failure), optionally counting an attempt. */
+    /** Puts the running job back, first of its level, optionally counting an attempt. */
     synchronized void requeueCurrent(boolean countAttempt) {
         if (current == null) return;
         if (countAttempt) current.attempts++;
-        queue.addFirst(current);
+        DownloadOrder.putBack(queue, current);
         current = null;
         save();
     }
@@ -159,10 +207,15 @@ final class DownloadQueue {
         try {
             if (!file.isFile()) return;
             JSONObject root = new JSONObject(readFile());
-            JSONObject cur = root.optJSONObject("current");
-            if (cur != null) addLoadedJob(readJob(cur));
             JSONArray q = root.optJSONArray("queue");
-            for (int i = 0; q != null && i < q.length(); i++) addLoadedJob(readJob(q.getJSONObject(i)));
+            for (int i = 0; q != null && i < q.length(); i++) {
+                Job j = readJob(q.getJSONObject(i));
+                if (isLoadable(j)) queue.add(j);
+            }
+            // The one that was running goes back ahead of the others of its level.
+            JSONObject cur = root.optJSONObject("current");
+            Job running = cur == null ? null : readJob(cur);
+            if (running != null && isLoadable(running)) DownloadOrder.putBack(queue, running);
             JSONArray r = root.optJSONArray("results");
             for (int i = 0; r != null && i < r.length(); i++) addLoadedResult(r.getJSONObject(i));
             JSONObject t = root.optJSONObject("texts");
@@ -173,9 +226,10 @@ final class DownloadQueue {
         }
     }
 
-    private void addLoadedJob(Job j) {
-        if (isUsable(j)) queue.add(j);
-        else Log.w(TAG, "Dropping a saved job with an empty id");
+    private static boolean isLoadable(Job j) {
+        if (isUsable(j)) return true;
+        Log.w(TAG, "Dropping a saved job with an empty id");
+        return false;
     }
 
     private void addLoadedResult(JSONObject o) throws Exception {
@@ -194,13 +248,17 @@ final class DownloadQueue {
     }
 
     private static Job readJob(JSONObject o) {
-        return new Job(o.optString("jobId"), o.optString("videoId"), o.optString("title", ""),
+        Job j = new Job(o.optString("jobId"), o.optString("videoId"), o.optString("title", ""),
             o.optString("url", ""), o.optInt("attempts", 0));
+        // Nobody is waiting for an urgent song any more after a restart.
+        j.priority = Math.min(o.optInt("priority", DownloadOrder.NORMAL), DownloadOrder.SOON);
+        return j;
     }
 
     private JSONObject writeJob(Job j) throws Exception {
         return new JSONObject().put("jobId", j.jobId).put("videoId", j.videoId).put("title", j.title)
-            .put("url", j.url).put("attempts", j.attempts);
+            .put("url", j.url).put("attempts", j.attempts)
+            .put("priority", j.priority);
     }
 
     private void save() {

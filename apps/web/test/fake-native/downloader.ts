@@ -1,7 +1,7 @@
 import type { SearchKind, SearchPage, SearchResult } from '@aske/shared/youtube';
 import type { DownloaderPlugin, PlaylistListing } from '../../src/native/downloader';
 import type { RelatedVideo } from '@aske/shared/youtubeRelated';
-import type { NativeResult } from '../../src/downloads/types';
+import type { NativeJob, NativeResult } from '../../src/downloads/types';
 
 /**
  * Fake yt-dlp for browser tests: "downloads" serve a small real WebM Opus
@@ -12,8 +12,11 @@ type Listener = (p: { jobId: string; progress: number; eta: number }) => void;
 const listeners = new Set<Listener>();
 const finishedListeners = new Set<(r: NativeResult) => void>();
 const networkListeners = new Set<(p: { waiting: boolean }) => void>();
-const nativeQueue: { jobId: string; videoId: string; url?: string }[] = [];
-let nativeCurrent: string | null = null;
+const nativeQueue: FakeJob[] = [];
+let nativeCurrent: FakeJob | null = null;
+/** The job stopped to let an urgent one go first, like `DownloadService.preemptedId`. */
+let preempted: string | null = null;
+let currentPct = 0;
 const nativeResults: NativeResult[] = [];
 let pumping = false;
 const canceled = new Set<string>();
@@ -21,6 +24,59 @@ let installedChannel: 'stable' | 'nightly' = 'stable';
 const w = window as unknown as { __fakeNative: { calls: string[]; notification: unknown } };
 w.__fakeNative = { calls: [], notification: null };
 const log = (s: string) => w.__fakeNative.calls.push(s);
+
+type FakeJob = NativeJob & { priority: number };
+
+/* The order of the phone's queue: the same rules as DownloadOrder.java. */
+const NORMAL = 0;
+const SOON = 2;
+const NOW = 3;
+const PREEMPT_BELOW_PCT = 70;
+
+function demoteNow(): void {
+  for (const job of nativeQueue) if (job.priority === NOW) job.priority = SOON;
+}
+
+/** Last of its level. There is only one NOW: the newest; the others become SOON. */
+function insert(job: FakeJob): void {
+  if (job.priority === NOW) demoteNow();
+  const at = nativeQueue.findIndex((q) => q.priority < job.priority);
+  nativeQueue.splice(at < 0 ? nativeQueue.length : at, 0, job);
+}
+
+/** An interrupted job goes back first of its level. */
+function putBack(job: FakeJob): void {
+  const at = nativeQueue.findIndex((q) => q.priority <= job.priority);
+  nativeQueue.splice(at < 0 ? nativeQueue.length : at, 0, job);
+}
+
+/** Like `DownloadQueue.place`: a queued or running id only has its priority raised. */
+function place(job: FakeJob): void {
+  if (nativeResults.some((r) => r.jobId === job.jobId)) return;
+  if (nativeCurrent?.jobId === job.jobId) {
+    if (job.priority <= nativeCurrent.priority) return;
+    nativeCurrent.priority = job.priority;
+    if (job.priority === NOW) demoteNow();
+    return;
+  }
+  if (job.priority === NOW && nativeCurrent?.priority === NOW) nativeCurrent.priority = SOON;
+  const at = nativeQueue.findIndex((q) => q.jobId === job.jobId);
+  if (at < 0) return insert(job);
+  const queued = nativeQueue[at]!;
+  if (job.priority <= queued.priority) return;
+  nativeQueue.splice(at, 1);
+  queued.priority = job.priority;
+  insert(queued);
+}
+
+/** An urgent song is waiting: stop the running one unless it is urgent too or nearly done. */
+function preemptIfUrgent(): void {
+  if (!nativeCurrent || preempted === nativeCurrent.jobId) return;
+  if (nativeQueue[0]?.priority !== NOW || nativeCurrent.priority === NOW) return;
+  if (currentPct >= PREEMPT_BELOW_PCT) return;
+  preempted = nativeCurrent.jobId;
+  log(`preempt ${nativeCurrent.videoId}`);
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -54,7 +110,10 @@ async function fakeDownload(jobId: string, videoId: string, url?: string) {
   const stepMs = videoId.startsWith('resume') ? 600 : suggestionStepMs(jobId);
   for (const progress of [10, 45, 80, 100]) {
     await sleep(stepMs);
-    if (canceled.has(jobId)) throw Object.assign(new Error('Canceled'), { code: 'canceled' });
+    if (canceled.has(jobId) || preempted === jobId) {
+      throw Object.assign(new Error('Canceled'), { code: 'canceled' });
+    }
+    currentPct = progress;
     listeners.forEach((l) => l({ jobId, progress, eta: 1 }));
   }
   const linkFails = url !== undefined && /fail/.test(url);
@@ -115,14 +174,22 @@ async function runNativeJob(jobId: string, videoId: string, url?: string): Promi
   }
 }
 
-/** Simulates the phone's queue: one job at a time, each finishing after a short delay. */
+/** Simulates the phone's queue: one job at a time, by priority, each after a short delay. */
 async function pump(): Promise<void> {
   if (pumping) return;
   pumping = true;
   for (let next = nativeQueue.shift(); next; next = nativeQueue.shift()) {
-    nativeCurrent = next.jobId;
+    nativeCurrent = next;
+    currentPct = 0;
     const result = await runNativeJob(next.jobId, next.videoId, next.url);
     nativeCurrent = null;
+    const interrupted = preempted === next.jobId;
+    preempted = null;
+    // Interrupted on purpose (not canceled by the user): back in the queue, nothing to report.
+    if (interrupted && result.code === 'canceled' && !canceled.has(next.jobId)) {
+      putBack(next);
+      continue;
+    }
     nativeResults.push(result);
     finishedListeners.forEach((l) => l(result));
   }
@@ -154,17 +221,17 @@ export const Downloader: DownloaderPlugin = {
     const bad = jobs.find((j) => j.url !== undefined && !ALLOWED_AUDIO_URL.test(j.url));
     if (bad) throw new Error('jobId and a valid videoId or an allowed url are required');
     log(`queue ${jobs.map((j) => j.url ?? j.videoId).join(',')}`);
-    const known = new Set<string | null>([
-      ...nativeQueue.map((j) => j.jobId),
-      ...nativeResults.map((r) => r.jobId),
-      nativeCurrent,
-    ]);
-    nativeQueue.push(...jobs.filter((j) => !known.has(j.jobId)));
+    for (const job of jobs) {
+      const priority = job.priority ?? NORMAL;
+      if (priority !== NORMAL) log(`priority ${job.videoId} ${priority}`);
+      place({ ...job, priority });
+    }
+    if (jobs.some((j) => j.priority === NOW)) preemptIfUrgent();
     void pump();
   },
   pending: async () => ({
     queued: nativeQueue.map((j) => j.jobId),
-    current: nativeCurrent,
+    current: nativeCurrent?.jobId ?? null,
     results: [...nativeResults],
     waitingNetwork: false,
   }),

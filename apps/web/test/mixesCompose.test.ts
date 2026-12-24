@@ -156,11 +156,12 @@ describe('pickSeeds', () => {
 });
 
 describe('newSongsFor', () => {
-  it('is never more than half of the own songs', () => {
+  it('is never more than the own songs, up to 15', () => {
+    expect([DAILY_OWN, DAILY_NEW]).toEqual([15, 15]);
     expect(newSongsFor(0)).toBe(0);
-    expect(newSongsFor(1)).toBe(0);
-    expect(newSongsFor(6)).toBe(3);
-    expect(newSongsFor(DAILY_OWN)).toBe(DAILY_NEW);
+    expect(newSongsFor(1)).toBe(1);
+    expect(newSongsFor(6)).toBe(6);
+    expect(newSongsFor(40)).toBe(DAILY_NEW);
   });
 });
 
@@ -171,6 +172,11 @@ describe('spreadNew', () => {
 
   it('spreads the new ones evenly, starting with an own song', () => {
     expect(shape(spreadNew(ids('o', 20), ids('n', 4)))).toBe('oooonoooonoooonoooonoooo');
+  });
+
+  it('alternates when there are as many new songs as own ones', () => {
+    const mixed = spreadNew(ids('o', DAILY_OWN), ids('n', DAILY_NEW));
+    expect(shape(mixed)).toBe('on'.repeat(15));
   });
 
   it('keeps both orders and every song', () => {

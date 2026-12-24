@@ -3,8 +3,8 @@ import { artistKey } from '../taste/score';
 import type { Affinity } from '../taste/types';
 
 export const MIN_LIBRARY = 5;
-export const DAILY_OWN = 20;
-export const DAILY_NEW = 5;
+export const DAILY_OWN = 15;
+export const DAILY_NEW = 15;
 export const WEEKLY_NEW = 15;
 
 const MAX_PER_ARTIST = 3;
@@ -83,7 +83,7 @@ export function pickSeeds(pool: OwnPool, count: number): LocalTrack[] {
 }
 
 export function newSongsFor(ownCount: number): number {
-  return Math.min(DAILY_NEW, Math.floor(ownCount / 2));
+  return Math.min(DAILY_NEW, ownCount);
 }
 
 /** Spreads the new songs evenly among the own ones; the first one is always own. */

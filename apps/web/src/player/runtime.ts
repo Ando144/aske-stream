@@ -21,6 +21,10 @@ export const rt: {
   triedHttpsUpgrade: boolean;
   /** Bumped on every pause the user asked for; loads compare it around their awaits. */
   userPauseSeq: number;
+  /** The pause in the element is ours; any other one is another app cutting the music. */
+  ownPause: boolean;
+  /** Stops waiting for another app to finish (see player/interruption.ts). */
+  cancelCut: () => void;
 } = {
   hls: null,
   objectUrl: null,
@@ -33,6 +37,8 @@ export const rt: {
   consecutiveErrors: 0,
   triedHttpsUpgrade: false,
   userPauseSeq: 0,
+  ownPause: false,
+  cancelCut: () => undefined,
 };
 
 export function resetSource(): void {
@@ -46,8 +52,17 @@ export function resetSource(): void {
   }
 }
 
+/** Every pause of the main element made by the app goes through here. */
+export function pauseAudio(): void {
+  if (!audio.paused) rt.ownPause = true;
+  audio.pause();
+}
+
 /** Pause asked by the user (not by the system or the watchdog). */
 export function userPause(): void {
   rt.userPauseSeq++;
-  audio.pause();
+  rt.cancelCut();
+  // Even if the element has already stopped: its 'pause' event may still be to come.
+  rt.ownPause = true;
+  pauseAudio();
 }

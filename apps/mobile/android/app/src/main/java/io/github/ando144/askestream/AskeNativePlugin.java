@@ -1,8 +1,11 @@
 package io.github.ando144.askestream;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -10,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -31,6 +35,8 @@ import java.util.concurrent.Executors;
  *  - keepAwake: while music plays with the screen off, keep the CPU and Wi-Fi
  *    awake so streaming does not stall (the media notification itself is run
  *    by the media-session plugin's foreground service).
+ *  - watchInterruption: tell the web app when the app that cut the music stops.
+ *  - becomingNoisy: tell the web app that the headphones were unplugged.
  *  - in-app updates: download the new APK from GitHub Releases and open
  *    Android's installer. Android always asks the user to confirm, and only
  *    accepts an update signed with the same key as the installed app.
@@ -45,11 +51,24 @@ public class AskeNativePlugin extends Plugin {
     private static final long WAKE_LOCK_TIMEOUT_MS = 30L * 60 * 1000;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final Runnable releaseTask = this::releaseLocks;
+    private final Runnable releaseTask = this::onMusicIdle;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean downloading = false;
+    /* Only touched on the main thread. */
+    private InterruptionWatcher interruptionWatcher;
+    /** True from keepAwake(playing: true) until the delayed release. */
+    private boolean musicOn = false;
+    private boolean noisyRegistered = false;
+    private boolean destroyed = false;
+
+    private final BroadcastReceiver noisyReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context ctx, Intent intent) {
+            onBecomingNoisy();
+        }
+    };
 
     /* ------------------------------ app info ------------------------------ */
 
@@ -130,6 +149,10 @@ public class AskeNativePlugin extends Plugin {
         mainHandler.removeCallbacks(releaseTask);
         if (playing) {
             acquireLocks(streaming);
+            mainHandler.post(() -> {
+                musicOn = true;
+                syncNoisyReceiver();
+            });
         } else {
             // Delayed so a quick pause/resume does not churn the locks and
             // so it does not depend on JS timers, which freeze in background.
@@ -169,8 +192,78 @@ public class AskeNativePlugin extends Plugin {
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
     }
 
+    private void onMusicIdle() {
+        musicOn = false;
+        releaseLocks();
+        syncNoisyReceiver();
+    }
+
+    /* --------------------------- interruptions ---------------------------- */
+
+    /** While active, sends "interruptionEnded" once the other app has stopped sounding. */
+    @PluginMethod
+    public void watchInterruption(PluginCall call) {
+        boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
+        mainHandler.post(() -> {
+            if (!active) {
+                stopWatchingInterruption();
+            } else if (!destroyed) {
+                if (interruptionWatcher == null) {
+                    interruptionWatcher = new InterruptionWatcher(getContext(), this::onWatchFinished);
+                }
+                interruptionWatcher.start();
+            }
+            syncNoisyReceiver();
+            call.resolve();
+        });
+    }
+
+    private void stopWatchingInterruption() {
+        if (interruptionWatcher != null) interruptionWatcher.stop();
+    }
+
+    private void onWatchFinished(boolean ended) {
+        if (ended) {
+            // The web app is about to play again: keep listening for the headphones meanwhile.
+            musicOn = true;
+            mainHandler.removeCallbacks(releaseTask);
+            mainHandler.postDelayed(releaseTask, RELEASE_DELAY_MS);
+            notifyListeners("interruptionEnded", new JSObject());
+        }
+        syncNoisyReceiver();
+    }
+
+    /** Headphones unplugged: never carry on through the speaker. */
+    private void onBecomingNoisy() {
+        stopWatchingInterruption();
+        notifyListeners("becomingNoisy", new JSObject());
+        syncNoisyReceiver();
+    }
+
+    /** One receiver at most, only while music plays or a cut is being watched. */
+    private void syncNoisyReceiver() {
+        boolean watching = interruptionWatcher != null && interruptionWatcher.isWatching();
+        boolean wanted = !destroyed && (musicOn || watching);
+        if (wanted == noisyRegistered) return;
+        noisyRegistered = wanted;
+        Context ctx = getContext().getApplicationContext();
+        if (wanted) {
+            ContextCompat.registerReceiver(
+                ctx,
+                noisyReceiver,
+                new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            );
+        } else {
+            ctx.unregisterReceiver(noisyReceiver);
+        }
+    }
+
     @Override
     protected void handleOnDestroy() {
+        destroyed = true;
+        stopWatchingInterruption();
+        syncNoisyReceiver();
         mainHandler.removeCallbacks(releaseTask);
         releaseLocks();
         executor.shutdownNow();

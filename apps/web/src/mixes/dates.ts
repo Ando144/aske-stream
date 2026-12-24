@@ -16,3 +16,9 @@ export function weekKey(now: number): string {
   // Calendar arithmetic, so a 23 or 25 hour day does not shift the result.
   return format(new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysSinceMonday));
 }
+
+/** Noon of the day that many calendar days later: some zones have no midnight on clock changes. */
+export function addDays(now: number, days: number): number {
+  const date = new Date(now);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12).getTime();
+}

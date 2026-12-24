@@ -1,5 +1,6 @@
 import { Link } from 'wouter';
 import { useT, type MessageKey } from '../../i18n';
+import { isCurrent } from '../../mixes/cycle';
 import { MIX_KINDS, type MixKind, type MixStatus } from '../../mixes/types';
 import { isNative } from '../../native/platform';
 import { useMixes } from '../../stores/mixes';
@@ -17,11 +18,20 @@ const MIX_HINTS: Record<MixKind, MessageKey> = {
   weekly: 'mixes.weeklyHint',
 };
 
+const STATUS_KEYS: Partial<Record<MixStatus, MessageKey>> = {
+  needsNetwork: 'mixes.needsNetwork',
+  needsWifi: 'mixes.needsWifi',
+  noSpace: 'mixes.noSpace',
+  failed: 'mixes.failed',
+};
+
 /** What to say while there is no mix yet. */
-export function mixStatusKey(status: MixStatus): MessageKey {
-  if (status === 'needsNetwork') return 'mixes.needsNetwork';
-  if (status === 'failed') return 'mixes.failed';
-  return 'mixes.preparing';
+export function useMixStatusText(kind: MixKind): string {
+  const t = useT();
+  const status = useMixes((s) => s.status[kind]);
+  const progress = useMixes((s) => s.progress[kind]);
+  if (status === 'downloading' && progress) return t('mixes.downloading', { ...progress });
+  return t(STATUS_KEYS[status] ?? 'mixes.preparing');
 }
 
 /** The daily and weekly mixes at the top of Playlists (Android app only). */
@@ -41,14 +51,16 @@ function MixCard({ kind }: { kind: MixKind }) {
   const t = useT();
   const mix = useMixes((s) => s.mixes[kind]);
   const status = useMixes((s) => s.status[kind]);
+  const statusText = useMixStatusText(kind);
   if (status === 'small') return null;
 
+  const hint = () => t(isCurrent(mix, Date.now()) ? MIX_HINTS[kind] : 'mixes.previousHint');
   const body = (
     <>
       <MixArt kind={kind} size={56} />
       <div className="grow">
         <div className="card-title">{t(MIX_TITLES[kind])}</div>
-        <div className="muted small">{t(mix ? MIX_HINTS[kind] : mixStatusKey(status))}</div>
+        <div className="muted small">{mix ? hint() : statusText}</div>
       </div>
     </>
   );

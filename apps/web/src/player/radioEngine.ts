@@ -53,6 +53,15 @@ async function attachStream(url: string, isHls: boolean, seq: number): Promise<v
   audio.src = url;
 }
 
+/** Load number of the station whose stream is still being attached. */
+let attaching = -1;
+
+/** A failed or stopped station has to be loaded again (play() does nothing for it), once. */
+export function radioNeedsStart(isPlaying: boolean): boolean {
+  if (attaching === rt.loadSeq) return false;
+  return !!audio.error || !isPlaying || audio.paused;
+}
+
 export async function startRadio(
   item: RadioItem,
   deps: RadioDeps,
@@ -63,14 +72,23 @@ export async function startRadio(
     return;
   }
   const seq = ++rt.loadSeq;
+  const pauseSeq = rt.userPauseSeq;
+  attaching = seq;
   resetSource();
   resetNormalizer();
   const url = upgradedUrl(forceUrl ?? item.streamUrl, !!forceUrl);
   deps.set({ mode: 'radio', station: item, position: 0, duration: 0, buffering: true, rate: 1 });
   audio.playbackRate = 1;
-  await attachStream(url, item.hls || /\.m3u8(\?|$)/i.test(url), seq);
+  try {
+    await attachStream(url, item.hls || /\.m3u8(\?|$)/i.test(url), seq);
+  } finally {
+    if (attaching === seq) attaching = -1;
+  }
   if (seq !== rt.loadSeq) return;
   deps.updateMediaSession();
-  audio.play().catch(() => deps.set({ isPlaying: false, buffering: false }));
+  const stopped = () => deps.set({ isPlaying: false, buffering: false });
+  // Paused while the stream was being attached: leave it loaded but silent.
+  if (rt.userPauseSeq !== pauseSeq) stopped();
+  else audio.play().catch(stopped);
   if (item.rbUuid && !forceUrl) void catalog.click(item.rbUuid);
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dayKey, weekKey } from '../src/mixes/dates';
+import { addDays, dayKey, weekKey } from '../src/mixes/dates';
 
 // A zone with daylight saving time: in 2026 it changes on 29 March and 25 October.
 const previousTz = process.env.TZ;
@@ -45,5 +45,16 @@ describe('weekKey', () => {
 
   it('keeps the week across 31 December', () => {
     expect(weekKey(local(2027, 1, 1))).toBe('2026-12-28');
+  });
+});
+
+describe('addDays', () => {
+  it.each([
+    ['the spring clock change', [2026, 3, 28], '2026-03-29'],
+    ['the autumn clock change', [2026, 10, 24], '2026-10-25'],
+    ['a new year', [2026, 12, 31], '2027-01-01'],
+  ] as const)('moves one calendar day (%s)', (_, [year, month, day], expected) => {
+    expect(dayKey(addDays(local(year, month, day, 23, 59), 1))).toBe(expected);
+    expect(dayKey(addDays(local(year, month, day, 0, 0), 1))).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 # Aske Stream: Privacy Policy / Política de privacidad
 
-Last updated / Última actualización: 2026-12-23
+Last updated / Última actualización: 2026-12-24
 
 Aske Stream is a free, open-source (MIT) music app. Source code:
 <https://github.com/Ando144/aske-stream>
@@ -75,8 +75,15 @@ already played (title, artist, YouTube id and date), only so they are not sugges
 never leaves the phone and is not used to learn.
 
 **What YouTube sees:** to find similar songs and to prepare the mixes, the app asks YouTube for
-songs related to some of yours. This also happens if you do not accept learning. YouTube sees those
-songs and your IP address. You can turn the mixes off in Settings → Recommendations.
+songs related to some of yours. For the mixes it does so every day, and it downloads their songs
+ahead of time, before you play them. This also happens if you do not accept learning. YouTube sees
+those songs and your IP address. You can turn the mixes off in Settings → Recommendations.
+
+### Carrying on after another app (Android app only)
+
+When another app cuts your music, the app checks whether the phone is still playing something else,
+to carry on when it stops. It does not find out which app it is or what it plays, needs no extra
+permission, and saves and sends nothing about it.
 
 ### Android Auto
 
@@ -258,8 +265,12 @@ aceptas, estadísticas de uso anónimas.**
   sugeridas que ya han sonado (título, artista, id de YouTube y fecha), solo para no volver a
   sugerirlas. La lista no sale del móvil y no se usa para aprender.
 - **Lo que ve YouTube:** para buscar parecidas y preparar los mixes, la app pide a YouTube canciones
-  relacionadas con algunas de las tuyas. Pasa también si no aceptas que aprenda. YouTube ve esas
+  relacionadas con algunas de las tuyas. Para los mixes lo hace cada día, y descarga sus canciones
+  por adelantado, antes de que las pongas. Pasa también si no aceptas que aprenda. YouTube ve esas
   canciones y tu IP. Puedes apagar los mixes en Ajustes → Recomendaciones.
+- **Seguir sola tras otra app (solo en la app de Android):** cuando otra app corta tu música, la app
+  mira si el móvil sigue reproduciendo otra cosa, para seguir cuando pare. No sabe qué app es ni qué
+  suena, no pide ningún permiso nuevo y no guarda ni envía nada de ello.
 - **Android Auto:** no envía nada a terceros: todo queda entre tu móvil y tu coche.
 - **Miniaturas y títulos de YouTube:** las imágenes de canciones que **no están en tu biblioteca**
   (Jam, listas compartidas, «Enviar», resultados de búsqueda y la ficha de «Compartir → Aske

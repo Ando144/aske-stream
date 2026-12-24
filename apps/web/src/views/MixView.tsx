@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { ChevronLeft, ListPlus, Play } from 'lucide-react';
 import { Link, Redirect } from 'wouter';
 import { MixArt } from '../components/mixes/MixArt';
-import { MIX_TITLES, mixStatusKey } from '../components/mixes/MixCards';
+import { MIX_TITLES, useMixStatusText } from '../components/mixes/MixCards';
 import { MixRow } from '../components/mixes/MixRow';
 import { ShuffleToggle } from '../components/ShuffleToggle';
 import { songCount, useT } from '../i18n';
 import { formatLongDuration } from '../lib/format';
+import { isCurrent } from '../mixes/cycle';
 import { MIX_KINDS, type Mix, type MixKind } from '../mixes/types';
 import { isNative } from '../native/platform';
 import type { LocalTrack } from '../storage/types';
@@ -29,6 +30,7 @@ function MixPage({ kind }: { kind: MixKind }) {
   const t = useT();
   const mix = useMixes((s) => s.mixes[kind]);
   const status = useMixes((s) => s.status[kind]);
+  const statusText = useMixStatusText(kind);
   // A library too small for mixes has no card, so there is nothing to show here either.
   if (status === 'small') return <Redirect to="/playlists" />;
 
@@ -50,7 +52,7 @@ function MixPage({ kind }: { kind: MixKind }) {
               <h1>{t(MIX_TITLES[kind])}</h1>
             </div>
           </header>
-          <p className="empty">{t(mixStatusKey(status))}</p>
+          <p className="empty">{statusText}</p>
         </>
       )}
     </div>
@@ -99,6 +101,9 @@ function MixContent({ mix }: { mix: Mix }) {
         <span className="grow" />
         <SaveButton kind={mix.kind} disabled={!tracks.length} />
       </div>
+      {!isCurrent(mix, Date.now()) && (
+        <p className="muted small mix-note">{t('mixes.previousHint')}</p>
+      )}
       <p className="muted small mix-note">{t('mixes.note')}</p>
 
       <div className="track-list" role="list">

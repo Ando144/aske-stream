@@ -188,6 +188,7 @@ export const eu: Messages = {
   'offline.autoCount': 'Automatikoak: {count}',
   'offline.pinned': 'Zuk aukeratua',
   'offline.auto': 'Automatikoa',
+  'offline.modeMix': 'Nahasketakoa',
   'offline.heard': 'Entzunda',
   'offline.rotatesIn': '{time} aldatuko da',
   'offline.rotatesSoon': 'hurrengo eguneraketan aldatuko da',

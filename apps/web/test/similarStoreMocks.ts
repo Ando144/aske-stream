@@ -12,7 +12,7 @@ export const h = {
 
 export const toast = vi.fn();
 export const enqueue = vi.fn(async () => undefined);
-export const downloadSuggestion = vi.fn(async (_t: unknown) => undefined);
+export const downloadSuggestion = vi.fn(async (_t: unknown, _priority: unknown) => undefined);
 export const applySuggestionResult = vi.fn();
 export const deleteSuggestionFiles = vi.fn(async (_id: string) => undefined);
 export const youtubeCandidates = vi.fn();

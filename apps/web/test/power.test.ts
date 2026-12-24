@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isOnWifi,
   isStreamingSource,
   mayDoBackgroundWork,
+  mayDownloadMixNow,
   mayRotateOffline,
+  mixNetworkAllowed,
 } from '../src/lib/power';
+
+const { batteryStatus } = vi.hoisted(() => ({ batteryStatus: vi.fn() }));
+vi.mock('../src/native/askeNative', () => ({ AskeNative: { batteryStatus } }));
 
 describe('isStreamingSource', () => {
   it('is false for local sources', () => {
@@ -73,5 +78,59 @@ describe('mayRotateOffline', () => {
 describe('isOnWifi', () => {
   it('is unknown without the connection API', () => {
     expect(isOnWifi()).toBeUndefined();
+  });
+});
+
+describe('mixNetworkAllowed', () => {
+  it('allows Wi-Fi whatever the switch says', () => {
+    expect(mixNetworkAllowed(true, false)).toBe(true);
+    expect(mixNetworkAllowed(true, true)).toBe(true);
+  });
+
+  it('allows mobile data only if the user said so', () => {
+    expect(mixNetworkAllowed(false, false)).toBe(false);
+    expect(mixNetworkAllowed(false, true)).toBe(true);
+  });
+
+  it('does not take an unknown network for Wi-Fi', () => {
+    expect(mixNetworkAllowed(undefined, false)).toBe(false);
+    expect(mixNetworkAllowed(undefined, true)).toBe(true);
+  });
+});
+
+describe('mayDownloadMixNow', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    batteryStatus.mockReset();
+  });
+
+  const setVisibility = (visibilityState: DocumentVisibilityState) =>
+    vi.stubGlobal('document', { visibilityState });
+
+  it('allows it with the app visible', async () => {
+    setVisibility('visible');
+    expect(await mayDownloadMixNow(false)).toBe(true);
+  });
+
+  it('blocks it hidden and paused', async () => {
+    setVisibility('hidden');
+    batteryStatus.mockResolvedValue({ charging: true, powerSave: false });
+    expect(await mayDownloadMixNow(false)).toBe(false);
+  });
+
+  it.each([
+    [true, true, true],
+    [false, false, true],
+    [false, true, false],
+  ])('hidden and playing: charging %s, saver %s -> %s', async (charging, powerSave, expected) => {
+    setVisibility('hidden');
+    batteryStatus.mockResolvedValue({ charging, powerSave });
+    expect(await mayDownloadMixNow(true)).toBe(expected);
+  });
+
+  it('blocks it hidden when the battery state is unknown', async () => {
+    setVisibility('hidden');
+    batteryStatus.mockRejectedValue(new Error('unavailable'));
+    expect(await mayDownloadMixNow(true)).toBe(false);
   });
 });

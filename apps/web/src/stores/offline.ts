@@ -52,6 +52,10 @@ interface OfflineState {
   /** Keeps a song this phone already has the file of (no second download). */
   adopt: (trackId: string, blob: Blob, durationMs: number) => Promise<void>;
   unpin: (trackId: string) => Promise<void>;
+  /** Saves a cloud song for a mix; true if its audio is on the phone at the end. Never rejects. */
+  downloadForMix: (trackId: string) => Promise<boolean>;
+  /** 'auto' → 'mix' for the ids in `keep`; 'mix' → 'auto' for the others. 'pinned' never changes. */
+  syncMixSongs: (keep: ReadonlySet<string>) => Promise<void>;
   markListened: (trackId: string) => Promise<void>;
   updateSettings: (patch: Partial<OfflineSettings>) => void;
   clearAuto: () => Promise<void>;
@@ -79,7 +83,8 @@ async function requestPersistence(): Promise<boolean | null> {
 
 /**
  * Only cloud songs rotate: songs stored on the device are always available offline.
- * Songs that live only in hidden playlists stay out, unless the user pinned them by hand.
+ * Songs that live only in hidden playlists stay out, unless the user pinned them by hand or a mix
+ * is holding them.
  */
 export function rotationCandidates(
   lib: Pick<ReturnType<typeof useLibrary.getState>, 'order' | 'tracks' | 'playlists'>,
@@ -94,7 +99,7 @@ export function rotationCandidates(
         !!(tr.locations.cloudflare || tr.locations.drive) &&
         !tr.locations.device &&
         tr.kind !== 'podcast' &&
-        (!hidden.has(tr.id) || entries[tr.id]?.mode === 'pinned'),
+        (!hidden.has(tr.id) || (!!entries[tr.id] && entries[tr.id]!.mode !== 'auto')),
     )
     .map((tr) => ({ id: tr!.id, durationMs: tr!.durationMs }));
 }
@@ -238,6 +243,8 @@ export const useOffline = create<OfflineState>((set, get) => {
           await requestPersistence();
           for (const id of plan.download) {
             if (!navigator.onLine || stale()) break;
+            // A mix may have saved it since the plan was made.
+            if (get().entries[id]) continue;
             try {
               const entry = await download(id, 'auto');
               if (entry) downloadedMs += entry.durationMs;
@@ -310,6 +317,30 @@ export const useOffline = create<OfflineState>((set, get) => {
       toast(t('toast.downloadRemoved'));
       void get().refreshStorage();
       get().scheduleRun(4000);
+    },
+
+    async downloadForMix(trackId) {
+      if (get().entries[trackId] || useLibrary.getState().tracks[trackId]?.locations.device) {
+        return true;
+      }
+      try {
+        const saved = !!(await download(trackId, 'mix'));
+        void get().refreshStorage();
+        return saved;
+      } catch (err) {
+        console.warn('Could not save a song for a mix', err);
+        return false;
+      }
+    },
+
+    async syncMixSongs(keep) {
+      const mark = forgets.length;
+      for (const id of Object.keys(get().entries)) {
+        const entry = get().entries[id];
+        if (!entry || entry.mode === 'pinned') continue;
+        const mode = keep.has(id) ? 'mix' : 'auto';
+        if (entry.mode !== mode) await putEntry({ ...entry, mode }, mark);
+      }
     },
 
     async markListened(trackId) {

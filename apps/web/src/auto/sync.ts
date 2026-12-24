@@ -58,7 +58,7 @@ function playTarget(target: AutoTarget): void {
   const lib = useLibrary.getState();
   if (target.kind === 'resume') {
     if (player.currentId) {
-      if (!player.isPlaying) player.togglePlay();
+      player.resume();
       return;
     }
     const first = likedTracks(lib.tracks)[0];
@@ -82,7 +82,7 @@ export function handleAutoAction(a: AutoAction): void {
   const player = usePlayer.getState();
   switch (a.action) {
     case 'play':
-      if (!player.isPlaying) player.togglePlay();
+      player.resume();
       break;
     case 'pause':
     case 'stop':

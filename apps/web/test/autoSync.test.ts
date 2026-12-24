@@ -11,7 +11,7 @@ const player = vi.hoisted(() => {
     position: 0,
     rate: 1,
     station: null,
-    togglePlay: vi.fn(),
+    resume: vi.fn(),
     pause: vi.fn(),
     next: vi.fn(),
     previous: vi.fn(),
@@ -110,6 +110,13 @@ describe('startAutoSync', () => {
     expect(player.state.playTracks).toHaveBeenCalledWith(['a', 'b'], 'b', {
       context: { label: 'Mix', path: '/playlist/p1' },
     });
+  });
+
+  it('asks to sound on play and on "resume", whatever the store says', () => {
+    player.set({ mode: 'track', currentId: 'a', isPlaying: true });
+    fake.action({ action: 'play' });
+    fake.action({ action: 'playItem', mediaId: 'resume' });
+    expect(player.state.resume).toHaveBeenCalledTimes(2);
   });
 
   it('forwards pause, next and seek to the player', () => {

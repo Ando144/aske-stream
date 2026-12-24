@@ -3,16 +3,11 @@ import { t } from '../src/i18n';
 import { LIBRARY_CYCLE_KEY } from '../src/player/shuffleCycle';
 import { applyWidgetCommand, type WidgetLaunchDeps } from '../src/widget/launch';
 
-function makeDeps(over: {
-  currentId?: string | null;
-  isPlaying?: boolean;
-  ids?: string[];
-}): WidgetLaunchDeps {
+function makeDeps(over: { currentId?: string | null; ids?: string[] }): WidgetLaunchDeps {
   return {
     player: {
       currentId: over.currentId ?? null,
-      isPlaying: over.isPlaying ?? false,
-      togglePlay: vi.fn(),
+      resume: vi.fn(),
       playTracks: vi.fn(),
     },
     libraryIds: () => over.ids ?? [],
@@ -31,20 +26,14 @@ describe('applyWidgetCommand', () => {
   it('play resumes the paused song', () => {
     const deps = makeDeps({ currentId: 'a' });
     applyWidgetCommand('play', deps);
-    expect(deps.player.togglePlay).toHaveBeenCalledTimes(1);
+    expect(deps.player.resume).toHaveBeenCalledTimes(1);
     expect(deps.notify).not.toHaveBeenCalled();
-  });
-
-  it('play does not toggle when it is already playing', () => {
-    const deps = makeDeps({ currentId: 'a', isPlaying: true });
-    applyWidgetCommand('play', deps);
-    expect(deps.player.togglePlay).not.toHaveBeenCalled();
   });
 
   it('play without a song opens the library and explains it', () => {
     const deps = makeDeps({});
     applyWidgetCommand('play', deps);
-    expect(deps.player.togglePlay).not.toHaveBeenCalled();
+    expect(deps.player.resume).not.toHaveBeenCalled();
     expect(deps.navigate).toHaveBeenCalledWith('/');
     expect(deps.notify).toHaveBeenCalledWith('widget.nothingToResume');
   });
@@ -77,6 +66,6 @@ describe('applyWidgetCommand', () => {
     applyWidgetCommand('search', deps);
     expect(deps.navigate).toHaveBeenNthCalledWith(1, '/');
     expect(deps.navigate).toHaveBeenNthCalledWith(2, '/?focus=search');
-    expect(deps.player.togglePlay).not.toHaveBeenCalled();
+    expect(deps.player.resume).not.toHaveBeenCalled();
   });
 });

@@ -137,9 +137,8 @@ export function createMediaSession(audio: HTMLAudioElement, player: () => Player
   if (controls) {
     controls.setActionHandler('play', () => {
       const broken = player().mode === 'track' && (rt.broken || !!audio.error);
-      if (broken) player().togglePlay();
-      else if (stalled && !audio.paused) retryHandler();
-      else if (!player().isPlaying) player().togglePlay();
+      if (!broken && stalled && !audio.paused) retryHandler();
+      else player().resume();
     });
     controls.setActionHandler('pause', () => player().pause());
     controls.setActionHandler('stop', () => player().pause());

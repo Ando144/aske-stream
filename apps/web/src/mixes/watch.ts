@@ -2,6 +2,8 @@ import { isNative } from '../native/platform';
 import { onReconnect } from '../stores/connectivity';
 import { useLibrary } from '../stores/library';
 import { useMixes } from '../stores/mixes';
+import { useOffline } from '../stores/offline';
+import { usePrefs } from '../stores/prefs';
 import { useSimilar } from '../stores/similar';
 
 const CHECK_MS = 15 * 60_000;
@@ -26,6 +28,12 @@ export function startMixWatch(): () => void {
   const offSimilar = useSimilar.subscribe((s, prev) => {
     if (s.ready && !prev.ready) refresh();
   });
+  const offOffline = useOffline.subscribe((s, prev) => {
+    if (s.ready && !prev.ready) refresh();
+  });
+  const offPrefs = usePrefs.subscribe((s, prev) => {
+    if (s.mixesOnMobileData !== prev.mixesOnMobileData) refresh();
+  });
   const timer = setInterval(refresh, CHECK_MS);
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
@@ -33,6 +41,8 @@ export function startMixWatch(): () => void {
     offReconnect();
     offLibrary();
     offSimilar();
+    offOffline();
+    offPrefs();
     clearInterval(timer);
   };
 }

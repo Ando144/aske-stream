@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   listeners: new Set<(s: unknown, prev: unknown) => void>(),
   status: { daily: 'small', weekly: 'small' },
   refresh: vi.fn(async () => undefined),
+  offline: new Set<(s: unknown, prev: unknown) => void>(),
+  prefs: new Set<(s: unknown, prev: unknown) => void>(),
 }));
 
 vi.mock('../src/native/platform', () => ({ isNative: true }));
@@ -27,6 +29,23 @@ vi.mock('../src/stores/mixes', () => ({
   useMixes: { getState: () => ({ status: h.status, refresh: h.refresh }) },
 }));
 vi.mock('../src/stores/similar', () => ({ useSimilar: { subscribe: () => () => {} } }));
+
+vi.mock('../src/stores/offline', () => ({
+  useOffline: {
+    subscribe: (fn: (s: unknown, prev: unknown) => void) => {
+      h.offline.add(fn);
+      return () => h.offline.delete(fn);
+    },
+  },
+}));
+vi.mock('../src/stores/prefs', () => ({
+  usePrefs: {
+    subscribe: (fn: (s: unknown, prev: unknown) => void) => {
+      h.prefs.add(fn);
+      return () => h.prefs.delete(fn);
+    },
+  },
+}));
 
 function change(patch: Partial<Library>) {
   const prev = h.library;
@@ -73,5 +92,22 @@ describe('mix watch', () => {
     change({ loading: true });
     change({ loading: false });
     expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes when the offline songs have been read', () => {
+    h.offline.forEach((fn) => fn({ ready: true }, { ready: false }));
+    h.offline.forEach((fn) => fn({ ready: true }, { ready: true }));
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes when the mobile data switch changes', () => {
+    h.prefs.forEach((fn) => fn({ mixesOnMobileData: true }, { mixesOnMobileData: false }));
+    h.prefs.forEach((fn) => fn({ mixesOnMobileData: true }, { mixesOnMobileData: true }));
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops listening when stopped', () => {
+    stop();
+    expect(h.offline.size + h.prefs.size + h.listeners.size).toBe(0);
   });
 });

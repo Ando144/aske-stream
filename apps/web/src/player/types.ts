@@ -63,6 +63,8 @@ export interface PlayerState {
   playAt: (contextIndex: number) => void;
   playFromQueue: (queueIndex: number) => void;
   togglePlay: () => void;
+  /** Makes it sound; does nothing if it already does. */
+  resume: () => void;
   pause: () => void;
   next: () => void;
   /** The bare overload lets it be wired straight to a button's onClick. */

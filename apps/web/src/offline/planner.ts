@@ -16,9 +16,10 @@
  *  5. Replacements are random, skipping songs rotated out recently (cooldown),
  *     unless the library is too small to do so.
  *  6. The song playing now (and the next one) are never touched.
+ *  7. Songs saved for a mix are neither rotated nor counted until the mix lets them go.
  */
 
-export type OfflineMode = 'pinned' | 'auto';
+export type OfflineMode = 'pinned' | 'auto' | 'mix';
 
 export interface OfflineEntry {
   trackId: string;

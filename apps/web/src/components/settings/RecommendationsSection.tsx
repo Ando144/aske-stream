@@ -10,6 +10,7 @@ import { confirmDialog, toast } from '../../stores/ui';
 export function RecommendationsSection() {
   const t = useT();
   const learning = useTaste((s) => s.consent === 'on');
+  const mixes = usePrefs((s) => s.mixesEnabled);
   if (!isNative) return null;
   return (
     <>
@@ -18,6 +19,7 @@ export function RecommendationsSection() {
         <TasteSetting />
         {learning && <ClearSetting />}
         <MixesSetting />
+        {mixes && <MixesMobileDataSetting />}
       </div>
     </>
   );
@@ -71,6 +73,35 @@ function ClearSetting() {
       <button className="btn small danger" onClick={() => void onClear()}>
         {t('taste.clearButton')}
       </button>
+    </div>
+  );
+}
+
+function MixesMobileDataSetting() {
+  const t = useT();
+  const allowed = usePrefs((s) => s.mixesOnMobileData);
+
+  function onToggle(on: boolean) {
+    usePrefs.getState().set({ mixesOnMobileData: on });
+    void useMixes.getState().refresh();
+  }
+
+  return (
+    <div className="setting">
+      <label className="grow" htmlFor="mixes-mobile-data">
+        <div>{t('mixes.mobileData')}</div>
+        <div className="faint small">{t('mixes.mobileDataHint')}</div>
+      </label>
+      <span className="toggle">
+        <input
+          id="mixes-mobile-data"
+          type="checkbox"
+          role="switch"
+          checked={allowed}
+          onChange={(e) => onToggle(e.target.checked)}
+        />
+        <span />
+      </span>
     </div>
   );
 }

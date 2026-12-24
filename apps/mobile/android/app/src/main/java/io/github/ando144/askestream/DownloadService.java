@@ -56,6 +56,8 @@ public class DownloadService extends Service {
     static volatile boolean jsKeepAlive = false;
     static volatile boolean waitingNetwork = false;
     private static volatile DownloadService instance;
+    /** The job stopped to let an urgent one go first; guarded by the class lock. */
+    private static String preemptedId;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable pumpTask = this::pump;
@@ -75,6 +77,35 @@ public class DownloadService extends Service {
     private long lastJsUpdateAt = 0;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
+
+    /** An urgent song was queued: do not wait, and make room for it. */
+    static void urgentArrived() {
+        DownloadService s = instance;
+        if (s == null) return;
+        s.main.post(s::onUrgent);
+    }
+
+    /** Stops the running download because the user canceled it. */
+    static synchronized boolean cancelRunning(String jobId) {
+        // An interrupted job may already be stopped; forgetting it keeps it from coming back.
+        boolean interrupted = takePreempted(jobId);
+        return YoutubeDL.getInstance().destroyProcessById(jobId) || interrupted;
+    }
+
+    /** Stops a download to run it again later; remembered only if there was a process to stop. */
+    private static synchronized void preempt(String jobId) {
+        try {
+            if (YoutubeDL.getInstance().destroyProcessById(jobId)) preemptedId = jobId;
+        } catch (RuntimeException e) {
+            Log.w("DownloadService", "Could not interrupt the download", e);
+        }
+    }
+
+    private static synchronized boolean takePreempted(String jobId) {
+        if (!jobId.equals(preemptedId)) return false;
+        preemptedId = null;
+        return true;
+    }
 
     private static void ensureChannel(Context ctx) {
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
@@ -202,6 +233,16 @@ public class DownloadService extends Service {
         startNext();
     }
 
+    private void onUrgent() {
+        if (stopping) return;
+        notBefore = 0; // the wait left by a network failure does not apply to an urgent song
+        if (busy && queue.hasUrgentWaiting()
+                && DownloadOrder.shouldPreempt(currentJob.priority, DownloadOrder.NOW, lastPct)) {
+            preempt(currentJobId);
+        }
+        pump();
+    }
+
     private void startNext() {
         DownloadQueue.Job job = queue.takeNext();
         if (job == null) return;
@@ -231,7 +272,14 @@ public class DownloadService extends Service {
         busy = false;
         currentJobId = null;
         currentJob = null;
+        boolean preempted = takePreempted(job.jobId);
         if (stopping) return; // onTimeout already requeued the job
+        // Interrupted on purpose: not a failure and nothing to tell the app. If it finished anyway, keep it.
+        if (preempted && "canceled".equals(result.optString("code"))) {
+            queue.requeueCurrent(false);
+            pump();
+            return;
+        }
         boolean networkFailure = !result.optBoolean("ok") && "network".equals(result.optString("code"));
         if (networkFailure && retryLater(job)) {
             pump();
@@ -370,7 +418,7 @@ public class DownloadService extends Service {
 
     /**
      * Android 15 limits background data sync to 6 h a day; stop cleanly instead of crashing.
-     * The running download goes back to the front of the queue without counting an attempt.
+     * The running download goes back first of its level without counting an attempt.
      */
     @Override
     public void onTimeout(int startId, int fgsType) {

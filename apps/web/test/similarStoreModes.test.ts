@@ -12,6 +12,8 @@ import {
   toast,
   youtubeCandidates,
 } from './similarStoreMocks';
+import { PRIORITY } from '../src/downloads/types';
+import type { EphemeralTrack } from '../src/similar/types';
 import { setupSimilarStore, NOW, MIN, sug, video, own } from './similarStoreSetup';
 
 const m = await vi.hoisted(() => import('./similarStoreMocks'));
@@ -352,5 +354,111 @@ describe('canceled downloads', () => {
     expect(applySuggestionResult).toHaveBeenCalledTimes(1);
     expect(downloadSuggestion).toHaveBeenCalledTimes(1);
     expect(S.getState().tracks).toEqual({});
+  });
+});
+
+describe('download priority', () => {
+  /** Fresh stores and gate; `ids` are stored suggestions, `ahead` the ones next in the list. */
+  async function start(ids: string[], ahead: string[] = []) {
+    vi.resetModules();
+    const S = (await import('../src/stores/similar')).useSimilar;
+    const P = (await import('../src/stores/player')).usePlayer;
+    const gate = await import('../src/player/suggestionGate');
+    h.kv.set('similar-v1', Object.fromEntries(ids.map((id) => [`sg-${id}`, sug(id)])));
+    // The rest sit further down the list: kept by the cleanup, but not prefetched.
+    const later = ids.filter((id) => !ahead.includes(id));
+    const context = ['o0', ...ahead.map((id) => `sg-${id}`), 'o1', 'o2'];
+    context.push(...later.map((id) => `sg-${id}`));
+    P.setState({ context, index: 0, currentId: 'o0', queue: [], suggested: [] });
+    await S.getState().init();
+    const touch = (id: string) =>
+      void gate.waitForSuggestionReady(`sg-${id}`, new AbortController().signal);
+    return { S, P, touch };
+  }
+  const asked = () =>
+    downloadSuggestion.mock.calls.map((c) => {
+      const [track, priority] = c as unknown as [EphemeralTrack, number];
+      return `${track.id} ${priority}`;
+    });
+
+  it('asks as `soon` for the ones about to play and as `mix` for a preload', async () => {
+    const { S } = await start(['A', 'B'], ['A']);
+    void S.getState().preload('sg-B');
+    expect(asked()).toEqual([`sg-A ${PRIORITY.soon}`, `sg-B ${PRIORITY.mix}`]);
+    S.setState({ tracks: {} });
+  });
+
+  it('asks as `now` for a touched song already asked as `mix`', async () => {
+    const { S, touch } = await start(['A']);
+    void S.getState().preload('sg-A');
+    touch('A');
+    expect(asked()).toEqual([`sg-A ${PRIORITY.mix}`, `sg-A ${PRIORITY.now}`]);
+    S.setState({ tracks: {} });
+  });
+
+  it('leaves the last touched as `now` after A, B and A again', async () => {
+    const { S, touch } = await start(['A', 'B']);
+    touch('A');
+    touch('B');
+    touch('A');
+    expect(asked()).toEqual(['sg-A 3', 'sg-B 3', 'sg-A 3']);
+    S.setState({ tracks: {} });
+  });
+
+  it('does not repeat an equal or lower request, but raises a higher one', async () => {
+    const { S, P } = await start(['A']);
+    void S.getState().preload('sg-A');
+    void S.getState().preload('sg-A');
+    P.setState({ context: ['o0', 'sg-A'] });
+    P.setState({ context: ['o0', 'sg-A', 'o1'] });
+    void S.getState().preload('sg-A');
+    expect(asked()).toEqual([`sg-A ${PRIORITY.mix}`, `sg-A ${PRIORITY.soon}`]);
+    S.setState({ tracks: {} });
+  });
+
+  it('raises what the phone already had when the app opened', async () => {
+    h.pending.queued = ['sg-A'];
+    const { S } = await start(['A'], ['A']);
+    expect(asked()).toEqual([`sg-A ${PRIORITY.soon}`]);
+    S.setState({ tracks: {} });
+  });
+
+  it('does not mark it as failed when only raising the priority fails', async () => {
+    const { S, touch } = await start(['A']);
+    void S.getState().preload('sg-A');
+    downloadSuggestion.mockRejectedValueOnce(new Error('busy'));
+    touch('A');
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
+    expect(S.getState().tracks['sg-A']!.suggestion.failed).toBeFalsy();
+    S.setState({ tracks: {} });
+  });
+
+  it('does not ask again while the finished download is being stored', async () => {
+    const { S, touch } = await start(['A'], ['A']);
+    let stored = (_patch: unknown) => {};
+    applySuggestionResult.mockReturnValueOnce(new Promise((resolve) => (stored = resolve)));
+    h.finished!({ jobId: 'sg-A', ok: true });
+    touch('A');
+    expect(asked()).toEqual([`sg-A ${PRIORITY.soon}`]);
+    stored({ locations: { device: true } });
+    await vi.waitFor(() => expect(S.getState().tracks['sg-A']!.locations.device).toBe(true));
+    S.setState({ tracks: {} });
+  });
+
+  it('waits 10 minutes in a preload, while the player waits 3', async () => {
+    vi.useFakeTimers();
+    const { S, P } = await start(['A']);
+    const gate = await import('../src/player/suggestionGate');
+    const preload = S.getState().preload('sg-A');
+    const player = gate.waitForSuggestionReady('sg-A', new AbortController().signal);
+    let preloaded: string | null = null;
+    void preload.then((outcome) => (preloaded = outcome));
+    await vi.advanceTimersByTimeAsync(3 * MIN);
+    await expect(player).resolves.toBe('timeout');
+    expect(preloaded).toBeNull();
+    await vi.advanceTimersByTimeAsync(7 * MIN);
+    await expect(preload).resolves.toBe('timeout');
+    expect(P.getState().currentId).toBe('o0');
+    S.setState({ tracks: {} });
   });
 });

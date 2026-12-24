@@ -3,7 +3,24 @@ import type { AskeNativePlugin } from '../../src/native/askeNative';
 declare global {
   interface Window {
     __savedFiles?: { fileName: string; mimeType: string; text: string }[];
+    __watchingInterruption?: boolean;
+    /** Tests: the app that cut the music has stopped sounding. */
+    __endInterruption?: () => void;
+    /** Tests: the headphones are unplugged. */
+    __becomingNoisy?: () => void;
   }
+}
+
+let interruptionListener: (() => void) | undefined;
+let noisyListener: (() => void) | undefined;
+
+if (typeof window !== 'undefined') {
+  window.__becomingNoisy = () => noisyListener?.();
+  window.__endInterruption = () => {
+    if (!window.__watchingInterruption) return;
+    window.__watchingInterruption = false;
+    interruptionListener?.();
+  };
 }
 
 /** No-op stand-in for the native helper plugin. */
@@ -25,5 +42,12 @@ export const AskeNative: AskeNativePlugin = {
     (window.__savedFiles ??= []).push({ fileName, mimeType, text });
     return { where: 'downloads', fileName };
   },
-  addListener: async () => ({ remove: async () => undefined }),
+  watchInterruption: async ({ active }) => {
+    window.__watchingInterruption = active;
+  },
+  addListener: async (event: string, listener: unknown) => {
+    if (event === 'interruptionEnded') interruptionListener = listener as () => void;
+    if (event === 'becomingNoisy') noisyListener = listener as () => void;
+    return { remove: async () => undefined };
+  },
 };

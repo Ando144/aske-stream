@@ -1,3 +1,4 @@
+import { pauseAudio } from './runtime';
 import { createStallWatchdog } from './stallWatchdog';
 
 /** Wires the pure stall watchdog to the <audio> element and the player store. */
@@ -42,7 +43,7 @@ export function attachStallRecovery(audio: HTMLAudioElement, deps: StallRecovery
       } else if (action === 'skip') {
         deps.skip();
       } else {
-        audio.pause();
+        pauseAudio();
         deps.onGiveUp();
       }
     },

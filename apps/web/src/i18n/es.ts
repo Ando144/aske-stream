@@ -188,6 +188,7 @@ export const es: Messages = {
   'offline.autoCount': 'Automáticas: {count}',
   'offline.pinned': 'Elegida por ti',
   'offline.auto': 'Automática',
+  'offline.modeMix': 'Del mix',
   'offline.heard': 'Escuchada',
   'offline.rotatesIn': 'se cambia {time}',
   'offline.rotatesSoon': 'se cambiará en la próxima actualización',

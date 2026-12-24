@@ -131,14 +131,74 @@ Browser tests of these flows run against fake native plugins:
 
 ### Downloads in the background
 
-The queue runs in JavaScript, so it only advances while the WebView renderer is alive. Android
-demotes (and can freeze or kill) the renderer of a hidden WebView that is not playing audio.
-While the queue is active, `Downloader.setNotification({ active: true })` starts the foreground
-service and sets the renderer priority to "important" without lowering it when hidden; with
-`active: false` it returns to the default. Capacitor 9 never pauses the WebView
-timers when the app goes to the background, so `MainActivity` needs no changes. If Android refuses to start
-the service from the background, the reason is logged (`Log.w`) and downloads go on without it.
-A fully native queue would be the next step if this is not enough.
+The phone keeps its own queue (`DownloadQueue`, saved to disk) and `DownloadService`, a `dataSync`
+foreground service, downloads one song at a time, also with the app closed. If Android refuses to
+start the service from the background, the reason is logged (`Log.w`) and downloads go on without it.
+
+The WebView renderer priority is left at its default, which never gives it up when the app is
+hidden. Up to 0.23 it was waived after a batch of downloads, which let Android demote and freeze the
+hidden page.
+
+### Download priority
+
+`DownloadOrder` (pure Java, JUnit) sorts the queue; inside a level, by arrival. The web side sends
+the same numbers (`downloads/types.ts`).
+
+| Level | Name     | What                                                           |
+| ----- | -------- | -------------------------------------------------------------- |
+| 3     | `now`    | The suggested song just tapped and being waited for (only one) |
+| 2     | `soon`   | Suggested songs about to play                                  |
+| 1     | `mix`    | Mixes, ahead of time                                           |
+| 0     | `normal` | Everything else: the user's downloads and imported playlists   |
+
+Only `now` interrupts a running download, and only when the yt-dlp process is already running and
+below 70 %; otherwise it waits for that one to finish. The interrupted song goes back first of its
+level, starts from zero and does not count as a failed attempt. `now` also skips the wait left by a
+network failure.
+
+### Another app takes the audio
+
+The media notification, the car and the widgets ask the player to sound (`resume()`), rather than
+toggle. After a cut that neither the user nor the player caused, `AskeNative.watchInterruption`
+looks at what the phone is playing (`AudioPlaybackCallback`, no permission): Android sends nothing
+when an app that took the audio focus for good goes quiet. The music carries on after about 2 s of
+silence. It does not if the user paused, the headphones were unplugged, no other app was heard in
+the first 5 s or the cut lasted 30 minutes.
+
+Unplugged headphones: `AskeNativePlugin` keeps one `ACTION_AUDIO_BECOMING_NOISY` receiver while the
+music plays (from `keepAwake` until its delayed release, 10 s after a pause) and while a cut is
+watched. It stops watching and sends `becomingNoisy`, which the web app treats as a pause by the
+user.
+
+Carrying on is a guess, not a guarantee: a muted video kept open may count as audio, and between
+two videos the music may come back for a moment.
+
+### Play button that did not respond (0.23)
+
+Shown by reading the code:
+
+- After a batch of downloads the app waived the renderer priority of the hidden page.
+- The notification button only reaches JavaScript, so a frozen page never answers.
+- While a suggested song was getting ready, the notification showed "play" and the tap was ignored.
+- A failed `audio.play()` was silent: no retry, warning or log.
+
+Assumed, not proven: that what happened on the phone was Android freezing the hidden page some time
+after the music stopped. To check it on 0.23.1: force stop, play a song saved on the phone without
+downloading anything, watch a video with sound in another app, wait 15 min and tap play in the
+notification; then repeat after downloading one song. If only the second fails, it is confirmed.
+
+### To test on a phone
+
+| Case                                                          | Expected                                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Video with sound in another app, then stop it                 | Music carries on after 2-3 s                                                         |
+| Pause by hand, then watch a video                             | Stays paused                                                                         |
+| Unplug the headphones, while playing and during a video       | Stops and does not move to the speaker                                               |
+| Incoming call, then hang up                                   | Carries on                                                                           |
+| Play after 1 h paused, battery "optimised" and "unrestricted" | Sounds at the first tap                                                              |
+| Cut where the other app never makes sound (unchecked risk)    | Stays paused (our own audio may be taken for another app's and resume at about 12 s) |
+| Downloads running, tap a suggested song not downloaded yet    | Interrupts below 70 %, else it is the next one                                       |
+| Leave the app on Wi-Fi, open it the next day without internet | Today's mix is there and plays completely                                            |
 
 ## Google Drive sign-in
 

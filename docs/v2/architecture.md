@@ -128,6 +128,7 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 17  | Security: revocable sessions in D1 (list, rename and sign out devices without changing the key). Published in v0.21.0                                                     | ✅     |
 | 18  | Capacitor 9 with Node 24, AGP 9 and Gradle 9; Android 8 or later. Published in v0.22.0 and tested on a phone, except Android Auto                                         | ✅     |
 | 19  | On-device taste learning (own permission), the similar-songs spark in the player and daily and weekly mixes. Android only. Published in v0.23.0                           | ✅     |
+| 20  | Mixes downloaded before they show, download priorities, a play button that answers and music that carries on after another app. Android only                              |        |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,
@@ -235,7 +236,12 @@ server. Apply the migration before deploying the Worker. Checked with unit tests
 `v21_sessions.py`. Published in v0.21.0. Pending: checking on a real phone the automatic device
 name and the sign-out.
 
-Phase 19 notes: built and reviewed, not published. Taste is learnt on the device with its own permission
+Phase 19 notes: built and reviewed, published in v0.23.0. Taste is learnt on the device with its own permission
 ([ADR 0014](../adr/0014-on-device-taste.md)), similar songs turn on and off with a spark next to the
 heart, and Playlists gets a daily and a weekly mix, whose new songs are downloaded ahead only on
 Wi-Fi. Pending: a test on a real phone.
+
+Phase 20 notes: in progress, not published. A mix shows only once it is complete on the phone
+(tomorrow's is prepared today), the daily one is 15 of your songs and 15 new ones, suggested songs
+download ahead of the rest, and the music tries to carry on after another app goes quiet. Details in
+[../android.md](../android.md). Pending: compiling the Java in CI and a test on a real phone.

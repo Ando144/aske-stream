@@ -1,6 +1,6 @@
 import { createDownloadNotifier } from '../downloads/notifier';
 import { readNativeFile } from '../downloads/save';
-import type { NativeResult } from '../downloads/types';
+import type { DownloadPriority, NativeResult } from '../downloads/types';
 import { Downloader } from '../native/downloader';
 import { deleteDeviceFile, saveDeviceFile } from '../storage/deviceFiles';
 import type { EphemeralTrack } from './types';
@@ -27,12 +27,14 @@ function ensureEngine(): Promise<unknown> {
 }
 
 /** Hands the song to the phone's queue. The job id is the suggestion id (`sg-…`). */
-export async function downloadSuggestion(track: EphemeralTrack): Promise<void> {
+export async function downloadSuggestion(
+  track: EphemeralTrack,
+  priority: DownloadPriority,
+): Promise<void> {
   await ensureEngine();
+  const { videoId } = track.suggestion;
   await Downloader.queue({
-    jobs: [
-      { jobId: track.id, videoId: track.suggestion.videoId, title: track.title.slice(0, 200) },
-    ],
+    jobs: [{ jobId: track.id, videoId, title: track.title.slice(0, 200), priority }],
     texts: templates(),
   });
 }

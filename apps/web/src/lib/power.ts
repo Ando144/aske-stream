@@ -40,6 +40,11 @@ export function isOnWifi(): boolean | undefined {
   return type === undefined ? undefined : type === 'wifi';
 }
 
+/** Wi-Fi, or mobile data if the user allows it. Unknown (undefined) is not Wi-Fi. */
+export function mixNetworkAllowed(wifi: boolean | undefined, allowMobile: boolean): boolean {
+  return wifi === true || allowMobile;
+}
+
 async function readPowerContext(): Promise<PowerContext> {
   try {
     const { charging, powerSave } = await AskeNative.batteryStatus();
@@ -54,4 +59,12 @@ export async function mayRotateOfflineNow(playing: boolean): Promise<boolean> {
   const hidden = document.visibilityState === 'hidden';
   if (!hidden) return true;
   return mayRotateOffline({ hidden, playing, power: await readPowerContext() });
+}
+
+/** Visible: yes. Hidden: only while playing, and charging or with battery saver off. */
+export async function mayDownloadMixNow(playing: boolean): Promise<boolean> {
+  if (document.visibilityState !== 'hidden') return true;
+  if (!playing) return false;
+  const { charging, powerSave } = await readPowerContext();
+  return charging === true || powerSave === false;
 }

@@ -409,6 +409,7 @@ Jakitea komeni da:
 - Con **Cambiar parecidas**, en la cola, cambia las sugeridas por otras.
 - Con el **aleatorio** puesto, las sugeridas siguen en la cola y se recolocan al mezclar. Se quitan si apagas la chispa o pones otra lista.
 - En la cola, las sugeridas llevan una chispa.
+- Las sugeridas que van a sonar se descargan **antes que las demás descargas**. Si tocas una que aún no está, pasa la primera: la app deja para después lo que se esté bajando si va por menos del 70 %; si no puede, espera a que termine.
 - Las de YouTube se descargan solas cuando se acerca su turno y se borran **15 minutos después de sonar** (las que están en un [[mixes|mix]] duran lo que el mix). Si te gusta una, pulsa **Guardar en mi música**: se descarga a tu música como cualquier descarga y sustituye al corazón mientras suena.
 - Si te toca una que aún se está preparando, verás **«Preparando esta canción…»** y la app espera unos segundos. Si no se puede preparar, te avisa y pasa a la siguiente.
 
@@ -425,6 +426,7 @@ En **Ajustes → Recomendaciones** puedes encender o apagar **Aprender de lo que
 - **Change similar songs**, in the queue, swaps the suggested songs for others.
 - With **shuffle** on, suggested songs stay in the queue and are moved around when it mixes. They are removed if you turn the spark off or play another list.
 - In the queue, suggested songs have a spark.
+- Suggested songs about to play download **before your other downloads**. If you tap one that is not ready yet, it goes first: the app leaves the current download for later if it is below 70%; if it cannot, it waits for it to finish.
 - The ones from YouTube download by themselves when their turn gets close and are deleted **15 minutes after they play** (those in a [[mixes|mix]] last as long as the mix). If you like one, tap **Save to my music**: it downloads to your music like any download and replaces the heart while it plays.
 - If one is still getting ready when its turn comes, you will see **“Getting this song ready…”** and the app waits a few seconds. If it cannot be made ready, it tells you and moves on to the next one.
 
@@ -441,6 +443,7 @@ Got a warning? If it says there is no internet, connect and try again. If it say
 - Ilarako **Aldatu antzekoak** botoiak iradokitakoak beste batzuekin ordezkatzen ditu.
 - **Ausazkoa** aktibatuta dagoenean, iradokitakoak ilaran jarraitzen dute eta nahastean lekuz aldatzen dira. Txinparta itzaltzen baduzu edo beste zerrenda bat jartzen baduzu kentzen dira.
 - Ilaran, iradokitakoek txinparta bat dute.
+- Entzutera doazen iradokitakoak **beste deskargak baino lehen** deskargatzen dira. Oraindik prest ez dagoen bat ukitzen baduzu, lehena izatera pasatzen da: deskargatzen ari dena geroko uzten du aplikazioak, % 70 baino gutxiago badarama; ezin badu, hura amaitu arte itxaroten du.
 - YouTubekoak beren txanda hurbiltzean bere kabuz deskargatzen dira eta **entzun eta 15 minutura** ezabatzen dira ([[mixes|nahasketa]] batean daudenek nahasketak adina irauten dute). Bat gustatzen bazaizu, sakatu **Gorde nire musikan**: zure musikara deskargatzen da edozein deskarga bezala eta entzuten ari den bitartean bihotzaren ordez agertzen da.
 - Txanda iristean oraindik prestatzen ari bada, **«Abesti hau prestatzen…»** ikusiko duzu eta aplikazioak segundo batzuk itxaroten ditu. Prestatu ezin bada, ohartarazi eta hurrengora pasatzen da.
 
@@ -462,15 +465,23 @@ Oharrik agertu da? Internet ez dagoela esaten badu, konektatu eta saiatu berriro
     body: {
       es: `En **Playlists** tienes dos listas que la app prepara sola. Solo están en la app de Android; en la web no aparecen.
 
-- **Mix de hoy**: hasta 20 canciones tuyas y unas pocas nuevas (5 como mucho). Cambia cada día.
+- **Mix de hoy**: mitad canciones tuyas y mitad nuevas, hasta 15 y 15. Si tienes pocas canciones, salen menos. Cambia cada día.
 - **Novedades de la semana**: hasta 15 canciones que aún no tienes. Cambia cada lunes.
 
-Hacen falta **al menos 5 canciones** en tu música. Se preparan con la app abierta o mientras suena, así que al principio del día puede salir **«Preparando tu mix…»**. Si has dejado que la app [[similar-songs|aprenda de lo que escuchas]], los tiene en cuenta. Para buscar canciones nuevas, la app pregunta a YouTube por algunas de las tuyas.
+Hacen falta **al menos 5 canciones** en tu música. Si has dejado que la app [[similar-songs|aprenda de lo que escuchas]], los tiene en cuenta. Para buscar canciones nuevas, la app pregunta a YouTube por algunas de las tuyas.
 
-**Wifi y datos**
-- La app descarga las canciones nuevas por adelantado **solo con wifi**. Si el móvil no le dice que hay wifi, no las adelanta.
-- Si pones una que aún no se ha descargado, se baja poco antes de su turno y **gasta datos** si no hay wifi.
-- Sin internet, el Mix de hoy se hace solo con tus canciones y las nuevas llegan después. Las Novedades de la semana anterior se quedan hasta que se pueden hacer las nuevas.
+**Primero se descargan, después aparecen**
+- Un mix sale cuando ya está entero en el móvil. La app prepara el de mañana hoy, y las próximas Novedades desde el viernes.
+- Mientras el nuevo no está listo, **se queda el anterior**.
+- La primera vez no hay anterior: verás **«Descargando tu mix: 12 de 30»** o por qué espera (internet, wifi o sitio), y todavía no se puede abrir.
+- Se preparan con la app abierta o mientras suena. Si no la abres en varios días, sale el que quedó listo.
+- Si la música la guardas en tu Cloudflare o en Drive, también se guardan en el móvil las canciones tuyas del mix.
+- Si una canción no se puede descargar, se quita del mix, que puede salir con menos.
+
+**Wifi, datos y sitio**
+- Se descargan **con wifi**. Para usar también los datos, ve a **Ajustes → Recomendaciones → Descargar los mixes con datos móviles**.
+- Las nuevas gastan unos 400 MB a la semana y ocupan unos 200 MB; si tu música está en la nube, algo más.
+- Con menos de 500 MB libres en el móvil no se descarga nada y sigue el anterior.
 
 **Guardar lo que te gusta**
 - Las nuevas llevan una chispa y **se borran cuando cambia el mix**. Si lo estás escuchando en ese momento, se borran después de dejar la lista.
@@ -480,15 +491,23 @@ Hacen falta **al menos 5 canciones** en tu música. Se preparan con la app abier
 Para apagarlos, ve a **Ajustes → Recomendaciones → Mixes diario y semanal**. Se quitan las dos listas y sus canciones descargadas; las que has guardado se quedan.`,
       en: `In **Playlists** there are two lists the app gets ready by itself. They are only in the Android app; they do not show on the web.
 
-- **Today’s mix**: up to 20 of your songs and a few new ones (5 at most). It changes every day.
+- **Today’s mix**: half your songs and half new ones, up to 15 and 15. With few songs, you get fewer. It changes every day.
 - **New this week**: up to 15 songs you do not have yet. It changes every Monday.
 
-You need **at least 5 songs** in your music. They are prepared while the app is open or playing, so early in the day you may see **“Getting your mix ready…”**. If you have let the app [[similar-songs|learn from what you listen to]], they take it into account. To find new songs, the app asks YouTube about some of yours.
+You need **at least 5 songs** in your music. If you have let the app [[similar-songs|learn from what you listen to]], they take it into account. To find new songs, the app asks YouTube about some of yours.
 
-**Wi-Fi and data**
-- The app downloads the new songs ahead of time **only on Wi-Fi**. If the phone does not tell it that there is Wi-Fi, it does not download ahead.
-- If you play one that has not been downloaded yet, it downloads shortly before its turn and **uses your data** when there is no Wi-Fi.
-- Without internet, Today’s mix is made of your songs only and the new ones arrive later. Last week’s New this week stays until the new one can be made.
+**First they download, then they show**
+- A mix appears once it is complete on the phone. The app gets tomorrow’s ready today, and the next New this week from Friday.
+- While the new one is not ready, **the last one stays**.
+- The first time there is no last one: you see **“Downloading your mix: 12 of 30”** or why it is waiting (internet, Wi-Fi or space), and you cannot open it yet.
+- They are prepared while the app is open or playing. If you do not open it for several days, the one that was ready comes out.
+- If you keep your music on your Cloudflare or in Drive, your own songs in the mix are saved on the phone too.
+- If a song cannot be downloaded, it is removed from the mix, which may have fewer songs.
+
+**Wi-Fi, data and space**
+- They download **on Wi-Fi**. To use mobile data too, go to **Settings → Recommendations → Download mixes on mobile data**.
+- The new songs use about 400 MB a week and take about 200 MB; if your music is in the cloud, a bit more.
+- With less than 500 MB free on the phone nothing downloads and the last one stays.
 
 **Keeping what you like**
 - New songs have a spark and are **deleted when the mix changes**. If you are listening to it at that moment, they are deleted after you leave the list.
@@ -498,15 +517,23 @@ You need **at least 5 songs** in your music. They are prepared while the app is 
 To turn them off, go to **Settings → Recommendations → Daily and weekly mixes**. Both lists and their downloaded songs are removed; the ones you have saved stay.`,
       eu: `**Zerrendak** atalean aplikazioak bere kabuz prestatzen dituen bi zerrenda dituzu. Androideko aplikazioan bakarrik daude; webean ez dira agertzen.
 
-- **Gaurko nahasketa**: zure 20 abesti arte eta berri gutxi batzuk (5 gehienez). Egunero aldatzen da.
+- **Gaurko nahasketa**: erdiak zure abestiak eta erdiak berriak, 15 eta 15 arte. Abesti gutxi badituzu, gutxiago ateratzen dira. Egunero aldatzen da.
 - **Asteko berriak**: oraindik ez dituzun 15 abesti arte. Astelehenero aldatzen da.
 
-Zure musikan **gutxienez 5 abesti** behar dira. Aplikazioa irekita dagoela edo musika jotzen ari dela prestatzen dira; beraz, egunaren hasieran **«Zure nahasketa prestatzen…»** ager daiteke. Aplikazioari [[similar-songs|entzuten duzunetik ikasten]] utzi badiozu, kontuan hartzen du. Abesti berriak bilatzeko, aplikazioak zure abesti batzuei buruz galdetzen dio YouTuberi.
+Zure musikan **gutxienez 5 abesti** behar dira. Aplikazioari [[similar-songs|entzuten duzunetik ikasten]] utzi badiozu, kontuan hartzen du. Abesti berriak bilatzeko, aplikazioak zure abesti batzuei buruz galdetzen dio YouTuberi.
 
-**Wifia eta datuak**
-- Aplikazioak abesti berriak aldez aurretik **wifiarekin bakarrik** deskargatzen ditu. Mugikorrak wifia dagoela esaten ez badio, ez ditu aurreratzen.
-- Oraindik deskargatu gabeko bat jartzen baduzu, bere txanda baino pixka bat lehenago deskargatzen da, eta wifirik ez badago **datuak gastatzen ditu**.
-- Internetik gabe, Gaurko nahasketa zure abestiekin bakarrik egiten da eta berriak geroago iristen dira. Aurreko asteko berriak geratzen dira berriak egin daitezkeen arte.
+**Lehenik deskargatu, gero agertu**
+- Nahasketa bat mugikorrean osorik dagoenean agertzen da. Aplikazioak biharkoa gaur prestatzen du, eta hurrengo Asteko berriak ostiraletik aurrera.
+- Berria prest ez dagoen bitartean, **aurrekoa geratzen da**.
+- Lehen aldian ez dago aurrekorik: **«Zure nahasketa deskargatzen: 12/30»** ikusiko duzu, edo zergatik ari den zain (Internet, wifia edo lekua), eta oraindik ezin da ireki.
+- Aplikazioa irekita dagoela edo musika jotzen ari dela prestatzen dira. Egun batzuetan irekitzen ez baduzu, prest geratu zena ateratzen da.
+- Zure musika Cloudflaren edo Driven gordetzen baduzu, nahasketako zure abestiak ere mugikorrean gordetzen dira.
+- Abesti bat ezin bada deskargatu, nahasketatik kentzen da, eta gutxiagorekin atera daiteke.
+
+**Wifia, datuak eta lekua**
+- **Wifiarekin** deskargatzen dira. Datuak ere erabiltzeko, joan **Ezarpenak → Gomendioak → Deskargatu nahasketak datu mugikorrekin** atalera.
+- Berriek 400 MB inguru gastatzen dituzte astean eta 200 MB inguru hartzen dute; zure musika hodeian badago, zerbait gehiago.
+- Mugikorrean 500 MB baino gutxiago libre badaude, ez da ezer deskargatzen eta aurrekoak jarraitzen du.
 
 **Gustuko duzuna gordetzea**
 - Berriek txinparta bat dute eta **nahasketa aldatzean ezabatzen dira**. Une horretan entzuten ari bazara, zerrenda uzten duzunean ezabatzen dira.

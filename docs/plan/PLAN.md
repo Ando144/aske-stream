@@ -1,541 +1,492 @@
-# PLAN: Recomendaciones que aprenden, chispa de Parecidas y mixes (fase 19)
+# PLAN: Mixes ya descargados, cola con prioridades y play que siempre responde (fase 20)
 
-Fecha: 2026-12-23 · Estado: COMPLETADO
+Fecha: 2026-12-24 · Estado: COMPLETADO
 
 ## Objetivo
 
-La app aprende, solo en el móvil y con permiso aparte, de lo que se escucha, se salta y se guarda.
-Parecidas pasa a encenderse y apagarse con una chispa en el reproductor grande y ordena mejor. En
-Playlists aparecen «Mix de hoy» y «Novedades de la semana». Todo solo en Android (`isNative`) y en la
-misma versión. No se publica, no se despliega y no se sube la versión.
-
-Dos partes en un solo plan: **parte 1, aprender y chispa** (T1–T5) y **parte 2, mixes** (T6–T10).
-Los grupos A–D mandan sobre el orden. Máximo 3 programadores a la vez.
+Un mix solo aparece cuando suena entero al instante: hoy se prepara el de mañana. Lo recomendado se descarga
+antes que el resto y lo que se acaba de tocar, antes que nada. El mix diario pasa a 15 propias y 15 nuevas. El
+play de la notificación funciona a la primera aunque haya pasado mucho rato, y la música sigue sola cuando otra
+app deja de sonar. Sin publicar, desplegar ni subir la versión.
 
 | Grupo | Tareas     | Depende de |
 | ----- | ---------- | ---------- |
 | A     | T1, T2, T3 | nada       |
-| B     | T4, T6, T7 | A          |
-| C     | T5, T8, T9 | B          |
-| D     | T10        | C          |
+| B     | T4, T5, T6 | A          |
+| C     | T7, T8     | B          |
+| D     | T9         | C          |
+
+Dos partes: **play y prioridad** (T1, T2, T4, T5) y **mixes** (T3, T6, T7, T8). T9 prueba las dos.
+
+## Diagnóstico
+
+### El play de la notificación no hace nada
+
+**Demostrado leyendo el código:**
+
+1. **Tras una descarga, la app deja la web sin prioridad cuando no se ve.** `DownloaderPlugin.java:379` llama a
+   `setRendererPriorityPolicy(IMPORTANT, !downloading)`. El segundo valor significa «renuncia a la prioridad si
+   no se ve». Se llama con `active: false` al acabar una tanda de descargas (`downloads/notifier.ts:43`) y ya no
+   se deshace hasta cerrar la app. El comentario (línea 372) y `docs/android.md:138` dicen que eso es «lo normal
+   de Android», pero lo normal es **no** renunciar nunca.
+2. **El botón depende de que la web esté despierta.** `MediaSessionCallback.java:15` solo reenvía el toque a
+   JavaScript (`MediaSessionPlugin.java:327`). Si la web está congelada, nadie responde y el icono no cambia.
+3. **Hay un caso en que JavaScript ignora el play.** Mientras se espera una recomendada, `isPlaying` es `true`
+   con el audio parado (`stores/player.ts:310-315`), pero la notificación recibe `paused`
+   (`player/audioEvents.ts:92`) y enseña play. Al pulsarlo, `player/mediaSession.ts:142` solo actúa si
+   `!isPlaying`: no hace nada.
+4. **Los fallos se callan.** Si `audio.play()` falla, solo se pone `isPlaying: false` (`stores/player.ts:586`): ni
+   reintento, ni aviso, ni registro.
+
+**Descartado:** el servicio de la música no se para al pausar, porque `paused` cuenta como activo
+(`MediaSessionPlugin.java:128` y `171`); y Capacitor no exige un toque para sonar (`Bridge.java:592`).
+
+**Supuesto, sin demostrar:** que a Andoni le pasó por 1 + 2: Android congeló la web oculta un rato después de
+parar la música. Encaja con «bastante tiempo» y con que se arregle al abrir la app. La 3 encaja si en ese momento
+esperaba una canción del mix. También puede ser que Android niegue el foco de audio o que caduque la conexión de
+una canción de la nube. El plan cubre todas.
+
+**Posible fallo aparte:** en Android 12 o anterior, el plugin crea los botones con dos acciones a la vez
+(`MediaSessionService.java:150-164`) y, según recuerdo de la librería de Android, eso da un botón vacío. No está
+comprobado. Si fuera así, ni play ni pausa funcionarían nunca en la notificación. Hace falta saber qué Android tiene.
+
+### De dónde salen los 3 minutos
+
+- **Una sola cola, en orden de llegada y de una en una** (`DownloadQueue.java:68`, `DownloadWorker.java:27`): la
+  canción tocada espera a la que se descarga y a todas las anteriores, incluidas las del usuario.
+- **Un fallo de red para toda la cola** entre 15 s y 10 min (`DownloadService.java:47` y `255`).
+- **El reproductor espera 180 s como mucho** y salta a otra (`similar/wait.ts:1`). Los 3 minutos son ese tope;
+  que Andoni llegara justo a él es una suposición.
+
+### Cómo comprobarlo en el móvil
+
+Antes de instalar nada, con la 0.23.1 (confirma o descarta la causa 1):
+
+1. Forzar la detención de la app, abrirla y **no descargar nada**. Poner música guardada en el móvil, ver un vídeo
+   con sonido en Twitter, esperar 15 min y pulsar play en la notificación.
+2. Repetirlo, pero descargando antes una canción y esperando a que termine.
+
+Si falla solo el 2, la causa 1 queda confirmada. Si fallan los dos, hay otra. Con la versión nueva, los dos deben
+funcionar a la primera, y además:
+
+| Prueba                                                           | Resultado esperado                              |
+| ---------------------------------------------------------------- | ----------------------------------------------- |
+| Vídeo con sonido en otra app, y pararlo                          | La música sigue sola a los 2-3 s                |
+| Pausar a mano y después ver un vídeo                             | No sigue sola                                   |
+| Quitar los auriculares                                           | Se para y no sigue por el altavoz               |
+| Llamada entrante, y colgar                                       | Sigue sola                                      |
+| Play tras 1 h en pausa, con batería «optimizada» y «sin límites» | Suena a la primera                              |
+| Varias descargas en marcha y tocar una recomendada sin descargar | Es la siguiente en bajar; la otra sigue después |
+| Dejar la app con wifi y abrirla al día siguiente sin internet    | El mix del día sale y suena entero              |
 
 ## Decisiones de arquitectura
 
-**Aprender**
+**Play**
 
-- Almacén nuevo `taste` (IndexedDB versión 9), separado de `plays`. — Es otro permiso: no se lee el
-  historial de estadísticas para el gusto ni al revés, y cada uno se borra por su lado.
-- Registrador propio (`taste/tracker.ts`) que reutiliza las funciones puras de `stats/listen.ts`, no
-  `createListenTracker`. — Aquel escribe a medias mientras suena; este escribe solo al cerrar la escucha.
-- Al cerrarse la app (`pagehide`) solo se guarda si ya va por el 80 %. — Un cierre nunca cuenta como salto.
-- No es salto si la escucha empezó avanzada (canción retomada) o si llegó al final adelantando.
-- Se calculan dos perfiles (vida media 7 y 60 días), cada uno acotado a −1…1, y se mezclan al 60/40.
-  — Si se sumaran sin acotar, el fondo acumulado aplastaría a la semana.
-- Un salto suelto se amortigua (`n / (n + 2)`), por canción y por artista. — Uno solo apenas pesa.
-- Los registros de más de 180 días se borran al arrancar. Con el permiso apagado no se registra nada.
-- Cerrar la hoja del permiso sin contestar no es una respuesta: Parecidas se enciende y se pregunta la
-  próxima vez.
+- No se vuelve a renunciar a la prioridad de la web: se borra `setRendererPriority`. — Sin música ni descargas
+  la app pierde igualmente la prioridad entera, así que no gasta más batería.
+- Acción nueva `resume()`: «que suene», segura aunque se repita. La usan la notificación, el coche y los widgets.
+  — `togglePlay` depende de un estado que puede no coincidir con el audio.
+- Mientras se prepara una recomendada, la notificación enseña lo que quiere el usuario (sonando o en pausa).
+- Si `play()` falla, se vuelve a cargar la canción en el mismo segundo, una vez. Si falla otra vez, aviso y registro.
+- **Seguir sola:** Android no avisa cuando la otra app pide el audio para siempre, como suelen hacer las de vídeo.
+  Se mira qué suena en el móvil (`AudioPlaybackCallback`, sin permiso nuevo): si otra app empezó a sonar al
+  cortarnos y lleva 2 s callada, seguimos.
+- No sigue si pausó el usuario, se quitaron los auriculares, no se vio sonar a otra app en 5 s o pasaron 30 min.
 
-**Parecidas**
+**Prioridad de descarga**
 
-- Semillas: la que suena y las 3 siguientes propias (4 en total, antes 3 de 6). La que suena pesa el
-  doble. Cada coincidencia entre semillas suma. — Más coincidencias sin disparar las peticiones.
-- El gusto multiplica la nota de parecido entre 0,5 y 1,5. — Reordena; no trae canciones ajenas a la que suena.
-- 1 de cada 5 sugeridas, si hay candidatas, es de un artista que no está en la biblioteca.
-- Apagar cambia un número de turno (`epoch`): una búsqueda o reposición en vuelo comprueba su turno
-  antes de tocar la cola y, si es viejo, no hace nada ni avisa. La chispa no se bloquea mientras busca:
-  un toque la cancela.
+| Nivel | Nombre   | Qué es                                                      |
+| ----- | -------- | ----------------------------------------------------------- |
+| 3     | `now`    | La recomendada que se acaba de tocar y se está esperando    |
+| 2     | `soon`   | Recomendadas que van a sonar (la actual y las 2 siguientes) |
+| 1     | `mix`    | Mixes por adelantado                                        |
+| 0     | `normal` | El resto: descargas del usuario, playlists importadas       |
+
+- Solo hay una `now`: la última tocada. La anterior baja a `soon`. Dentro del mismo nivel, orden de llegada.
+- **Descarga en marcha:** solo `now` la interrumpe, y solo si va por debajo del 70 %. La interrumpida vuelve a ser
+  la primera de su nivel, sin contar como fallo, y empieza de cero (son 3-4 MB). Los demás niveles esperan su turno.
+- `now` se salta la espera que deja un fallo de red.
 
 **Mixes**
 
-- `similar/protect.ts` es un registro sin dependencias: el almacén de mixes dice qué ids no se borran y
-  `stores/similar.ts` lo consulta. — Evita la importación circular; `similar` nunca importa `mixes`.
-- Las nuevas de los mixes viven en `useSimilar.tracks`. — Carátula, reproducción, espera y «Guardar» ya funcionan.
-- Mix de hoy: hasta 20 propias y 5 nuevas (nunca más de la mitad de las propias). Novedades: 15 nuevas.
-  — Son unos 200 MB a la semana y 100 MB ocupados, lo que Andoni aceptó.
-- Con menos de 5 canciones en la biblioteca no hay mixes ni tarjetas.
-- Sin internet, el Mix de hoy se hace solo con propias y se completa después. Las Novedades de la
-  semana pasada siguen hasta que se pueden hacer las nuevas.
-- Un mix guarda su almacenamiento (`home`). Si no coincide con el actual, se tira y se rehace.
-- Si un mix caduca mientras suena, lo que queda en la cola no se borra hasta dejar la lista (ya lo hace `inUse`).
-- Descarga previa de una en una, solo con `isOnWifi() === true`, sin descargas del usuario activas y con
-  `mayRotateOfflineNow`. Al pulsar play en un mix se perdona lo marcado como `failed`.
-- Fila propia para la vista del mix (`MixRow`), sin `TrackList` ni `TrackMenu`. — Ambos exigen canciones de la biblioteca.
-- `similar-seen-v1` (sugeridas que ya sonaron, para no repetirlas) se queda como está, también sin permiso.
-  Se cuenta en la política de privacidad.
+- Dos huecos por mix: el **visible** (`mixes`) y el **siguiente** (`next`). El siguiente pasa a visible solo si está
+  completo y el visible ya no es de hoy (o de esta semana).
+- Si la app no se abre en varios días, el siguiente que quedó listo sale como el de hoy: nadie lo ha visto aún.
+- El diario de mañana se prepara en cuanto el de hoy es visible. Las próximas Novedades, desde el viernes.
+  — Con toda una semana de adelanto no aprenderían de lo último escuchado.
+- **Primera vez:** la tarjeta dice «Descargando tu mix: 12 de 30» y no se puede abrir; o por qué espera (internet,
+  wifi, espacio).
+- **Canción propia borrada:** se quita del mix. Si quedan menos de 3 canciones, se tira y se hace otro.
+- **Canción que falla siempre:** se quita del mix al segundo fallo que cuenta. Un fallo cuenta al momento si en la
+  misma pasada llegan otras canciones. Si no llega ninguna, o fallan 3 seguidas (y entonces se para 30 min), puede ser
+  YouTube o la red: solo cuenta si esa canción ya fallaba así hace 1 h o más, sin ninguna descarga buena entre medias.
+  Primero se prueban las no intentadas y las intentadas hace más tiempo. Así un corte de hasta 1 h no quita ninguna.
+  La hora de cada duda se guarda en `mixes-v2`, así que cerrar la app no reinicia la cuenta.
+- **Otro almacenamiento:** se tiran los dos huecos y se empieza de nuevo, como en la fase 19.
+- **Poco espacio:** con menos de 500 MB libres no se descarga y sigue el anterior.
+- **Mix que cambia mientras suena:** la cola sigue igual y sus canciones no se borran hasta poner otra lista.
+- **Limpieza:** las nuevas del mix viejo las borra `useSimilar.cleanup()`, ya que dejan de estar protegidas. Las
+  propias pasan a ser descargas automáticas normales, y decide la rotación.
+- Las propias de Cloudflare y Drive usan un modo nuevo, `mix`, que no gasta la cuota de «Música sin conexión».
+  — Con la cuota por defecto (120 min), un solo mix la llenaría.
+- El siguiente ya no se hace «solo con propias» sin internet: se queda el anterior. Desaparece `pendingNew`.
+- **Desde la 0.23:** el diario guardado y las Novedades de esta semana entran como «siguiente». Si están completos
+  aparecen al momento; si no, se terminan de descargar antes de salir. Unas Novedades de otra semana se tiran.
+- Gasto calculado con 3,5 MB por canción: unos 400 MB a la semana y 200 MB ocupados, solo de nuevas. Con la música
+  en la nube, además, las propias que falten.
+- No cambian el aprendizaje, su permiso (ADR 0014) ni las reglas de la fase 19 que no se citan aquí.
 
 ## Contratos (interfaces compartidas)
 
-Rutas relativas a `apps/web/`. Código y comentarios en inglés.
+Rutas web relativas a `apps/web/`. Código y comentarios en inglés.
 
 ```ts
-// src/taste/types.ts (T2)
-export interface SongRef { title: string; artist: string }
-/** -1 (skipped a lot) … 0 (unknown) … 1 (loved). */
-export type Affinity = (song: SongRef) => number;
-export interface TasteEvent {
-  id: string;
-  kind: 'listen' | 'keep';
-  trackId: string;
-  title: string;
-  artist: string;
-  /** True for temporary suggestions (`sg-…`). */
-  suggested: boolean;
-  at: number; // epoch ms
-  /** Share of the song really listened to, 0…1. Always 1 for 'keep'. */
-  ratio: number;
-}
+// src/downloads/types.ts (T4)
+/** 3 now · 2 soon · 1 mix · 0 normal (default). Same numbers as DownloadOrder.java. */
+export type DownloadPriority = 0 | 1 | 2 | 3;
+export const PRIORITY = { normal: 0, mix: 1, soon: 2, now: 3 } as const;
+// NativeJob gains `priority?: DownloadPriority`. Downloader.queue with a known jobId only raises it.
 
-// src/taste/score.ts (T2)
-export function artistKey(artist: string): string;
-export function buildAffinity(events: readonly TasteEvent[], now: number): Affinity;
+// src/stores/similar.ts (T4)
+preload(id: string): Promise<WaitOutcome>; // same signature; priority `mix`, waits up to 10 min
 
-// src/taste/repo.ts (T2)
-export interface TasteRepo {
-  put(event: TasteEvent): Promise<void>;
-  list(): Promise<TasteEvent[]>;
-  purgeBefore(at: number): Promise<void>;
-  clear(): Promise<void>;
-}
-export const idbTasteRepo: TasteRepo;
-export function memoryTasteRepo(): TasteRepo;
+// src/native/askeNative.ts (T5), implemented in Java by T2
+watchInterruption(options: { active: boolean }): Promise<void>;
+addListener(event: 'interruptionEnded', listener: () => void): Promise<PluginListenerHandle>;
+// Headphones unplugged (emitted while playing or watching): the web treats it as a user pause.
+addListener(event: 'becomingNoisy', listener: () => void): Promise<PluginListenerHandle>;
 
-// src/taste/tracker.ts (T2)
-export function startTasteTracker(): () => void;
+// src/player/types.ts (T5): added to PlayerState
+/** Makes it sound; does nothing if it already does. */
+resume: () => void;
 
-// src/stores/taste.ts (T2) — must not import player, similar, library or mixes
-export type TasteConsent = 'unset' | 'on' | 'off';
-export const useTaste: UseBoundStore<StoreApi<{
-  consent: TasteConsent;
-  /** Off also deletes everything learnt; false if deleting failed (a toast says so). */
-  setEnabled(on: boolean): Promise<boolean>;
-  /** Deletes what was learnt and keeps the permission. */
-  clear(): Promise<boolean>;
-}>>;
-export function isLearning(): boolean;
-/** null without permission or if reading fails (logged): callers then work without taste. */
-export function loadAffinity(now?: number): Promise<Affinity | null>;
-/** Does nothing without permission; never throws. */
-export function recordKeep(song: SongRef & { trackId: string }): void;
+// src/lib/power.ts (T3)
+/** Wi-Fi, or mobile data if the user allows it. Unknown (undefined) is not Wi-Fi. */
+export function mixNetworkAllowed(wifi: boolean | undefined, allowMobile: boolean): boolean;
+/** Visible: yes. Hidden: only while playing, and charging or with battery saver off. */
+export function mayDownloadMixNow(playing: boolean): Promise<boolean>;
 
-// src/similar/youtube.ts (T3)
-export interface Candidate extends RelatedVideo { relation: number } // > 0, higher is closer
-export function youtubeCandidates(
-  seeds: readonly LocalTrack[], lang: string,
-  opts?: { maxSeeds?: number; equalWeight?: boolean }, // defaults: 4, false
-): Promise<Candidate[] | null>;
+// src/stores/prefs.ts (T3): mixesOnMobileData: boolean (default false)
 
-// src/similar/rank.ts (T3)
-export const SIMILAR_TASTE_WEIGHT = 0.5;
-export const MIX_TASTE_WEIGHT = 1;
-export function rankCandidates(
-  candidates: readonly Candidate[], affinity: Affinity | null, tasteWeight: number,
-): Candidate[];
-export function withNewArtists<T extends { author: string }>(
-  videos: readonly T[], limit: number, isNewArtist: (author: string) => boolean, share: number,
-): T[];
-
-// src/similar/pick.ts (T3): LibraryContext gains `affinity?: Affinity | null`
-
-// src/similar/protect.ts (T3)
-export function setProtectedSuggestions(provider: () => ReadonlySet<string>): void;
-export function protectedSuggestions(): ReadonlySet<string>;
-
-// src/similar/expiry.ts (T3): new last parameter
-expiredSuggestions(records, now, inUse, currentId, protectedIds?: ReadonlySet<string>): string[];
-
-// src/player/types.ts + src/stores/player.ts (T3): new action in PlayerState
-stopSimilar: () => void;
-
-// src/stores/similar.ts (T4): added to SimilarState (tracks, busy, init, shuffleIn, keep and cleanup stay)
-ready: boolean;                                   // init() finished
-toggle(): Promise<void>;                          // on or searching → turnOff(); otherwise shuffleIn()
-turnOff(): void;
-adopt(videos: readonly RelatedVideo[]): string[]; // adds the missing ones; returns their sg- ids
-preload(id: string): Promise<WaitOutcome>;        // clears `failed`, downloads, resolves at the end
-retryFailed(ids: readonly string[]): void;        // clears `failed`; downloads nothing
-known(): KnownSongs;                              // a fresh object on every call
+// src/offline/planner.ts (T6): OfflineMode = 'pinned' | 'auto' | 'mix'
+// src/stores/offline.ts (T6)
+/** Saves a cloud song for a mix; true if its audio is on the phone at the end. Never rejects. */
+downloadForMix(trackId: string): Promise<boolean>;
+/** 'auto' → 'mix' for the ids in `keep`; 'mix' → 'auto' for the others. 'pinned' never changes. */
+syncMixSongs(keep: ReadonlySet<string>): Promise<void>;
 
 // src/mixes/types.ts (T6)
-export type MixKind = 'daily' | 'weekly';
-export const MIX_KINDS: readonly MixKind[];
 export interface Mix {
-  kind: MixKind;
-  key: string;          // dayKey or weekKey
-  builtAt: number;
-  ids: string[];        // playing order, own and sg- ids
-  newIds: string[];     // the sg- ones
-  pendingNew: boolean;  // daily built without its new songs
+  kind: MixKind; key: string; builtAt: number; ids: string[]; newIds: string[]; // no pendingNew
 }
-/** 'small': fewer than MIN_LIBRARY songs, so there is no card. */
-export type MixStatus = 'idle' | 'building' | 'needsNetwork' | 'failed' | 'small';
+export interface NextMix extends Mix { fails: Record<string, number> }
+export type MixStatus =
+  | 'idle' | 'building' | 'downloading' | 'needsNetwork' | 'needsWifi' | 'noSpace' | 'failed' | 'small';
 
-// src/mixes/dates.ts (T6), local time
-export function dayKey(now: number): string;   // '2026-12-23'
-export function weekKey(now: number): string;  // the Monday of that week, '2026-12-21'
+// src/mixes/cycle.ts (T6), pure
+export type AudioState = 'ready' | 'missing' | 'gone';
+export type AudioOf = (id: string) => AudioState;
+export const MIN_SONGS = 3, MAX_FAILS = 2;
+export function currentKey(kind: MixKind, now: number): string;
+export function nextKey(kind: MixKind, now: number): string;      // tomorrow, or next Monday
+export function isCurrent(mix: Mix | undefined, now: number): boolean;
+export function shouldPrepare(kind: MixKind, visible: Mix | undefined, now: number): boolean;
+export function withoutGone<T extends Mix>(mix: T, audio: AudioOf): T;      // same object if unchanged
+export function missingIds(mix: Mix, audio: AudioOf): string[];
+export function isComplete(mix: Mix, audio: AudioOf): boolean;    // nothing missing and >= MIN_SONGS
+export function withFailures(next: NextMix, ids: readonly string[]): NextMix; // drops at MAX_FAILS
+export function promote(next: NextMix, now: number): Mix;         // key = currentKey, builtAt = now
+export function fromV1(saved: unknown, now: number): Partial<Record<MixKind, NextMix>>;
 
-// src/mixes/compose.ts (T6), pure
-export const MIN_LIBRARY = 5, DAILY_OWN = 20, DAILY_NEW = 5, WEEKLY_NEW = 15;
-export function seededRng(key: string): () => number;
-export interface OwnPool {
-  tracks: readonly LocalTrack[]; affinity: Affinity | null;
-  previousIds: ReadonlySet<string>; now: number; rng: () => number;
+// src/mixes/preload.ts (T6)
+export type PreloadBlock = 'off' | 'offline' | 'wifi' | 'space' | 'power';
+export interface PreloadDeps {
+  pending(): readonly string[];                 // read again before each song
+  blocked(): Promise<PreloadBlock | null>;      // checked before each song
+  download(id: string): Promise<WaitOutcome>;
+  onSettled(id: string, ok: boolean): void;     // after each one: progress and promotion
+  onFailed(ids: readonly string[]): void;       // failures that count
+  doubts(): Readonly<Doubts>;                   // Record<songId, first doubtful failure>, from types.ts
+  setDoubts(doubts: Doubts): void;              // the store saves them in mixes-v2
+  now(): number;
 }
-export function pickOwn(pool: OwnPool, limit: number): string[];
-export function pickSeeds(pool: OwnPool, count: number): LocalTrack[]; // one per artist
-export function newSongsFor(ownCount: number): number; // min(DAILY_NEW, floor(ownCount / 2))
-export function spreadNew(own: readonly string[], fresh: readonly string[]): string[];
+export function createPreloader(deps: PreloadDeps): () => Promise<PreloadBlock | 'broken' | 'done'>;
 
-// src/stores/mixes.ts (T8)
-export const useMixes: UseBoundStore<StoreApi<{
-  mixes: Partial<Record<MixKind, Mix>>;
-  status: Record<MixKind, MixStatus>;
-  load(): Promise<void>;      // saved mixes of the current home; call before useSimilar.init()
-  refresh(): Promise<void>;   // builds what is missing or out of date, then downloads ahead
-  play(kind: MixKind, startId?: string | null): void;
-  saveAsPlaylist(kind: MixKind): Promise<boolean>;
-  setEnabled(on: boolean): Promise<void>;
-}>>;
-// src/mixes/watch.ts (T8)
-export function startMixWatch(): () => void;
-
-// src/stores/prefs.ts (T1): mixesEnabled: boolean (default true)
+// src/stores/mixes.ts (T7): the rest of the store API stays as it is
+next: Partial<Record<MixKind, NextMix>>;
+progress: Partial<Record<MixKind, { done: number; total: number }>>;
 ```
 
-Claves guardadas: `aske:taste-consent-v1` (localStorage, con `loadValue`/`savePref`) y `mixes-v1`
-(almacén `kv`: `{ home, mixes }`). Ruta de la vista: `/mix/daily` y `/mix/weekly`.
+```java
+// DownloadOrder.java (T1), pure: no android.*
+static final int NORMAL = 0, MIX = 1, SOON = 2, NOW = 3, PREEMPT_BELOW_PCT = 70;
+interface Item { String id(); int priority(); void setPriority(int value); }
+static <T extends Item> void insert(List<T> queue, T item);       // last of its level; NOW: first, others go to SOON
+static <T extends Item> boolean raise(List<T> queue, String id, int priority);
+static <T extends Item> void putBack(List<T> queue, T item);      // first of its level
+static boolean shouldPreempt(int running, int incoming, int pct);
+
+// InterruptionRules.java (T2), pure: no android.*
+enum Outcome { WAIT, ENDED, CANCELED }
+InterruptionRules(long startedAt);
+Outcome check(long now, boolean otherAudio, boolean inCall);
+```
+
+Guardado: `mixes-v2` en el almacén `kv` (`{ home, mixes, next, doubts }`; `doubts` puede faltar y solo guarda
+canciones que sigan en algún mix). `mixes-v1` se lee una vez y se deja en `null`.
 
 ## Tareas
 
-### T1 · Textos y preferencia de mixes · Grupo A · Estado: HECHA
+### T1 · Cola de Android con prioridades · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos): `src/i18n/recommend.ts` (nuevo), `src/i18n/es.ts`, `src/i18n/en.ts`,
-  `src/i18n/eu.ts`, `src/stores/prefs.ts`
-- Leer como contexto: `src/i18n/sessions.ts` (forma de un archivo de textos)
+- Archivos (exclusivos), en `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/`:
+  `DownloadOrder.java` (nuevo), `DownloadQueue.java`, `DownloadService.java`, `DownloaderPlugin.java`; y
+  `apps/mobile/android/app/src/test/java/io/github/ando144/askestream/DownloadOrderTest.java` (nuevo)
+- Leer como contexto: `DownloadWorker.java`, `WidgetDisplayTest.java` (estilo de JUnit)
 - Qué hacer:
-  - `prefs.ts`: añadir `mixesEnabled: boolean`, con comentario y valor `true` por defecto.
-  - `recommend.ts`: exportar `recommendEn`, `recommendEs` y `recommendEu` y añadirlos con `...` a cada idioma.
-    Es la tabla de abajo, tal cual; el inglés se traduce con el mismo tono sencillo y el euskera viene dado.
-  - Cambiar en los tres idiomas (el inglés, equivalente):
-    - `similar.button`: «Canciones parecidas» / «Similar songs» / «Antzeko abestiak». Es el nombre de la chispa.
-    - `similar.nothingPlaying`: «Pon una canción y después pulsa la chispa.» / eu «Jarri abesti bat eta gero sakatu txinparta.»
-    - `settings.similarIncludeOwnHint`: «Apagado, solo se añaden canciones nuevas que aún no tienes.» /
-      eu «Itzalita dagoenean, oraindik ez dituzun abesti berriak bakarrik gehitzen dira.»
+  - `DownloadOrder` según el contrato. Al subir una a `NOW`, las demás `NOW` bajan a `SOON`.
+  - `DownloadQueue.Job`: campo `priority`, que implementa `Item`. Guardarlo en el JSON; si falta, 0; al leer del disco,
+    `NOW` baja a `SOON`. `add` usa `insert`; si el id ya está en cola o en marcha, solo sube su prioridad. Si la nueva
+    es `NOW`, la que está en marcha baja a `SOON` si lo era. `requeueCurrent` usa `putBack`.
+  - `DownloaderPlugin.queue`: leer `priority` (0 por defecto, limitada a 0-3). Si llega alguna `NOW`, avisar al servicio.
+  - `DownloadService`: aviso «hay una urgente», en el hilo principal: `notBefore = 0` y, si `shouldPreempt`, parar el
+    proceso con `destroyProcessById` y recordar su id **solo si devolvió `true`**. En `onResult`, si ese id acaba con
+    `canceled`, `requeueCurrent(false)` y `pump()`, sin avisar a la web. Si acabó bien, es un resultado normal.
+  - Si el usuario cancela la interrumpida antes de que vuelva a la cola, no debe volver: `cancel` borra ese recuerdo.
+  - Borrar `setRendererPriority` y su llamada, con un comentario breve de por qué no se toca la prioridad.
+- TDD: sí (`DownloadOrder`)
+- Criterios de aceptación:
+  - [ ] Con `normal, normal`, llega `mix`, `soon` y `now`: el orden es `now, soon, mix, normal, normal`.
+  - [ ] Dos `now` seguidas: primera la última, y la otra queda como `soon`.
+  - [ ] `shouldPreempt` es `true` solo con `NOW` contra un nivel menor por debajo del 70 %.
+  - [ ] Una cola guardada por la 0.23 se lee sin perder nada.
+  - [ ] No queda ninguna llamada a `setRendererPriorityPolicy`.
+- Verificación: releer el diff; compila y prueba JUnit solo en CI (ver «Verificación final»)
 
-| Clave                | es                                                                                                                                                                                                                                                                                      | eu                                                                                                                                                                                                                                                                                                                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `similar.turnedOff`  | Parecidas apagadas. Hemos quitado las que no habían sonado.                                                                                                                                                                                                                             | Antzekoak itzalita. Entzun gabeko iradokizunak kendu ditugu.                                                                                                                                                                                                                                                                              |
-| `taste.ask.title`    | ¿Aprendo de lo que escuchas?                                                                                                                                                                                                                                                            | Entzuten duzunetik ikasiko dut?                                                                                                                                                                                                                                                                                                           |
-| `taste.ask.body`     | Si dices que sí, la app apunta qué canciones escuchas enteras, cuáles saltas y cuáles guardas, para acertar más con las parecidas y los mixes. Todo se queda en este móvil: no se envía nada a nadie. Si dices que no, funcionan igual, pero sin aprender. Puedes cambiarlo en Ajustes. | Baietz esaten baduzu, aplikazioak apuntatzen du zein abesti entzuten dituzun osorik, zein saltatzen dituzun eta zein gordetzen dituzun, antzekoekin eta nahasketekin hobeto asmatzeko. Dena mugikor honetan geratzen da: ez zaio inori ezer bidaltzen. Ezetz esaten baduzu, berdin dabiltza, baina ikasi gabe. Ezarpenetan alda dezakezu. |
-| `taste.ask.yes`      | Sí, aprende                                                                                                                                                                                                                                                                             | Bai, ikasi                                                                                                                                                                                                                                                                                                                                |
-| `taste.ask.no`       | No, gracias                                                                                                                                                                                                                                                                             | Ez, eskerrik asko                                                                                                                                                                                                                                                                                                                         |
-| `recommend.section`  | Recomendaciones                                                                                                                                                                                                                                                                         | Gomendioak                                                                                                                                                                                                                                                                                                                                |
-| `taste.setting`      | Aprender de lo que escucho                                                                                                                                                                                                                                                              | Entzuten dudanetik ikasi                                                                                                                                                                                                                                                                                                                  |
-| `taste.settingHint`  | Apunta qué escuchas entero, qué saltas y qué guardas para acertar más. Se queda en este móvil y no se envía. Al apagarlo se borra lo aprendido.                                                                                                                                         | Osorik entzuten, saltatzen eta gordetzen duzuna apuntatzen du hobeto asmatzeko. Mugikor honetan geratzen da eta ez da bidaltzen. Itzaltzean ikasitakoa ezabatzen da.                                                                                                                                                                      |
-| `taste.offConfirm`   | ¿Dejo de aprender y borro lo aprendido? Tu música no se toca.                                                                                                                                                                                                                           | Ikasteari utzi eta ikasitakoa ezabatuko dut? Zure musika ez da ukitzen.                                                                                                                                                                                                                                                                   |
-| `taste.offButton`    | Apagar y borrar                                                                                                                                                                                                                                                                         | Itzali eta ezabatu                                                                                                                                                                                                                                                                                                                        |
-| `taste.clear`        | Empezar de cero                                                                                                                                                                                                                                                                         | Hutsetik hasi                                                                                                                                                                                                                                                                                                                             |
-| `taste.clearHint`    | Borra lo aprendido hasta hoy y sigue aprendiendo desde ahora.                                                                                                                                                                                                                           | Gaur arte ikasitakoa ezabatzen du eta hemendik aurrera ikasten jarraitzen du.                                                                                                                                                                                                                                                             |
-| `taste.clearConfirm` | ¿Borro lo aprendido hasta hoy? Tu música no se toca.                                                                                                                                                                                                                                    | Gaur arte ikasitakoa ezabatuko dut? Zure musika ez da ukitzen.                                                                                                                                                                                                                                                                            |
-| `taste.clearButton`  | Borrar                                                                                                                                                                                                                                                                                  | Ezabatu                                                                                                                                                                                                                                                                                                                                   |
-| `taste.cleared`      | Hemos borrado lo aprendido                                                                                                                                                                                                                                                              | Ikasitakoa ezabatu dugu                                                                                                                                                                                                                                                                                                                   |
-| `taste.err.clear`    | No hemos podido borrar lo aprendido. Prueba otra vez.                                                                                                                                                                                                                                   | Ezin izan dugu ikasitakoa ezabatu. Saiatu berriro.                                                                                                                                                                                                                                                                                        |
-| `mixes.daily`        | Mix de hoy                                                                                                                                                                                                                                                                              | Gaurko nahasketa                                                                                                                                                                                                                                                                                                                          |
-| `mixes.weekly`       | Novedades de la semana                                                                                                                                                                                                                                                                  | Asteko berriak                                                                                                                                                                                                                                                                                                                            |
-| `mixes.dailyHint`    | Tus canciones y alguna nueva. Cambia cada día.                                                                                                                                                                                                                                          | Zure abestiak eta berriren bat. Egunero aldatzen da.                                                                                                                                                                                                                                                                                      |
-| `mixes.weeklyHint`   | Canciones que aún no tienes. Cambia cada lunes.                                                                                                                                                                                                                                         | Oraindik ez dituzun abestiak. Astelehenero aldatzen da.                                                                                                                                                                                                                                                                                   |
-| `mixes.preparing`    | Preparando tu mix…                                                                                                                                                                                                                                                                      | Zure nahasketa prestatzen…                                                                                                                                                                                                                                                                                                                |
-| `mixes.needsNetwork` | Se prepara cuando tengas internet.                                                                                                                                                                                                                                                      | Internet duzunean prestatuko da.                                                                                                                                                                                                                                                                                                          |
-| `mixes.failed`       | No hemos podido prepararlo. Lo intentamos más tarde.                                                                                                                                                                                                                                    | Ezin izan dugu prestatu. Geroago saiatuko gara.                                                                                                                                                                                                                                                                                           |
-| `mixes.note`         | Las nuevas llevan una chispa y se borran cuando cambia el mix. Si te gusta una, guárdala en tu música.                                                                                                                                                                                  | Berriek txinparta bat dute eta nahasketa aldatzean ezabatzen dira. Bat gustatzen bazaizu, gorde zure musikan.                                                                                                                                                                                                                             |
-| `mixes.save`         | Guardar como playlist                                                                                                                                                                                                                                                                   | Gorde playlist gisa                                                                                                                                                                                                                                                                                                                       |
-| `mixes.saveName`     | {name} ({date})                                                                                                                                                                                                                                                                         | {name} ({date})                                                                                                                                                                                                                                                                                                                           |
-| `mixes.saved`        | Guardado en tus playlists. Las canciones nuevas se descargan ahora.                                                                                                                                                                                                                     | Zure playlistetan gordeta. Abesti berriak orain deskargatzen dira.                                                                                                                                                                                                                                                                        |
-| `mixes.setting`      | Mixes diario y semanal                                                                                                                                                                                                                                                                  | Eguneko eta asteko nahasketak                                                                                                                                                                                                                                                                                                             |
-| `mixes.settingHint`  | Prepara dos listas en Playlists y descarga sus canciones nuevas solo con wifi: unos 200 MB a la semana y 100 MB ocupados.                                                                                                                                                               | Bi zerrenda prestatzen ditu Playlistak atalean eta abesti berriak wifiarekin bakarrik deskargatzen ditu: 200 MB inguru astean eta 100 MB beteta.                                                                                                                                                                                          |
-| `mixes.offConfirm`   | ¿Quitamos los mixes y borramos sus canciones descargadas? Las que has guardado se quedan.                                                                                                                                                                                               | Nahasketak kendu eta deskargatutako abestiak ezabatuko ditugu? Gorde dituzunak geratzen dira.                                                                                                                                                                                                                                             |
-| `mixes.offButton`    | Quitar los mixes                                                                                                                                                                                                                                                                        | Kendu nahasketak                                                                                                                                                                                                                                                                                                                          |
+### T2 · Saber cuándo deja de sonar la otra app · Grupo A · Estado: HECHA
 
+- Archivos (exclusivos), en las mismas carpetas: `InterruptionRules.java` (nuevo), `InterruptionWatcher.java` (nuevo),
+  `AskeNativePlugin.java`, y en `src/test`, `InterruptionRulesTest.java` (nuevo)
+- Qué hacer:
+  - `InterruptionRules`: `CANCELED` si en 5 s no se ha visto audio ajeno, o a los 30 min; `ENDED` si se vio y lleva 2 s
+    seguidos sin audio ajeno ni llamada; si no, `WAIT`. Una llamada cuenta como audio ajeno.
+  - `InterruptionWatcher`: con `active: true`, mira cada segundo en el hilo principal y además con
+    `AudioManager.registerAudioPlaybackCallback`. «Audio ajeno» es alguna configuración activa con uso `MEDIA`, `GAME`,
+    `UNKNOWN`, `ASSISTANT` o `VOICE_COMMUNICATION` (no notificaciones ni sonidos del sistema). «Llamada» es
+    `getMode() != MODE_NORMAL`. `ACTION_AUDIO_BECOMING_NOISY` lo recibe `AskeNativePlugin` y cancela. Al acabar por lo que sea, soltar el temporizador,
+    el aviso y el receptor. Empezar dos veces reinicia; parar dos veces no falla.
+  - `AskeNativePlugin`: método `watchInterruption` y evento `interruptionEnded`, solo con `ENDED`. Parar en
+    `handleOnDestroy`.
+- TDD: sí (`InterruptionRules`)
+- Criterios de aceptación:
+  - [ ] Un silencio de 1 s entre dos vídeos no da `ENDED`; uno de 2 s, sí.
+  - [ ] Sin audio ajeno en los primeros 5 s, `CANCELED` (auriculares quitados).
+  - [ ] Durante una llamada nunca da `ENDED`.
+  - [ ] Ningún permiso nuevo en el manifiesto.
+- Verificación: releer el diff; compila y prueba JUnit solo en CI
+
+### T3 · Textos, preferencia e interruptor de datos · Grupo A · Estado: HECHA
+
+- Archivos (exclusivos): `src/i18n/recommend.ts`, `src/i18n/es.ts`, `src/i18n/en.ts`, `src/i18n/eu.ts`,
+  `src/stores/prefs.ts`, `src/lib/power.ts`, `src/components/settings/RecommendationsSection.tsx`, `test/power.test.ts`
+- Qué hacer:
+  - Textos de la tabla en los tres idiomas; el inglés, equivalente y sencillo. `offline.modeMix` va en `es/en/eu.ts`, junto
+    a `offline.auto`; el resto, en `recommend.ts`.
+  - `prefs.ts`: `mixesOnMobileData`, `false` por defecto; quitar «on wifi» del comentario de `mixesEnabled`.
+  - `power.ts`: las dos funciones del contrato, junto a las que hay. Datos desconocidos cuentan como «no».
+  - Ajustes: interruptor `id="mixes-mobile-data"` debajo del de mixes, visible solo si los mixes están encendidos. Al
+    cambiarlo, guarda la preferencia y llama a `useMixes.getState().refresh()`.
+
+| Clave                  | es                                                                                                                                                                               | eu                                                                                                                                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mixes.dailyHint`      | Mitad tuyas, mitad nuevas. Cambia cada día.                                                                                                                                      | Erdiak zureak, erdiak berriak. Egunero aldatzen da.                                                                                                                                                          |
+| `mixes.previousHint`   | El nuevo se está preparando. Mientras, tienes el anterior.                                                                                                                       | Berria prestatzen ari da. Bitartean, aurrekoa duzu.                                                                                                                                                          |
+| `mixes.downloading`    | Descargando tu mix: {done} de {total}                                                                                                                                            | Zure nahasketa deskargatzen: {done}/{total}                                                                                                                                                                  |
+| `mixes.needsWifi`      | Se descarga cuando tengas wifi. En Ajustes puedes permitir datos móviles.                                                                                                        | Wifia duzunean deskargatuko da. Ezarpenetan datu mugikorrak baimen ditzakezu.                                                                                                                                |
+| `mixes.noSpace`        | No queda sitio en el móvil. Libera espacio y lo preparamos.                                                                                                                      | Ez dago lekurik mugikorrean. Egin lekua eta prestatuko dugu.                                                                                                                                                 |
+| `mixes.settingHint`    | Prepara dos listas en Playlists y las descarga enteras antes de enseñarlas. Las nuevas son unos 400 MB a la semana y ocupan unos 200 MB; si tu música está en la nube, algo más. | Bi zerrenda prestatzen ditu Zerrendak atalean eta osorik deskargatzen ditu erakutsi aurretik. Berriak 400 MB inguru dira astean eta 200 MB inguru hartzen dute; zure musika hodeian badago, zerbait gehiago. |
+| `mixes.mobileData`     | Descargar los mixes con datos móviles                                                                                                                                            | Deskargatu nahasketak datu mugikorrekin                                                                                                                                                                      |
+| `mixes.mobileDataHint` | Apagado, solo se descargan con wifi. Encendido, gasta datos: unos 3-4 MB por canción.                                                                                            | Itzalita, wifiarekin bakarrik deskargatzen dira. Piztuta, datuak gastatzen ditu: 3-4 MB inguru abesti bakoitzeko.                                                                                            |
+| `offline.modeMix`      | Del mix                                                                                                                                                                          | Nahasketakoa                                                                                                                                                                                                 |
+
+- TDD: sí (`power.ts`); no en el resto
+- Criterios de aceptación:
+  - [ ] Todas las claves están en es, en y eu, y el interruptor nace apagado también para quien ya tenía preferencias.
+  - [ ] Sin saber si hay wifi y con el interruptor apagado, `mixNetworkAllowed` da `false`.
+  - [ ] Ningún texto dice ya «solo con wifi» sin nombrar el interruptor, ni «200 MB a la semana».
+- Verificación: `npx vitest run test/i18n.test.ts test/power.test.ts --root apps/web`
+
+### T4 · Prioridad desde la web · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `src/downloads/types.ts`, `src/similar/download.ts`, `src/similar/wait.ts`,
+  `src/stores/similar.ts`, `test/fake-native/downloader.ts`, `test/similarStore.test.ts`,
+  `test/similarStoreModes.test.ts`, `test/similarStoreMocks.ts`, `test/similarStoreSetup.ts`,
+  `test/similarDownload.test.ts`, `test/similarWait.test.ts`
+- Leer como contexto: `DownloadOrder.java` (T1), `src/player/suggestionGate.ts`, `src/similar/mix.ts`
+- Qué hacer:
+  - `downloadSuggestion(track, priority)` pasa la prioridad en el trabajo.
+  - En `similar.ts`, `inFlight` pasa de `Set` a un mapa con la prioridad pedida. La espera del reproductor pide `now`;
+    `prefetch`, `soon`; `preload`, `mix`. Se vuelve a pedir si la nueva prioridad es mayor. `now` se pide **siempre**,
+    aunque ya constara: el móvil pudo bajarla a `soon` al tocar otra. Lo recuperado de `Downloader.pending()` entra con 0.
+  - `preload` espera hasta 10 min (`MIX_WAIT_MS` en `wait.ts`); el reproductor sigue en 180 s.
+  - `fake-native/downloader.ts`: imitar el orden y la interrupción del móvil. Registrar `priority <videoId> <n>` solo si no
+    es 0 y `preempt <videoId>`, sin cambiar los registros que ya leen otros tests.
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] Tocar una que ya estaba pedida como `mix` la vuelve a pedir como `now`.
+  - [ ] Tocar A, luego B y otra vez A deja A como `now`.
+  - [ ] `prefetch` y `preload` no repiten una petición igual o menor.
+  - [ ] Las descargas del usuario siguen sin prioridad (0).
+- Verificación: `npx vitest run test/similarStore.test.ts test/similarStoreModes.test.ts test/similarDownload.test.ts test/similarWait.test.ts --root apps/web`
+
+### T5 · Play que siempre responde y seguir sola · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `src/native/askeNative.ts`, `src/player/resume.ts` (nuevo), `src/player/interruption.ts` (nuevo),
+  `src/player/runtime.ts`, `src/player/audioEvents.ts`, `src/player/mediaSession.ts`, `src/player/stallRecovery.ts`,
+  `src/player/types.ts`, `src/stores/player.ts`, `src/auto/sync.ts`, `src/widget/launch.ts`,
+  `test/fake-native/askeNative.ts`, `test/playerResume.test.ts` (nuevo), `test/interruption.test.ts` (nuevo),
+  `test/mediaSession.test.ts` (nuevo), `test/autoSync.test.ts`, `test/widgetLaunch.test.ts` y, solo si hay que adaptarlos,
+  `test/player{Offline,PauseDuringLoad,Shuffle,Suggested,SuggestionWait}.test.ts`
+- Leer como contexto: «Diagnóstico» de este plan, `src/player/stallWatchdog.ts`, `src/player/suggestionGate.ts`
+- Qué hacer:
+  - `resume()`: en `idle`, nada; preparando una recomendada, marca que debe sonar; radio parada, la arranca; sin fuente o
+    con error, `loadCurrent(true, posición)`; audio parado, `play()`; si ya suena, nada. No mira `isPlaying`.
+  - `resume.ts`: si `play()` falla y no es `AbortError` ni hubo otra carga o una pausa del usuario, `console.warn` y recargar
+    en el mismo segundo, una vez. Si vuelve a fallar, `isPlaying: false` y `toast.playbackError`. `togglePlay` usa lo mismo.
+  - Notificación: `play` llama a `resume()`; se mantiene `retryHandler` si está atascada y el audio no está en pausa.
+    `auto/sync.ts` y `widget/launch.ts` también usan `resume()`.
+  - Preparando una recomendada, la notificación recibe `playing` o `paused` según lo que quiera el usuario, también al
+    pulsar pausa y play durante la espera.
+  - `runtime.ts`: `pauseAudio()` marca la pausa como nuestra (solo si estaba sonando) y pausa. Todas las pausas del audio
+    principal pasan por ahí: `userPause`, las de `stores/player.ts` y la de `stallRecovery.ts`. `play` limpia la marca.
+  - `interruption.ts` (con dependencias inyectadas; solo Android): una pausa que no es nuestra, ni fin de canción, ni error, es
+    un corte y llama a `watchInterruption({ active: true })`. Con `interruptionEnded`, si sigue parada, es la misma canción o
+    emisora y el usuario no ha tocado nada, `resume()`. Un `play`, una pausa del usuario u otra carga anulan la vigilancia.
+  - `fake-native/askeNative.ts`: guardar si se vigila y ofrecer `window.__endInterruption()` para los tests.
+  - `stores/player.ts` tiene 741 líneas: lo nuevo va en los archivos nuevos y no debe pasar de 800.
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] Con una recomendada preparándose, el play de la notificación hace que suene al estar lista.
+  - [ ] Con `isPlaying: true` y el audio parado, `resume()` arranca el audio.
+  - [ ] `play()` falla una vez: suena tras recargar, en el mismo segundo. Falla dos: aviso y sin bucle.
+  - [ ] Corte ajeno y fin del corte: sigue sola. Pausa del usuario antes, o durante el corte: no sigue.
+  - [ ] Fin de lista, fin de canción, temporizador de sueño y modo estudio no cuentan como corte.
+- Verificación: `npx vitest run test/playerResume.test.ts test/interruption.test.ts test/mediaSession.test.ts test/autoSync.test.ts test/widgetLaunch.test.ts test/playerOffline.test.ts test/playerPauseDuringLoad.test.ts test/playerShuffle.test.ts test/playerSuggested.test.ts test/playerSuggestionWait.test.ts --root apps/web`
+
+### T6 · Lógica del mix siguiente y canciones de la nube · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `src/mixes/types.ts`, `src/mixes/dates.ts`, `src/mixes/compose.ts`, `src/mixes/cycle.ts` (nuevo),
+  `src/mixes/preload.ts`, `src/offline/planner.ts`, `src/stores/offline.ts`, `src/views/OfflineView.tsx`,
+  `test/mixesDates.test.ts`, `test/mixesCompose.test.ts`, `test/mixesCycle.test.ts` (nuevo), `test/mixesPreload.test.ts`,
+  `test/planner.test.ts`, `test/offlineMix.test.ts` (nuevo)
+- Leer como contexto: «Decisiones» de este plan, `test/offlineHidden.test.ts`, `src/similar/wait.ts`
+- Qué hacer:
+  - `compose.ts`: `DAILY_OWN = 15`, `DAILY_NEW = 15` y `newSongsFor(n) = min(DAILY_NEW, n)`. `spreadNew` no cambia.
+  - `cycle.ts` según el contrato. Fechas con aritmética de calendario, como `dates.ts`. `shouldPrepare`: siempre en el diario;
+    en el semanal, si el visible no es de esta semana o es viernes, sábado o domingo. `fromV1` acepta datos rotos o vacíos y
+    aplica la regla de migración de «Decisiones».
+  - `preload.ts`: una canción cada vez y nunca dos bucles. Una canción no se repite antes de 10 min; van primero las no
+    intentadas y las intentadas hace más tiempo. Con 3 fallos seguidos para, devuelve `broken` y no vuelve a empezar en
+    30 min. Un fallo cuenta (`onFailed`) si en la pasada llega alguna canción y la pasada no acaba en `broken`; si no,
+    solo si esa canción ya fallaba así hace 1 h o más (un acierto borra esas dudas). Las dudas entran y salen por
+    `doubts()` y `setDoubts()`; una hora futura (cambio de reloj) vuelve a contar desde ahora. `cancelled` no cuenta; `timeout`
+    cuenta como fallo y para el bucle. Un fallo sin red no cuenta.
+  - Modo `mix`: la rotación no lo borra ni lo suma a la cuota, salvo que la canción ya no esté en la biblioteca. «Eliminar
+    descargas automáticas» no lo toca. Fijar la canción a mano la pasa a `pinned`.
+  - `downloadForMix`: si ya está en el móvil, no descarga. Reutiliza `download()`; los errores se registran.
+  - `OfflineView`: las `mix` se ven en la lista con la etiqueta `offline.modeMix`.
+- TDD: sí (no en `OfflineView`)
+- Criterios de aceptación:
+  - [ ] Con 15 y 15 se alternan, empezando por una propia; con 6 propias salen como mucho 6 nuevas.
+  - [ ] Un siguiente incompleto nunca es `isComplete`; si lo único que falta está borrado, sí.
+  - [ ] Dos fallos que cuentan quitan la canción; 3 o 5 canciones malas no dejan el mix sin completar; un corte de
+        YouTube de hasta 1 h no quita ninguna.
+  - [ ] Cambio de hora, de semana y de año correctos en `nextKey`.
+  - [ ] Con la cuota llena, las canciones del mix siguen en el móvil; al soltarlas decide la rotación.
+- Verificación: `npx vitest run test/mixesDates.test.ts test/mixesCompose.test.ts test/mixesCycle.test.ts test/mixesPreload.test.ts test/planner.test.ts test/offlineMix.test.ts test/offlineHidden.test.ts --root apps/web`
+
+### T7 · Almacén de mixes y tarjetas · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `src/stores/mixes.ts`, `src/mixes/build.ts` (nuevo), `src/mixes/watch.ts`,
+  `src/components/mixes/MixCards.tsx`, `src/views/MixView.tsx`, `test/mixesStore.test.ts`, `test/mixesWatch.test.ts`
+- Leer como contexto: lo hecho en T3, T4 y T6; `src/stores/similar.ts`, `src/native/askeNative.ts` (`storageInfo`)
+- Qué hacer:
+  - Sacar a `mixes/build.ts` la búsqueda y composición de hoy; ningún archivo pasa de 400 líneas.
+  - `load()`: `mixes-v2`; si no existe, `fromV1`. Si cambia el almacenamiento, vacío. Nunca rechaza. Al guardar por primera
+    vez en `mixes-v2`, dejar `mixes-v1` en `null`.
+  - `refresh()`, en este orden: quitar lo borrado; **pasar a visible lo que ya esté completo, sin esperar a la red**; preparar
+    lo que toque (`shouldPrepare` y sin `next`); descargar por adelantado. Exige además `useOffline.ready`.
+  - Diario: 8 semillas (antes 5), porque ahora hacen falta 15 nuevas; penaliza las del visible. Sin red o si falla YouTube no
+    se crea el siguiente: `needsNetwork` o `failed`, con la espera de 30 min que ya había.
+  - Orden de descarga: lo que falte del visible; los siguientes de un tipo que aún no tiene visible (diario y semanal); el diario
+    siguiente y el semanal siguiente. Las `sg-` con
+    `useSimilar.preload`; las propias, con `downloadForMix`.
+  - Bloqueos: apagado, sin red, `mixNetworkAllowed(isOnWifi(), mixesOnMobileData)`, menos de 500 MB libres y
+    `mayDownloadMixNow`. Si `storageInfo` falla, se registra y se sigue. **Quitar** la espera a las descargas del usuario.
+  - Tras cada canción, actualizar `progress` y pasar a visible si está completo; entonces, volver a llamar a `refresh()` para
+    preparar el siguiente. `onFailed` aplica `withFailures`; si quedan menos de `MIN_SONGS`, se tira y se espera 30 min.
+  - Protección y `syncMixSongs`: ids de `mixes` y `next`, más las que sigan en la lista que suena (`original`). Después,
+    `cleanup()`. Al apagar los mixes, `syncMixSongs` se queda solo con la lista que suena.
+  - `status` explica por qué no avanza el siguiente (`wifi` → `needsWifi`, `space` → `noSpace`, `broken` → `failed`).
+  - Tarjetas: con mix de hoy, el texto de siempre; con uno anterior, `previousHint`; sin ninguno, el estado, con `downloading`
+    y sus números. Sin mix no hay enlace. `MixView` usa los mismos textos.
+  - `watch.ts`: llamar también cuando `useOffline.ready` pase a verdadero y cuando cambie `mixesOnMobileData`.
+- TDD: sí (no en tarjetas ni vista)
+- Criterios de aceptación:
+  - [ ] En ningún momento hay en `mixes` un mix con una canción sin audio al pasar a visible.
+  - [ ] Preparado ayer y sin internet hoy: sale el nuevo al momento. Sin preparar: sigue el de ayer entero.
+  - [ ] Tres días sin abrir la app: sale el que estaba listo, con la fecha de hoy, y se prepara el de mañana.
+  - [ ] Con datos y el interruptor apagado no se descarga nada; al encenderlo, sí.
+  - [ ] Descargas del usuario en marcha no paran los mixes.
+  - [ ] Con la biblioteca en Cloudflare, el mix espera también a sus canciones propias.
+  - [ ] Borrar una propia, quedarse sin espacio, cambiar de almacenamiento o una canción que falla siempre no deja el mix
+        bloqueado ni enseña uno a medias.
+  - [ ] Datos de la 0.23: completo sale al momento; incompleto, al terminar.
+- Verificación: `npx vitest run test/mixesStore.test.ts test/mixesWatch.test.ts test/i18n.test.ts --root apps/web`
+
+### T8 · Ayuda, privacidad y documentos · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `src/help/articles/listen.ts`, `src/help/articles/problems.ts` y, en la raíz, `docs/PRIVACY.md`,
+  `docs/android.md`, `docs/v2/architecture.md`, `docs/ESTADO.md`
+- Leer como contexto: este plan, `src/i18n/recommend.ts`
+- Qué hacer (ayuda en es, en y eu, sencilla y con los mismos enlaces):
+  - Artículo `mixes`: mitad tuyas y mitad nuevas, hasta 15 y 15; se descargan enteros antes de aparecer; mientras, se queda el
+    anterior; primera vez; wifi e interruptor de datos; espacio y gasto; canciones que no se pueden descargar se quitan; con la
+    música en la nube también se guardan las tuyas. Quitar «hasta 20», «5 como mucho» y «solo con sus canciones sin internet».
+  - Artículo `similar-songs`: las que van a sonar se descargan antes que las demás descargas.
+  - Artículo nuevo `music-stops` en `problems.ts`: otra app corta la música, cuándo sigue sola y cuándo no, y qué hacer si no
+    responde (permitir la batería sin límites, con enlace al artículo que ya lo explique, si lo hay).
+  - `PRIVACY.md` (en y es, y la fecha): la app pregunta a YouTube cada día y descarga las canciones de los mixes por
+    adelantado; para seguir sola mira si otra app está sonando, sin saber cuál, y no guarda ni envía nada.
+  - `docs/android.md`: corregir el párrafo de la prioridad de la web (líneas 134-139); añadir los niveles de descarga, la
+    interrupción, el seguir sola y la tabla de pruebas en el móvil de este plan.
+  - `docs/v2/architecture.md`: fila 20 sin marcar y nota breve; la nota de la 19 debe decir que se publicó en v0.23.0.
+  - `docs/ESTADO.md`: la fase 20 en curso en lugar de la petición «sin empezar», con lo pendiente de probar en el móvil.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Todas las claves existen en es, en y eu, y ningún texto usa jerga.
-  - [ ] No queda «Añadir parecidas» en `src/i18n`.
-  - [ ] `mixesEnabled` vale `true` también para quien ya tenía preferencias guardadas.
-- Verificación: `npx vitest run test/i18n.test.ts --root apps/web`
-
-### T2 · Gusto: guardar, medir y permiso · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): `src/offline/db.ts`, `src/taste/types.ts`, `src/taste/score.ts`,
-  `src/taste/repo.ts`, `src/taste/tracker.ts`, `src/stores/taste.ts`, `src/main.tsx`,
-  `test/offlineDb.test.ts`, `test/tasteScore.test.ts`, `test/tasteTracker.test.ts`, `test/tasteStore.test.ts`
-- Leer como contexto: `src/stats/listen.ts`, `src/stats/tracker.ts`, `src/stats/repo.ts`,
-  `src/similar/dedupe.ts`, `src/similar/types.ts`, `src/lib/trackLookup.ts`, `src/lib/storage.ts`
-- Qué hacer:
-  - `db.ts`: versión 9, almacén `taste` (`keyPath: 'id'`, índice `by-at` sobre `at`). No tocar los demás.
-  - `score.ts`:
-    - Clave de canción: `songKey` de `dedupe.ts`. `artistKey(a)`: primer artista (cortar en `,`, `feat.`,
-      `ft.`) y `songKey('', primero).slice(1)`. Ignorar claves vacías.
-    - Señal de una escucha: `ratio < 0.2` → −1 si es sugerida, −0.5 si es propia; `0.2 ≤ ratio < 0.8` → +0.1;
-      `ratio ≥ 0.8` → +1, o +1.5 si la misma canción ya tuvo otra ≥ 0.8 en las 24 h anteriores. `keep` → +2.
-    - Por cada clave (canción y, aparte, artista) y cada vida media H (7 y 60 días):
-      `S = Σ positivas·2^(−edad/H) + (Σ negativas·2^(−edad/H))·n/(n+2)`, con `n` = número de negativas de esa clave.
-      Valor acotado `S / (|S| + 2)`. Resultado de la clave: `0.6·valor(7 d) + 0.4·valor(60 d)`.
-    - Afinidad: `0.6·artista + 0.4·canción`, entre −1 y 1. Desconocidos, 0. Edades negativas (reloj cambiado) = 0.
-  - `tracker.ts`: separar `createTasteTracker(deps)` (puro, con `repo`, `isEnabled`, `lookup`, `newId`) de
-    `startTasteTracker()`, que lo conecta a `usePlayer`, `useTaste` y `pagehide`. Usa `startSession`,
-    `advanceSession` e `isRestart`. Solo `mode === 'track'` y sin podcasts; `lookup` usa `findTrack`, así
-    ve también las `sg-`. Al cerrar la escucha:
-    - no se guarda si se oyó menos de 3 s o no se sabe la duración;
-    - `ratio = min(1, oído / duración)`;
-    - si `ratio < 0.2` y (empezó pasado el 20 % de la canción o la última posición quedó a menos de 15 s del
-      final), no se guarda.
-    - En `pagehide` se guarda solo si `ratio ≥ 0.8`, con el mismo `id`, para que el cierre normal lo sobrescriba.
-    - Si se apaga el permiso, se tira la escucha abierta.
-    - Al arrancar, con permiso, `purgeBefore(now − 180 días)`.
-  - `stores/taste.ts`: según el contrato. `setEnabled(false)` guarda primero el «no» y después borra. Los
-    fallos van a `console.error` y al toast `taste.err.clear`. Exportar `setTasteRepo`/`getTasteRepo` para tests.
-  - `main.tsx`: `if (isNative) startTasteTracker();` junto al de estadísticas, con un comentario de una línea.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Un salto suelto de una sugerida da una afinidad de su artista entre −0,1 y 0; cinco, por debajo de −0,3.
-  - [ ] Saltar una propia resta menos que saltar una sugerida; repetir suma más que oír una vez.
-  - [ ] Lo de hoy pesa más que lo de hace 30 días, y lo de hace 30 días sigue contando.
-  - [ ] Sin permiso no se escribe nada, ni escuchas ni `recordKeep`; apagarlo a mitad de canción tampoco escribe.
-  - [ ] Cerrar la app al 30 % no guarda nada; repetir una canción guarda dos escuchas.
-  - [ ] Retomar una canción en el 95 % y acabarla no cuenta como salto.
-  - [ ] Pasar de la versión 8 a la 9 solo crea `taste`.
-- Verificación: `npx vitest run test/offlineDb.test.ts test/tasteScore.test.ts test/tasteTracker.test.ts test/tasteStore.test.ts --root apps/web`
-
-### T3 · Motor de parecidas y acción del reproductor · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): `src/similar/youtube.ts`, `src/similar/rank.ts` (nuevo), `src/similar/pick.ts`,
-  `src/similar/expiry.ts`, `src/similar/protect.ts` (nuevo), `src/stores/player.ts`, `src/player/types.ts`,
-  `test/similarYoutube.test.ts`, `test/similarRank.test.ts` (nuevo), `test/similarPick.test.ts`,
-  `test/similarExpiry.test.ts`, `test/playerSuggested.test.ts`
-- Leer como contexto: `src/similar/mix.ts`, `src/player/reorder.ts`
-- Qué hacer:
-  - `youtubeCandidates`: hasta `maxSeeds` semillas (4 por defecto), en tandas de 3 peticiones. Cada vídeo sale
-    una vez, con `relation = Σ peso(semilla)·10/(10 + posición)`; posición desde 0. Peso 1 para la primera
-    semilla y 0.5 para las demás; con `equalWeight`, 1 para todas. Ordenar por `relation` y, a igualdad, por
-    aparición. `null` si fallan todas; `[]` si no hay nada.
-  - `rankCandidates`: nota `relation · (1 + tasteWeight · affinity({ title, artist: author }))`; sin afinidad,
-    mismo orden. Orden estable.
-  - `withNewArtists`: los `limit` primeros, pero con al menos `ceil(limit · share)` de artistas nuevos si los
-    hay: los que falten sustituyen a los últimos que no lo son. Conserva el orden relativo.
-  - `pickFromLibrary`: el corte `score >= 1` se mantiene; después se ordena por `score · (1 + 0.5 · affinity)`.
-  - `expiredSuggestions`: un id protegido no caduca nunca. `protect.ts`: proveedor en memoria; por defecto, vacío.
-  - `stopSimilar()` en el reproductor: quita de `context` las `suggested` que van después de `index`, deja en
-    `suggested` solo las que siguen en `context` hasta `index` incluido, pone `similarOn: false` y guarda. No
-    toca `queue`, `original`, la canción que suena ni la posición, y no enseña avisos.
-  - El tipo `Affinity` se importa con `import type` de `../taste/types`, que crea T2 a la vez.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Un vídeo que sale en dos semillas supera a otro igual de alto que sale en una secundaria.
-  - [ ] Un artista muy saltado baja y uno querido sube, sin añadir ni quitar candidatas.
-  - [ ] `stopSimilar` con una sugerida sonando la deja sonar y quita las pendientes, con y sin aleatorio.
-  - [ ] Un id protegido con más de 15 minutos no caduca; sin protección, sí.
-- Verificación: `npx vitest run test/similarYoutube.test.ts test/similarRank.test.ts test/similarPick.test.ts test/similarExpiry.test.ts test/playerSuggested.test.ts --root apps/web`
-
-### T4 · Almacén de Parecidas: gusto, encender y apagar · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `src/stores/similar.ts`, `test/similarStore.test.ts`
-- Leer como contexto: los archivos de T3 en `src/similar/`, `src/stores/taste.ts`, `src/taste/score.ts`,
-  `src/similar/mix.ts`, `src/similar/wait.ts`
-- Qué hacer:
-  - `SEED_LOOKAHEAD = 3`. En `refillSeeds`, no usar la última sugerida que sonó si su afinidad es negativa.
-  - En `mixIntoUpcoming` y `refill`: `loadAffinity()`, `rankCandidates(…, SIMILAR_TASTE_WEIGHT)`,
-    `filterYoutube(…, known, Infinity)` y `withNewArtists(…, límite de antes, esArtistaNuevo, 0.2)`. Es nuevo
-    el artista cuyo `artistKey` no está en la biblioteca. Pasar la afinidad también en `LibraryContext`.
-    Sacar lo común de las dos a una función.
-  - `epoch`: `turnOff()` lo sube, pone `busy: false`, da por terminada la reposición en curso
-    (`refilling = false`, `refillDone = Promise.resolve()`), llama a `player().stopSimilar()`, muestra
-    `similar.turnedOff` y lanza `cleanup()`. `shuffleIn` y `refill` guardan su `epoch` al empezar y, si ha
-    cambiado, no tocan la cola, no avisan (tampoco de errores) y no cambian `busy`, `refilling` ni
-    `lastRefillFailAt`.
-  - `toggle`, `adopt`, `preload` (con `waitForSuggestion` y `SUGGESTION_WAIT_MS`), `retryFailed`, `known` y
-    `ready` según el contrato. `adopt` no pisa las que ya existen.
-  - `keep(id)`: además, `recordKeep({ trackId: id, title, artist })`.
-  - `cleanup()`: pasar `protectedSuggestions()`. Si una que se borra se está descargando, `Downloader.cancel`
-    con el error registrado, sin romper nada.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Apagar durante una búsqueda o una reposición: al llegar la respuesta, la cola no cambia y no hay avisos.
-  - [ ] Apagar y encender enseguida funciona sin esperar a la búsqueda anterior.
-  - [ ] Sin permiso, `loadAffinity` da `null` y todo funciona como antes.
-  - [ ] Una protegida que ya sonó no se borra a los 15 minutos.
-  - [ ] `preload` reintenta una marcada como `failed`. Los tests de antes siguen valiendo, salvo los de semillas.
-- Verificación: `npx vitest run test/similarStore.test.ts test/trackLookup.test.ts test/playerSuggestionWait.test.ts --root apps/web`
-
-### T5 · Chispa, hoja de permiso y Ajustes · Grupo C · Estado: HECHA
-
-- Archivos (exclusivos): `src/components/player/SparkButton.tsx` (nuevo),
-  `src/components/player/TasteConsentSheet.tsx` (nuevo), `src/components/player/NowPlaying.tsx`,
-  `src/components/player/SimilarButton.tsx`, `src/components/player/QueuePanel.tsx`,
-  `src/components/settings/RecommendationsSection.tsx` (nuevo), `src/views/SettingsView.tsx`
-- Leer como contexto: `src/components/stats/ConsentSheet.tsx`, `src/components/stats/StatsSettingsPanel.tsx`,
-  `src/components/player/MiniPlayer.tsx` (`LikeButton`), `src/stores/similar.ts`, `src/stores/taste.ts`
-- Qué hacer:
-  - `SparkButton({ onAsk })`: `Sparkles` de 24 px en `icon-btn`, dentro del mismo `span` del corazón que corta
-    `onPointerDown`. Solo si `isNative` y la canción no es un podcast. Encendida (`on`, `aria-pressed`) con
-    `similarOn || busy`; buscando, `Loader2` girando y etiqueta `similar.working`, pero **sin** desactivarse. La
-    etiqueta normal es `similar.button`. Al tocar para encender con `consent === 'unset'`, llama a `onAsk`; en
-    los demás casos, `toggle()`. Cortar también la propagación del clic.
-  - `TasteConsentSheet`: usa `Sheet`, los textos `taste.ask.*` y el enlace a la política (`stats.consent.privacy`).
-    «Sí» y «No» guardan la respuesta y encienden Parecidas; cerrarla solo enciende Parecidas. Se pinta en
-    `NowPlaying`, junto a `SleepTimerSheet`, fuera de `SwipeableSong`.
-  - `SimilarButton`: queda solo «Cambiar parecidas», visible con `similarOn` y alguna en `suggested`.
-  - `RecommendationsSection` (solo Android, después de `PlaybackSection`): interruptor de aprender
-    (`id="taste-enable"`, con confirmación al apagar), «Empezar de cero» si está encendido, e interruptor de
-    mixes (`id="mixes-enable"`, `prefs.mixesEnabled`, con confirmación al apagar) que llama a `useMixes.setEnabled`.
-- TDD: no
-- Criterios de aceptación:
-  - [ ] Tocar la chispa no arrastra la portada ni cambia de canción.
-  - [ ] La pregunta sale solo la primera vez, y no vuelve tras contestar sí o no.
-  - [ ] En la web no aparecen ni la chispa ni la sección de Ajustes.
-  - [ ] Con títulos largos a 360 px de ancho, la chispa y el corazón se ven enteros.
-- Verificación: revisión manual con el build `fakenative` y `npx vitest run test/i18n.test.ts --root apps/web`
-
-### T6 · Lógica pura de los mixes · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `src/mixes/types.ts`, `src/mixes/dates.ts`, `src/mixes/compose.ts`,
-  `test/mixesDates.test.ts`, `test/mixesCompose.test.ts`
-- Leer como contexto: `src/taste/types.ts`, `src/taste/score.ts` (`artistKey`), `src/storage/types.ts`
-- Qué hacer:
-  - Fechas con la hora local (`getFullYear`, `getDate`…), nunca con `toISOString`. La semana empieza el lunes.
-  - `seededRng(key)`: generador pequeño y estable a partir de un texto, para que un mismo día dé lo mismo.
-  - `pickOwn`: nota `1.5·afinidad + 0.5 si es favorita + 0.2 si se añadió en los últimos 30 días + 0.6·rng() − 0.5
-si estaba en el mix anterior`; de mayor a menor, máximo 3 por artista. Si así no se llega a `limit`, se
-    completa sin ese tope. Nunca repite.
-  - `pickSeeds`: la misma nota, una por artista.
-  - `spreadNew`: reparte las nuevas de forma uniforme, empieza por una propia y no pone dos nuevas seguidas
-    mientras haya propias de sobra. Sin propias, devuelve las nuevas.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] El domingo a las 23:59 y el lunes a las 00:00 dan semanas distintas, también en el cambio de hora y de año.
-  - [ ] Misma clave y mismos datos, mismo resultado; al día siguiente, otro.
-  - [ ] Sin afinidad salen sobre todo favoritas; con afinidad manda lo escuchado y lo muy saltado queda fuera.
-  - [ ] Con 6 canciones propias salen 6 y como mucho 3 nuevas; con 0, lista vacía.
-- Verificación: `npx vitest run test/mixesDates.test.ts test/mixesCompose.test.ts --root apps/web`
-
-### T7 · Ayuda, privacidad y documentos · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `src/help/articles/listen.ts`, `src/help/articles/privacy.ts` y, en la raíz del
-  repositorio, `docs/PRIVACY.md`, `docs/adr/0014-on-device-taste.md` (nuevo), `docs/adr/README.md`,
-  `docs/v2/architecture.md`, `docs/ESTADO.md`
-- Leer como contexto: este plan (Decisiones), `src/i18n/recommend.ts`, `docs/adr/0013-opt-in-listening-stats.md`
-- Qué hacer (ayuda en es, en y eu, en lenguaje sencillo y con los mismos enlaces en los tres):
-  - Artículo `similar-songs`: chispa junto al corazón (un toque enciende, otro apaga y quita las que no han
-    sonado), «Cambiar parecidas» en la cola, **la que suena y las 3 siguientes**, qué aprende si dices que sí
-    (escuchar entera, saltar, guardar; esta semana pesa más), que un salto suelto casi no cuenta y cómo borrarlo.
-  - Artículo nuevo `mixes` (sección `listen`): qué son, cuándo cambian, 5 canciones como mínimo, solo wifi para
-    descargar antes, qué pasa sin wifi (se baja poco antes de su turno y gasta datos), que las nuevas se borran
-    al cambiar el mix, cómo guardar una o toda la lista, cómo apagarlos y que solo está en Android.
-  - Artículo `privacy`: un párrafo sobre lo aprendido, con enlace a `similar-songs`.
-  - `docs/PRIVACY.md` (en y es, y la fecha): permiso aparte del de estadísticas; qué se guarda (título,
-    artista, porcentaje, si era sugerida, fecha y si la guardaste); 180 días; nunca se envía; cómo apagarlo y
-    borrarlo. Decir también que, con o sin permiso, el móvil recuerda hasta 500 sugeridas que ya sonaron para no
-    repetirlas, y que para buscar parecidas y mixes se pregunta a YouTube por algunas de tus canciones.
-  - ADR 0014: por qué se aprende en el móvil, con permiso propio y porcentaje en vez de minutos. En «Introduced
-    in» poner «phase 19». Añadirlo a la tabla del README.
-  - `docs/v2/architecture.md`: fila 19 sin marcar y nota breve. `docs/ESTADO.md`: la fase 19 en curso, pendiente
-    de probar en un móvil: descarga con wifi, cambio de día y chispa.
-- TDD: no
-- Criterios de aceptación:
-  - [ ] No queda «las 5 siguientes» ni «Añadir parecidas» en la ayuda, en ningún idioma.
-  - [ ] Ningún texto promete más de lo que hace la app (datos móviles, sugeridas recordadas).
+  - [ ] Ningún texto cita 20 y 5, ni «solo con wifi» sin el interruptor, ni promete que siempre siga sola.
+  - [ ] Lo demostrado y lo supuesto del fallo del play aparecen separados.
 - Verificación: `npx vitest run test/help.test.ts --root apps/web && npm run docs:check`
 
-### T8 · Almacén de mixes y descarga previa · Grupo C · Estado: HECHA
+### T9 · Tests de navegador · Grupo D · Estado: HECHA
 
-- Archivos (exclusivos): `src/stores/mixes.ts`, `src/mixes/preload.ts`, `src/mixes/watch.ts`,
-  `test/mixesStore.test.ts`, `test/mixesPreload.test.ts`
-- Leer como contexto: `src/mixes/*`, `src/stores/similar.ts`, `src/similar/rank.ts`, `src/similar/protect.ts`,
-  `src/similar/pick.ts`, `src/lib/power.ts`, `src/lib/mainLibrary.ts`, `src/stores/libraryCache.ts` (`homeKind`),
-  `src/downloads/jobsStore.ts` (`isActive`, `enqueue`)
+- Archivos (exclusivos): `test/browser/v22_mixes.py`, `test/browser/v24_play_priority.py` (nuevo), `test/browser/README.md`
+- Leer como contexto: `test/browser/v18_similar.py`, `test/fake-native/downloader.ts`, `test/fake-native/askeNative.ts`
 - Qué hacer:
-  - Registrar la protección al crear el almacén: todos los `newIds` de los mixes en memoria.
-  - `load()`: leer `mixes-v1`; si `home` no es el actual o los mixes están apagados, empezar vacío y guardarlo.
-    Recordar para qué `home` se ha cargado.
-  - `refresh()`: no hace nada si no es Android, está apagado, ya hay otro en marcha, `load()` no se ha hecho para
-    el `home` actual, `useSimilar.ready` es falso o la biblioteca no está cargada, está cargando o tiene `error`.
-    Usa `mainLibraryIds`. Con menos de `MIN_LIBRARY`, estado `small`.
-  - Mix de hoy, si cambió `dayKey`: `pickOwn` (20) y `newSongsFor`. Las nuevas salen de `pickSeeds` (5),
-    `youtubeCandidates` con `equalWeight`, `rankCandidates` con `MIX_TASTE_WEIGHT`, `filterYoutube` con
-    `useSimilar.known()`, `withNewArtists` (0.2) y `spreadNew`. Sin red o si falla YouTube, se guarda con
-    `pendingNew: true` y se completa después, sin cambiar las propias.
-  - Novedades, si cambió `weekKey`: 8 semillas, 15 nuevas y cuota 0.4. Sin red, `needsNetwork`; si falla o no
-    sale ninguna, `failed`. En ambos casos se conserva el mix anterior.
-  - Tras un fallo de YouTube, no reintentar en 30 minutos.
-  - `adopt()` y el cambio de `mixes` van seguidos, sin `await` en medio, para que `cleanup()` no borre las nuevas.
-    Tras sustituir un mix, `useSimilar.cleanup()`.
-  - Una construcción en curso se descarta si cambia el `home` o se apagan los mixes.
-  - `play`: solo ids que `findTrack` encuentra; `retryFailed(newIds)` y `playTracks` con
-    `context: { label, path: '/mix/<kind>', cycleKey: 'mix:<kind>:<key>' }`.
-  - `saveAsPlaylist`: `createPlaylist(nombre con fecha local corta, ids propias)`; si da `null`, devolver `false`.
-    Después `enqueue(nuevas, { playlistId, quiet: true })` y el toast `mixes.saved`, o solo la playlist si no hay
-    nuevas. Los fallos se registran y se avisan con `toast.error`.
-  - `setEnabled(false)`: guarda la preferencia, vacía los mixes, los guarda y llama a `cleanup()`. `true`: `refresh()`.
-  - `preload.ts`: bucle con dependencias inyectadas, una canción cada vez, primero las de hoy. Antes de **cada**
-    una comprueba todo: encendido, `isOnWifi() === true`, `canUseNetwork()`, ninguna descarga del usuario activa y
-    `mayRotateOfflineNow`. Máximo 2 intentos por canción y sesión. Si el resultado es `timeout`, parar. Nunca dos
-    bucles a la vez.
-  - `watch.ts`: llama a `refresh()` al volver a la app, con `online`, cuando la biblioteca termina de cargar, cuando
-    `useSimilar.ready` pasa a verdadero y cada 15 minutos. Devuelve la limpieza. En la web no hace nada.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] El mismo día no se rehace; al día siguiente sí, y las nuevas de ayer dejan de estar protegidas.
-  - [ ] Otro `home`, biblioteca sin cargar o red caída: nunca sale un mix con canciones de otra biblioteca.
-  - [ ] Sin wifi, o sin saber si la hay, no se descarga nada por adelantado.
-  - [ ] Apagar a mitad de una construcción no vuelve a crear el mix.
-  - [ ] Guardar las novedades crea la playlist y encola sus 15 canciones con ese `playlistId`.
-- Verificación: `npx vitest run test/mixesStore.test.ts test/mixesPreload.test.ts --root apps/web`
-
-### T9 · Tarjetas y vista de los mixes · Grupo C · Estado: HECHA
-
-- Archivos (exclusivos): `src/components/mixes/MixArt.tsx`, `src/components/mixes/MixCards.tsx`,
-  `src/components/mixes/MixRow.tsx`, `src/views/MixView.tsx`, `src/mixes.css` (todos nuevos),
-  `src/views/PlaylistsView.tsx`, `src/App.tsx`
-- Leer como contexto: `src/views/PlaylistView.tsx`, `src/components/art/GeneratedArt.tsx`,
-  `src/lib/generatedArt.ts`, `src/components/player/MiniPlayer.tsx` (`LikeButton`), `src/lib/trackLookup.ts`
-- Qué hacer:
-  - `MixArt`: dibujo ámbar con `artColors` y `gen-art`; icono `Sun` para hoy y `CalendarDays` para la semana.
-  - `MixCards`: dos `card-row`, justo debajo del consejo de la pantalla y antes de `FriendsRow`. No se pinta en la
-    web, apagado o con estado `small`. Subtítulo: `dailyHint`/`weeklyHint` si hay mix; si no, `preparing`,
-    `needsNetwork` o `failed`. Con mix, enlace a `/mix/<kind>`; sin él, no es un enlace.
-  - `MixView`: cabecera como la de una playlist, play, `ShuffleToggle`, `mixes.save` (desactivado mientras guarda),
-    `mixes.note` y la lista. Un tipo desconocido, la web o los mixes apagados llevan a `/playlists`. Sin mix, el
-    estado correspondiente. Suscribirse a la biblioteca y a `useSimilar.tracks`; saltar los ids que ya no existen.
-  - `MixRow`: botón con `Cover`, chispa si es nueva (`similar.sparkLabel`), título y artista, resaltada si es la que
-    suena, y `LikeButton` a la derecha (en las nuevas ya es «Guardar en mi música»).
-  - `App.tsx`: ruta `/mix/:kind`; en `useBackgroundSync`, `await useMixes.getState().load()` **antes** de
-    `useSimilar.init()` y `void useMixes.getState().refresh()` después; en `Shell`, `useEffect(() => startMixWatch(), [])`.
-- TDD: no
-- Criterios de aceptación:
-  - [ ] Toda canción lleva imagen, y tocar una reproduce el mix desde ella.
-  - [ ] `load()` termina antes de la primera limpieza de sugeridas.
-  - [ ] En la web, Playlists se ve igual que antes.
-- Verificación: revisión manual con el build `fakenative` y `npx vitest run test/autoSync.test.ts --root apps/web`
-
-### T10 · Tests de navegador · Grupo D · Estado: HECHA
-
-- Archivos (exclusivos): `test/browser/v18_similar.py`, `test/browser/v22_mixes.py` (nuevo),
-  `test/browser/README.md`
-- Leer como contexto: `test/browser/v9_095.py`, `test/fake-native/downloader.ts`, `src/i18n/recommend.ts`
-- Qué hacer:
-  - `v18`: mixes apagados (`aske:prefs` = `{"mixesEnabled":false}`) para que no pidan `related`; leer también
-    `recommend.ts` con su parte española; encender con la chispa; semillas de las 4 primeras (antes 6). Añadir: la
-    pregunta sale una vez, «Sí» la guarda, apagar quita las pendientes, y apagar durante la búsqueda no las devuelve.
-  - `v22`: biblioteca de 8 canciones, `navigator.connection.type = 'wifi'` y reloj de Playwright. Comprueba las dos
-    tarjetas, la vista, la descarga previa, reproducir una nueva, guardar como playlist, el cambio de día y de lunes,
-    sin wifi (no descarga antes, pero sí al reproducir), apagar en Ajustes y el almacén `taste` vacío sin permiso.
-    Capturas en `shots/shots22/`.
-  - Fijar `aske:stats-consent-v2` = `"off"` en los dos. Actualizar la tabla y el texto del README.
-  - Si un test descubre un fallo de la app, no lo arregles: apúntalo en tu respuesta con los pasos.
+  - `v22`: leer `mixes-v2`. Comprobar: la tarjeta no es un enlace hasta estar completo y cuenta «n de total»; mañana se prepara
+    hoy; al cambiar de día sin red sale el nuevo y suena; con datos no se descarga y sigue el anterior con `previousHint`;
+    al encender el interruptor, sí; una canción que falla no bloquea; datos de la 0.23 completos e incompletos; lunes; apagar.
+  - `v24`: con descargas del usuario en marcha y una descarga lenta (`aske:test-suggestion-delay-ms`), tocar una recomendada
+    la pone la primera y la interrumpida termina después; pausa del audio desde fuera y `window.__endInterruption()`: sigue
+    sola; con pausa del usuario, no.
+  - Fijar `aske:stats-consent-v2` = `"off"`. Actualizar la tabla y el texto del README.
+  - Si un test descubre un fallo de la app, no arreglarlo: apuntarlo en la respuesta con los pasos.
 - TDD: no
 - Criterios de aceptación:
   - [ ] Los dos acaban en `ALL OK`, sin errores de página.
 - Verificación: `npm run build -w @aske/web -- --mode fakenative`, reiniciar `wrangler dev` y
-  `python3 apps/web/test/browser/v18_similar.py && python3 apps/web/test/browser/v22_mixes.py`
+  `python3 apps/web/test/browser/v22_mixes.py && python3 apps/web/test/browser/v24_play_priority.py`
 
 ## Verificación final (la ejecuta el revisor)
 
@@ -545,25 +496,30 @@ npm run check
 npm run build -w @aske/web -- --mode fakenative   # y reiniciar wrangler dev
 python3 apps/web/test/browser/v18_similar.py
 python3 apps/web/test/browser/v22_mixes.py
-python3 apps/web/test/browser/v9_095.py           # regresión: los mixes vienen encendidos
+python3 apps/web/test/browser/v24_play_priority.py
+python3 apps/web/test/browser/v9_095.py           # regresión de descargas
 npm run build                                     # deja el dist normal; reiniciar wrangler dev
 npm run test:e2e
 ```
 
-Revisar además que `stores/similar.ts` y `stores/taste.ts` no importan `stores/mixes.ts`, y que ninguna
-función pasa de 50 líneas ni ningún archivo de 800.
+Java: solo en CI. Tras el commit y el `git push`, con permiso de Andoni: `gh workflow run android.yml --ref main`. Compila,
+pasa JUnit y deja el APK de prueba, sin publicar. Hasta que pase, T1 y T2 no están comprobadas.
+
+Revisar además que `stores/similar.ts` no importa `stores/mixes.ts`, que ningún archivo pasa de 800 líneas y que los números
+de prioridad son iguales en Java y TypeScript.
 
 ## Riesgos / dudas abiertas
 
-- **Duda para Andoni: las sugeridas que ya sonaron.** La app guarda desde antes una lista de hasta 500, solo en el
-  móvil, para no repetirlas. Con «No» al permiso se seguiría guardando.
-  - Mantenerla y explicarla en la privacidad (recomendada, y es lo que hace el plan): no se repiten canciones.
-  - No guardarla sin permiso: «No» significa no guardar nada, pero las sugeridas se repetirán. Afecta a T4 y T7.
-- Detectar el wifi depende de `navigator.connection.type` en el WebView. Si un móvil no lo dice, no se descarga
-  antes y cada canción se baja poco antes de su turno. Hay que probarlo en un móvil.
-- El wifi compartido desde otro móvil cuenta como wifi. Si el wifi se corta a mitad de una canción, esa puede
-  terminar con datos.
-- Los mixes se preparan con la app abierta (o sonando), no con la app cerrada: el primer rato del día puede salir
-  «Preparando tu mix…».
-- Cada descarga previa enseña la notificación normal de descargas de Android.
-- Los pesos del gusto son un punto de partida; solo se ajustan bien con unas semanas de uso real.
+- **Duda para Andoni: ¿cuánto tiempo puede pasar para que la música siga sola?**
+  - Hasta 30 minutos (recomendada, y es lo que hace el plan): cubre un buen rato en Twitter.
+  - Hasta 10 minutos: menos sorpresas, pero tras un rato largo hay que pulsar play.
+  - Sin límite: podría empezar a sonar horas después.
+- **Duda para Andoni: ¿qué versión de Android tiene su móvil?** Si es 12 o anterior, hay que revisar además los botones de la
+  notificación (ver «Diagnóstico»). Con la 13 o posterior no hace falta nada.
+- **Aviso para Andoni:** con 15 nuevas al día, el gasto sube de unos 200 a unos 400 MB a la semana, y el espacio, de 100 a 200 MB.
+- La causa del fallo del play no se puede demostrar sin un móvil; por eso se prueba antes con la 0.23.1.
+- Seguir sola no es seguro: un vídeo sin sonido que la otra app mantenga abierto puede contar como audio, y entre dos vídeos
+  separados más de 2 s la música puede volver un momento.
+- Los mixes solo se preparan con la app abierta o sonando. Quien no la abra con wifi seguirá viendo el anterior.
+- Algunos fabricantes cierran apps en segundo plano aunque suenen; ahí la solución sigue siendo «batería sin límites».
+- Si varias canciones fallan siempre, el mix saldrá con menos de 30.

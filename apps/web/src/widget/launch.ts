@@ -10,8 +10,7 @@ import { toast } from '../stores/ui';
 export interface WidgetLaunchDeps {
   player: {
     currentId: string | null;
-    isPlaying: boolean;
-    togglePlay(): void;
+    resume(): void;
     playTracks(
       ids: string[],
       startId: string | null,
@@ -42,7 +41,7 @@ function resume(deps: WidgetLaunchDeps): void {
     deps.notify('widget.nothingToResume');
     return;
   }
-  if (!deps.player.isPlaying) deps.player.togglePlay();
+  deps.player.resume();
 }
 
 export function applyWidgetCommand(cmd: WidgetCommand, deps: WidgetLaunchDeps): void {
