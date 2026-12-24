@@ -96,6 +96,7 @@ docs/             architecture.md, android.md, google-drive.md, PRIVACY.md (pol�
 ## Reglas acordadas (obligatorias)
 
 - **Commits:** autor `Andoni Ortiz de Zarate Urruela <Ando144@users.noreply.github.com>`.
+  El git del Linux de Andoni tiene otro nombre y correo: usa `git -c user.name=… -c user.email=… commit`.
   **Sin** `Co-Authored-By` ni ninguna línea que mencione a Claude, en ningún proyecto de Andoni.
 - **Nunca subir al repo:**
   - `.secrets/` (keystore y contraseñas), `.env`, `.dev.vars` ni la `ACCESS_KEY`;
