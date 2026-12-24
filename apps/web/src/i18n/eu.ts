@@ -54,6 +54,9 @@ export const eu: Messages = {
   'common.close': 'Itxi',
   'common.retry': 'Saiatu berriro',
   'common.loading': 'Kargatzen…',
+  'part.loadFailed':
+    'Ezin izan da aplikazioaren zati hau ireki. Egiaztatu konexioa eta kargatu berriro; zure musika salbu dago.',
+  'part.reload': 'Kargatu berriro',
   'common.play': 'Erreproduzitu',
   'common.pause': 'Pausatu',
   'common.more': 'Aukera gehiago',

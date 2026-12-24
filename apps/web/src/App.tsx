@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'wouter';
 import { parseHubHash } from '@aske/shared/hub';
 import { AddToPlaylistSheet } from './components/AddToPlaylistSheet';
@@ -45,7 +45,7 @@ import { RadioView } from './views/RadioView';
 import { SettingsView } from './views/SettingsView';
 import { PodcastsView } from './views/PodcastsView';
 import { DownloadView } from './views/DownloadView';
-import { HelpView } from './views/HelpView';
+import { LazyHelpView, scheduleHelpPreload } from './help/lazy';
 import { WelcomeView } from './views/WelcomeView';
 import { SpotifyImportView } from './views/SpotifyImportView';
 import { useSpotifyImport } from './stores/spotifyImport';
@@ -190,6 +190,7 @@ export function App() {
   const status = useSetup((s) => s.status);
   const ready = useBootReady(status === 'loading', status === 'ready');
   const showApp = useSplashHandover(ready);
+  useEffect(() => (showApp ? scheduleHelpPreload() : undefined), [showApp]);
   if (!showApp) return null;
   return (
     <>
@@ -453,8 +454,8 @@ function Shell() {
           <Route path="/radio" component={RadioView} />
           <Route path="/download" component={DownloadView} />
           <Route path="/spotify" component={SpotifyImportView} />
-          <Route path="/help">{() => <HelpView />}</Route>
-          <Route path="/help/:id">{(params) => <HelpView key={params.id} id={params.id} />}</Route>
+          <Route path="/help">{() => <HelpPage />}</Route>
+          <Route path="/help/:id">{(params) => <HelpPage key={params.id} id={params.id} />}</Route>
           <Route path="/welcome">{() => <Replay />}</Route>
           <Route path="/offline" component={OfflineView} />
           <Route path="/settings" component={SettingsView} />
@@ -484,6 +485,14 @@ function Shell() {
       <RestoreSheet />
       <Toasts />
     </div>
+  );
+}
+
+function HelpPage({ id }: { id?: string }) {
+  return (
+    <Suspense fallback={null}>
+      <LazyHelpView id={id} />
+    </Suspense>
   );
 }
 

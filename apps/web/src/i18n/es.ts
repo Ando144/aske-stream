@@ -54,6 +54,9 @@ export const es: Messages = {
   'common.close': 'Cerrar',
   'common.retry': 'Reintentar',
   'common.loading': 'Cargando…',
+  'part.loadFailed':
+    'No se ha podido abrir esta parte de la app. Comprueba la conexión y vuelve a cargarla; tu música sigue a salvo.',
+  'part.reload': 'Volver a cargar',
   'common.play': 'Reproducir',
   'common.pause': 'Pausar',
   'common.more': 'Más opciones',

@@ -53,6 +53,9 @@ export const en = {
   'common.close': 'Close',
   'common.retry': 'Retry',
   'common.loading': 'Loading…',
+  'part.loadFailed':
+    'This part of the app could not be opened. Check your connection and reload it; your music is safe.',
+  'part.reload': 'Reload',
   'common.play': 'Play',
   'common.pause': 'Pause',
   'common.more': 'More options',
