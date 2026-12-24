@@ -59,11 +59,14 @@ export function createPreloader(deps: PreloadDeps): () => Promise<PreloadResult>
         arrived();
         report(failed.splice(0));
       }
-      if (outcome === 'ready' || outcome === 'cancelled') continue;
-      if ((await deps.blocked()) === 'offline') {
+      if (outcome === 'ready') continue;
+      const cut = await deps.blocked();
+      // Stopped, or failed because downloads are no longer allowed: it says nothing about the song.
+      if (cut === 'off' || cut === 'offline' || cut === 'wifi') {
         triedAt.delete(id);
-        return 'offline';
+        return cut;
       }
+      if (outcome === 'cancelled') continue;
       failed.push(id);
       if (failed.length >= BROKEN_STREAK) {
         brokenUntil = deps.now() + BROKEN_WAIT_MS;

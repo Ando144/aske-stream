@@ -30,7 +30,16 @@ const h = vi.hoisted(() => {
     canPlayType() {
       return '';
     }
+    /** Another app takes the audio while play() is still pending. */
+    takenOnPlay = false;
     play() {
+      if (this.takenOnPlay) {
+        this.takenOnPlay = false;
+        this.paused = false;
+        this.emit('play');
+        this.pause();
+        return Promise.reject(Object.assign(new Error('taken'), { name: 'AbortError' }));
+      }
       this.paused = false;
       this.ended = false;
       this.emit('play');
@@ -42,7 +51,11 @@ const h = vi.hoisted(() => {
   g.window = { addEventListener() {} };
   g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   g.URL = Object.assign(URL, { revokeObjectURL() {} });
-  return { watch: [] as boolean[], listeners: new Map<string, () => void>() };
+  return {
+    toasts: [] as string[],
+    watch: [] as boolean[],
+    listeners: new Map<string, () => void>(),
+  };
 });
 
 vi.mock('../src/native/askeNative', () => ({
@@ -94,7 +107,7 @@ vi.mock('../src/stores/prefs', async () => {
   return { usePrefs: create(() => ({ dataSaver: false })) };
 });
 vi.mock('../src/stores/radio', () => ({ catalog: { click: async () => {} } }));
-vi.mock('../src/stores/ui', () => ({ toast() {} }));
+vi.mock('../src/stores/ui', () => ({ toast: (msg: string) => void h.toasts.push(msg) }));
 vi.mock('../src/stores/similar', () => ({ findSuggestion: () => undefined }));
 vi.mock('../src/native/platform', () => ({ isNative: true }));
 vi.mock('../src/lib/power', () => ({ mayRotateOfflineNow: () => false }));
@@ -106,6 +119,7 @@ import { usePlayer } from '../src/stores/player';
 
 const fake = audio as unknown as {
   paused: boolean;
+  takenOnPlay: boolean;
   ended: boolean;
   error: object | null;
   pause(): void;
@@ -175,6 +189,16 @@ describe('another app cuts the music', () => {
     usePlayer.getState().resume();
     cut();
     expect(h.watch).toEqual([true, false, true]);
+  });
+
+  it('does not warn when another app takes the audio as play() starts', async () => {
+    usePlayer.getState().pause();
+    h.toasts.length = 0;
+    fake.takenOnPlay = true;
+    usePlayer.getState().resume();
+    await flush();
+    expect(h.watch).toEqual([true]);
+    expect(h.toasts).toEqual([]);
   });
 
   it('does not count the end of a song or an error', () => {

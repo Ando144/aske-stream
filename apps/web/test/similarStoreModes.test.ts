@@ -461,4 +461,43 @@ describe('download priority', () => {
     expect(P.getState().currentId).toBe('o0');
     S.setState({ tracks: {} });
   });
+
+  it('cancels only the mix downloads when the network is not allowed', async () => {
+    const { S, touch } = await start(['A', 'B', 'C', 'D'], ['A']);
+    const waiting = S.getState().preload('sg-B');
+    void S.getState().preload('sg-C');
+    touch('C');
+    S.getState().cancelMixDownloads();
+    await expect(waiting).resolves.toBe('cancelled');
+    // B only (twice if the phone got the job after the first one): not A (soon) nor C (now).
+    const canceled = cancel.mock.calls.map((c) => (c[0] as { jobId: string }).jobId);
+    expect(new Set(canceled)).toEqual(new Set(['sg-B']));
+    expect(S.getState().tracks['sg-B']!.suggestion.failed).toBeFalsy();
+    S.setState({ tracks: {} });
+  });
+
+  it('cancels a mix download left from before, and its answer is not a failure', async () => {
+    h.pending.queued = ['sg-B'];
+    applySuggestionResult.mockResolvedValue({ failed: true });
+    const { S } = await start(['B']);
+    S.getState().cancelMixDownloads();
+    expect(cancel).toHaveBeenCalledWith({ jobId: 'sg-B' });
+    h.finished!({ jobId: 'sg-B', ok: false, code: 'canceled' });
+    await vi.waitFor(() => expect(applySuggestionResult).toHaveBeenCalled());
+    expect(S.getState().tracks['sg-B']!.suggestion.failed).toBeFalsy();
+    S.setState({ tracks: {} });
+  });
+
+  it('cancels again if the phone got the job after the cancellation', async () => {
+    const { S } = await start(['B']);
+    let queued = () => {};
+    downloadSuggestion.mockReturnValueOnce(
+      new Promise<undefined>((resolve) => (queued = () => resolve(undefined))),
+    );
+    void S.getState().preload('sg-B');
+    S.getState().cancelMixDownloads();
+    queued();
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalledTimes(2));
+    S.setState({ tracks: {} });
+  });
 });

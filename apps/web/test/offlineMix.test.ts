@@ -115,3 +115,83 @@ describe('mix songs', () => {
     expect(ids).toContain('a');
   });
 });
+
+describe('a song asked for twice at once', () => {
+  /** Downloads that end when the test says so. */
+  function hold() {
+    const ends: (() => void)[] = [];
+    audio.downloadAudio.mockImplementation(
+      () => new Promise<number>((resolve) => ends.push(() => resolve(10))),
+    );
+    return () => ends.splice(0).forEach((end) => end());
+  }
+  const started = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('ends pinned, downloaded once, when the user pins it while a mix saves it', async () => {
+    const finish = hold();
+    const mix = useOffline.getState().downloadForMix('a');
+    const pinned = useOffline.getState().pin(['a']);
+    await started();
+    finish();
+    await expect(mix).resolves.toBe(true);
+    await pinned;
+    expect(audio.downloadAudio).toHaveBeenCalledTimes(1);
+    expect(modes()).toEqual({ a: 'pinned' });
+  });
+
+  it('stays pinned when the mix asks after the user', async () => {
+    const finish = hold();
+    const pinned = useOffline.getState().pin(['a']);
+    await started();
+    const mix = useOffline.getState().downloadForMix('a');
+    finish();
+    await Promise.all([pinned, mix]);
+    expect(audio.downloadAudio).toHaveBeenCalledTimes(1);
+    expect(modes()).toEqual({ a: 'pinned' });
+  });
+
+  it('stays pinned if it is adopted meanwhile', async () => {
+    const finish = hold();
+    const mix = useOffline.getState().downloadForMix('a');
+    await useOffline.getState().adopt('a', new Blob(['x']), 60_000);
+    finish();
+    await mix;
+    expect(modes()).toEqual({ a: 'pinned' });
+  });
+});
+
+describe('cancelMixDownloads', () => {
+  /** A download that only ends if it is aborted. */
+  function hang() {
+    const signals: AbortSignal[] = [];
+    audio.downloadAudio.mockImplementation((...args: unknown[]) => {
+      const signal = args[3] as AbortSignal;
+      signals.push(signal);
+      return new Promise<number>((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted')));
+        setTimeout(() => resolve(10), 5);
+      });
+    });
+    return signals;
+  }
+
+  it('stops the song a mix is saving', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    hang();
+    const mix = useOffline.getState().downloadForMix('a');
+    useOffline.getState().cancelMixDownloads();
+    await expect(mix).resolves.toBe(false);
+    expect(modes()).toEqual({});
+  });
+
+  it('leaves what the user also asked for', async () => {
+    const signals = hang();
+    const mix = useOffline.getState().downloadForMix('a');
+    const pinned = useOffline.getState().pin(['a']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    useOffline.getState().cancelMixDownloads();
+    await Promise.all([mix, pinned]);
+    expect(signals[0]!.aborted).toBe(false);
+    expect(modes()).toEqual({ a: 'pinned' });
+  });
+});

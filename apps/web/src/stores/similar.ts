@@ -84,6 +84,8 @@ interface SimilarState {
   adopt(videos: readonly RelatedVideo[]): string[];
   /** Downloads one for a mix, retrying a failed one, and resolves when it ends. */
   preload(id: string): Promise<WaitOutcome>;
+  /** Cancels what the phone is downloading only for a mix; those waits end as 'cancelled'. */
+  cancelMixDownloads(): void;
   /** Forgets the failed mark so they are tried again; downloads nothing. */
   retryFailed(ids: readonly string[]): void;
   /** Songs never to suggest again; a fresh object on every call. */
@@ -178,6 +180,9 @@ export const useSimilar = create<SimilarState>((set, get) => {
   const storing = new Set<string>();
   /** Already asked again after a canceled result: a second one in a row counts as a failure. */
   const retriedAfterCancel = new Set<string>();
+  /** Cancelled and not asked again: the phone may get the job after the cancellation. */
+  const dropped = new Set<string>();
+  const mixWaits = new Map<string, AbortController>();
 
   const save = () => void kvSet(STORE_KEY, get().tracks).catch(warn('save similar'));
   const warn = (what: string) => (err: unknown) => console.warn(what, err);
@@ -212,7 +217,11 @@ export const useSimilar = create<SimilarState>((set, get) => {
     if (!needsDownload(id) || !mustAsk(id, priority)) return;
     const asked = inFlight.get(id);
     inFlight.set(id, priority);
-    downloadSuggestion(get().tracks[id]!, priority).catch((err: unknown) => {
+    dropped.delete(id);
+    const sent = downloadSuggestion(get().tracks[id]!, priority).then(() => {
+      if (dropped.has(id)) cancelJob(id);
+    });
+    sent.catch((err: unknown) => {
       console.warn('Suggestion download failed', err);
       if (asked !== undefined) {
         // Only the raise failed: the phone still has the job as it was.
@@ -271,9 +280,24 @@ export const useSimilar = create<SimilarState>((set, get) => {
     }
   }
 
+  const cancelJob = (id: string) =>
+    void Downloader.cancel({ jobId: id }).catch(warn('cancel suggestion'));
+
   function cancelDownload(id: string) {
     retriedAfterCancel.delete(id);
-    if (inFlight.delete(id)) void Downloader.cancel({ jobId: id }).catch(warn('cancel suggestion'));
+    if (!inFlight.delete(id)) return;
+    dropped.add(id);
+    cancelJob(id);
+  }
+
+  /** Jobs raised to `soon` or `now` are wanted by the player and go on. */
+  function cancelMixDownloads() {
+    for (const [id, priority] of inFlight) {
+      // `normal` is what was left from before the app opened and nothing has asked for since.
+      if (priority > PRIORITY.mix || storing.has(id)) continue;
+      mixWaits.get(id)?.abort();
+      cancelDownload(id);
+    }
   }
 
   async function onFinished(result: Parameters<typeof applySuggestionResult>[0]) {
@@ -561,8 +585,12 @@ export const useSimilar = create<SimilarState>((set, get) => {
 
     preload(id) {
       retryFailed([id]);
-      return waitFor(id, PRIORITY.mix, MIX_WAIT_MS, new AbortController().signal);
+      const wait = new AbortController();
+      mixWaits.set(id, wait);
+      return waitFor(id, PRIORITY.mix, MIX_WAIT_MS, wait.signal);
     },
+
+    cancelMixDownloads,
 
     retryFailed,
 

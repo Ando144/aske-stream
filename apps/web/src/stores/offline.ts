@@ -12,6 +12,7 @@ import { getDb } from '../offline/db';
 import { driveAudio } from '../storage/drive/home';
 import { planRotation, selectSwapOut, type OfflineEntry } from '../offline/planner';
 import { hiddenTrackIds } from '../lib/mainLibrary';
+import type { LocalTrack } from '../storage/types';
 import { useLibrary } from './library';
 import { toast } from './ui';
 
@@ -56,6 +57,8 @@ interface OfflineState {
   downloadForMix: (trackId: string) => Promise<boolean>;
   /** 'auto' → 'mix' for the ids in `keep`; 'mix' → 'auto' for the others. 'pinned' never changes. */
   syncMixSongs: (keep: ReadonlySet<string>) => Promise<void>;
+  /** Stops the songs being saved only for a mix. */
+  cancelMixDownloads: () => void;
   markListened: (trackId: string) => Promise<void>;
   updateSettings: (patch: Partial<OfflineSettings>) => void;
   clearAuto: () => Promise<void>;
@@ -104,6 +107,17 @@ export function rotationCandidates(
     .map((tr) => ({ id: tr!.id, durationMs: tr!.durationMs }));
 }
 
+/** The strongest mode wins when a song is asked for again while it downloads. */
+const MODE_RANK: Record<OfflineEntry['mode'], number> = { auto: 0, mix: 1, pinned: 2 };
+
+interface Download {
+  startedAs: OfflineEntry['mode'];
+  mode: OfflineEntry['mode'];
+  mark: number;
+  abort: AbortController;
+  done?: Promise<OfflineEntry | null>;
+}
+
 let runTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
@@ -137,33 +151,66 @@ export const useOffline = create<OfflineState>((set, get) => {
     set({ entries });
   }
 
-  async function download(
-    trackId: string,
-    mode: OfflineEntry['mode'],
-  ): Promise<OfflineEntry | null> {
-    const track = useLibrary.getState().tracks[trackId];
-    if (!track) return null;
-    const mark = forgets.length;
+  const downloads = new Map<string, Download>();
+
+  async function fetchAudio(track: LocalTrack, signal: AbortSignal): Promise<number> {
+    const { cloudflare, drive } = track.locations;
+    if (cloudflare) return downloadAudio(track.id, cloudflare, track.hasCover, signal);
+    if (drive) return storeAudio(track.id, await driveAudio(drive, signal));
+    throw new Error('Not stored in the cloud');
+  }
+
+  async function fetchAndSave(track: LocalTrack, job: Download): Promise<OfflineEntry | null> {
+    const trackId = track.id;
     set({ downloading: { ...get().downloading, [trackId]: true } });
     try {
-      const { cloudflare, drive } = track.locations;
-      let sizeBytes: number;
-      if (cloudflare) sizeBytes = await downloadAudio(trackId, cloudflare, track.hasCover);
-      else if (drive) sizeBytes = await storeAudio(trackId, await driveAudio(drive));
-      else throw new Error('Not stored in the cloud');
-      const entry: OfflineEntry = {
+      const sizeBytes = await fetchAudio(track, job.abort.signal);
+      // Pinned meanwhile by someone else (`adopt`) is not undone.
+      const mode = () => (get().entries[trackId]?.mode === 'pinned' ? 'pinned' : job.mode);
+      let entry: OfflineEntry = {
         trackId,
-        mode,
+        mode: mode(),
         durationMs: track.durationMs,
         sizeBytes,
         downloadedAt: Date.now(),
         listenedAt: null,
       };
-      return (await putEntry(entry, mark)) ? entry : null;
+      if (!(await putEntry(entry, job.mark))) return null;
+      // Asked for with a stronger mode while it was being saved.
+      while (entry.mode !== mode()) {
+        entry = { ...entry, mode: mode() };
+        if (!(await putEntry(entry, job.mark))) return null;
+      }
+      return entry;
     } finally {
+      // Right after the last look at the mode: a later request starts over from the entry.
+      if (downloads.get(trackId) === job) downloads.delete(trackId);
       const { [trackId]: _done, ...downloading } = get().downloading;
       set({ downloading });
     }
+  }
+
+  /** One download per song: asking again joins it, and may raise the mode it is saved with. */
+  async function download(
+    trackId: string,
+    mode: OfflineEntry['mode'],
+  ): Promise<OfflineEntry | null> {
+    const running = downloads.get(trackId);
+    if (running?.done && !forgottenSince(running.mark, trackId)) {
+      if (MODE_RANK[mode] > MODE_RANK[running.mode]) running.mode = mode;
+      return running.done;
+    }
+    const track = useLibrary.getState().tracks[trackId];
+    if (!track) return null;
+    const job: Download = {
+      startedAs: mode,
+      mode,
+      mark: forgets.length,
+      abort: new AbortController(),
+    };
+    downloads.set(trackId, job);
+    job.done = fetchAndSave(track, job);
+    return job.done;
   }
 
   return {
@@ -340,6 +387,12 @@ export const useOffline = create<OfflineState>((set, get) => {
         if (!entry || entry.mode === 'pinned') continue;
         const mode = keep.has(id) ? 'mix' : 'auto';
         if (entry.mode !== mode) await putEntry({ ...entry, mode }, mark);
+      }
+    },
+
+    cancelMixDownloads() {
+      for (const job of downloads.values()) {
+        if (job.startedAs === 'mix' && job.mode === 'mix') job.abort.abort();
       }
     },
 

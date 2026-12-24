@@ -11,11 +11,12 @@ export interface Mix {
   ids: string[];
   /** The `sg-` ones. */
   newIds: string[];
+  /** Failed download attempts per song. */
+  fails?: Record<string, number>;
 }
 
 /** The mix being downloaded ahead, not shown until it is complete. */
 export interface NextMix extends Mix {
-  /** Failed download attempts per song. */
   fails: Record<string, number>;
 }
 

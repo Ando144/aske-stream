@@ -480,6 +480,7 @@ Hacen falta **al menos 5 canciones** en tu música. Si has dejado que la app [[s
 
 **Wifi, datos y sitio**
 - Se descargan **con wifi**. Para usar también los datos, ve a **Ajustes → Recomendaciones → Descargar los mixes con datos móviles**.
+- Si te quedas sin wifi con la app cerrada, la canción que se estaba descargando puede terminar con tus datos móviles.
 - Las nuevas gastan unos 400 MB a la semana y ocupan unos 200 MB; si tu música está en la nube, algo más.
 - Con menos de 500 MB libres en el móvil no se descarga nada y sigue el anterior.
 
@@ -506,6 +507,7 @@ You need **at least 5 songs** in your music. If you have let the app [[similar-s
 
 **Wi-Fi, data and space**
 - They download **on Wi-Fi**. To use mobile data too, go to **Settings → Recommendations → Download mixes on mobile data**.
+- If you lose Wi-Fi with the app closed, the song that was downloading may finish on your mobile data.
 - The new songs use about 400 MB a week and take about 200 MB; if your music is in the cloud, a bit more.
 - With less than 500 MB free on the phone nothing downloads and the last one stays.
 
@@ -532,6 +534,7 @@ Zure musikan **gutxienez 5 abesti** behar dira. Aplikazioari [[similar-songs|ent
 
 **Wifia, datuak eta lekua**
 - **Wifiarekin** deskargatzen dira. Datuak ere erabiltzeko, joan **Ezarpenak → Gomendioak → Deskargatu nahasketak datu mugikorrekin** atalera.
+- Aplikazioa itxita dagoela wifia galtzen baduzu, deskargatzen ari zen abestia zure datu mugikorrekin amai daiteke.
 - Berriek 400 MB inguru gastatzen dituzte astean eta 200 MB inguru hartzen dute; zure musika hodeian badago, zerbait gehiago.
 - Mugikorrean 500 MB baino gutxiago libre badaude, ez da ezer deskargatzen eta aurrekoak jarraitzen du.
 

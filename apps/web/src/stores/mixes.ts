@@ -3,6 +3,7 @@ import { t, useI18n } from '../i18n';
 import { mainLibraryIds } from '../lib/mainLibrary';
 import { findTrack } from '../lib/trackLookup';
 import {
+  applyFailures,
   arrange,
   BLOCKED_STATUS,
   buildMix,
@@ -17,7 +18,7 @@ import {
   type Progress,
 } from '../mixes/build';
 import { MIN_LIBRARY, spreadNew } from '../mixes/compose';
-import { fromV1, keptDoubts, MIN_SONGS, shouldPrepare, withFailures } from '../mixes/cycle';
+import { fromV1, keptDoubts, shouldPrepare } from '../mixes/cycle';
 import { createPreloader, type PreloadBlock } from '../mixes/preload';
 import {
   MIX_KINDS,
@@ -281,23 +282,17 @@ function advance() {
   if (canRefresh() && tidy()) void refresh();
 }
 
-/** A next mix left with too few songs is thrown away and made again later. */
+/** A mix left with too few songs, shown or not, is thrown away and made again later. */
 function countFailures(ids: readonly string[]) {
   // While another home is loading, what is in memory is not its own.
   if (!isLoaded()) return;
-  const next = { ...useMixes.getState().next };
-  for (const kind of MIX_KINDS) {
-    const mix = next[kind];
-    if (!mix) continue;
-    const counted = withFailures(mix, ids);
-    if (counted.ids.length >= MIN_SONGS) next[kind] = counted;
-    else {
-      delete next[kind];
-      holdOff();
-      setStatus(kind, 'failed');
-    }
+  const shown = applyFailures(useMixes.getState().mixes, ids);
+  const coming = applyFailures(useMixes.getState().next, ids);
+  for (const kind of [...shown.dropped, ...coming.dropped]) {
+    holdOff();
+    setStatus(kind, 'failed');
   }
-  useMixes.setState({ next, progress: measure(next) });
+  useMixes.setState({ mixes: shown.kept, next: coming.kept, progress: measure(coming.kept) });
   save();
   void refresh();
 }

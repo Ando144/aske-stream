@@ -13,7 +13,11 @@ const h = vi.hoisted(() => ({
   refresh: vi.fn(async () => undefined),
   offline: new Set<(s: unknown, prev: unknown) => void>(),
   prefs: new Set<(s: unknown, prev: unknown) => void>(),
+  network: new Set<() => void>(),
+  stopBlocked: vi.fn(),
 }));
+
+vi.mock('../src/mixes/network', () => ({ stopBlockedDownloads: h.stopBlocked }));
 
 vi.mock('../src/native/platform', () => ({ isNative: true }));
 vi.mock('../src/stores/connectivity', () => ({ onReconnect: () => () => {} }));
@@ -61,6 +65,13 @@ beforeEach(async () => {
   h.library = { loaded: true, loading: false, order: ['a'] };
   h.status = { daily: 'small', weekly: 'small' };
   h.refresh.mockClear();
+  h.stopBlocked.mockClear();
+  vi.stubGlobal('navigator', {
+    connection: {
+      addEventListener: (_: string, fn: () => void) => h.network.add(fn),
+      removeEventListener: (_: string, fn: () => void) => h.network.delete(fn),
+    },
+  });
   const { startMixWatch } = await import('../src/mixes/watch');
   stop = startMixWatch();
 });
@@ -106,8 +117,19 @@ describe('mix watch', () => {
     expect(h.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('stops what may no longer download when the network changes', () => {
+    h.network.forEach((fn) => fn());
+    expect(h.stopBlocked).toHaveBeenCalledTimes(1);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('also stops them when the mobile data switch changes', () => {
+    h.prefs.forEach((fn) => fn({ mixesOnMobileData: false }, { mixesOnMobileData: true }));
+    expect(h.stopBlocked).toHaveBeenCalledTimes(1);
+  });
+
   it('stops listening when stopped', () => {
     stop();
-    expect(h.offline.size + h.prefs.size + h.listeners.size).toBe(0);
+    expect(h.offline.size + h.prefs.size + h.listeners.size + h.network.size).toBe(0);
   });
 });

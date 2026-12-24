@@ -5,6 +5,7 @@ import { useMixes } from '../stores/mixes';
 import { useOffline } from '../stores/offline';
 import { usePrefs } from '../stores/prefs';
 import { useSimilar } from '../stores/similar';
+import { stopBlockedDownloads } from './network';
 
 const CHECK_MS = 15 * 60_000;
 
@@ -26,14 +27,23 @@ export function startMixWatch(): () => void {
     if (arrived || grew) refresh();
   });
   const offSimilar = useSimilar.subscribe((s, prev) => {
-    if (s.ready && !prev.ready) refresh();
+    if (s.ready && !prev.ready) onNetwork();
   });
   const offOffline = useOffline.subscribe((s, prev) => {
     if (s.ready && !prev.ready) refresh();
   });
   const offPrefs = usePrefs.subscribe((s, prev) => {
-    if (s.mixesOnMobileData !== prev.mixesOnMobileData) refresh();
+    if (s.mixesOnMobileData === prev.mixesOnMobileData) return;
+    stopBlockedDownloads();
+    refresh();
   });
+  // Android's WebView says when the phone moves between wifi and mobile data.
+  const connection = (navigator as { connection?: EventTarget }).connection;
+  const onNetwork = () => {
+    stopBlockedDownloads();
+    refresh();
+  };
+  connection?.addEventListener('change', onNetwork);
   const timer = setInterval(refresh, CHECK_MS);
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
@@ -43,6 +53,7 @@ export function startMixWatch(): () => void {
     offSimilar();
     offOffline();
     offPrefs();
+    connection?.removeEventListener('change', onNetwork);
     clearInterval(timer);
   };
 }

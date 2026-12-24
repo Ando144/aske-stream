@@ -131,6 +131,13 @@ describe('withFailures', () => {
     expect(twice.fails).toEqual({});
   });
 
+  it('counts on a visible mix too', () => {
+    const { fails: _fails, ...visible } = next();
+    const once = withFailures(visible as Mix, ['a']);
+    expect(once.fails).toEqual({ a: 1 });
+    expect(withFailures(once, ['a']).ids).toEqual(['sg-b', 'c', 'sg-d']);
+  });
+
   it('ignores songs of other mixes', () => {
     const mix = next();
     expect(withFailures(mix, ['other'])).toBe(mix);

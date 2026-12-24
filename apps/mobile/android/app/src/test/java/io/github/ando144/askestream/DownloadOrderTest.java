@@ -112,4 +112,19 @@ public class DownloadOrderTest {
         assertFalse(DownloadOrder.shouldPreempt(DownloadOrder.NORMAL, DownloadOrder.SOON, 10));
         assertFalse(DownloadOrder.shouldPreempt(DownloadOrder.MIX, DownloadOrder.SOON, 10));
     }
+
+    @Test
+    public void interruptsOnceAndOnlyForAWaitingUrgentSong() {
+        assertTrue(DownloadOrder.shouldInterrupt(true, false, DownloadOrder.SOON, 0));
+        assertFalse(DownloadOrder.shouldInterrupt(false, false, DownloadOrder.SOON, 0));
+        assertFalse(DownloadOrder.shouldInterrupt(true, true, DownloadOrder.SOON, 0));
+        assertFalse(DownloadOrder.shouldInterrupt(true, false, DownloadOrder.NOW, 0));
+        assertFalse(DownloadOrder.shouldInterrupt(true, false, DownloadOrder.SOON, 70));
+    }
+
+    @Test
+    public void anUrgentSongDoesNotInheritARetryWait() {
+        assertEquals(0L, DownloadOrder.retryDelay(true, 15_000L));
+        assertEquals(15_000L, DownloadOrder.retryDelay(false, 15_000L));
+    }
 }

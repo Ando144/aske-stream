@@ -509,6 +509,62 @@ describe('a song in doubt across restarts', () => {
   });
 });
 
+describe('a visible mix that lost audio for good', () => {
+  const MIN = 60_000;
+
+  /** Both mixes shown; then `lost` of the daily one disappear and cannot be downloaded again. */
+  async function loseAudio(count: number) {
+    await start();
+    const before = mixes().daily!.ids;
+    const lost = before.filter((id) => id.startsWith('sg-')).slice(0, count);
+    for (const id of lost) delete (h.songs[id] as Song).locations.device;
+    preload.mockImplementation(async (id) => {
+      if (lost.includes(id)) return 'failed';
+      (h.songs[id] as Song).locations.device = true;
+      return 'ready';
+    });
+    for (let minute = 0; minute <= 200; minute += 10) {
+      vi.setSystemTime(WEDNESDAY + minute * MIN);
+      await run();
+    }
+    return { before, lost };
+  }
+
+  it('drops the song, like in a mix being prepared', async () => {
+    const { before, lost } = await loseAudio(1);
+    expect(mixes().daily?.ids).toEqual(before.filter((id) => id !== lost[0]));
+    const calls = preload.mock.calls.length;
+    vi.setSystemTime(WEDNESDAY + 300 * MIN);
+    await run();
+    expect(preload).toHaveBeenCalledTimes(calls);
+  });
+
+  it('is dropped when too few songs are left', async () => {
+    setLibrary(5);
+    await start();
+    const daily = mixes().daily!;
+    const lost = daily.ids.slice(0, -2);
+    const tracks = h.library.tracks as Record<string, { locations: object }>;
+    for (const id of lost) {
+      if (tracks[id]) tracks[id].locations = { cloudflare: 'x' };
+      else delete (h.songs[id] as Song).locations.device;
+    }
+    preload.mockImplementation(async (id) => {
+      if (lost.includes(id)) return 'failed';
+      (h.songs[id] as Song).locations.device = true;
+      return 'ready';
+    });
+    downloadForMix.mockResolvedValue(false);
+    // With nothing arriving for them, each failure takes an hour to count.
+    for (let minute = 0; minute <= 400; minute += 10) {
+      vi.setSystemTime(WEDNESDAY + minute * MIN);
+      await run();
+    }
+    expect(mixes().daily?.ids).not.toEqual(daily.ids);
+    for (const id of mixes().daily?.ids ?? []) expect(lost).not.toContain(id);
+  });
+});
+
 describe('data of the 0.23', () => {
   function saveOld(complete: boolean) {
     const songs = (h.similar as { adopt(v: unknown[]): string[] }).adopt(freshVideos().slice(0, 3));

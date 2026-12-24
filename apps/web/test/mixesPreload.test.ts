@@ -190,6 +190,34 @@ describe('createPreloader', () => {
     expect(asked()).toEqual(['a']);
   });
 
+  it.each(['wifi', 'off'] as const)(
+    'does not count a failure caused by a %s block, nor make that song wait',
+    async (block) => {
+      const { run, state, download, asked, failed } = setup(['a']);
+      download.mockImplementationOnce(async () => {
+        state.block = block;
+        return 'failed';
+      });
+      expect(await run()).toBe(block);
+      expect(failed()).toEqual([]);
+      state.block = null;
+      await run();
+      expect(asked()).toEqual(['a', 'a']);
+    },
+  );
+
+  it('asks again at once for a song cancelled by a block', async () => {
+    const { run, state, download, asked } = setup(['a']);
+    download.mockImplementationOnce(async () => {
+      state.block = 'wifi';
+      return 'cancelled';
+    });
+    expect(await run()).toBe('wifi');
+    state.block = null;
+    await run();
+    expect(asked()).toEqual(['a', 'a']);
+  });
+
   it('does not count a failure without network, nor make that song wait', async () => {
     const { run, state, download, asked, failed } = setup(['a']);
     download.mockImplementationOnce(async () => {

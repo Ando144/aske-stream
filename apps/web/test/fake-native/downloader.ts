@@ -224,6 +224,8 @@ export const Downloader: DownloaderPlugin = {
     for (const job of jobs) {
       const priority = job.priority ?? NORMAL;
       if (priority !== NORMAL) log(`priority ${job.videoId} ${priority}`);
+      // Asked again after a cancel: a new job, unless the canceled one is still stopping.
+      if (nativeCurrent?.jobId !== job.jobId) canceled.delete(job.jobId);
       place({ ...job, priority });
     }
     if (jobs.some((j) => j.priority === NOW)) preemptIfUrgent();

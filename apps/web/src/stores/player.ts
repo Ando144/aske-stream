@@ -26,13 +26,16 @@ import type { CursorMove } from '../player/playable';
 import { availableOffline, findTarget, sourceFor } from '../player/target';
 import { suggestionStatus, waitForSuggestionReady } from '../player/suggestionGate';
 import {
+  keepRadioWanted,
+  radioConnecting,
   radioNeedsStart,
   startRadio as startRadioEngine,
   stationAt,
   type RadioDeps,
 } from '../player/radioEngine';
 import { audio, pauseAudio, resetSource, rt, userPause } from '../player/runtime';
-import { playOrReload } from '../player/resume';
+import { createRetryingPlay } from '../player/resume';
+import { waitForLibrary } from '../player/libraryWait';
 import { attachInterruption, playingKey } from '../player/interruption';
 import { attachStallRecovery } from '../player/stallRecovery';
 import type { PlayContext, PlayerState, RadioItem, SavedPlayer } from '../player/types';
@@ -86,28 +89,6 @@ audio.muted = savedVolume.muted;
 
 const isPodcast = (id: string | null) => findTrack(id)?.kind === 'podcast';
 
-const stillLoading = () =>
-  useLibrary.getState().loaded === false || useOffline.getState().ready === false;
-
-/** null when nothing has to be awaited, so a normal load stays synchronous. */
-function waitForLibrary(timeoutMs: number): Promise<void> | null {
-  if (!stillLoading()) return null;
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      unsubscribeLibrary();
-      unsubscribeOffline();
-      resolve();
-    };
-    const check = () => {
-      if (!stillLoading()) done();
-    };
-    const timer = setTimeout(done, timeoutMs);
-    const unsubscribeLibrary = useLibrary.subscribe(check);
-    const unsubscribeOffline = useOffline.subscribe(check);
-  });
-}
-
 const LIBRARY_WAIT_MS = 8000;
 const POSITION_SAVE_MS = 2000;
 
@@ -134,8 +115,8 @@ interface LoadOptions {
   /** Queue position the requested song was taken from. */
   takenAt?: number;
   skipCurrent?: boolean;
-  /** "Make it sound": a play() that fails is retried and reported, not just dropped. */
-  retryPlay?: boolean;
+  /** The user has just asked for sound (see `playOrReload`). */
+  asked?: boolean;
 }
 
 function currentPosition(s: PlayerState): number {
@@ -185,7 +166,18 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (get().preparingId) set({ preparingId: null, buffering: false });
   }
 
-  const radioDeps: RadioDeps = { set, updateMediaSession: () => updateMediaSession() };
+  const playWithRetry = createRetryingPlay(() => {
+    set({ isPlaying: false, buffering: false });
+    setPlaybackState('paused');
+  });
+  /** Plays the loaded song; a failure reloads it once before telling the user. */
+  const playLoaded = (asked: boolean) => playWithRetry(asked, () => reloadCurrent(true));
+
+  const radioDeps: RadioDeps = {
+    set,
+    updateMediaSession: () => updateMediaSession(),
+    play: (reload) => playWithRetry(false, reload),
+  };
 
   function persist() {
     const s = get();
@@ -345,7 +337,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (seq !== rt.loadSeq) return revoke(src);
     if (!src) return loadCurrent(playWhenReady, 0, { skipCurrent: true });
     startSource(src, 0);
-    if (playWhenReady) playLoaded();
+    if (playWhenReady) playLoaded(false);
     else set({ isPlaying: false });
   }
 
@@ -377,8 +369,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (!autoplay) return;
     // The user paused while the source was being resolved: leave the song loaded but silent.
     if (rt.userPauseSeq !== pauseSeq) set({ isPlaying: false });
-    else if (opts.retryPlay) playLoaded();
-    else audio.play().catch(() => set({ isPlaying: false }));
+    else playLoaded(!!opts.asked);
   }
 
   function skipToPlayable(reason: 'while-playing' | 'while-paused') {
@@ -413,22 +404,6 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (!wasPlaying || rt.userPauseSeq !== pauseSeq) return;
     const played = audio.play();
     return forcePlay ? played : played.catch(() => undefined);
-  }
-
-  /** Plays the loaded song; a failure reloads it once before telling the user. */
-  function playLoaded() {
-    void playOrReload({
-      play: () => audio.play(),
-      reload: () => reloadCurrent(true),
-      loadSeq: () => rt.loadSeq,
-      userPauseSeq: () => rt.userPauseSeq,
-      elementFailed: () => !!audio.error,
-      giveUp: () => {
-        set({ isPlaying: false, buffering: false });
-        setPlaybackState('paused');
-        toast(t('toast.playbackError'), 'error');
-      },
-    });
   }
 
   /**
@@ -467,7 +442,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     return { suggested: [], similarOn: false };
   }
 
-  /** Pause or resume while a suggestion is being prepared: only the intent changes. */
+  /** Pause or resume while a song or station is not there yet: only the intent changes. */
   function togglePrepared(play = !playWhenReady) {
     playWhenReady = play;
     set({ isPlaying: play });
@@ -611,6 +586,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     togglePlay() {
       const s = get();
       if (s.preparingId) return togglePrepared();
+      if (radioConnecting()) return s.isPlaying ? s.pause() : s.resume();
       const dead = s.mode === 'radio' ? !s.isPlaying : !audio.src || rt.broken;
       if (!dead && !audio.error && !audio.paused && s.mode !== 'idle') return userPause();
       s.resume();
@@ -621,17 +597,21 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (s.mode === 'idle') return;
       if (s.preparingId) return togglePrepared(true);
       if (s.mode === 'track' && (!audio.src || rt.broken || audio.error)) {
-        void loadCurrent(true, s.position, { retryPlay: true });
+        void loadCurrent(true, s.position, { asked: true });
         return;
       }
-      if (s.mode === 'radio' && s.station) {
+      if (radioConnecting()) {
+        keepRadioWanted();
+        togglePrepared(true);
+      } else if (s.mode === 'radio' && s.station) {
         if (radioNeedsStart(s.isPlaying)) void startRadio(s.station);
-      } else if (audio.paused) playLoaded();
+      } else if (audio.paused) playLoaded(true);
     },
 
     pause() {
       if (get().preparingId) return togglePrepared(false);
       userPause();
+      if (radioConnecting()) togglePrepared(false);
     },
     next: () => advance(false),
 
@@ -739,7 +719,7 @@ const stallWatchdog = attachStallRecovery(audio, {
 
 /* ---------- Another app cutting the music: carry on when it stops (Android) ---------- */
 
-rt.cancelCut = attachInterruption({
+const cutControls = attachInterruption({
   enabled: isNative,
   audio,
   ownPause: () => rt.ownPause,
@@ -750,6 +730,7 @@ rt.cancelCut = attachInterruption({
   pause: () => usePlayer.getState().pause(),
   native: AskeNative,
 });
+Object.assign(rt, cutControls);
 
 /* ---------- Media element events and library links ---------- */
 

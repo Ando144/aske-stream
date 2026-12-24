@@ -34,6 +34,7 @@ import {
   missingIds,
   nextKey,
   promote,
+  withFailures,
   withoutGone,
   type AudioState,
 } from './cycle';
@@ -172,6 +173,23 @@ export function missingByUrgency(mixes: Mixes, next: NextMixes): string[] {
   const unseen = MIX_KINDS.filter((kind) => !mixes[kind]).map((kind) => next[kind]);
   const slots = [mixes.daily, mixes.weekly, ...unseen, next.daily, next.weekly];
   return [...new Set(slots.flatMap((mix) => (mix ? missingIds(mix, audioOf) : [])))];
+}
+
+/** The slots after these download failures; `dropped` are those left with too few songs. */
+export function applyFailures<T extends Mix>(
+  slots: Partial<Record<MixKind, T>>,
+  ids: readonly string[],
+) {
+  const kept: Partial<Record<MixKind, T>> = {};
+  const dropped: MixKind[] = [];
+  for (const kind of MIX_KINDS) {
+    const mix = slots[kind];
+    if (!mix) continue;
+    const counted = withFailures(mix, ids);
+    if (counted === mix || counted.ids.length >= MIN_SONGS) kept[kind] = counted;
+    else dropped.push(kind);
+  }
+  return { kept, dropped };
 }
 
 export function measure(next: NextMixes): Progress {

@@ -222,12 +222,24 @@ describe('play() that fails', () => {
     expect(h.states.at(-1)).toBe('paused');
   });
 
-  it('ignores an AbortError', async () => {
+  it('warns without reloading after an AbortError nobody caused', async () => {
     usePlayer.getState().pause();
     fake.failures = [failure('AbortError')];
     usePlayer.getState().resume();
     await flush();
     expect(fake.plays).toBe(1);
+    expect(usePlayer.getState().isPlaying).toBe(false);
+    expect(h.toasts).toEqual([t('toast.playbackError')]);
+  });
+
+  it('stays quiet after an AbortError while a cut is being watched', async () => {
+    usePlayer.getState().pause();
+    const watched = rt.cutWatched;
+    rt.cutWatched = () => true;
+    fake.failures = [failure('AbortError')];
+    usePlayer.getState().resume();
+    await flush();
+    rt.cutWatched = watched;
     expect(h.toasts).toEqual([]);
   });
 
@@ -273,6 +285,48 @@ describe.each([
     await press([failure('NotSupportedError')]);
     expect(fake.plays).toBe(1);
     expect(h.toasts).toEqual([]);
+  });
+});
+
+describe.each([
+  ['the next song', async () => usePlayer.getState().next()],
+  ['a new list', async () => usePlayer.getState().playTracks(['b', 'a'], 'b', { shuffle: false })],
+  [
+    'the song after a suggestion that could not be prepared',
+    async () => {
+      usePlayer.getState().setUpcoming(['sg', 'b'], ['sg']);
+      usePlayer.getState().next();
+      await flush();
+      h.toasts.length = 0;
+      status.set('sg', 'failed');
+      settle('failed');
+    },
+  ],
+])('automatic play of %s', (_name, act) => {
+  const run = async (failures: Error[]) => {
+    fake.failures = failures;
+    await act();
+    await flush();
+    await flush();
+    return h.toasts.filter((m) => m === t('toast.playbackError'));
+  };
+
+  it('loads once more after a failure', async () => {
+    expect(await run([failure('NotSupportedError')])).toEqual([]);
+    expect(fake.plays).toBe(2);
+  });
+
+  it('warns once after the second failure', async () => {
+    const warnings = await run([failure('NotSupportedError'), failure('NotSupportedError')]);
+    expect(warnings).toHaveLength(1);
+    expect(fake.plays).toBe(2);
+    expect(usePlayer.getState().isPlaying).toBe(false);
+  });
+
+  it('leaves a blocked autoplay for the user to tap: no reload, no warning', async () => {
+    expect(await run([failure('NotAllowedError')])).toEqual([]);
+    expect(fake.plays).toBe(1);
+    expect(usePlayer.getState().isPlaying).toBe(false);
   });
 });
 
@@ -326,13 +380,63 @@ describe('radio', () => {
       fake.paused = true;
       usePlayer.getState().resume();
       const seq = rt.loadSeq;
-      usePlayer.getState()[action]();
+      // One tap: a second one on the play button would mean "pause".
       usePlayer.getState()[action]();
       expect(rt.loadSeq).toBe(seq);
       await flush();
       expect(fake.plays).toBe(1);
     },
   );
+
+  const connect = async (failures: Error[] = []) => {
+    fake.failures = failures;
+    usePlayer.getState().playStation(station);
+    await flush();
+    await flush();
+  };
+
+  it('connects once more when play() fails', async () => {
+    await connect([failure('NotSupportedError')]);
+    expect(fake.plays).toBe(1 + 1);
+    expect(h.toasts).toEqual([]);
+  });
+
+  it('warns once when it fails twice', async () => {
+    await connect([failure('NotSupportedError'), failure('NotSupportedError')]);
+    expect(fake.plays).toBe(2);
+    expect(h.toasts).toEqual([t('toast.playbackError')]);
+    expect(usePlayer.getState().isPlaying).toBe(false);
+    expect(h.states.at(-1)).toBe('paused');
+  });
+
+  it('neither reloads nor warns when autoplay is blocked', async () => {
+    await connect([failure('NotAllowedError')]);
+    expect(fake.plays).toBe(1);
+    expect(h.toasts).toEqual([]);
+    expect(usePlayer.getState().isPlaying).toBe(false);
+  });
+
+  it('plays if the last tap while connecting was play', async () => {
+    await tune();
+    usePlayer.getState().playStation(station);
+    usePlayer.getState().pause();
+    usePlayer.getState().resume();
+    await flush();
+    expect(fake.plays).toBe(1);
+  });
+
+  it.each([
+    [1, 0],
+    [2, 1],
+  ])('the play button pressed %i times while connecting plays %i times', async (taps, plays) => {
+    await tune();
+    usePlayer.getState().playStation(station);
+    fake.paused = true; // an HLS stream has been detached and the next one is not there yet
+    for (let i = 0; i < taps; i++) usePlayer.getState().togglePlay();
+    expect(usePlayer.getState().isPlaying).toBe(plays === 1);
+    await flush();
+    expect(fake.plays).toBe(plays);
+  });
 
   it('stays silent if paused while loading', async () => {
     await tune();

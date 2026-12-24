@@ -36,9 +36,14 @@ export function playingKey(
 
 const report = (error: unknown) => console.warn('[aske-interruption]', error);
 
-/** Returns the function that forgets the current cut. */
-export function attachInterruption(deps: InterruptionDeps): () => void {
-  if (!deps.enabled) return () => undefined;
+export interface CutControls {
+  /** Forgets the current cut. */
+  cancelCut: () => void;
+  cutWatched: () => boolean;
+}
+
+export function attachInterruption(deps: InterruptionDeps): CutControls {
+  if (!deps.enabled) return { cancelCut: () => undefined, cutWatched: () => false };
   const { audio, native } = deps;
   const watch = (active: boolean) => void native.watchInterruption({ active }).catch(report);
   let cut: Cut | null = null;
@@ -76,5 +81,5 @@ export function attachInterruption(deps: InterruptionDeps): () => void {
   });
   audio.addEventListener('play', cancel);
 
-  return cancel;
+  return { cancelCut: cancel, cutWatched: () => cut !== null };
 }

@@ -52,10 +52,10 @@ export function isComplete(mix: Mix, audio: AudioOf): boolean {
 }
 
 /** Counts one failed attempt for each of these songs; drops those that reach MAX_FAILS. */
-export function withFailures(next: NextMix, ids: readonly string[]): NextMix {
-  const failed = ids.filter((id) => next.ids.includes(id));
-  if (!failed.length) return next;
-  const fails = { ...next.fails };
+export function withFailures<T extends Mix>(mix: T, ids: readonly string[]): T {
+  const failed = ids.filter((id) => mix.ids.includes(id));
+  if (!failed.length) return mix;
+  const fails = { ...mix.fails };
   const drop = new Set<string>();
   for (const id of failed) {
     const count = (fails[id] ?? 0) + 1;
@@ -65,7 +65,7 @@ export function withFailures(next: NextMix, ids: readonly string[]): NextMix {
       drop.add(id);
     }
   }
-  return without({ ...next, fails }, drop);
+  return without({ ...mix, fails }, drop);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

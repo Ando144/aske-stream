@@ -151,10 +151,11 @@ the same numbers (`downloads/types.ts`).
 | 1     | `mix`    | Mixes, ahead of time                                           |
 | 0     | `normal` | Everything else: the user's downloads and imported playlists   |
 
-Only `now` interrupts a running download, and only when the yt-dlp process is already running and
-below 70 %; otherwise it waits for that one to finish. The interrupted song goes back first of its
-level, starts from zero and does not count as a failed attempt. `now` also skips the wait left by a
-network failure.
+Only `now` interrupts a running download, and only below 70 %; otherwise it waits for that one to
+finish. If yt-dlp has no process to stop yet (engine starting, or between two YouTube clients), it is
+tried again on its next progress report. The interrupted song goes back first of its level, starts
+from zero and does not count as a failed attempt. `now` also skips the wait left by another song's
+network failure, but still waits before retrying its own.
 
 ### Another app takes the audio
 

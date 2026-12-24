@@ -85,8 +85,10 @@ public class DownloadService extends Service {
         s.main.post(s::onUrgent);
     }
 
-    /** Stops the running download because the user canceled it. */
-    static synchronized boolean cancelRunning(String jobId) {
+    /** The user canceled a job, queued or running. Same lock as requeuePreempted: never in between. */
+    static synchronized boolean cancel(DownloadQueue queue, String jobId) {
+        if (queue.remove(jobId)) return true;
+        if (!queue.isCurrent(jobId)) return false;
         // An interrupted job may already be stopped; forgetting it keeps it from coming back.
         boolean interrupted = takePreempted(jobId);
         return YoutubeDL.getInstance().destroyProcessById(jobId) || interrupted;
@@ -99,6 +101,17 @@ public class DownloadService extends Service {
         } catch (RuntimeException e) {
             Log.w("DownloadService", "Could not interrupt the download", e);
         }
+    }
+
+    private static synchronized boolean isPreempted(String jobId) {
+        return jobId.equals(preemptedId);
+    }
+
+    /** Puts an interrupted job back in the queue, unless it finished anyway or the user canceled it. */
+    private static synchronized boolean requeuePreempted(DownloadQueue queue, String jobId, String code) {
+        if (!takePreempted(jobId) || !"canceled".equals(code)) return false;
+        queue.requeueCurrent(false);
+        return true;
     }
 
     private static synchronized boolean takePreempted(String jobId) {
@@ -236,11 +249,17 @@ public class DownloadService extends Service {
     private void onUrgent() {
         if (stopping) return;
         notBefore = 0; // the wait left by a network failure does not apply to an urgent song
-        if (busy && queue.hasUrgentWaiting()
-                && DownloadOrder.shouldPreempt(currentJob.priority, DownloadOrder.NOW, lastPct)) {
+        interruptForUrgent();
+        pump();
+    }
+
+    /** Tried again on each progress report: yt-dlp may not have had a process to stop before. */
+    private void interruptForUrgent() {
+        if (stopping || !busy) return;
+        if (DownloadOrder.shouldInterrupt(queue.hasUrgentWaiting(), isPreempted(currentJobId),
+                currentJob.priority, lastPct)) {
             preempt(currentJobId);
         }
-        pump();
     }
 
     private void startNext() {
@@ -266,17 +285,17 @@ public class DownloadService extends Service {
             lastPct = pct;
             refreshNotification(false);
         }
+        if (queue.hasUrgentWaiting()) main.post(this::interruptForUrgent);
     }
 
     private void onResult(DownloadQueue.Job job, JSObject result) {
         busy = false;
         currentJobId = null;
         currentJob = null;
-        boolean preempted = takePreempted(job.jobId);
-        if (stopping) return; // onTimeout already requeued the job
         // Interrupted on purpose: not a failure and nothing to tell the app. If it finished anyway, keep it.
-        if (preempted && "canceled".equals(result.optString("code"))) {
-            queue.requeueCurrent(false);
+        boolean requeued = requeuePreempted(queue, job.jobId, result.optString("code"));
+        if (stopping) return; // onTimeout already requeued the job
+        if (requeued) {
             pump();
             return;
         }
@@ -300,7 +319,9 @@ public class DownloadService extends Service {
             return true;
         }
         if (job.attempts >= MAX_ATTEMPTS) return false;
-        notBefore = System.currentTimeMillis() + RETRY_DELAYS_MS[job.attempts];
+        // Asked before requeuing, so an urgent job that just failed still waits before its own retry.
+        long delay = DownloadOrder.retryDelay(queue.hasUrgentWaiting(), RETRY_DELAYS_MS[job.attempts]);
+        notBefore = System.currentTimeMillis() + delay;
         queue.requeueCurrent(true);
         return true;
     }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../../i18n';
 import { withTimeout } from '../../../lib/timeout';
 import { Downloader } from '../../../native/downloader';
+import { rt } from '../../../player/runtime';
 import { usePlayer } from '../../../stores/player';
 import { toast } from '../../../stores/ui';
 
@@ -50,6 +51,8 @@ export function usePreview(): Preview {
       };
       setActive({ videoId, status: 'loading' });
       if (usePlayer.getState().isPlaying) usePlayer.getState().pause();
+      // The sample is other audio to the phone: the music must not come back when it ends.
+      rt.cancelCut();
       try {
         const { url } = await withTimeout(Downloader.audioUrl({ videoId }), RESOLVE_TIMEOUT_MS);
         if (request.current !== mine) return;

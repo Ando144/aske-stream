@@ -60,4 +60,14 @@ final class DownloadOrder {
     static boolean shouldPreempt(int running, int incoming, int pct) {
         return incoming == NOW && running < NOW && pct < PREEMPT_BELOW_PCT;
     }
+
+    /** Whether to stop the running download now; one that was already stopped is left alone. */
+    static boolean shouldInterrupt(boolean urgentWaiting, boolean alreadyInterrupted, int running, int pct) {
+        return urgentWaiting && !alreadyInterrupted && shouldPreempt(running, NOW, pct);
+    }
+
+    /** The pause after a network failure. An urgent song waiting its turn does not serve another's. */
+    static long retryDelay(boolean urgentWaiting, long delayMs) {
+        return urgentWaiting ? 0 : delayMs;
+    }
 }

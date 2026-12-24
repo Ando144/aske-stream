@@ -25,6 +25,8 @@ export const rt: {
   ownPause: boolean;
   /** Stops waiting for another app to finish (see player/interruption.ts). */
   cancelCut: () => void;
+  /** Another app has the audio and we are waiting for it to finish. */
+  cutWatched: () => boolean;
 } = {
   hls: null,
   objectUrl: null,
@@ -39,6 +41,7 @@ export const rt: {
   userPauseSeq: 0,
   ownPause: false,
   cancelCut: () => undefined,
+  cutWatched: () => false,
 };
 
 export function resetSource(): void {

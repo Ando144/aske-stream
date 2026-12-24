@@ -288,11 +288,8 @@ public class DownloaderPlugin extends Plugin {
             call.reject("jobId is required");
             return;
         }
-        DownloadQueue q = DownloadQueue.get(getContext());
-        boolean canceled = q.remove(jobId);
-        if (!canceled && q.isCurrent(jobId)) canceled = DownloadService.cancelRunning(jobId);
         JSObject ret = new JSObject();
-        ret.put("canceled", canceled);
+        ret.put("canceled", DownloadService.cancel(DownloadQueue.get(getContext()), jobId));
         call.resolve(ret);
     }
 
