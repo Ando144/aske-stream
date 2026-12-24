@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { sortFolders, sortPlaylists, type Library } from '@aske/shared';
 import type { AppEnv } from '../env';
 import {
+  getVersion,
   toFolder,
   toPlaylist,
   toTrack,
@@ -11,11 +12,24 @@ import {
 } from '../lib/db';
 import { storageStats } from '../lib/storage';
 
+const etagOf = (version: number) => `"v${version}"`;
+
 export const libraryRoutes = new Hono<AppEnv>()
   /** How full the storage is (Settings → Storage). */
   .get('/storage', async (c) => c.json(await storageStats(c.env)))
   .get('/', async (c) => {
     const db = c.env.DB;
+    c.header('Cache-Control', 'no-cache');
+
+    // Most requests find nothing new: one row answers them without reading every song.
+    const known = c.req.header('if-none-match');
+    if (known) {
+      const current = etagOf(await getVersion(db));
+      if (known === current) {
+        c.header('ETag', current);
+        return c.body(null, 304);
+      }
+    }
 
     // A batch runs as one transaction, so the version always matches the data.
     const [versionRes, tracksRes, playlistsRes, membersRes, foldersRes] = await db.batch([
@@ -29,10 +43,7 @@ export const libraryRoutes = new Hono<AppEnv>()
     ]);
 
     const version = Number((versionRes!.results[0] as { value: string } | undefined)?.value ?? 0);
-    const etag = `"v${version}"`;
-    c.header('ETag', etag);
-    c.header('Cache-Control', 'no-cache');
-    if (c.req.header('if-none-match') === etag) return c.body(null, 304);
+    c.header('ETag', etagOf(version));
 
     const members = new Map<string, string[]>();
     for (const row of membersRes!.results as { playlist_id: string; track_id: string }[]) {
