@@ -73,7 +73,7 @@ flowchart LR
 flowchart TD
   ui["views/ and components/<br/>screens and widgets"]
   stores["stores/ (zustand)<br/>library, player, offline, downloads, setup, jam..."]
-  logic["Feature logic<br/>player/, downloads/, share/, stats/, study/"]
+  logic["Feature logic<br/>player/, audio/, downloads/, lyrics/,<br/>similar/, mixes/, taste/, spotify/,<br/>share/, stats/, study/"]
   homes["storage/<br/>LibraryHome: device, drive, cloudflare<br/>copy/ between storages"]
   offline["offline/<br/>IndexedDB, Cache Storage, rotation planner"]
   native["native/<br/>bridges to Android plugins"]
@@ -98,6 +98,15 @@ flowchart TD
   session on Android). The source is chosen per song: file on the device, offline cache,
   Cloudflare stream, then Google Drive (`storage/media.ts`). Shuffle keeps a seeded order per
   round ([ADR 0011](adr/0011-seeded-shuffle.md)).
+- **Volume and crossfade.** `audio/` measures the loudness of songs that play from the device and
+  works out the gain that evens them; `player/` applies it and overlaps songs when crossfade is on.
+- **Lyrics.** Synced lyrics come from LRCLIB (`lyrics/`) and are cached in IndexedDB.
+- **Similar songs and mixes** (Android). `similar/` finds songs related to yours on YouTube and
+  `mixes/` builds the daily and weekly lists, shown only once all their audio is on the phone.
+  `taste/` learns on the device, with its own permission
+  ([ADR 0014](adr/0014-on-device-taste.md)).
+- **Long lists.** Song lists and playlist reordering draw only the rows near the screen from 60 songs
+  on (`lib/windowing.ts`, `components/useWindowedRows.ts`).
 - **Radio.** Plain `<audio>` for MP3/AAC streams, `hls.js` (loaded on demand) where the browser
   has no native HLS.
 - **Native bridges.** `vite build --mode fakenative` swaps the files in `src/native/` for fakes, so
@@ -126,7 +135,7 @@ erDiagram
     int size_bytes
     text mime
     text kind "music or podcast"
-    text source "youtube or file"
+    text source "youtube, soundcloud, bandcamp or file"
     text source_ref "unique per source"
     int liked_at "null when not liked"
     text upload_id "which upload created it"
@@ -208,12 +217,12 @@ The bucket is private. The Worker streams objects under `/media/*` with `Range` 
 
 ### Drive home and device
 
-| Where              | What                                                                              |
-| ------------------ | --------------------------------------------------------------------------------- |
-| Google Drive       | `Aske Stream/library.json`, `audio/`, `covers/` ([details](google-drive.md))      |
-| IndexedDB (`aske`) | Library (device home or cached copy), offline entries, plays, study, phone extras |
-| OPFS               | Audio and covers stored on the device (`storage/deviceFiles.ts`)                  |
-| Cache Storage      | Offline copies of cloud songs (`aske-audio-v1`)                                   |
+| Where              | What                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Google Drive       | `Aske Stream/library.json`, `audio/`, `covers/` ([details](google-drive.md))                               |
+| IndexedDB (`aske`) | Library (device home or cached copy), offline entries, plays, study, phone extras, lyrics, loudness, taste |
+| OPFS               | Audio and covers stored on the device (`storage/deviceFiles.ts`)                                           |
+| Cache Storage      | Offline copies of cloud songs (`aske-audio-v1`)                                                            |
 
 ## Security
 
@@ -373,6 +382,8 @@ The Android app wraps the same web build and plays through the WebView's `<audio
 | `QrScanner`     | Reads pairing and Send codes                               |
 | `StudyLock`     | Screen pinning and the end-of-session chime                |
 | `ShareTarget`   | Receives "Share -> Aske Stream"                            |
+| `AskeAuto`      | Android Auto: what is playing and the list to choose from  |
+| `AskeWidget`    | The three home-screen widgets                              |
 
 The APK also carries a `cf-bundle` (Worker, web files and D1 migrations) so the app can create or
 update the user's Cloudflare server. Permissions, updates and releases are described in

@@ -4,6 +4,248 @@ All notable changes to Aske Stream are listed here, newest first. The format fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Reordering a playlist of more than 60 songs draws only the rows near the screen, so picking up a
+  song no longer freezes long playlists.
+- The help centre loads on its own shortly after opening, which makes the first download of the app
+  about 40 % smaller.
+- Your own Cloudflare server checks whether the library changed before reading the songs.
+
+## [0.24.0] - 2026-12-24
+
+### Added
+
+- A switch to prepare the mixes on mobile data too; it is off by default (Android).
+
+### Changed
+
+- "Today's mix" and "New this week" appear only once every song in them is on the phone. The previous
+  mix stays until then.
+- The daily mix has up to 15 of your songs and 15 new ones. Mixes now use about 400 MB a week and
+  200 MB of space.
+- The song you tap is downloaded before the rest, followed by the suggestions about to play.
+- Music tries to carry on after another app interrupts it for less than 30 minutes, unless you
+  paused it or unplugged the headphones (Android).
+
+### Fixed
+
+- Several cases where Play did nothing after a while in the notification, the car or the widget.
+- A song kept for offline listening can no longer be lost because a mix was using it.
+
+## [0.23.1] - 2026-12-23
+
+### Changed
+
+- Libraries with hundreds or thousands of songs open, search and scroll much faster and use less
+  memory.
+- With a slow connection, a library already on the device shows at once.
+- Coming back to the app does not prepare the list again if nothing changed.
+
+## [0.23.0] - 2026-12-23
+
+### Added
+
+- "Today's mix", with songs of yours and new ones, and "New this week", every Monday (Android).
+  They need at least 5 songs in your library and can be turned off in Settings.
+- Optional learning from what you listen to, with its own permission. It never leaves the phone.
+- A spark in the full screen player that adds or removes similar songs.
+
+### Fixed
+
+- After changing storage, the previous library could still be shown.
+
+## [0.22.0] - 2026-12-23
+
+### Changed
+
+- **Android 8 or later is required.** Phones with Android 7 can keep using the version they have.
+- The Android app moved to Capacitor 9, and the project to Node.js 24, Gradle 9 and AGP 9.
+
+## [0.21.1] - 2026-12-23
+
+### Changed
+
+- On Android 7, the app explains that 0.22 cannot be installed instead of downloading it.
+
+## [0.21.0] - 2026-12-23
+
+### Added
+
+- Connected devices: see which phones and computers can enter your Cloudflare, rename them and sign
+  them out without changing the key. Your server must be updated.
+
+### Security
+
+- A device that is signed out loses access at once, and deletes its offline Cloudflare songs the next
+  time it opens the app with a connection.
+
+### Fixed
+
+- Deleting the song that is playing closes the full screen player.
+
+## [0.20.1] - 2026-12-20
+
+### Added
+
+- Help for when signing in to Cloudflare keeps loading.
+
+### Fixed
+
+- Fewer false "poor connection" notices when starting on a slow network.
+- Similar songs are refilled even if you tap the button just as the refill was about to start.
+- The widget cover is saved only when the song changes.
+
+## [0.20.0] - 2026-12-20
+
+### Added
+
+- Three home-screen widgets for Android: Aske Stream, Player and Shortcuts, from 4x1 to 4x2.
+- Tap the cover, title or artist in the mini player to open the full screen player, whose menu can
+  now delete the song.
+- A help article on what to do if you lose your phone.
+
+### Fixed
+
+- Links pasted with spaces around them can be downloaded.
+
+### Security
+
+- Downloads only accept safe links from YouTube, SoundCloud and Bandcamp, radio stations can no
+  longer store unsafe links, and the release workflow has fewer permissions.
+
+## [0.19.0] - 2026-12-19
+
+### Added
+
+- With an outdated Cloudflare server, the app hides what it cannot do, says so once and lists in
+  Settings what is missing.
+
+### Changed
+
+- Similar songs are only songs you do not have yet, unless you choose to include your own, and more
+  are added when few are left.
+- The app waits a few seconds for a suggestion that is still being prepared instead of skipping it.
+
+## [0.18.0] - 2026-12-19
+
+### Added
+
+- Even volume between the songs stored on the device, on by default.
+- Crossfade from 0 to 12 seconds, off by default.
+- Similar songs in the queue, from your music and YouTube (Android).
+
+## [0.17.0] - 2026-12-18
+
+### Added
+
+- Download single songs from SoundCloud and Bandcamp links (Android). With your own Cloudflare, the
+  server must be updated.
+
+### Changed
+
+- When YouTube rejects a download, the app tries other ways by itself.
+- Lyrics are checked against several sources to avoid showing those of another song.
+- Android Auto tries to open the app when it is closed.
+
+### Fixed
+
+- Spotify playlists with the same name are no longer mixed together.
+
+## [0.16.2] - 2026-12-18
+
+### Added
+
+- Connect a browser to your Cloudflare library by scanning its QR code with the phone.
+
+### Fixed
+
+- "Music on another device" and the backup screen fit narrow phones.
+
+## [0.16.1] - 2026-12-18
+
+### Changed
+
+- The player no longer scrolls to the lyrics by itself, and shows no box when there are none.
+
+### Fixed
+
+- Lyrics that lagged behind the music: the version that best matches the song's length is chosen.
+
+## [0.16.0] - 2026-12-18
+
+There was no 0.15 release.
+
+### Added
+
+- Synced lyrics from LRCLIB in the full screen player; tap a line to jump to it.
+- Android Auto, with "Keep listening", liked songs and up to 5 pinned playlists.
+- "Download again" for songs whose file is damaged or missing.
+- Backup file with your playlists, likes and links, and a guide to use your music on another device.
+
+### Changed
+
+- When YouTube breaks downloads, the app tries a newer engine by itself and retries later.
+
+## [0.14.0] - 2026-12-16
+
+### Added
+
+- Move a playlist to Spotify or YouTube Music with a guided export, or open it on YouTube in groups
+  of 50 songs.
+- Two guided ways to bring Spotify playlists of more than 100 songs.
+
+## [0.13.0] - 2026-12-16
+
+### Added
+
+- Share a public Spotify playlist to Aske Stream to choose its songs and download them.
+
+### Changed
+
+- The Download screen shows the search first, then what is downloading and what just arrived.
+- The Cloudflare setup asks you to sign in before creating the key.
+
+## [0.12.0] - 2026-12-16
+
+### Added
+
+- Bring playlists from Spotify with a link or a file, and later fetch only the songs you added.
+
+### Changed
+
+- Statistics, if you accepted them, are sent within about 15 minutes.
+
+## [0.11.1] - 2026-12-16
+
+### Changed
+
+- Shorter addresses: `aske-hub.pages.dev` for shared links and `aske-stream.pages.dev` for the web
+  app. Old links still work.
+
+## [0.11.0] - 2026-12-16
+
+### Changed
+
+- The statistics question is a single sentence. If you accept, more anonymous data is sent, such as
+  features used, library size and types of errors. Anyone who had accepted is asked again.
+
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- Playlists whose songs stay out of the main library. With your own Cloudflare, the server must be
+  updated.
+- Optional anonymous usage statistics, with a single permission shared with the Recap. They can be
+  turned off and deleted in Settings.
+
+### Changed
+
+- Without internet, the music goes on with the songs stored on the device.
+- The queue and the current song are kept when the app is closed.
+
 ## [0.9.7] - 2026-11-28
 
 ### Changed
@@ -415,6 +657,27 @@ Complete notes for each published version are on
 are the notes that users read inside the app, written in Spanish; this changelog is their English
 summary.
 
+[unreleased]: https://github.com/Ando144/aske-stream/compare/v0.24.0...main
+[0.24.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.24.0
+[0.23.1]: https://github.com/Ando144/aske-stream/releases/tag/v0.23.1
+[0.23.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.23.0
+[0.22.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.22.0
+[0.21.1]: https://github.com/Ando144/aske-stream/releases/tag/v0.21.1
+[0.21.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.21.0
+[0.20.1]: https://github.com/Ando144/aske-stream/releases/tag/v0.20.1
+[0.20.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.20.0
+[0.19.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.19.0
+[0.18.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.18.0
+[0.17.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.17.0
+[0.16.2]: https://github.com/Ando144/aske-stream/releases/tag/v0.16.2
+[0.16.1]: https://github.com/Ando144/aske-stream/releases/tag/v0.16.1
+[0.16.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.16.0
+[0.14.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.14.0
+[0.13.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.13.0
+[0.12.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.12.0
+[0.11.1]: https://github.com/Ando144/aske-stream/releases/tag/v0.11.1
+[0.11.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.11.0
+[0.10.0]: https://github.com/Ando144/aske-stream/releases/tag/v0.10.0
 [0.9.7]: https://github.com/Ando144/aske-stream/releases/tag/v0.9.7
 [0.9.6]: https://github.com/Ando144/aske-stream/releases/tag/v0.9.6
 [0.9.5]: https://github.com/Ando144/aske-stream/releases/tag/v0.9.5

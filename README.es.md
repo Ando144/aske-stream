@@ -75,8 +75,12 @@ Una canción normal ocupa unos 4 MB, así que en 10 GB caben unas 2.500 cancione
 - Cola de reproducción, modo aleatorio que pone todas antes de repetir, repetición y temporizador
   para dormir.
 - Deslizar con el dedo para pasar de canción o para añadirla a la cola.
+- Letras sincronizadas, volumen parejo entre canciones y transición suave si la activas.
 - En «Este dispositivo», importar los archivos de música que ya tienes. Y copiar tu música de un
   sitio de guardado a otro.
+- Traer playlists de Spotify, o llevar las tuyas a Spotify o YouTube Music.
+- Guardar en un archivo una copia de tus playlists, «me gusta» y enlaces, sin el audio.
+- Con tu propio Cloudflare, ver los dispositivos conectados y cerrar la sesión de cualquiera.
 
 ### Música sin conexión
 
@@ -97,11 +101,16 @@ Una canción normal ocupa unos 4 MB, así que en 10 GB caben unas 2.500 cancione
 
 - Suena con la pantalla apagada, con controles en la notificación y en la pantalla de bloqueo.
 - Buscar en YouTube y descargar canciones o listas enteras en el propio móvil.
-- Compartir un enlace de YouTube o YouTube Music directamente con Aske Stream.
+- Descargar canciones sueltas con enlaces de SoundCloud y Bandcamp.
+- Compartir un enlace de YouTube, YouTube Music, SoundCloud, Bandcamp o Spotify directamente con
+  Aske Stream.
+- Canciones parecidas en la cola y dos mixes: «Mix de hoy», cada día, y «Novedades de la semana»,
+  cada lunes. Aprender de lo que escuchas es opcional y no sale del móvil.
+- Tres widgets para la pantalla de inicio, y Android Auto en el coche.
 - Actualizar la app desde dentro.
 
-La descarga desde YouTube es para uso personal. Respeta los derechos de autor y las condiciones de
-uso de YouTube, que la descarga puede incumplir: eres responsable de lo que descargas.
+La descarga es para uso personal. Respeta los derechos de autor y las condiciones de uso de YouTube
+y de las demás webs, que la descarga puede incumplir: eres responsable de lo que descargas.
 
 ### Con amigos
 

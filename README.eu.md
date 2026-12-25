@@ -73,8 +73,12 @@ Abesti arrunt batek 4 MB inguru hartzen ditu; beraz, 10 GB-tan 2.500 abesti ingu
 - Ilara, dena errepikatu baino lehen abesti guztiak jartzen dituen ausazko modua, errepikatzea eta
   lo egiteko tenporizadorea.
 - Irristatu hatzarekin abestia aldatzeko edo ilarara gehitzeko.
+- Letra sinkronizatuak, abestien arteko bolumen parekatua eta, nahi baduzu, trantsizio leuna.
 - «Gailu hau» erabilita, inportatu dagoeneko dituzun musika-fitxategiak. Eta kopiatu zure musika
   biltegi batetik bestera.
+- Ekarri zerrendak Spotifytik, edo eraman zureak Spotifyra edo YouTube Musicera.
+- Gorde fitxategi batean zure zerrenden, gogokoen eta esteken kopia bat, audiorik gabe.
+- Zure Cloudflare erabilita, ikusi konektatutako gailuak eta itxi edozeinen saioa.
 
 ### Konexiorik gabeko musika
 
@@ -95,12 +99,17 @@ Abesti arrunt batek 4 MB inguru hartzen ditu; beraz, 10 GB-tan 2.500 abesti ingu
 
 - Pantaila itzalita ere entzuten da, kontrolak jakinarazpenean eta blokeo-pantailan dituela.
 - Bilatu YouTuben eta deskargatu abestiak edo zerrenda osoak mugikorrean bertan.
-- Partekatu YouTube edo YouTube Music-eko esteka bat zuzenean Aske Stream-era.
+- Deskargatu abesti solteak SoundCloud eta Bandcamp-eko estekekin.
+- Partekatu YouTube, YouTube Music, SoundCloud, Bandcamp edo Spotify-ko esteka bat zuzenean Aske
+  Stream-era.
+- Antzeko abestiak ilaran, eta bi nahasketa: «Gaurko nahasketa», egunero, eta «Asteko berriak»,
+  astelehenero. Entzuten duzunetik ikastea aukerakoa da, eta ez da mugikorretik ateratzen.
+- Hiru widget hasierako pantailarako, eta Android Auto autoan.
 - Eguneratu aplikazioa barrutik.
 
-YouTubetik deskargatzea erabilera pertsonalerako da. Errespetatu egile-eskubideak eta YouTuben
-erabilera-baldintzak, deskargatzeak haiek urra ditzake eta: deskargatzen duzunaren erantzule zu
-zara.
+Deskargatzea erabilera pertsonalerako da. Errespetatu egile-eskubideak eta YouTuberen eta beste
+webguneen erabilera-baldintzak, deskargatzeak haiek urra ditzake eta: deskargatzen duzunaren
+erantzule zu zara.
 
 ### Lagunekin
 

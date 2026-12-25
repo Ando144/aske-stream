@@ -73,8 +73,12 @@ An average song takes about 4 MB, so 10 GB holds around 2,500 songs.
 - Search, sorting, liked songs and playlists, with folders, custom covers, pinning and merging.
 - Queue, shuffle that plays everything once before repeating, repeat and a sleep timer.
 - Swipe to go to the next song or to add a song to the queue.
+- Synced lyrics, even volume between songs and an optional crossfade.
 - On "This device", import the audio files you already have. Copy your music from one storage to
   another.
+- Bring playlists from Spotify, or take yours to Spotify or YouTube Music.
+- Save a backup file of your playlists, likes and links; it holds no audio.
+- With your own Cloudflare, see the connected devices and sign out any of them.
 
 ### Offline listening
 
@@ -95,11 +99,15 @@ An average song takes about 4 MB, so 10 GB holds around 2,500 songs.
 
 - Plays with the screen off, with controls in the notification and on the lock screen.
 - Search YouTube and download songs or whole playlists on the phone itself.
-- Share a link from YouTube or YouTube Music straight to Aske Stream.
+- Download single songs from SoundCloud and Bandcamp links.
+- Share a link from YouTube, YouTube Music, SoundCloud, Bandcamp or Spotify straight to Aske Stream.
+- Similar songs in the queue, plus two mixes: one every day and one with new songs every Monday.
+  Learning from what you play is optional and never leaves the phone.
+- Three home-screen widgets, and Android Auto in the car.
 - Updates from inside the app.
 
-Downloading from YouTube is meant for personal use. Respect copyright and YouTube's Terms of
-Service, which downloading may breach: you are responsible for what you download.
+Downloading is meant for personal use. Respect copyright and the terms of service of YouTube and
+the other sites, which downloading may breach: you are responsible for what you download.
 
 ### With friends
 
@@ -197,6 +205,7 @@ flowchart LR
 | [A Hub that never stores music](docs/adr/0010-aske-hub-and-jam.md)                        | Social features without hosting anyone's files  |
 | [Single-owner pairing](docs/adr/0003-single-owner-auth.md)                                | No accounts or passwords, and nothing is public |
 | [Opt-in statistics](docs/adr/0013-opt-in-listening-stats.md)                              | Listening history only with explicit consent    |
+| [Taste learnt on the device](docs/adr/0014-on-device-taste.md)                            | Recommendations without a profile on a server   |
 
 All of them are in the [decision records](docs/adr/README.md).
 
