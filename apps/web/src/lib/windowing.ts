@@ -34,3 +34,30 @@ export function visibleRange({ count, rowHeight, listTop, viewHeight }: WindowIn
     end: Math.min(count, Math.max(end, 2 * OVERSCAN)),
   };
 }
+
+/** One piece of a windowed list: a row to draw, or empty space in place of `rows` rows. */
+export type WindowSlot = { row: number } | { gap: 'before' | 'middle' | 'after'; rows: number };
+
+/**
+ * The pieces of a list from top to bottom. The `pinned` row is always drawn, in its own place:
+ * a row being dragged has to exist even when the list has scrolled away from where it was.
+ */
+export function windowSlots(
+  { start, end }: RowRange,
+  count: number,
+  pinned: number | null = null,
+): WindowSlot[] {
+  const rows = Array.from({ length: end - start }, (_, i) => start + i);
+  if (pinned !== null && pinned >= 0 && pinned < start) rows.unshift(pinned);
+  if (pinned !== null && pinned >= end && pinned < count) rows.push(pinned);
+
+  const slots: WindowSlot[] = [];
+  let next = 0;
+  for (const row of rows) {
+    if (row > next) slots.push({ gap: next === 0 ? 'before' : 'middle', rows: row - next });
+    slots.push({ row });
+    next = row + 1;
+  }
+  if (count > next) slots.push({ gap: 'after', rows: count - next });
+  return slots;
+}

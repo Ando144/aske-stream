@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
@@ -17,6 +17,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
+import { windowSlots } from '../lib/windowing';
+import { useWindowedRows } from './useWindowedRows';
 
 interface Props<T> {
   items: T[];
@@ -25,21 +27,34 @@ interface Props<T> {
   onMove: (from: number, to: number) => void;
   render: (item: T, index: number, handle: ReactNode) => ReactNode;
   handleLabel: string;
+  /** Draws only the rows near the screen; for long lists of equal rows that scroll in `.main`. */
+  windowed?: boolean;
 }
 
 /**
  * Drag-to-reorder list. Only the ⠿ handle starts a drag, so the list still
  * scrolls normally with a finger; keyboard users can move rows with space + arrows.
  */
-export function SortableList<T>({ items, keyOf, onMove, render, handleLabel }: Props<T>) {
+export function SortableList<T>({
+  items,
+  keyOf,
+  onMove,
+  render,
+  handleLabel,
+  windowed = false,
+}: Props<T>) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const keys = items.map((item, i) => keyOf(item, i));
+  const [dragged, setDragged] = useState<string | null>(null);
+  const rows = useWindowedRows(items.length, { rowSelector: '.sortable-row', enabled: windowed });
+  const slots = windowSlots(rows, items.length, dragged === null ? null : keys.indexOf(dragged));
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragged(null);
     if (!over || active.id === over.id) return;
     const from = keys.indexOf(String(active.id));
     const to = keys.indexOf(String(over.id));
@@ -47,13 +62,25 @@ export function SortableList<T>({ items, keyOf, onMove, render, handleLabel }: P
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={({ active }) => setDragged(String(active.id))}
+      onDragCancel={() => setDragged(null)}
+      onDragEnd={onDragEnd}
+    >
       <SortableContext items={keys} strategy={verticalListSortingStrategy}>
-        {items.map((item, i) => (
-          <SortableRow key={keys[i]} id={keys[i]!} handleLabel={handleLabel}>
-            {(handle) => render(item, i, handle)}
-          </SortableRow>
-        ))}
+        <div ref={rows.listRef}>
+          {slots.map((slot) =>
+            'gap' in slot ? (
+              <div key={slot.gap} style={{ height: slot.rows * rows.rowHeight }} aria-hidden />
+            ) : (
+              <SortableRow key={keys[slot.row]} id={keys[slot.row]!} handleLabel={handleLabel}>
+                {(handle) => render(items[slot.row]!, slot.row, handle)}
+              </SortableRow>
+            ),
+          )}
+        </div>
       </SortableContext>
     </DndContext>
   );

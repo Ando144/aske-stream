@@ -29,6 +29,7 @@ npm run db:migrate:local
 | `v22_mixes.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v23_long_list.py`                      | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v24_play_priority.py`                  | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v25_reorder.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -66,6 +67,10 @@ pause from outside (`window.__endInterruption()`) but not after a pause by the u
 drawn, without gaps (also with big text), that search, select all and play act on the whole list, that
 coming back to the app does not draw it again, and that a server that does not answer does not hold the
 opening screen.
+
+`v25_reorder.py` reorders a playlist of 1000 songs: few rows drawn and no gaps, and the saved order is
+right after dragging near, far with the list scrolling by itself (mouse and finger), with the keyboard
+and after cancelling with Escape. It reuses `v23_long_list.py`.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

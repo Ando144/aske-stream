@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visibleRange, WINDOW_MIN_ROWS } from '../src/lib/windowing';
+import { visibleRange, WINDOW_MIN_ROWS, windowSlots } from '../src/lib/windowing';
 
 const at = (scrolled: number, count = 2500) =>
   visibleRange({ count, rowHeight: 60, listTop: 300 - scrolled, viewHeight: 800 });
@@ -31,5 +31,50 @@ describe('visibleRange', () => {
     const below = visibleRange({ count: 100, rowHeight: 60, listTop: 9000, viewHeight: 800 });
     expect(below.start).toBe(0);
     expect(below.end).toBeGreaterThan(0);
+  });
+});
+
+describe('windowSlots', () => {
+  const range = { start: 3, end: 5 };
+
+  it('leaves the space of the rows not drawn', () => {
+    expect(windowSlots(range, 9)).toEqual([
+      { gap: 'before', rows: 3 },
+      { row: 3 },
+      { row: 4 },
+      { gap: 'after', rows: 4 },
+    ]);
+    expect(windowSlots({ start: 0, end: 2 }, 2)).toEqual([{ row: 0 }, { row: 1 }]);
+    expect(windowSlots({ start: 0, end: 0 }, 0)).toEqual([]);
+  });
+
+  it('keeps the pinned row in its place, above, below or inside the range', () => {
+    expect(windowSlots(range, 9, 1)).toEqual([
+      { gap: 'before', rows: 1 },
+      { row: 1 },
+      { gap: 'middle', rows: 1 },
+      { row: 3 },
+      { row: 4 },
+      { gap: 'after', rows: 4 },
+    ]);
+    expect(windowSlots(range, 9, 8)).toEqual([
+      { gap: 'before', rows: 3 },
+      { row: 3 },
+      { row: 4 },
+      { gap: 'middle', rows: 3 },
+      { row: 8 },
+    ]);
+    expect(windowSlots(range, 9, 4)).toEqual(windowSlots(range, 9));
+  });
+
+  it('always adds up to the whole list, and ignores a pinned row that is gone', () => {
+    for (let pinned = -1; pinned <= 9; pinned++) {
+      const total = windowSlots(range, 9, pinned).reduce(
+        (sum, slot) => sum + ('gap' in slot ? slot.rows : 1),
+        0,
+      );
+      expect(total).toBe(9);
+    }
+    expect(windowSlots(range, 9, -1)).toEqual(windowSlots(range, 9));
   });
 });

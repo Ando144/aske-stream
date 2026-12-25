@@ -160,6 +160,7 @@ export function PlaylistView({ id, liked = false }: { id?: string; liked?: boole
 
       {reordering ? (
         <SortableList
+          windowed
           items={tracks}
           keyOf={(tr) => tr.id}
           handleLabel={t('queue.drag')}
