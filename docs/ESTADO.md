@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-24
+Actualizado: 2026-12-25
 
 ## Hecho
 
@@ -16,7 +16,7 @@ Actualizado: 2026-12-24
   - Hechas también las cinco mejoras menores de la revisión. Queda un caso rarísimo en `DownloadService.onResult`: si el límite de 6 h de Android coincide con una interrupción, una canción podría bajarse dos veces.
 - Probar en un móvil. v0.23.1: deslizar rápido por una lista larga, texto del sistema grande y abrir con mala cobertura. Fase 19: chispa y permiso, que los mixes se bajen solos con wifi, cambio de día y de lunes, y actualizar desde la 0.22 sin perder nada. De antes: widgets con la batería restringida (debe salir «Toca para seguir escuchando»), Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos, restaurar copia; de la v0.21.0, nombre automático del dispositivo y cierre de sesión.
 - Hecho en `main` después de la v0.24.0, sin publicar ni desplegar: los artículos de ayuda se cargan aparte, unos 5 s después de abrir (el archivo principal baja de 495 a 301 KB comprimidos; si una parte no carga sale un aviso, `components/lazyPart.tsx`), y `/api/library` mira la versión antes de leer las canciones (cada servidor lo gana al actualizarse, sin obligar).
-- Optimización pendiente: miniaturas de portadas. Sin urgencia: con Cloudflare desvinculado, una descarga a medias puede frenar la descarga previa; `useSimilar` es una función demasiado larga (partirla después de probar la 0.24 en el móvil). Reordenar una playlist muy larga aún dibuja todas las filas. Descartado avisar menos de la posición a la notificación: el plugin reutiliza la última posición al pausar y saldría un minuto equivocado.
+- Optimización pendiente, sin urgencia: con Cloudflare desvinculado, una descarga a medias puede frenar la descarga previa; `useSimilar` es una función demasiado larga (partirla después de probar la 0.24 en el móvil). Reordenar una playlist muy larga aún dibuja todas las filas. Descartado avisar menos de la posición a la notificación: el plugin reutiliza la última posición al pausar y saldría un minuto equivocado.
 - PR de Dependabot #14 (npm) y #6 (Gradle 9.9.4) fusionados el 2026-12-24, después de la v0.24.0; no queda ninguno abierto. Con Gradle 9.9.4 el APK compila en CI, pero aún no se ha publicado ninguno.
 
 ## Decisiones tomadas (y por qué)
@@ -26,6 +26,7 @@ Actualizado: 2026-12-24
 - Sesiones por dispositivo en D1 (fase 17): caducan a los 400 días sin usarlas, cualquiera conectado puede cerrar las demás y no hay aviso al conectarse uno nuevo — una sola persona y sin cuentas.
 - Capacitor 9: mínimo Android 8 (lo exige), `targetSdk` 36 (37 limita el audio en segundo plano) y R8 apagado (podría romper yt-dlp y los plugins propios).
 - Gusto (fase 19): porcentaje escuchado, no minutos; 60 % reciente (vida media 7 días) y 40 % de fondo (60 días), sin reinicio semanal — se adapta a la semana sin olvidar. La lista de sugeridas ya sonadas se guarda aunque se diga «No», solo para no repetirlas.
+- Sin miniaturas de portadas (medido el 2026-12-25 en el ordenador, 1.000 canciones y CPU frenada 4 veces): con portadas de 160 px en vez de 512, deslizar mejora un 6 % y rellenar la pantalla, unos 35 ms. Solo ahorrarían datos la primera vez que se ven portadas de la nube (unos 12 MB en vez de 72 por 1.000), y eso obliga a crearlas al subir y a actualizar cada servidor.
 - Listas largas con código propio (`useWindowedRows`), sin librería; a cambio, Ctrl+F del navegador solo encuentra lo dibujado. Si Cloudflare responde tarde que la sesión no vale, se pide emparejar entonces — abrir rápido importa más.
 
 ## Problemas conocidos
