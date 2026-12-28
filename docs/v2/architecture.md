@@ -129,6 +129,7 @@ Average song ≈ 3.5 min ≈ **4 MB** (YouTube's Opus audio, stored without re-e
 | 18  | Capacitor 9 with Node 24, AGP 9 and Gradle 9; Android 8 or later. Published in v0.22.0 and tested on a phone, except Android Auto                                         | ✅     |
 | 19  | On-device taste learning (own permission), the similar-songs spark in the player and daily and weekly mixes. Android only. Published in v0.23.0                           | ✅     |
 | 20  | Mixes downloaded before they show, download priorities, a play button that answers and music that carries on after another app. Android only. Published in v0.24.0        | ✅     |
+| 21  | Study mode: a ring to set the time, music that carries on at the end and optional allowed apps watched by a guard (ADR 0015). v0.25.0; not tested on a phone yet          | ✅     |
 
 Done between phases 1 and 2 (owner feedback): bulk selection and "Add songs" picker, queue with
 two sections and drag & drop, swipe to queue, playlist reordering, Podcasts section (resume,

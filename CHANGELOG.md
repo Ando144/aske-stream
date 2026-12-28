@@ -6,13 +6,29 @@ All notable changes to Aske Stream are listed here, newest first. The format fol
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-28
+
+### Added
+
+- Study mode can leave some apps allowed: if you open one that is not on your list, you are brought
+  back to Aske. It is optional, asks for usage access and "display over other apps" (only the first
+  on Android 8 and 9), and the list stays on the phone (Android).
+
 ### Changed
 
+- New study screens built around a ring you drag to choose the minutes. Volume, music and background
+  sound are behind a "Sound" button while you study.
+- When a study session ends, the music carries on after the chime instead of pausing.
 - Reordering a playlist of more than 60 songs draws only the rows near the screen, so picking up a
   song no longer freezes long playlists.
 - The help centre loads on its own shortly after opening, which makes the first download of the app
   about 40 % smaller.
 - Your own Cloudflare server checks whether the library changed before reading the songs.
+
+### Fixed
+
+- The study screen no longer rotates or zooms during a session, and warnings no longer move it.
+- A study session recovered after closing the app sets its end chime again (Android).
 
 ## [0.24.0] - 2026-12-24
 
