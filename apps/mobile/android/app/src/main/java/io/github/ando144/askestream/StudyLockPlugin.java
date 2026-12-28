@@ -6,6 +6,7 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSObject;
@@ -15,7 +16,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * Study mode helpers: screen pinning (Android asks the user to confirm) and an
+ * Study mode helpers: screen pinning (Android asks the user to confirm), the portrait lock and an
  * end-of-session chime that also rings when the web view is asleep.
  */
 @CapacitorPlugin(name = "StudyLock")
@@ -45,6 +46,19 @@ public class StudyLockPlugin extends Plugin {
             } catch (Exception ignored) {
                 // Not pinned: nothing to undo.
             }
+            call.resolve();
+        });
+    }
+
+    /** Keeps the screen upright during a session. Large screens ignore it since Android 16. */
+    @PluginMethod
+    public void setPortrait(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        Activity activity = getActivity();
+        activity.runOnUiThread(() -> {
+            activity.setRequestedOrientation(
+                on ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            );
             call.resolve();
         });
     }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="study_channel">Ikasketa modua</string>
     <string name="auto_open_app">Ireki Aske Stream mugikorrean behin</string>
     <string name="auto_open_app_hint">Gero autotik aukeratu ahal izango duzu musika</string>
     <string name="auto_opening">Aske Stream irekitzen ari da…</string>

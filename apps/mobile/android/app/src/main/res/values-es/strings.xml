@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="study_channel">Modo estudio</string>
     <string name="auto_open_app">Abre Aske Stream en el móvil una vez</string>
     <string name="auto_open_app_hint">Después podrás elegir música desde el coche</string>
     <string name="auto_opening">Aske Stream se está abriendo…</string>

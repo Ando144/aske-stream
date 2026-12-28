@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Cleartext is needed because many radio stations only broadcast over http://.
          The app only loads http for those audio streams; see docs/android.md. -->
@@ -57,6 +58,16 @@
         <receiver
             android:name=".StudyChimeReceiver"
             android:exported="false" />
+
+        <!-- Study mode with allowed apps: brings Aske back if another app is opened during a session. -->
+        <service
+            android:name=".StudyGuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Study session the user starts: returns to the app if an app they did not allow is opened" />
+        </service>
 
         <!-- Home-screen widgets: the launcher must be able to reach them, so they are exported. -->
         <receiver
@@ -133,4 +144,35 @@
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
+    <!-- Study mode with allowed apps: the guard runs as a foreground service for the whole session. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Study mode with allowed apps: know which app is in front. You grant it in Settings. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Study mode with allowed apps: open Aske again from the background. You grant it in Settings. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Study mode: the only other apps this one needs to see. -->
+    <queries>
+        <!-- Apps with an icon, to choose the allowed ones. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Home screen, phone, clock and keyboards are never blocked. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
 </manifest>
