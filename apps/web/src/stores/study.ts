@@ -1,18 +1,30 @@
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { loadValue, savePref } from '../lib/storage';
-import { StudyLock, type PinState } from '../native/studyLock';
+import { isNative } from '../native/platform';
+import { StudyGuard } from '../native/studyGuard';
+import { StudyLock } from '../native/studyLock';
 import { setAmbientLevel, stopAllAmbient, type AmbientId } from '../study/ambient';
+import {
+  engageLock,
+  onLockChange,
+  pollLock,
+  releaseLock,
+  switchToPin,
+  type AllowedApp,
+  type LockState,
+} from '../study/lock';
 import { buildStudyQueue } from '../study/queue';
 import type { StudyRecord } from '../study/records';
 import { getStudyRepo } from '../study/repo';
 import {
-  CHIME_TOTAL_MS,
+  chimeWaitMs,
   clampStudyMinutes,
   createSession,
   musicFactor,
   restoreDecision,
   studiedMinutes,
+  type LockMode,
   type StudySession,
   type StudySource,
 } from '../study/session';
@@ -33,12 +45,15 @@ interface StudyChoice {
 interface StudyState {
   phase: StudyPhase;
   session: StudySession | null;
-  pin: PinState;
+  lock: LockState;
+  /** Apps that may be opened while studying; none means the screen is pinned. */
+  allowedApps: AllowedApp[];
+  setAllowedApps: (apps: AllowedApp[]) => void;
   lastResult: { minutes: number; completed: boolean } | null;
   fellBack: boolean;
   ambient: Ambient;
   lastChoice: StudyChoice;
-  start: (minutes: number, source: StudySource) => Promise<void>;
+  start: (minutes: number, source: StudySource, lock?: LockMode) => Promise<void>;
   changeSource: (source: StudySource) => void;
   setAmbient: (id: AmbientId, level: number) => void;
   repin: () => Promise<void>;
@@ -50,11 +65,16 @@ const SESSION_KEY = 'study-session';
 const AMBIENT_KEY = 'study-ambient';
 const LAST_KEY = 'study-last';
 const VOLUME_KEY = 'study-base-volume';
-const PIN_POLL_TICKS = 2;
+const APPS_KEY = 'study-allowed-apps';
+const LOCK_POLL_TICKS = 2;
+const RESTORE_STEPS = 6;
+const RESTORE_STEP_MS = 200;
 
 // Plumbing kept outside zustand: the UI does not render it.
 let interval: ReturnType<typeof setInterval> | null = null;
 let baseVolume: number | null = null;
+// Last volume set by the study mode: a different current one means the user moved it.
+let appliedVolume: number | null = null;
 let ticks = 0;
 let finishing = false;
 
@@ -68,23 +88,49 @@ function stopTick() {
   interval = null;
 }
 
-function restoreVolume() {
-  if (baseVolume === null) return;
-  usePlayer.getState().setVolume(baseVolume);
+function setStudyVolume(volume: number) {
+  usePlayer.getState().setVolume(volume);
+  appliedVolume = volume;
+}
+
+function movedByUser(volume: number) {
+  return appliedVolume !== null && volume !== appliedVolume;
+}
+
+function forgetVolume() {
   baseVolume = null;
+  appliedVolume = null;
   savePref(VOLUME_KEY, null);
+}
+
+/**
+ * Gives the volume back in `steps` (1 = at once). A volume chosen by the user wins. A muted
+ * player is left alone (setVolume would unmute it) and the value is kept for later.
+ */
+async function restoreVolume(steps: number) {
+  if (baseVolume === null) return;
+  const from = usePlayer.getState().volume;
+  for (let step = 1; step <= steps; step += 1) {
+    if (steps > 1) await new Promise((resolve) => setTimeout(resolve, RESTORE_STEP_MS));
+    const { volume, muted } = usePlayer.getState();
+    if (movedByUser(volume)) break;
+    if (muted) return;
+    setStudyVolume(step === steps ? baseVolume : from + ((baseVolume - from) * step) / steps);
+  }
+  forgetVolume();
 }
 
 function applyVolume(session: StudySession, now: number) {
   const factor = musicFactor(session, now);
   if (factor >= 1) return;
-  const player = usePlayer.getState();
-  if (baseVolume === null) {
-    baseVolume = player.volume;
+  const { volume, muted } = usePlayer.getState();
+  if (muted) return;
+  if (baseVolume === null || movedByUser(volume)) {
+    baseVolume = volume;
     // Kept on disk so a killed app can still give the volume back.
     savePref(VOLUME_KEY, baseVolume);
   }
-  player.setVolume(baseVolume * factor);
+  setStudyVolume(baseVolume * factor);
 }
 
 function applyAmbient(levels: Ambient) {
@@ -123,27 +169,22 @@ async function saveRecord(session: StudySession, now: number, completed: boolean
   }
 }
 
-async function releasePin() {
+function silenceAmbient() {
   try {
-    await StudyLock.cancelChime();
+    stopAllAmbient();
   } catch (e) {
-    reportError('could not cancel the chime', e);
-  }
-  try {
-    await StudyLock.unpin();
-  } catch (e) {
-    reportError('could not release the pinned screen', e);
+    reportError('could not stop the ambient sound', e);
   }
 }
 
-async function playChime(session: StudySession) {
+/** The music keeps playing: it is only lowered while the chime sounds. */
+async function playChime(session: StudySession, waitMs: number) {
   try {
     await StudyLock.chimeNow({ endsAt: session.endsAt });
   } catch (e) {
     reportError('could not play the chime', e);
   }
-  await new Promise((resolve) => setTimeout(resolve, CHIME_TOTAL_MS));
-  usePlayer.getState().pause();
+  if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
 }
 
 async function finish(completed: boolean) {
@@ -160,26 +201,23 @@ async function finish(completed: boolean) {
 async function endSession(session: StudySession, completed: boolean) {
   stopTick();
   const now = Date.now();
-  if (completed) await playChime(session);
-  restoreVolume();
-  stopAllAmbient();
-  await releasePin();
+  silenceAmbient();
+  try {
+    if (completed) await playChime(session, chimeWaitMs(session, now));
+    await restoreVolume(completed ? RESTORE_STEPS : 1);
+  } finally {
+    await releaseLock();
+  }
   await saveRecord(session, now, completed);
   savePref(SESSION_KEY, null);
   const minutes = studiedMinutes(session, now);
   useStudy.setState({
     phase: completed ? 'done' : 'idle',
     session: null,
-    pin: 'none',
+    lock: 'off',
     lastResult: { minutes, completed },
   });
   if (!completed) toast(t('study.gaveUp', { minutes }));
-}
-
-function refreshPin() {
-  StudyLock.status()
-    .then(({ pin }) => useStudy.setState({ pin }))
-    .catch((e) => console.error('could not read the pin state', e));
 }
 
 function tick() {
@@ -187,13 +225,14 @@ function tick() {
   if (!session) return;
   const now = Date.now();
   if (now >= session.endsAt) {
-    applyVolume(session, now);
+    // Nothing left of the chime (the page woke late): lowering the music would be pointless.
+    if (chimeWaitMs(session, now) > 0) applyVolume(session, now);
     void finish(true);
     return;
   }
   applyVolume(session, now);
   ticks += 1;
-  if (ticks % PIN_POLL_TICKS === 0) refreshPin();
+  if (ticks % LOCK_POLL_TICKS === 0) void pollLock();
 }
 
 function startTick() {
@@ -202,20 +241,20 @@ function startTick() {
   interval = setInterval(tick, 1000);
 }
 
-async function pinScreen() {
-  try {
-    await StudyLock.pin();
-  } catch (e) {
-    reportError('could not pin the screen', e, 'study.err.pin');
-  }
+function isAllowedApp(v: unknown): v is AllowedApp {
+  if (typeof v !== 'object' || v === null) return false;
+  const { id, label } = v as Record<string, unknown>;
+  return typeof id === 'string' && id !== '' && typeof label === 'string' && label !== '';
 }
 
-async function scheduleChime(endsAt: number) {
-  try {
-    await StudyLock.scheduleChime({ endsAt });
-  } catch (e) {
-    reportError('could not schedule the chime', e, 'study.err.pin');
-  }
+function loadAllowedApps(): AllowedApp[] {
+  const saved = loadValue<unknown>(APPS_KEY, []);
+  return Array.isArray(saved) ? saved.filter(isAllowedApp) : [];
+}
+
+function lockFor(session: StudySession) {
+  const allowed = useStudy.getState().allowedApps.map((app) => app.id);
+  return engageLock(session, allowed);
 }
 
 const DEFAULT_CHOICE: StudyChoice = { minutes: 25, source: { kind: 'library' } };
@@ -223,13 +262,19 @@ const DEFAULT_CHOICE: StudyChoice = { minutes: 25, source: { kind: 'library' } }
 export const useStudy = create<StudyState>((set, get) => ({
   phase: 'idle',
   session: null,
-  pin: 'none',
+  lock: 'off',
+  allowedApps: loadAllowedApps(),
   lastResult: null,
   fellBack: false,
   ambient: loadValue<Ambient>(AMBIENT_KEY, {}),
   lastChoice: loadValue<StudyChoice>(LAST_KEY, DEFAULT_CHOICE),
 
-  async start(minutes, source) {
+  setAllowedApps(apps) {
+    savePref(APPS_KEY, apps);
+    set({ allowedApps: apps });
+  },
+
+  async start(minutes, source, lock) {
     if (get().phase === 'running') return;
     const { ids, fellBack } = queueFor(source);
     if (ids.length === 0) {
@@ -238,20 +283,15 @@ export const useStudy = create<StudyState>((set, get) => ({
     }
     useSleepTimer.getState().cancel();
     playQueue(ids, source);
-    const session = createSession(Date.now(), minutes, source, crypto.randomUUID());
+    const mode = lock ?? (get().allowedApps.length ? 'guard' : 'pin');
+    const session = createSession(Date.now(), minutes, source, crypto.randomUUID(), mode);
     const lastChoice = { minutes: clampStudyMinutes(minutes), source };
     savePref(SESSION_KEY, session);
     savePref(LAST_KEY, lastChoice);
-    set({ phase: 'running', session, fellBack, lastChoice, lastResult: null, pin: 'none' });
+    set({ phase: 'running', session, fellBack, lastChoice, lastResult: null });
     applyAmbient(get().ambient);
     startTick();
-    await scheduleChime(session.endsAt);
-    // The session may have ended (giveUp) while the chime was being scheduled.
-    if (get().session?.id !== session.id) {
-      await releasePin();
-      return;
-    }
-    await pinScreen();
+    await lockFor(session);
   },
 
   changeSource(source) {
@@ -277,7 +317,12 @@ export const useStudy = create<StudyState>((set, get) => ({
   },
 
   async repin() {
-    await pinScreen();
+    const { session } = get();
+    if (!session) return;
+    const next: StudySession = { ...session, lock: 'pin' };
+    savePref(SESSION_KEY, next);
+    set({ session: next });
+    await switchToPin();
   },
 
   giveUp: () => finish(false),
@@ -287,28 +332,39 @@ export const useStudy = create<StudyState>((set, get) => ({
   },
 }));
 
+onLockChange((lock) => useStudy.setState({ lock }));
+
 function restoreSavedVolume(resuming: boolean) {
   const saved = loadValue<number | null>(VOLUME_KEY, null);
   if (typeof saved !== 'number') return;
-  if (resuming) {
+  const { volume, muted } = usePlayer.getState();
+  if (resuming || muted) {
     baseVolume = saved;
+    appliedVolume = resuming ? null : volume;
     return;
   }
   usePlayer.getState().setVolume(saved);
-  savePref(VOLUME_KEY, null);
+  forgetVolume();
 }
 
 /** Resumes (or closes) a session saved before the app was reloaded or killed. */
 export function restoreStudySession(): void {
   const decision = restoreDecision(loadValue<unknown>(SESSION_KEY, null), Date.now());
   restoreSavedVolume(decision.kind === 'resume');
-  if (decision.kind === 'none') return;
+  if (decision.kind === 'none') {
+    // A watcher left over from a session that is no longer saved.
+    if (isNative) {
+      StudyGuard.stop().catch((e) => console.error('could not stop the app watcher', e));
+    }
+    return;
+  }
   const { session } = decision;
   if (decision.kind === 'resume') {
     useStudy.setState({ phase: 'running', session });
     applyAmbient(useStudy.getState().ambient);
     startTick();
-    void pinScreen();
+    // Neither the alarm nor the watcher survives a phone restart.
+    void lockFor(session);
     return;
   }
   const now = Date.now();
@@ -318,7 +374,7 @@ export function restoreStudySession(): void {
     lastResult: { minutes: studiedMinutes(session, now), completed: true },
   });
   savePref(SESSION_KEY, null);
-  void saveRecord(session, now, true).then(releasePin);
+  void saveRecord(session, now, true).then(releaseLock);
 }
 
 restoreStudySession();

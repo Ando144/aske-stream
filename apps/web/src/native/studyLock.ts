@@ -12,6 +12,8 @@ export interface StudyLockPlugin {
   /** Exact alarm at endsAt that plays the chime if JS has not done it. */
   scheduleChime(o: { endsAt: number }): Promise<{ exact: boolean }>;
   cancelChime(): Promise<void>;
+  /** Holds the screen upright (true) or lets it follow the phone again (false). */
+  setPortrait(o: { on: boolean }): Promise<void>;
   /** Plays the 3 bells now, unless lastChimedEndsAt === endsAt. Cancels the alarm. */
   chimeNow(o: { endsAt: number }): Promise<void>;
   /** Opens Android Security settings (where "App pinning" lives). */

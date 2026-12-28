@@ -29,6 +29,7 @@ export default defineConfig(({ mode }) => ({
             { find: /^.*\/native\/qrScanner$/, replacement: fake('qrScanner.ts') },
             { find: /^.*\/native\/cloudflareApi$/, replacement: fake('cloudflareApi.ts') },
             { find: /^.*\/native\/studyLock$/, replacement: fake('studyLock.ts') },
+            { find: /^.*\/native\/studyGuard$/, replacement: fake('studyGuard.ts') },
             { find: /^.*\/native\/shareTarget$/, replacement: fake('shareTarget.ts') },
             { find: /^.*\/native\/auto$/, replacement: fake('auto.ts') },
             { find: /^.*\/native\/spotify$/, replacement: fake('spotify.ts') },

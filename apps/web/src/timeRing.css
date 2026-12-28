@@ -1,0 +1,124 @@
+/* Study time ring (TimeRing / TimeDial) */
+.time-ring {
+  position: relative;
+  flex: none;
+  align-self: center;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.time-ring-setup {
+  width: min(72vw, 36vh, 280px);
+}
+
+.time-ring-focus {
+  width: min(82vw, 40vh, 320px);
+}
+
+.time-ring-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.time-ring-svg circle {
+  fill: none;
+  stroke-width: 18;
+}
+
+.time-ring-track {
+  stroke: var(--bg-hover);
+}
+
+.time-ring-laps {
+  stroke: var(--accent-soft);
+}
+
+.time-ring-arc {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+.time-ring-focus .time-ring-arc {
+  transition: stroke-dasharray 1s linear;
+}
+
+/* Touch area of 48px or more around the 34-unit knob. */
+.time-ring-knob {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: max(48px, 11.333cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+}
+
+.time-ring-knob::before {
+  content: '';
+  width: 11.333cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-strong) 40%, var(--text) 43%);
+}
+
+.time-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.time-ring-content {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.time-ring-value {
+  font-size: 25.7cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.time-ring-focus .time-ring-value {
+  font-size: 22cqw;
+}
+
+.time-ring-label {
+  margin-top: 2.8cqw;
+  color: var(--text-muted);
+  font-size: 5.4cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-ring-edit {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time-ring-focus .time-ring-arc {
+    transition: none;
+  }
+}

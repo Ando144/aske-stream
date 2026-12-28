@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHIME_TOTAL_MS,
   DUCK_LEVEL,
   FADE_MS,
+  chimeWaitMs,
   clampStudyMinutes,
   createSession,
   formatClock,
@@ -44,6 +46,15 @@ describe('session', () => {
   });
 });
 
+describe('chimeWaitMs', () => {
+  it('takes off the delay and is never negative', () => {
+    expect(chimeWaitMs(s, s.endsAt)).toBe(CHIME_TOTAL_MS);
+    expect(chimeWaitMs(s, s.endsAt + 1000)).toBe(CHIME_TOTAL_MS - 1000);
+    expect(chimeWaitMs(s, s.endsAt + 60 * MIN)).toBe(0);
+    expect(chimeWaitMs(s, s.endsAt - 500)).toBe(CHIME_TOTAL_MS);
+  });
+});
+
 describe('restoreDecision', () => {
   it('decides none, resume and ended', () => {
     expect(restoreDecision(null, s.startedAt)).toEqual({ kind: 'none' });
@@ -58,6 +69,15 @@ describe('restoreDecision', () => {
     expect(restoreDecision({ ...s, startedAt: Infinity }, 0).kind).toBe('none');
     expect(restoreDecision({ ...s, source: { kind: 'playlist' } }, 0).kind).toBe('none');
     expect(restoreDecision({ ...s, source: { kind: 'zzz' } }, 0).kind).toBe('none');
+  });
+});
+
+describe('lock mode of a saved session', () => {
+  it('is pin unless it says guard', () => {
+    const { lock: _lock, ...old } = s;
+    expect(restoreDecision(old, s.startedAt)).toEqual({ kind: 'resume', session: s });
+    const guarded = { ...s, lock: 'guard' };
+    expect(restoreDecision(guarded, s.startedAt)).toEqual({ kind: 'resume', session: guarded });
   });
 });
 

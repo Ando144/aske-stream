@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Lock } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useStudy } from '../../stores/study';
 import { holdDone, holdProgress, press, release, type HoldState } from '../../study/hold';
@@ -43,21 +44,10 @@ export function HoldToExit() {
   }, [hold]);
 
   const holding = hold.pressedAt !== null;
+  const released = tooSoon && !holding;
+  const text = holding ? 'study.holdKeep' : released ? 'study.holdReleased' : 'study.hold';
   return (
     <div className="study-hold">
-      <button
-        type="button"
-        className="btn study-hold-btn"
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerCancel={stop}
-        onPointerLeave={stop}
-        onContextMenu={(e) => e.preventDefault()}
-        onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && start()}
-        onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && stop()}
-      >
-        {holding ? t('study.holdKeep') : t('study.hold')}
-      </button>
       <div
         className="study-hold-bar"
         role="progressbar"
@@ -68,7 +58,20 @@ export function HoldToExit() {
       >
         <div className="study-hold-fill" style={{ width: `${progress * 100}%` }} />
       </div>
-      {tooSoon && !holding && <p className="small muted">{t('study.holdReleased')}</p>}
+      <button
+        type="button"
+        className="study-hold-btn"
+        onPointerDown={start}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onPointerLeave={stop}
+        onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && start()}
+        onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && stop()}
+      >
+        <Lock size={18} aria-hidden />
+        <span className={released ? 'study-hold-released' : undefined}>{t(text)}</span>
+      </button>
     </div>
   );
 }

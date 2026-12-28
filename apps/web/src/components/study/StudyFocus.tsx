@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Pause, Play, SkipForward } from 'lucide-react';
-import { useT } from '../../i18n';
-import { StudyLock } from '../../native/studyLock';
-import { usePlayer } from '../../stores/player';
+import { Volume2 } from 'lucide-react';
+import { useI18n, useT } from '../../i18n';
 import { useStudy } from '../../stores/study';
 import { formatClock, remainingMs, type StudySession } from '../../study/session';
-import { Sheet } from '../Sheet';
-import { AmbientMixer } from './AmbientMixer';
+import { AllowedAppsRow } from './AllowedAppsRow';
 import { HoldToExit } from './HoldToExit';
-import { SourcePicker } from './SourcePicker';
+import { LockNotice } from './LockNotice';
+import { SoundSheet } from './SoundSheet';
+import { StudySong } from './StudySong';
+import { TimeRing } from './TimeRing';
 
 function useRemaining(session: StudySession): number {
   const [now, setNow] = useState(Date.now);
@@ -19,120 +19,57 @@ function useRemaining(session: StudySession): number {
   return remainingMs(session, now);
 }
 
-function PinBanner() {
+/** The ring empties as the session goes by. */
+function RingClock({ session }: { session: StudySession }) {
   const t = useT();
-  const pin = useStudy((s) => s.pin);
-  if (pin === 'pinned' || pin === 'locked') return null;
-  const openSettings = () =>
-    StudyLock.openPinSettings().catch((e) => console.error('could not open the settings', e));
+  const remaining = useRemaining(session);
+  const clock = formatClock(remaining);
   return (
-    <div className="banner study-pin-banner" role="status">
-      <p>{t('study.notPinned')}</p>
-      <p className="small muted">{t('study.pinSettingsHint')}</p>
-      <div className="row">
-        <button className="btn primary" onClick={() => void useStudy.getState().repin()}>
-          {t('study.pinAgain')}
-        </button>
-        <button className="btn" onClick={openSettings}>
-          {t('study.pinSettings')}
-        </button>
-      </div>
+    <div className="study-ring">
+      <TimeRing size="focus" fraction={remaining / (session.plannedMin * 60_000)}>
+        <div
+          className="time-ring-value study-clock"
+          role="timer"
+          aria-label={t('study.remaining', { time: clock })}
+        >
+          {clock}
+        </div>
+        <div className="time-ring-label">{t('study.of', { minutes: session.plannedMin })}</div>
+      </TimeRing>
     </div>
   );
 }
 
-function MusicControls() {
+function FocusHeader({ session }: { session: StudySession }) {
   const t = useT();
-  const isPlaying = usePlayer((s) => s.isPlaying);
-  const volume = usePlayer((s) => s.volume);
+  const language = useI18n((s) => s.language);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const time = new Date(session.endsAt).toLocaleTimeString(language, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   return (
-    <div className="study-section">
-      <div className="study-controls">
-        <button
-          className="icon-btn study-round"
-          aria-label={isPlaying ? t('common.pause') : t('common.play')}
-          onClick={() => usePlayer.getState().togglePlay()}
-        >
-          {isPlaying ? <Pause size={32} /> : <Play size={32} />}
-        </button>
-        <button
-          className="icon-btn study-round"
-          aria-label={t('player.next')}
-          onClick={() => usePlayer.getState().next()}
-        >
-          <SkipForward size={32} />
-        </button>
-      </div>
-      <label className="study-slider">
-        <span>{t('study.volume')}</span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={Math.round(volume * 100)}
-          aria-label={t('study.volume')}
-          onChange={(e) => usePlayer.getState().setVolume(Number(e.target.value) / 100)}
-        />
-      </label>
-    </div>
-  );
-}
-
-function ChangeMusic({ session }: { session: StudySession }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className="btn" onClick={() => setOpen(true)}>
-        {t('study.source')}: {t('study.change')}
+    <header className="study-top">
+      <p className="study-ends">{t('study.endsAt', { time })}</p>
+      <button type="button" className="study-sound-btn" onClick={() => setSoundOpen(true)}>
+        <Volume2 size={22} aria-hidden />
+        {t('study.sound')}
       </button>
-      {open && (
-        <Sheet onClose={() => setOpen(false)} label={t('study.source')}>
-          <div className="sheet-body">
-            <h2>{t('study.source')}</h2>
-            <SourcePicker
-              value={session.source}
-              onChange={(source) => {
-                useStudy.getState().changeSource(source);
-                setOpen(false);
-              }}
-            />
-          </div>
-        </Sheet>
-      )}
-    </>
+      {soundOpen && <SoundSheet source={session.source} onClose={() => setSoundOpen(false)} />}
+    </header>
   );
 }
 
 export function StudyFocus() {
-  const t = useT();
   const session = useStudy((s) => s.session);
-  const fellBack = useStudy((s) => s.fellBack);
   if (!session) return null;
-  return <FocusScreen session={session} fellBack={fellBack} t={t} />;
-}
-
-function FocusScreen({
-  session,
-  fellBack,
-  t,
-}: {
-  session: StudySession;
-  fellBack: boolean;
-  t: ReturnType<typeof useT>;
-}) {
-  const remaining = useRemaining(session);
-  const clock = formatClock(remaining);
   return (
     <div className="page study-focus">
-      <PinBanner />
-      <div className="study-clock" role="timer" aria-label={t('study.remaining', { time: clock })}>
-        {clock}
-      </div>
-      {fellBack && <p className="banner small">{t('study.fellBack')}</p>}
-      <MusicControls />
-      <ChangeMusic session={session} />
-      <AmbientMixer />
+      <FocusHeader session={session} />
+      <LockNotice mode={session.lock} />
+      <RingClock session={session} />
+      {session.lock === 'guard' && <AllowedAppsRow />}
+      <StudySong />
       <HoldToExit />
     </div>
   );

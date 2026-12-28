@@ -13,6 +13,7 @@ export const StudyLock: StudyLockPlugin = {
   status: async () => ({ pin, lastChimedEndsAt: null }),
   scheduleChime: async () => ({ exact: true }),
   cancelChime: async () => undefined,
+  setPortrait: async () => undefined,
   chimeNow: async () => undefined,
   openPinSettings: async () => undefined,
 };

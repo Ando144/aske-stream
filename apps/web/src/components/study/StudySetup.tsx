@@ -1,81 +1,199 @@
 import { useState } from 'react';
-import { useT } from '../../i18n';
+import { CircleHelp, CloudRain, LayoutGrid, Music } from 'lucide-react';
+import { useT, type MessageKey } from '../../i18n';
+import { useLibrary } from '../../stores/library';
 import { useStudy } from '../../stores/study';
-import {
-  clampStudyMinutes,
-  STUDY_MAX_MIN,
-  STUDY_MIN_MIN,
-  STUDY_PRESETS_MIN,
-  type StudySource,
-} from '../../study/session';
-import { HelpButton } from '../HelpSheet';
+import { availableAmbient } from '../../study/ambient';
+import { appsSummary } from '../../study/appList';
+import { clampStudyMinutes, STUDY_PRESETS_MIN, type StudySource } from '../../study/session';
+import { HelpSheet } from '../HelpSheet';
+import { PlaylistArt } from '../PlaylistArt';
 import { ScreenTip } from '../ScreenTip';
+import { AllowedAppsSheet } from './AllowedAppsSheet';
 import { AmbientMixer } from './AmbientMixer';
+import { GuardPermissionSheet } from './GuardPermissionSheet';
+import { MinutesSheet } from './MinutesSheet';
+import { SetupRow, SetupSheet } from './SetupRow';
 import { SourcePicker } from './SourcePicker';
 import { StudyStats } from './StudyStats';
+import { TimeDial } from './TimeDial';
+import { allGranted, readPermissions } from './useGuardPermissions';
+import '../../studySetup.css';
+
+type SheetName = 'help' | 'minutes' | 'music' | 'ambient' | 'apps' | 'permissions';
+type OpenSheet = (sheet: SheetName | null) => void;
+
+function Header({ onHelp }: { onHelp: () => void }) {
+  const t = useT();
+  return (
+    <header className="page-header study-setup-header">
+      <h1>{t('study.title')}</h1>
+      <button type="button" className="icon-btn" aria-label={t('study.help')} onClick={onHelp}>
+        <CircleHelp size={22} aria-hidden />
+      </button>
+    </header>
+  );
+}
+
+function Presets({ minutes, onPick }: { minutes: number; onPick: (m: number) => void }) {
+  const t = useT();
+  return (
+    <div className="study-presets">
+      {STUDY_PRESETS_MIN.map((m) => (
+        <button
+          key={m}
+          type="button"
+          className={`chip${minutes === m ? ' active' : ''}`}
+          aria-pressed={minutes === m}
+          aria-label={t('study.minutes', { minutes: m, count: m })}
+          onClick={() => onPick(m)}
+        >
+          {m}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MusicRow({ source, onClick }: { source: StudySource; onClick: () => void }) {
+  const t = useT();
+  const playlists = useLibrary((s) => s.playlists);
+  const tracks = useLibrary((s) => s.tracks);
+  const playlist =
+    source.kind === 'playlist' ? playlists.find((pl) => pl.id === source.id) : undefined;
+  const fallback = source.kind === 'calm' ? 'study.source.calm' : 'study.source.library';
+  return (
+    <SetupRow
+      icon={
+        playlist ? (
+          <PlaylistArt playlist={playlist} tracks={tracks} size={32} />
+        ) : (
+          <Music size={22} />
+        )
+      }
+      title={t('study.source')}
+      value={playlist?.name ?? t(fallback)}
+      onClick={onClick}
+    />
+  );
+}
+
+function Rows({ source, onOpen }: { source: StudySource; onOpen: OpenSheet }) {
+  const t = useT();
+  const ambient = useStudy((s) => s.ambient);
+  const allowed = useStudy((s) => s.allowedApps);
+  const sounds = availableAmbient()
+    .filter((id) => (ambient[id] ?? 0) > 0)
+    .map((id) => t(`study.ambient.${id}` as MessageKey));
+  return (
+    <div className="study-rows">
+      <MusicRow source={source} onClick={() => onOpen('music')} />
+      <SetupRow
+        icon={<CloudRain size={22} />}
+        title={t('study.ambient')}
+        value={sounds.join(', ') || t('study.ambient.none')}
+        onClick={() => onOpen('ambient')}
+      />
+      <SetupRow
+        icon={<LayoutGrid size={22} />}
+        title={t('study.apps')}
+        value={appsSummary(allowed) || t('study.apps.none')}
+        onClick={() => onOpen('apps')}
+      />
+    </div>
+  );
+}
+
+interface SheetsProps {
+  sheet: SheetName | null;
+  onOpen: OpenSheet;
+  minutes: number;
+  onMinutes: (minutes: number) => void;
+  source: StudySource;
+  onSource: (source: StudySource) => void;
+  onStart: (lock?: 'pin') => void;
+}
+
+/** Closing the apps with some chosen and a permission missing leads to the permissions. */
+async function closeApps(onOpen: OpenSheet) {
+  onOpen(null);
+  if (useStudy.getState().allowedApps.length === 0) return;
+  if (!allGranted(await readPermissions())) onOpen('permissions');
+}
+
+function ChoiceSheet({ sheet, onOpen, source, onSource }: SheetsProps) {
+  const t = useT();
+  const close = () => onOpen(null);
+  const music = sheet === 'music';
+  return (
+    <SetupSheet
+      title={t(music ? 'study.source' : 'study.ambient')}
+      className={music ? '' : 'study-sheet-mixer'}
+      onClose={close}
+    >
+      {music ? <SourcePicker value={source} onChange={onSource} /> : <AmbientMixer />}
+      <button type="button" className="btn primary" onClick={close}>
+        {t('playlists.reorderDone')}
+      </button>
+    </SetupSheet>
+  );
+}
+
+function Sheets(props: SheetsProps) {
+  const { sheet, onOpen, minutes, onMinutes, onStart } = props;
+  const close = () => onOpen(null);
+  if (sheet === 'help') return <HelpSheet id="study-mode" onClose={close} />;
+  if (sheet === 'minutes') {
+    return <MinutesSheet minutes={minutes} onChange={onMinutes} onClose={close} />;
+  }
+  if (sheet === 'music' || sheet === 'ambient') return <ChoiceSheet {...props} />;
+  if (sheet === 'apps') return <AllowedAppsSheet onClose={() => void closeApps(onOpen)} />;
+  if (sheet === 'permissions') return <GuardPermissionSheet onClose={close} onStart={onStart} />;
+  return null;
+}
 
 export function StudySetup() {
   const t = useT();
   const lastChoice = useStudy((s) => s.lastChoice);
+  const hasApps = useStudy((s) => s.allowedApps.length > 0);
   const [minutes, setMinutes] = useState(lastChoice.minutes);
   const [source, setSource] = useState<StudySource>(lastChoice.source);
-  const isPreset = (STUDY_PRESETS_MIN as readonly number[]).includes(minutes);
+  const [sheet, setSheet] = useState<SheetName | null>(null);
+
+  const start = (lock?: 'pin') =>
+    void useStudy.getState().start(clampStudyMinutes(minutes), source, lock);
+  async function onStartPressed() {
+    if (hasApps && !allGranted(await readPermissions())) setSheet('permissions');
+    else start();
+  }
 
   return (
     <div className="page study-setup">
-      <header className="page-header study-header">
-        <h1>{t('study.title')}</h1>
-        <HelpButton id="study-mode" label={t('study.help')} />
-      </header>
+      <Header onHelp={() => setSheet('help')} />
       <ScreenTip id="study-pin" text="study.tip" helpId="study-mode" />
-      <p className="muted">{t('study.intro')}</p>
-
-      <div className="study-section">
-        <h2>{t('study.duration')}</h2>
-        <div className="chips">
-          {STUDY_PRESETS_MIN.map((m) => (
-            <button
-              key={m}
-              className={`chip${minutes === m ? ' active' : ''}`}
-              aria-pressed={minutes === m}
-              onClick={() => setMinutes(m)}
-            >
-              {t('study.minutes', { minutes: m, count: m })}
-            </button>
-          ))}
-        </div>
-        <label className="study-custom">
-          <span>{t('study.custom')}</span>
-          <input
-            className="input"
-            type="number"
-            inputMode="numeric"
-            min={STUDY_MIN_MIN}
-            max={STUDY_MAX_MIN}
-            value={isPreset ? '' : minutes}
-            placeholder={`${STUDY_MIN_MIN}-${STUDY_MAX_MIN}`}
-            onChange={(e) => setMinutes(Number(e.target.value))}
-            onBlur={() => setMinutes(clampStudyMinutes(minutes))}
-          />
-        </label>
-      </div>
-
-      <div className="study-section">
-        <h2>{t('study.source')}</h2>
-        <SourcePicker value={source} onChange={setSource} />
-      </div>
-
-      <AmbientMixer />
-
-      <p className="small muted">{t('study.pinExplain')}</p>
+      <TimeDial minutes={minutes} onChange={setMinutes} onEdit={() => setSheet('minutes')} />
+      <Presets minutes={minutes} onPick={setMinutes} />
+      <Rows source={source} onOpen={setSheet} />
       <button
-        className="btn primary study-big"
-        onClick={() => void useStudy.getState().start(clampStudyMinutes(minutes), source)}
+        type="button"
+        className="btn primary study-big study-start"
+        onClick={() => void onStartPressed()}
       >
         {t('study.start')}
       </button>
-
+      <p className="small muted study-explain">
+        {t(hasApps ? 'study.guard.explain' : 'study.pinExplain')}
+      </p>
       <StudyStats />
+      <Sheets
+        sheet={sheet}
+        onOpen={setSheet}
+        minutes={minutes}
+        onMinutes={setMinutes}
+        source={source}
+        onSource={setSource}
+        onStart={start}
+      />
     </div>
   );
 }

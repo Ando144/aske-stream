@@ -1,11 +1,15 @@
 export type StudySource = { kind: 'library' } | { kind: 'calm' } | { kind: 'playlist'; id: string };
 
+/** How the phone is kept on Aske: pinned screen, or watching which app is in front. */
+export type LockMode = 'pin' | 'guard';
+
 export interface StudySession {
   id: string;
   startedAt: number;
   endsAt: number;
   plannedMin: number;
   source: StudySource;
+  lock: LockMode;
 }
 
 export const STUDY_PRESETS_MIN = [15, 25, 45, 60, 90] as const;
@@ -28,9 +32,11 @@ export function createSession(
   minutes: number,
   source: StudySource,
   id: string,
+  lock: LockMode = 'pin',
 ): StudySession {
   const plannedMin = clampStudyMinutes(minutes);
-  return { id, startedAt: now, endsAt: now + plannedMin * MINUTE_MS, plannedMin, source };
+  const endsAt = now + plannedMin * MINUTE_MS;
+  return { id, startedAt: now, endsAt, plannedMin, source, lock };
 }
 
 export function remainingMs(s: StudySession, now: number): number {
@@ -43,6 +49,12 @@ export function musicFactor(s: StudySession, now: number): number {
   if (left >= FADE_MS) return 1;
   if (left <= 0) return DUCK_LEVEL;
   return DUCK_LEVEL + (1 - DUCK_LEVEL) * (left / FADE_MS);
+}
+
+/** What is left of the chime when the page gets to the end late (it may have been asleep). */
+export function chimeWaitMs(s: StudySession, now: number): number {
+  const delay = Math.max(0, now - s.endsAt);
+  return Math.max(0, CHIME_TOTAL_MS - delay);
 }
 
 export function studiedMinutes(s: StudySession, endedAt: number): number {
@@ -71,7 +83,9 @@ function asSession(v: unknown): StudySession | null {
   if (typeof endsAt !== 'number' || !Number.isFinite(endsAt) || endsAt <= startedAt) return null;
   if (typeof plannedMin !== 'number' || !Number.isFinite(plannedMin)) return null;
   if (!isSource(source)) return null;
-  return { id, startedAt, endsAt, plannedMin, source };
+  // Sessions saved before there was a choice were always pinned.
+  const lock = o.lock === 'guard' ? 'guard' : 'pin';
+  return { id, startedAt, endsAt, plannedMin, source, lock };
 }
 
 export function restoreDecision(saved: unknown, now: number): RestoreDecision {
