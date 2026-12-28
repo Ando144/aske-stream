@@ -9,7 +9,7 @@ import os
 
 from playwright.sync_api import expect, sync_playwright
 
-from v9_095 import BASE, CHROME, HERE, PHONE, Network
+from v9_095 import BASE, CHROME, HERE, INIT_SCRIPT, PHONE, Network
 from v9_095 import open_tab, set_up_phone_library, share, wait_downloads
 
 OUT = os.path.join(HERE, "shots", "shots96")
@@ -72,6 +72,7 @@ def assert_selected(radios, index):
 
 def check_study_arrows(page):
     page.goto(BASE + "/study")
+    page.locator(".study-setup .study-row").first.click()
     radios = page.locator(".study-playlists [role=radio]")
     expect(radios).to_have_count(len(PLAYLISTS))
     expect(radios.first).to_have_attribute("tabindex", "0")
@@ -126,6 +127,7 @@ def run(browser):
         locale="es-ES",
         service_workers="block",
     )
+    context.add_init_script(INIT_SCRIPT)
     context.route("**/*", Network().handle)
     page = context.new_page()
     errors = []

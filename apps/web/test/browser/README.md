@@ -30,6 +30,7 @@ npm run db:migrate:local
 | `v23_long_list.py`                      | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v24_play_priority.py`                  | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v25_reorder.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v26_study.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -71,6 +72,13 @@ opening screen.
 `v25_reorder.py` reorders a playlist of 1000 songs: few rows drawn and no gaps, and the saved order is
 right after dragging near, far with the list scrolling by itself (mouse and finger), with the keyboard
 and after cancelling with Escape. It reuses `v23_long_list.py`.
+
+`v26_study.py` checks the study mode with `page.clock` and the fake watcher
+(`test/fake-native/studyGuard.ts`): the time ring, the music carrying on after the chime (and staying
+paused if it was), the allowed apps and their permissions, the notices, a ring that does not move and
+the 30 s exit. It also looks for cut or overlapping texts in the three languages, with normal and large
+text, and saves screenshots to `shots/shots26/`. The sizes can run on their own (`python v26_study.py
+360x640`, `390x844` or `844x390`), at most two at the same time: with four, wrangler dev hangs.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

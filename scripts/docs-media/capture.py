@@ -345,8 +345,10 @@ def android_download(page):
 
 def android_study(page):
     open_path(page, "/study", ".study-setup")
+    page.locator(".study-row").first.click()
     page.locator(".study-playlist", has_text="Study Focus").click()
-    page.locator(".study-big").click()
+    page.keyboard.press("Escape")
+    page.locator(".study-start").click()
     page.wait_for_selector(".study-focus .study-clock")
     page.wait_for_timeout(2000)
     shot(page, "android-study")
