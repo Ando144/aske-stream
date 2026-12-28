@@ -127,8 +127,9 @@ música.
 
 ### Modo estudio y ayuda
 
-- **Modo estudio** (Android): fija la app en pantalla los minutos que elijas, con música tranquila,
-  sonidos de fondo y una campanilla al terminar.
+- **Modo estudio** (Android): te mantiene en la app los minutos que elijas, con música tranquila,
+  sonidos de fondo y una campanilla al terminar, tras la que la música sigue. Si quieres, puedes
+  permitir algunas otras apps.
 - **Recap:** tu resumen mensual y anual, apagado hasta que lo aceptes y guardado en tu dispositivo.
 - Guía de primeros pasos, un consejo en cada pantalla y un centro de ayuda con buscador, en
   **euskera, español e inglés**.

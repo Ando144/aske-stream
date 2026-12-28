@@ -121,8 +121,9 @@ These use the [Aske Hub](docs/hub.md), a small shared server that never stores m
 
 ### Study mode and help
 
-- **Study mode** (Android): pins the app for the minutes you choose, with calm music, background
-  sounds and a chime at the end.
+- **Study mode** (Android): keeps you in the app for the minutes you choose, with calm music,
+  background sounds and a chime at the end, after which the music keeps playing. You can
+  optionally allow a few other apps.
 - **Recap:** your monthly and yearly listening, off until you accept it and stored on your device.
 - First steps guide, a tip on each screen and a searchable help centre, all in **English, Spanish
   and Basque**.

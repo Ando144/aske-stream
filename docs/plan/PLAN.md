@@ -1,525 +1,583 @@
-# PLAN: Mixes ya descargados, cola con prioridades y play que siempre responde (fase 20)
+# PLAN: Modo estudio renovado: aro, música que sigue y apps permitidas (fase 21, v0.25.0)
 
-Fecha: 2026-12-24 · Estado: COMPLETADO
+Fecha: 2026-12-28 · Estado: EN CURSO
 
 ## Objetivo
 
-Un mix solo aparece cuando suena entero al instante: hoy se prepara el de mañana. Lo recomendado se descarga
-antes que el resto y lo que se acaba de tocar, antes que nada. El mix diario pasa a 15 propias y 15 nuevas. El
-play de la notificación funciona a la primera aunque haya pasado mucho rato, y la música sigue sola cuando otra
-app deja de sonar. Sin publicar, desplegar ni subir la versión.
+Renovar el modo estudio con el diseño «Aro». Al acabar suena la campanilla, se suelta el bloqueo y la música sigue.
+Quien quiera puede elegir apps permitidas, y un vigilante devuelve a Aske si abre otra. La pantalla no cambia de
+tamaño, no gira y no deja hacer zoom durante la sesión. Sale como v0.25.0.
 
-| Grupo | Tareas     | Depende de |
-| ----- | ---------- | ---------- |
-| A     | T1, T2, T3 | nada       |
-| B     | T4, T5, T6 | A          |
-| C     | T7, T8     | B          |
-| D     | T9         | C          |
+- **Parte 1, base:** grupo A (T1, T2, T3) y grupo B (T4, T5, T6).
+- **Parte 2, pantallas y entrega:** grupo C (T7, T8, T9) y grupo D (T10, T11).
 
-Dos partes: **play y prioridad** (T1, T2, T4, T5) y **mixes** (T3, T6, T7, T8). T9 prueba las dos.
+Cada grupo depende del anterior. Commit, push, tag, CI y despliegue los hace el orquestador.
 
 ## Diagnóstico
 
-### El play de la notificación no hace nada
-
 **Demostrado leyendo el código:**
 
-1. **Tras una descarga, la app deja la web sin prioridad cuando no se ve.** `DownloaderPlugin.java:379` llama a
-   `setRendererPriorityPolicy(IMPORTANT, !downloading)`. El segundo valor significa «renuncia a la prioridad si
-   no se ve». Se llama con `active: false` al acabar una tanda de descargas (`downloads/notifier.ts:43`) y ya no
-   se deshace hasta cerrar la app. El comentario (línea 372) y `docs/android.md:138` dicen que eso es «lo normal
-   de Android», pero lo normal es **no** renunciar nunca.
-2. **El botón depende de que la web esté despierta.** `MediaSessionCallback.java:15` solo reenvía el toque a
-   JavaScript (`MediaSessionPlugin.java:327`). Si la web está congelada, nadie responde y el icono no cambia.
-3. **Hay un caso en que JavaScript ignora el play.** Mientras se espera una recomendada, `isPlaying` es `true`
-   con el audio parado (`stores/player.ts:310-315`), pero la notificación recibe `paused`
-   (`player/audioEvents.ts:92`) y enseña play. Al pulsarlo, `player/mediaSession.ts:142` solo actúa si
-   `!isPlaying`: no hace nada.
-4. **Los fallos se callan.** Si `audio.play()` falla, solo se pone `isPlaying: false` (`stores/player.ts:586`): ni
-   reintento, ni aviso, ni registro.
+- La música se para porque `playChime()` (`stores/study.ts`) llama a `pause()` tras la campanilla. `ChimePlayer` no pide
+  foco de audio, así que la campanilla no corta nada por sí sola.
+- Con la pantalla apagada y música sonando, el reloj de la web sigue en marcha. Con la música en pausa, Android puede
+  dormir la web: la alarma nativa toca a su hora, pero al despertar la web baja el volumen y espera 6,6 s sin motivo.
+- La rama `ended` de `restoreStudySession` no pausa ni arranca nada: es correcta. La rama `resume` no vuelve a
+  programar la alarma, que se pierde si el móvil se reinicia.
+- Durante la sesión no hay márgenes para las barras del sistema (`.study-focus` no los pone y `.main` no se dibuja).
+  Fijar la pantalla esconde esas barras.
+- `pin` empieza en `none`, así que el aviso de «no está fijada» sale siempre al empezar, y se va hasta 2 s después,
+  empujando todo. El reloj mide `22vw` y no hay bloqueo de giro: en horizontal crece mucho.
 
-**Descartado:** el servicio de la música no se para al pausar, porque `paused` cuenta como activo
-(`MediaSessionPlugin.java:128` y `171`); y Capacitor no exige un toque para sonar (`Bridge.java:592`).
-
-**Supuesto, sin demostrar:** que a Andoni le pasó por 1 + 2: Android congeló la web oculta un rato después de
-parar la música. Encaja con «bastante tiempo» y con que se arregle al abrir la app. La 3 encaja si en ese momento
-esperaba una canción del mix. También puede ser que Android niegue el foco de audio o que caduque la conexión de
-una canción de la nube. El plan cubre todas.
-
-**Posible fallo aparte:** en Android 12 o anterior, el plugin crea los botones con dos acciones a la vez
-(`MediaSessionService.java:150-164`) y, según recuerdo de la librería de Android, eso da un botón vacío. No está
-comprobado. Si fuera así, ni play ni pausa funcionarían nunca en la notificación. Hace falta saber qué Android tiene.
-
-### De dónde salen los 3 minutos
-
-- **Una sola cola, en orden de llegada y de una en una** (`DownloadQueue.java:68`, `DownloadWorker.java:27`): la
-  canción tocada espera a la que se descarga y a todas las anteriores, incluidas las del usuario.
-- **Un fallo de red para toda la cola** entre 15 s y 10 min (`DownloadService.java:47` y `255`).
-- **El reproductor espera 180 s como mucho** y salta a otra (`similar/wait.ts:1`). Los 3 minutos son ese tope;
-  que Andoni llegara justo a él es una suposición.
-
-### Cómo comprobarlo en el móvil
-
-Antes de instalar nada, con la 0.23.1 (confirma o descarta la causa 1):
-
-1. Forzar la detención de la app, abrirla y **no descargar nada**. Poner música guardada en el móvil, ver un vídeo
-   con sonido en Twitter, esperar 15 min y pulsar play en la notificación.
-2. Repetirlo, pero descargando antes una canción y esperando a que termine.
-
-Si falla solo el 2, la causa 1 queda confirmada. Si fallan los dos, hay otra. Con la versión nueva, los dos deben
-funcionar a la primera, y además:
-
-| Prueba                                                           | Resultado esperado                              |
-| ---------------------------------------------------------------- | ----------------------------------------------- |
-| Vídeo con sonido en otra app, y pararlo                          | La música sigue sola a los 2-3 s                |
-| Pausar a mano y después ver un vídeo                             | No sigue sola                                   |
-| Quitar los auriculares                                           | Se para y no sigue por el altavoz               |
-| Llamada entrante, y colgar                                       | Sigue sola                                      |
-| Play tras 1 h en pausa, con batería «optimizada» y «sin límites» | Suena a la primera                              |
-| Varias descargas en marcha y tocar una recomendada sin descargar | Es la siguiente en bajar; la otra sigue después |
-| Dejar la app con wifi y abrirla al día siguiente sin internet    | El mix del día sale y suena entero              |
+**Supuesto, sin demostrar:** cuál de esas cosas vio el amigo. Lo del aviso y las barras encaja con «dos formatos». El
+zoom con los dedos no encaja con el código, porque Capacitor ya lo apaga (`Bridge.java:618`). También pudo ser la
+lupa de accesibilidad de Android, que una app no puede apagar. Se cubren zoom, giro y saltos.
 
 ## Decisiones de arquitectura
 
-**Play**
-
-- No se vuelve a renunciar a la prioridad de la web: se borra `setRendererPriority`. — Sin música ni descargas
-  la app pierde igualmente la prioridad entera, así que no gasta más batería.
-- Acción nueva `resume()`: «que suene», segura aunque se repita. La usan la notificación, el coche y los widgets.
-  — `togglePlay` depende de un estado que puede no coincidir con el audio.
-- Mientras se prepara una recomendada, la notificación enseña lo que quiere el usuario (sonando o en pausa).
-- Si `play()` falla, se vuelve a cargar la canción en el mismo segundo, una vez. Si falla otra vez, aviso y registro.
-- **Seguir sola:** Android no avisa cuando la otra app pide el audio para siempre, como suelen hacer las de vídeo.
-  Se mira qué suena en el móvil (`AudioPlaybackCallback`, sin permiso nuevo): si otra app empezó a sonar al
-  cortarnos y lleva 2 s callada, seguimos.
-- No sigue si pausó el usuario, se quitaron los auriculares, no se vio sonar a otra app en 5 s o pasaron 30 min.
-
-**Prioridad de descarga**
-
-| Nivel | Nombre   | Qué es                                                      |
-| ----- | -------- | ----------------------------------------------------------- |
-| 3     | `now`    | La recomendada que se acaba de tocar y se está esperando    |
-| 2     | `soon`   | Recomendadas que van a sonar (la actual y las 2 siguientes) |
-| 1     | `mix`    | Mixes por adelantado                                        |
-| 0     | `normal` | El resto: descargas del usuario, playlists importadas       |
-
-- Solo hay una `now`: la última tocada. La anterior baja a `soon`. Dentro del mismo nivel, orden de llegada.
-- **Descarga en marcha:** solo `now` la interrumpe, y solo si va por debajo del 70 %. La interrumpida vuelve a ser
-  la primera de su nivel, sin contar como fallo, y empieza de cero (son 3-4 MB). Los demás niveles esperan su turno.
-- `now` se salta la espera que deja un fallo de red.
-
-**Mixes**
-
-- Dos huecos por mix: el **visible** (`mixes`) y el **siguiente** (`next`). El siguiente pasa a visible solo si está
-  completo y el visible ya no es de hoy (o de esta semana).
-- Si la app no se abre en varios días, el siguiente que quedó listo sale como el de hoy: nadie lo ha visto aún.
-- El diario de mañana se prepara en cuanto el de hoy es visible. Las próximas Novedades, desde el viernes.
-  — Con toda una semana de adelanto no aprenderían de lo último escuchado.
-- **Primera vez:** la tarjeta dice «Descargando tu mix: 12 de 30» y no se puede abrir; o por qué espera (internet,
-  wifi, espacio).
-- **Canción propia borrada:** se quita del mix. Si quedan menos de 3 canciones, se tira y se hace otro.
-- **Canción que falla siempre:** se quita del mix al segundo fallo que cuenta. Un fallo cuenta al momento si en la
-  misma pasada llegan otras canciones. Si no llega ninguna, o fallan 3 seguidas (y entonces se para 30 min), puede ser
-  YouTube o la red: solo cuenta si esa canción ya fallaba así hace 1 h o más, sin ninguna descarga buena entre medias.
-  Primero se prueban las no intentadas y las intentadas hace más tiempo. Así un corte de hasta 1 h no quita ninguna.
-  La hora de cada duda se guarda en `mixes-v2`, así que cerrar la app no reinicia la cuenta.
-- **Otro almacenamiento:** se tiran los dos huecos y se empieza de nuevo, como en la fase 19.
-- **Poco espacio:** con menos de 500 MB libres no se descarga y sigue el anterior.
-- **Mix que cambia mientras suena:** la cola sigue igual y sus canciones no se borran hasta poner otra lista.
-- **Limpieza:** las nuevas del mix viejo las borra `useSimilar.cleanup()`, ya que dejan de estar protegidas. Las
-  propias pasan a ser descargas automáticas normales, y decide la rotación.
-- Las propias de Cloudflare y Drive usan un modo nuevo, `mix`, que no gasta la cuota de «Música sin conexión».
-  — Con la cuota por defecto (120 min), un solo mix la llenaría.
-- El siguiente ya no se hace «solo con propias» sin internet: se queda el anterior. Desaparece `pendingNew`.
-- **Desde la 0.23:** el diario guardado y las Novedades de esta semana entran como «siguiente». Si están completos
-  aparecen al momento; si no, se terminan de descargar antes de salir. Unas Novedades de otra semana se tiran.
-- Gasto calculado con 3,5 MB por canción: unos 400 MB a la semana y 200 MB ocupados, solo de nuevas. Con la música
-  en la nube, además, las propias que falten.
-- No cambian el aprendizaje, su permiso (ADR 0014) ni las reglas de la fase 19 que no se citan aquí.
+- **Vigilante con acceso a uso (`UsageStatsManager.queryEvents`) y «mostrar sobre otras apps»** — el primero dice qué app
+  está delante; el segundo permite abrir Aske desde segundo plano a partir de Android 10. En Android 8 y 9 solo hace
+  falta el primero.
+- **Accesibilidad, descartada** — es un solo permiso, pero deja leer toda la pantalla, y se bloquea ya desde Android 13 en
+  apps instaladas por APK.
+- **Servicio propio en primer plano, tipo `specialUse`** — sin límite de horas. No se apoya en el de la música porque es de
+  una librería y se para cuando no hay nada cargado; tampoco en el de descargas, que tiene límite de 6 h.
+- **Nunca atrapa.** El servicio se apaga solo al llegar la hora (reloj propio y alarma de la campanilla), si falta un
+  permiso, si se quita Aske de recientes, si muere el proceso (`START_NOT_STICKY`) y si tres regresos seguidos no
+  obtienen respuesta de la web. Tras reiniciar el móvil no arranca nada.
+- **Siempre permitido:** Aske, pantalla de inicio, interfaz del sistema, teclado, teléfono, reloj, avisos de permisos y
+  selector de archivos y fotos. La pantalla de inicio va aquí porque desde ella se llega a las apps permitidas. Con una
+  llamada en curso, también de WhatsApp, no se echa a nadie. **Ajustes nunca**, aunque coincida con otra regla.
+- **Sin apps elegidas no cambia nada:** `startLockTask`, sin permisos nuevos. Con apps elegidas no se fija la pantalla.
+- **Si el vigilante se cae a mitad, la sesión sigue** y un aviso ofrece fijar la pantalla.
+- **Las apps permitidas no se cambian durante la sesión** — sería la forma fácil de saltárselo.
+- **Lista de apps con `<queries>` MAIN/LAUNCHER** — basta para todas las que tienen icono, sin `QUERY_ALL_PACKAGES`.
+- **«Ajustes restringidos» no se puede consultar de forma fiable.** Si alguien vuelve de Ajustes sin el permiso, se le
+  enseñan los pasos para desbloquearlo. El permiso concedido se detecta solo al volver a la app.
+- **Las funciones que la maqueta no enseña:**
+  - Preparar: ayuda en la cabecera; estadísticas en una línea bajo «Empezar» que abre una hoja; los minutos exactos,
+    tocando el número del aro.
+  - Estudiando: volumen, música y sonido de fondo en una hoja «Sonido», con un botón arriba a la derecha.
+  - Fin: aro completo, tarjeta de la canción con pausa, «Estudiar otra vez» y «Cerrar».
+- **Giro bloqueado en vertical solo durante la sesión.** Desde Android 16 las pantallas grandes lo ignoran, así que la
+  pantalla también debe verse bien en horizontal.
+- **Privacidad:** la app que está delante solo vive en memoria. Se guardan en el móvil la lista elegida (id y nombre) y
+  nada más. No va al Hub ni a las estadísticas.
 
 ## Contratos (interfaces compartidas)
 
-Rutas web relativas a `apps/web/`. Código y comentarios en inglés.
-
-```ts
-// src/downloads/types.ts (T4)
-/** 3 now · 2 soon · 1 mix · 0 normal (default). Same numbers as DownloadOrder.java. */
-export type DownloadPriority = 0 | 1 | 2 | 3;
-export const PRIORITY = { normal: 0, mix: 1, soon: 2, now: 3 } as const;
-// NativeJob gains `priority?: DownloadPriority`. Downloader.queue with a known jobId only raises it.
-
-// src/stores/similar.ts (T4)
-preload(id: string): Promise<WaitOutcome>; // same signature; priority `mix`, waits up to 10 min
-
-// src/native/askeNative.ts (T5), implemented in Java by T2
-watchInterruption(options: { active: boolean }): Promise<void>;
-addListener(event: 'interruptionEnded', listener: () => void): Promise<PluginListenerHandle>;
-// Headphones unplugged (emitted while playing or watching): the web treats it as a user pause.
-addListener(event: 'becomingNoisy', listener: () => void): Promise<PluginListenerHandle>;
-
-// src/player/types.ts (T5): added to PlayerState
-/** Makes it sound; does nothing if it already does. */
-resume: () => void;
-
-// src/lib/power.ts (T3)
-/** Wi-Fi, or mobile data if the user allows it. Unknown (undefined) is not Wi-Fi. */
-export function mixNetworkAllowed(wifi: boolean | undefined, allowMobile: boolean): boolean;
-/** Visible: yes. Hidden: only while playing, and charging or with battery saver off. */
-export function mayDownloadMixNow(playing: boolean): Promise<boolean>;
-
-// src/stores/prefs.ts (T3): mixesOnMobileData: boolean (default false)
-
-// src/offline/planner.ts (T6): OfflineMode = 'pinned' | 'auto' | 'mix'
-// src/stores/offline.ts (T6)
-/** Saves a cloud song for a mix; true if its audio is on the phone at the end. Never rejects. */
-downloadForMix(trackId: string): Promise<boolean>;
-/** 'auto' → 'mix' for the ids in `keep`; 'mix' → 'auto' for the others. 'pinned' never changes. */
-syncMixSongs(keep: ReadonlySet<string>): Promise<void>;
-
-// src/mixes/types.ts (T6)
-export interface Mix {
-  kind: MixKind; key: string; builtAt: number; ids: string[]; newIds: string[]; // no pendingNew
-}
-export interface NextMix extends Mix { fails: Record<string, number> }
-export type MixStatus =
-  | 'idle' | 'building' | 'downloading' | 'needsNetwork' | 'needsWifi' | 'noSpace' | 'failed' | 'small';
-
-// src/mixes/cycle.ts (T6), pure
-export type AudioState = 'ready' | 'missing' | 'gone';
-export type AudioOf = (id: string) => AudioState;
-export const MIN_SONGS = 3, MAX_FAILS = 2;
-export function currentKey(kind: MixKind, now: number): string;
-export function nextKey(kind: MixKind, now: number): string;      // tomorrow, or next Monday
-export function isCurrent(mix: Mix | undefined, now: number): boolean;
-export function shouldPrepare(kind: MixKind, visible: Mix | undefined, now: number): boolean;
-export function withoutGone<T extends Mix>(mix: T, audio: AudioOf): T;      // same object if unchanged
-export function missingIds(mix: Mix, audio: AudioOf): string[];
-export function isComplete(mix: Mix, audio: AudioOf): boolean;    // nothing missing and >= MIN_SONGS
-export function withFailures(next: NextMix, ids: readonly string[]): NextMix; // drops at MAX_FAILS
-export function promote(next: NextMix, now: number): Mix;         // key = currentKey, builtAt = now
-export function fromV1(saved: unknown, now: number): Partial<Record<MixKind, NextMix>>;
-
-// src/mixes/preload.ts (T6)
-export type PreloadBlock = 'off' | 'offline' | 'wifi' | 'space' | 'power';
-export interface PreloadDeps {
-  pending(): readonly string[];                 // read again before each song
-  blocked(): Promise<PreloadBlock | null>;      // checked before each song
-  download(id: string): Promise<WaitOutcome>;
-  onSettled(id: string, ok: boolean): void;     // after each one: progress and promotion
-  onFailed(ids: readonly string[]): void;       // failures that count
-  doubts(): Readonly<Doubts>;                   // Record<songId, first doubtful failure>, from types.ts
-  setDoubts(doubts: Doubts): void;              // the store saves them in mixes-v2
-  now(): number;
-}
-export function createPreloader(deps: PreloadDeps): () => Promise<PreloadBlock | 'broken' | 'done'>;
-
-// src/stores/mixes.ts (T7): the rest of the store API stays as it is
-next: Partial<Record<MixKind, NextMix>>;
-progress: Partial<Record<MixKind, { done: number; total: number }>>;
-```
+### Java, paquete `io.github.ando144.askestream`
 
 ```java
-// DownloadOrder.java (T1), pure: no android.*
-static final int NORMAL = 0, MIX = 1, SOON = 2, NOW = 3, PREEMPT_BELOW_PCT = 70;
-interface Item { String id(); int priority(); void setPriority(int value); }
-static <T extends Item> void insert(List<T> queue, T item);       // last of its level; NOW: first, others go to SOON
-static <T extends Item> boolean raise(List<T> queue, String id, int priority);
-static <T extends Item> void putBack(List<T> queue, T item);      // first of its level
-static boolean shouldPreempt(int running, int incoming, int pct);
+/** Pure, no android.*. Times: any monotonic clock, in ms. */
+final class GuardRules {
+    enum Action { NONE, RETURN, STOP_ENDED, STOP_PERMISSION, STOP_UNANSWERED }
+    static final long GRACE_MS = 800L;      // a forbidden app must stay this long in front
+    static final long RETRY_MS = 4_000L;    // minimum time between two returns
+    static final int MAX_UNANSWERED = 3;
+    GuardRules(Set<String> allowed, Set<String> blocked, long deadline)
+    /** foreground may be null (unknown): NONE. blocked wins over allowed. */
+    Action check(long now, String foreground, boolean inCall, boolean hasPermission)
+    void answered();                        // the web page confirmed it is in front
+}
 
-// InterruptionRules.java (T2), pure: no android.*
-enum Outcome { WAIT, ENDED, CANCELED }
-InterruptionRules(long startedAt);
-Outcome check(long now, boolean otherAudio, boolean inCall);
+final class SystemPackages {
+    static Set<String> alwaysAllowed(Context ctx)
+    static Set<String> blocked(Context ctx)  // Settings
+}
+
+final class GuardPermissions {
+    static boolean usage(Context ctx)
+    static boolean overlay(Context ctx)      // true below API 29
+    static boolean all(Context ctx)
+}
+
+public class StudyGuardService extends Service {
+    interface Listener { void onReturned(String id, String label); void onStopped(String reason); }
+    static void setListener(Listener l)      // null to remove
+    /** Throws if Android refuses to start it. */
+    static void start(Context ctx, long endsAt, ArrayList<String> allowed, String title, String text)
+    static void stop(Context ctx, String reason)  // no effect if not running
+    static void answered()
+    static boolean isActive()
+    static String stoppedBy()                // null while active or never started
+}
 ```
 
-Guardado: `mixes-v2` en el almacén `kv` (`{ home, mixes, next, doubts }`; `doubts` puede faltar y solo guarda
-canciones que sigan en algún mix). `mixes-v1` se lee una vez y se deja en `null`.
+Motivos de parada: `ended`, `requested`, `permission`, `unanswered`, `closed` (quitada de recientes).
+
+### TypeScript, puente `apps/web/src/native/studyGuard.ts`
+
+```ts
+export interface InstalledApp {
+  id: string;
+  label: string;
+  icon: string;
+} // icon: data URI, '' if none
+export interface GuardPermissions {
+  usage: boolean;
+  overlay: boolean;
+}
+export type GuardStopReason = 'ended' | 'requested' | 'permission' | 'unanswered' | 'closed';
+export interface StudyGuardPlugin {
+  listApps(o?: { ids?: string[] }): Promise<{ apps: InstalledApp[] }>;
+  permissions(): Promise<GuardPermissions>;
+  openPermission(o: { which: 'usage' | 'overlay' | 'appInfo' }): Promise<void>;
+  /** Rejects with code 'permission' or 'start_failed'. */
+  start(o: { endsAt: number; allowed: string[]; title: string; text: string }): Promise<void>;
+  stop(): Promise<void>;
+  status(): Promise<{ active: boolean; stoppedBy: GuardStopReason | null }>;
+  /** Rejects with code 'not_found'. */
+  openApp(o: { id: string }): Promise<void>;
+  ack(): Promise<void>;
+  addListener(
+    e: 'guardReturned',
+    fn: (d: { id: string; label: string }) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    e: 'guardStopped',
+    fn: (d: { reason: GuardStopReason }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+export const StudyGuard = registerPlugin<StudyGuardPlugin>('StudyGuard');
+```
+
+`StudyLock` gana `setPortrait(o: { on: boolean }): Promise<void>`.
+
+### Sesión y store
+
+```ts
+// study/session.ts
+export type LockMode = 'pin' | 'guard';
+// StudySession gains `lock: LockMode`; a saved session without it is read as 'pin'.
+export function chimeWaitMs(s: StudySession, now: number): number; // CHIME_TOTAL_MS minus the delay, never < 0
+
+// study/lock.ts
+export type LockState = 'starting' | 'on' | 'off';
+export interface AllowedApp { id: string; label: string }
+
+// stores/study.ts: `pin` is replaced by `lock`
+lock: LockState;
+allowedApps: AllowedApp[];                      // pref 'study-allowed-apps'
+setAllowedApps(apps: AllowedApp[]): void;
+start(minutes: number, source: StudySource, lock?: LockMode): Promise<void>;
+// default lock: allowedApps.length ? 'guard' : 'pin'
+repin(): Promise<void>;                         // always pins; the session becomes lock: 'pin'
+```
+
+### Aro
+
+```ts
+// study/dial.ts (one turn = 60 minutes)
+export function dialParts(minutes: number): { laps: number; fraction: number }; // 25 → 0, 25/60; 60 → 0, 1; 90 → 1, .5
+export function minutesFromPoint(dx: number, dy: number, previous: number): number; // from the centre, y down
+export function dialKey(key: string, minutes: number): number | null;
+export function fitScale(available: number, actual: number): number; // ≤ 1
+
+// components/study/TimeRing.tsx
+<TimeRing fraction laps? size="setup" | "focus" knob?>{children}</TimeRing>
+// components/study/TimeDial.tsx
+<TimeDial minutes onChange onEdit />            // onEdit: the number was tapped
+```
 
 ## Tareas
 
-### T1 · Cola de Android con prioridades · Grupo A · Estado: HECHA
+## Parte 1: base
+
+### T1 · Final de sesión: la música sigue · Grupo A · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stores/study.ts`, `apps/web/src/study/session.ts`,
+  `apps/web/test/studyStore.test.ts`, `apps/web/test/studyStoreEdge.test.ts`, `apps/web/test/studySession.test.ts`
+- Leer como contexto: `apps/web/src/player/actions.ts` (`setVolume` quita el silencio y guarda el volumen)
+- Qué hacer:
+  - Quitar el `pause()` del final. No llamar a `pause`, `resume` ni `togglePlay` en ningún final.
+  - Añadir `chimeWaitMs` y esperar solo ese tiempo. Si la web despierta tarde y ya no queda espera, no bajar el volumen.
+  - Orden al completar: parar el reloj, apagar el sonido de fondo, campanilla y espera, devolver el volumen, soltar el
+    bloqueo, guardar el registro y pasar a `done`.
+  - Devolver el volumen en unos 1,2 s y 6 pasos al completar; de golpe al salir antes de tiempo. El último paso deja el
+    valor exacto y borra `study-base-volume`.
+  - Si el usuario mueve el volumen durante la bajada (el actual no es el último aplicado), el suyo pasa a ser el bueno.
+  - Si el reproductor está en silencio (`muted`), no tocar el volumen: `setVolume` lo quitaría.
+  - Soltar el bloqueo aunque falle cualquier otro paso (`try/finally`).
+  - En la rama `resume`, volver a llamar a `scheduleChime`.
+- TDD: sí
+- Criterios de aceptación:
+  - [ ] Al completar, `pause` no se llama nunca y el último volumen es el original.
+  - [ ] Con la música en pausa antes del final, nada la arranca.
+  - [ ] El sonido de fondo se apaga al empezar la campanilla, no después.
+  - [ ] Con la web despierta 60 min tarde, no se llama a `setVolume` y se llega a `done` sin esperar 6,6 s.
+  - [ ] Con silencio puesto, `setVolume` no se llama.
+  - [ ] Si falla `stopAllAmbient` o el registro, se llama igualmente a `unpin`.
+  - [ ] Una sesión recuperada programa otra vez la alarma.
+- Verificación: `npx vitest run test/studyStore.test.ts test/studyStoreEdge.test.ts test/studySession.test.ts --root apps/web`
+
+### T2 · Vigilante nativo: reglas y servicio · Grupo A · Estado: HECHA
+
+- Archivos (exclusivos), en `apps/mobile/android/app/src/`: `main/java/io/github/ando144/askestream/GuardRules.java`,
+  `SystemPackages.java`, `GuardPermissions.java`, `ForegroundReader.java`, `StudyGuardService.java`,
+  `StudyChimeReceiver.java` (mismo directorio), `test/java/io/github/ando144/askestream/GuardRulesTest.java`,
+  `main/AndroidManifest.xml`, `main/res/values/strings.xml`, `values-es/strings.xml`, `values-eu/strings.xml`
+- Leer como contexto: `InterruptionRules.java`, `InterruptionRulesTest.java` (estilo), `DownloadService.java:123-223`
+- Qué hacer:
+  - `GuardRules` según el contrato. Orden: hora, permiso, llamada, app. Contar un regreso sin respuesta en cada
+    `RETURN`; `answered()` pone la cuenta a cero. Al ir a hacer el cuarto sin respuesta, `STOP_UNANSWERED`.
+  - `ForegroundReader`: cada lectura pide los eventos de los últimos 10 s, y la primera, los del último minuto. Se queda
+    con el paquete del último `MOVE_TO_FOREGROUND` (vale 1, igual que `ACTIVITY_RESUMED`) por fecha. Sin eventos
+    nuevos, mantiene el anterior. Tolera `null`. No guarda ni escribe en el registro ningún nombre de app.
+  - `SystemPackages.alwaysAllowed`: el propio paquete, `android`, `com.android.systemui`, `com.android.intentresolver`,
+    inicio por defecto (`resolveActivity` de MAIN/HOME), teclados activos, `TelecomManager.getDefaultDialerPackage()`,
+    apps que responden a `AlarmClock.ACTION_SHOW_ALARMS` y estos fijos: `com.android.server.telecom`,
+    `com.android.phone`, `com.android.incallui`, `com.samsung.android.incallui`, `com.google.android.dialer`,
+    `com.google.android.gms`, `com.android.permissioncontroller`, `com.google.android.permissioncontroller`,
+    `com.android.documentsui`, `com.google.android.documentsui`, `com.android.providers.media.module`,
+    `com.google.android.providers.media.module`.
+  - `SystemPackages.blocked`: `com.android.settings` y el paquete que resuelve `Settings.ACTION_SETTINGS`.
+  - `GuardPermissions.usage`: `OPSTR_GET_USAGE_STATS` con `unsafeCheckOpNoThrow` (API 29+) o `checkOpNoThrow`; con
+    `MODE_DEFAULT`, mirar `checkCallingOrSelfPermission(PACKAGE_USAGE_STATS)`.
+  - `StudyGuardService`:
+    - Mira cada segundo en el hilo principal, solo con la pantalla encendida (receptor de `SCREEN_ON`/`SCREEN_OFF`; al
+      encender, mira al momento). Comprueba los permisos cada 5 s. Llamada: `AudioManager.getMode() != MODE_NORMAL`.
+    - Límite: `elapsedRealtime() + (endsAt - currentTimeMillis())`, como mucho 241 min. Para también si
+      `currentTimeMillis() >= endsAt`.
+    - `RETURN`: `startActivity` de `MainActivity` con `FLAG_ACTIVITY_NEW_TASK`, y `onReturned` con el nombre de la app
+      (si no se puede leer, el nombre va vacío). Un fallo al abrir se registra sin el nombre y cuenta como sin respuesta.
+    - Notificación discreta, sin botón de salir, que abre Aske. Con API 34+, `startForeground` con
+      `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`; en anteriores, `startForeground(id, n)`. Id distinto de los existentes.
+    - `START_NOT_STICKY`; `onTaskRemoved` para con `closed`. `onDestroy` quita siempre receptor y temporizador. Un
+      segundo `start` sustituye las reglas sin duplicar nada. Con `intent` nulo, se para.
+  - `StudyChimeReceiver`: además de tocar, llama a `StudyGuardService.stop(app, "ended")`, también si la campanilla falla.
+  - Manifiesto: servicio no exportado `specialUse` con su `<property
+android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE">`; permisos `FOREGROUND_SERVICE_SPECIAL_USE`,
+    `PACKAGE_USAGE_STATS` (con `tools:ignore="ProtectedPermissions"`) y `SYSTEM_ALERT_WINDOW`, cada uno con su
+    comentario; `<queries>` para MAIN/LAUNCHER, MAIN/HOME, `DIAL` y `SHOW_ALARMS`. No añadir `BOOT_COMPLETED`.
+  - Textos nativos: solo el nombre del canal, `study_channel` («Study mode», «Modo estudio», «Ikasketa modua»).
+- TDD: sí, en `GuardRules`
+- Criterios de aceptación:
+  - [ ] JUnit cubre: permitida, prohibida antes y después de `GRACE_MS`, `RETRY_MS`, Ajustes aunque esté en permitidas,
+        app desconocida, llamada, permiso retirado, hora cumplida con una app prohibida delante, tres regresos sin
+        respuesta y respuesta que pone la cuenta a cero.
+  - [ ] `GuardRules` no importa `android.*`.
+  - [ ] Todas las salidas del servicio pasan por un solo método que limpia y avisa una vez.
+- Verificación: aquí no hay SDK. Si hay JDK, compila `GuardRules.java` con `javac` en una carpeta temporal; si no, repasa a
+  mano firmas e importaciones. El JUnit y la compilación los ejecuta el CI.
+
+### T3 · Textos y artículo de ayuda · Grupo A · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/i18n/study.ts`, `apps/web/src/help/articles/study.ts`
+- Leer como contexto: `apps/web/src/i18n/en.ts` (qué claves `common.*` ya existen, para no repetirlas)
+- Qué hacer: añadir estas claves en en, es y eu, con frases cortas y sin jerga. **No borrar claves todavía** (lo hace T10).
+  Texto en español:
+  - `study.minutesWord` «minutos» · `study.dial` «Minutos de estudio» · `study.dial.edit` «Escribir los minutos»
+  - `study.endsAt` «Terminas a las {time}» · `study.of` «de {minutes} minutos» · `study.sound` «Sonido»
+  - `study.ambient.none` «Ninguno» · `study.openStats` «Ver tu tiempo de estudio»
+  - `study.stats.line` «Hoy {today} min · Esta semana {week} min»
+  - `study.apps` «Apps permitidas» · `study.apps.none` «Ninguna: se fija la pantalla»
+  - `study.apps.intro` «Elige las apps que podrás abrir mientras estudias. Si abres otra, volverás a Aske. El teléfono y el
+    despertador funcionan siempre. Los Ajustes, no.»
+  - `study.apps.private` «Tu lista se queda en este móvil. No guardamos ni enviamos qué apps abres.»
+  - `study.apps.search` «Buscar una app» · `study.apps.empty` «No hay ninguna app con ese nombre.»
+  - `study.apps.clear` «Quitar todas» · `study.apps.err` «No se han podido leer tus apps. Inténtalo otra vez.»
+  - `study.apps.errOpen` «No se ha podido abrir {app}. Puede que ya no esté instalada.»
+  - `study.apps.open` «Abrir {app}»
+  - `study.perm.title` «Faltan permisos» · `study.perm.intro` «Android los pide para saber qué app está abierta y poder volver
+    a Aske.» · `study.perm.usage` «Acceso a datos de uso» · `study.perm.usageHint` «Busca Aske Stream en la lista y actívalo.»
+  - `study.perm.overlay` «Mostrar sobre otras apps» · `study.perm.overlayHint` «Busca Aske Stream en la lista y permítelo.»
+  - `study.perm.give` «Dar permiso» · `study.perm.given` «Concedido» · `study.perm.ready` «Todo listo»
+  - `study.perm.blocked` «¿Android no te deja activarlo?» · `study.perm.step1` «Intenta activarlo una vez. Si sale “Ajuste
+    restringido”, ciérralo.» · `study.perm.step2` «Abre la ficha de Aske Stream con el botón de abajo.» ·
+    `study.perm.step3` «Toca los tres puntos de arriba y “Permitir ajustes restringidos”.» · `study.perm.step4` «Vuelve
+    aquí y dale el permiso otra vez.» · `study.perm.appInfo` «Abrir la ficha de Aske»
+  - `study.perm.withoutApps` «Empezar sin apps permitidas»
+  - `study.guard.explain` «Mientras estudias, solo podrás abrir las apps de tu lista.»
+  - `study.guard.returned` «{app} no está en tu lista» · `study.guard.returnedUnknown` «Esa app no está en tu lista»
+  - `study.guard.title` «Modo estudio» · `study.guard.text` «Vigilando hasta las {time}. Toca para volver a Aske.»
+  - `study.guard.off` «Las apps ya no se vigilan.» · `study.err.guard` «No se han podido vigilar las apps. Puedes fijar la
+    pantalla.» · `study.lock.off` «La pantalla no está fijada.» · `study.lock.fix` «Arreglar»
+  - Cambiar `study.tip` por «Arrastra el aro para elegir los minutos y pulsa Empezar.»
+  - Artículo `study-mode`, en los tres idiomas y con el mismo id: la música sigue al acabar y el sonido de fondo se apaga;
+    cómo elegir apps, los dos permisos y por qué se piden, los pasos de «ajustes restringidos» (Android 15 o posterior),
+    qué se permite siempre, que durante una llamada no se vigila, que quitar Aske de recientes, forzar el cierre o
+    reiniciar el móvil apaga el vigilante, cómo quitar los permisos, y dónde están ahora volumen, estadísticas y minutos
+    exactos. Mantener que es una ayuda, no un candado, y los enlaces `[[…]]`.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] Paridad de claves y enlaces entre artículos en verde.
+  - [ ] Ningún texto dice ya que la música se pausa al acabar.
+- Verificación: `npx vitest run i18n help --root apps/web`
+
+### T4 · Plugin del vigilante, giro y zoom · Grupo B · Estado: HECHA
 
 - Archivos (exclusivos), en `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/`:
-  `DownloadOrder.java` (nuevo), `DownloadQueue.java`, `DownloadService.java`, `DownloaderPlugin.java`; y
-  `apps/mobile/android/app/src/test/java/io/github/ando144/askestream/DownloadOrderTest.java` (nuevo)
-- Leer como contexto: `DownloadWorker.java`, `WidgetDisplayTest.java` (estilo de JUnit)
+  `StudyGuardPlugin.java`, `AppCatalog.java`, `StudyLockPlugin.java`, `MainActivity.java`
+- Leer como contexto: `StudyGuardService.java`, `GuardPermissions.java`, `SystemPackages.java`,
+  `AskeNativePlugin.java:409-420` (abrir una pantalla de Ajustes)
 - Qué hacer:
-  - `DownloadOrder` según el contrato. Al subir una a `NOW`, las demás `NOW` bajan a `SOON`.
-  - `DownloadQueue.Job`: campo `priority`, que implementa `Item`. Guardarlo en el JSON; si falta, 0; al leer del disco,
-    `NOW` baja a `SOON`. `add` usa `insert`; si el id ya está en cola o en marcha, solo sube su prioridad. Si la nueva
-    es `NOW`, la que está en marcha baja a `SOON` si lo era. `requeueCurrent` usa `putBack`.
-  - `DownloaderPlugin.queue`: leer `priority` (0 por defecto, limitada a 0-3). Si llega alguna `NOW`, avisar al servicio.
-  - `DownloadService`: aviso «hay una urgente», en el hilo principal: `notBefore = 0` y, si `shouldPreempt`, parar el
-    proceso con `destroyProcessById` y recordar su id **solo si devolvió `true`**. En `onResult`, si ese id acaba con
-    `canceled`, `requeueCurrent(false)` y `pump()`, sin avisar a la web. Si acabó bien, es un resultado normal.
-  - Si el usuario cancela la interrumpida antes de que vuelva a la cola, no debe volver: `cancel` borra ese recuerdo.
-  - Borrar `setRendererPriority` y su llamada, con un comentario breve de por qué no se toca la prioridad.
-- TDD: sí (`DownloadOrder`)
+  - `StudyGuardPlugin` (nombre `StudyGuard`) con los métodos y códigos del contrato. `load()` pone el `Listener`, que
+    emite los eventos con `notifyListeners(nombre, datos, true)`; `handleOnDestroy()` lo quita y para el servicio
+    (`closed`). `stop()` siempre resuelve.
+  - `start`: sin permisos, `permission`; cualquier excepción al arrancar, `start_failed`. Validar `endsAt` y la lista.
+  - `openPermission`: uso, `ACTION_USAGE_ACCESS_SETTINGS`; superposición, `ACTION_MANAGE_OVERLAY_PERMISSION`; ficha,
+    `ACTION_APPLICATION_DETAILS_SETTINGS`. Primero con `package:` y, si falla, sin él.
+  - `AppCatalog`: apps MAIN/LAUNCHER sin repetir, ordenadas por nombre con `Collator`, sin Aske, sin Ajustes y sin las
+    siempre permitidas. Con `ids`, solo esas. Icono de 72 px en WebP con calidad 80 y base64. En un hilo aparte; un icono
+    que falle va vacío y no rompe la lista.
+  - `openApp`: `getLaunchIntentForPackage`; si es `null`, `not_found`.
+  - `StudyLockPlugin.setPortrait`: `SCREEN_ORIENTATION_PORTRAIT` o `UNSPECIFIED`, en el hilo principal.
+  - `MainActivity`: registrar el plugin y, tras `super.onCreate`, apagar de forma explícita `setSupportZoom` y
+    `setBuiltInZoomControls` en los ajustes de la web. No tocar `setTextZoom`: el texto grande del sistema se respeta.
+- TDD: no (no hay SDK; la decisión está probada en T2)
 - Criterios de aceptación:
-  - [ ] Con `normal, normal`, llega `mix`, `soon` y `now`: el orden es `now, soon, mix, normal, normal`.
-  - [ ] Dos `now` seguidas: primera la última, y la otra queda como `soon`.
-  - [ ] `shouldPreempt` es `true` solo con `NOW` contra un nivel menor por debajo del 70 %.
-  - [ ] Una cola guardada por la 0.23 se lee sin perder nada.
-  - [ ] No queda ninguna llamada a `setRendererPriorityPolicy`.
-- Verificación: releer el diff; compila y prueba JUnit solo en CI (ver «Verificación final»)
+  - [ ] Nombres de métodos, campos, eventos y códigos idénticos a los del contrato.
+  - [ ] No se registra ni se guarda qué app se abre.
+- Verificación: repaso a mano contra el contrato. Compila en el CI (Verificación final).
 
-### T2 · Saber cuándo deja de sonar la otra app · Grupo A · Estado: HECHA
+### T5 · Bloqueo en la web: fijar o vigilar · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos), en las mismas carpetas: `InterruptionRules.java` (nuevo), `InterruptionWatcher.java` (nuevo),
-  `AskeNativePlugin.java`, y en `src/test`, `InterruptionRulesTest.java` (nuevo)
+- Archivos (exclusivos): `apps/web/src/native/studyLock.ts`, `apps/web/src/native/studyGuard.ts`,
+  `apps/web/test/fake-native/studyLock.ts`, `apps/web/test/fake-native/studyGuard.ts`, `apps/web/vite.config.ts`,
+  `apps/web/src/study/lock.ts`, `apps/web/src/study/session.ts`, `apps/web/src/stores/study.ts`,
+  `apps/web/src/components/study/StudyFocus.tsx` (solo lo justo para que compile con `lock`), `apps/web/test/studyLock.test.ts`,
+  `apps/web/test/studyStore.test.ts`, `apps/web/test/studyStoreEdge.test.ts`, `apps/web/test/studySession.test.ts`
+- Leer como contexto: `apps/web/src/native/askeNative.ts` (estilo de eventos), `apps/web/src/native/platform.ts`
 - Qué hacer:
-  - `InterruptionRules`: `CANCELED` si en 5 s no se ha visto audio ajeno, o a los 30 min; `ENDED` si se vio y lleva 2 s
-    seguidos sin audio ajeno ni llamada; si no, `WAIT`. Una llamada cuenta como audio ajeno.
-  - `InterruptionWatcher`: con `active: true`, mira cada segundo en el hilo principal y además con
-    `AudioManager.registerAudioPlaybackCallback`. «Audio ajeno» es alguna configuración activa con uso `MEDIA`, `GAME`,
-    `UNKNOWN`, `ASSISTANT` o `VOICE_COMMUNICATION` (no notificaciones ni sonidos del sistema). «Llamada» es
-    `getMode() != MODE_NORMAL`. `ACTION_AUDIO_BECOMING_NOISY` lo recibe `AskeNativePlugin` y cancela. Al acabar por lo que sea, soltar el temporizador,
-    el aviso y el receptor. Empezar dos veces reinicia; parar dos veces no falla.
-  - `AskeNativePlugin`: método `watchInterruption` y evento `interruptionEnded`, solo con `ENDED`. Parar en
-    `handleOnDestroy`.
-- TDD: sí (`InterruptionRules`)
-- Criterios de aceptación:
-  - [ ] Un silencio de 1 s entre dos vídeos no da `ENDED`; uno de 2 s, sí.
-  - [ ] Sin audio ajeno en los primeros 5 s, `CANCELED` (auriculares quitados).
-  - [ ] Durante una llamada nunca da `ENDED`.
-  - [ ] Ningún permiso nuevo en el manifiesto.
-- Verificación: releer el diff; compila y prueba JUnit solo en CI
-
-### T3 · Textos, preferencia e interruptor de datos · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): `src/i18n/recommend.ts`, `src/i18n/es.ts`, `src/i18n/en.ts`, `src/i18n/eu.ts`,
-  `src/stores/prefs.ts`, `src/lib/power.ts`, `src/components/settings/RecommendationsSection.tsx`, `test/power.test.ts`
-- Qué hacer:
-  - Textos de la tabla en los tres idiomas; el inglés, equivalente y sencillo. `offline.modeMix` va en `es/en/eu.ts`, junto
-    a `offline.auto`; el resto, en `recommend.ts`.
-  - `prefs.ts`: `mixesOnMobileData`, `false` por defecto; quitar «on wifi» del comentario de `mixesEnabled`.
-  - `power.ts`: las dos funciones del contrato, junto a las que hay. Datos desconocidos cuentan como «no».
-  - Ajustes: interruptor `id="mixes-mobile-data"` debajo del de mixes, visible solo si los mixes están encendidos. Al
-    cambiarlo, guarda la preferencia y llama a `useMixes.getState().refresh()`.
-
-| Clave                  | es                                                                                                                                                                               | eu                                                                                                                                                                                                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mixes.dailyHint`      | Mitad tuyas, mitad nuevas. Cambia cada día.                                                                                                                                      | Erdiak zureak, erdiak berriak. Egunero aldatzen da.                                                                                                                                                          |
-| `mixes.previousHint`   | El nuevo se está preparando. Mientras, tienes el anterior.                                                                                                                       | Berria prestatzen ari da. Bitartean, aurrekoa duzu.                                                                                                                                                          |
-| `mixes.downloading`    | Descargando tu mix: {done} de {total}                                                                                                                                            | Zure nahasketa deskargatzen: {done}/{total}                                                                                                                                                                  |
-| `mixes.needsWifi`      | Se descarga cuando tengas wifi. En Ajustes puedes permitir datos móviles.                                                                                                        | Wifia duzunean deskargatuko da. Ezarpenetan datu mugikorrak baimen ditzakezu.                                                                                                                                |
-| `mixes.noSpace`        | No queda sitio en el móvil. Libera espacio y lo preparamos.                                                                                                                      | Ez dago lekurik mugikorrean. Egin lekua eta prestatuko dugu.                                                                                                                                                 |
-| `mixes.settingHint`    | Prepara dos listas en Playlists y las descarga enteras antes de enseñarlas. Las nuevas son unos 400 MB a la semana y ocupan unos 200 MB; si tu música está en la nube, algo más. | Bi zerrenda prestatzen ditu Zerrendak atalean eta osorik deskargatzen ditu erakutsi aurretik. Berriak 400 MB inguru dira astean eta 200 MB inguru hartzen dute; zure musika hodeian badago, zerbait gehiago. |
-| `mixes.mobileData`     | Descargar los mixes con datos móviles                                                                                                                                            | Deskargatu nahasketak datu mugikorrekin                                                                                                                                                                      |
-| `mixes.mobileDataHint` | Apagado, solo se descargan con wifi. Encendido, gasta datos: unos 3-4 MB por canción.                                                                                            | Itzalita, wifiarekin bakarrik deskargatzen dira. Piztuta, datuak gastatzen ditu: 3-4 MB inguru abesti bakoitzeko.                                                                                            |
-| `offline.modeMix`      | Del mix                                                                                                                                                                          | Nahasketakoa                                                                                                                                                                                                 |
-
-- TDD: sí (`power.ts`); no en el resto
-- Criterios de aceptación:
-  - [ ] Todas las claves están en es, en y eu, y el interruptor nace apagado también para quien ya tenía preferencias.
-  - [ ] Sin saber si hay wifi y con el interruptor apagado, `mixNetworkAllowed` da `false`.
-  - [ ] Ningún texto dice ya «solo con wifi» sin nombrar el interruptor, ni «200 MB a la semana».
-- Verificación: `npx vitest run test/i18n.test.ts test/power.test.ts --root apps/web`
-
-### T4 · Prioridad desde la web · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `src/downloads/types.ts`, `src/similar/download.ts`, `src/similar/wait.ts`,
-  `src/stores/similar.ts`, `test/fake-native/downloader.ts`, `test/similarStore.test.ts`,
-  `test/similarStoreModes.test.ts`, `test/similarStoreMocks.ts`, `test/similarStoreSetup.ts`,
-  `test/similarDownload.test.ts`, `test/similarWait.test.ts`
-- Leer como contexto: `DownloadOrder.java` (T1), `src/player/suggestionGate.ts`, `src/similar/mix.ts`
-- Qué hacer:
-  - `downloadSuggestion(track, priority)` pasa la prioridad en el trabajo.
-  - En `similar.ts`, `inFlight` pasa de `Set` a un mapa con la prioridad pedida. La espera del reproductor pide `now`;
-    `prefetch`, `soon`; `preload`, `mix`. Se vuelve a pedir si la nueva prioridad es mayor. `now` se pide **siempre**,
-    aunque ya constara: el móvil pudo bajarla a `soon` al tocar otra. Lo recuperado de `Downloader.pending()` entra con 0.
-  - `preload` espera hasta 10 min (`MIX_WAIT_MS` en `wait.ts`); el reproductor sigue en 180 s.
-  - `fake-native/downloader.ts`: imitar el orden y la interrupción del móvil. Registrar `priority <videoId> <n>` solo si no
-    es 0 y `preempt <videoId>`, sin cambiar los registros que ya leen otros tests.
+  - Puentes y dobles según el contrato, con su alias en `vite.config.ts`. El doble de `studyGuard` trae seis apps con
+    iconos SVG, lee `localStorage['aske:test-guard']` (`granted` o `none`; por defecto `none`), concede el permiso al
+    llamar a `openPermission` salvo que `aske:test-guard-stuck` sea `1`, y expone `window.__studyGuard` con
+    `returned(label)`, `stopped(reason)`, `opened` (ids abiertas) y `active`.
+  - `study/lock.ts` lleva todo lo del bloqueo, para que `stores/study.ts` no crezca:
+    - Poner: vertical siempre; luego fijar o arrancar el vigilante. Si el vigilante no arranca, `lock: 'off'` y aviso
+      `study.err.guard`. No fijar por sorpresa.
+    - Soltar: cancelar alarma, parar vigilante, soltar pantalla y quitar el vertical. Los cuatro siempre, cada uno con su
+      `try`, sea cual sea el modo.
+    - Estado: `starting` al empezar; `on` en cuanto se confirma; `off` solo tras dos lecturas seguidas malas y pasados 6 s
+      desde el inicio. Función pura con tests.
+    - `guardReturned`: aviso con el nombre (o el texto sin nombre) y `ack()`, pero solo cuando la página se ve; si está
+      oculta, espera a `visibilitychange`.
+    - `guardStopped` con `permission`, `unanswered` o `closed` durante la sesión: `lock: 'off'` al momento.
+  - `restoreStudySession`: en `resume`, volver a poner el bloqueo del modo guardado. En `none`, y solo en la app, parar un
+    vigilante que siguiera activo.
+  - Si se sale mientras se está poniendo el bloqueo, soltarlo después (ya hay un test parecido con `pin`).
+  - Una app permitida sin `id` o `label` válidos en lo guardado se descarta.
 - TDD: sí
 - Criterios de aceptación:
-  - [ ] Tocar una que ya estaba pedida como `mix` la vuelve a pedir como `now`.
-  - [ ] Tocar A, luego B y otra vez A deja A como `now`.
-  - [ ] `prefetch` y `preload` no repiten una petición igual o menor.
-  - [ ] Las descargas del usuario siguen sin prioridad (0).
-- Verificación: `npx vitest run test/similarStore.test.ts test/similarStoreModes.test.ts test/similarDownload.test.ts test/similarWait.test.ts --root apps/web`
+  - [ ] Sin apps, se llama a `pin` y nunca a `StudyGuard.start`; con apps, al revés.
+  - [ ] Completar, salir antes y restaurar una sesión acabada llaman siempre a `StudyGuard.stop`, `unpin` y
+        `setPortrait({ on: false })`, aunque falle cualquiera de ellas.
+  - [ ] Una sesión guardada por la 0.24, sin `lock`, se recupera como `pin`.
+  - [ ] Una sola lectura mala no cambia `lock`.
+  - [ ] No se llama a `ack` con la página oculta.
+  - [ ] `repin` deja la sesión y lo guardado en `pin`, y para el vigilante.
+- Verificación: `npx vitest run study --root apps/web` y `npm run typecheck -w @aske/web`
 
-### T5 · Play que siempre responde y seguir sola · Grupo B · Estado: HECHA
+### T6 · El aro · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos): `src/native/askeNative.ts`, `src/player/resume.ts` (nuevo), `src/player/interruption.ts` (nuevo),
-  `src/player/runtime.ts`, `src/player/audioEvents.ts`, `src/player/mediaSession.ts`, `src/player/stallRecovery.ts`,
-  `src/player/types.ts`, `src/stores/player.ts`, `src/auto/sync.ts`, `src/widget/launch.ts`,
-  `test/fake-native/askeNative.ts`, `test/playerResume.test.ts` (nuevo), `test/interruption.test.ts` (nuevo),
-  `test/mediaSession.test.ts` (nuevo), `test/autoSync.test.ts`, `test/widgetLaunch.test.ts` y, solo si hay que adaptarlos,
-  `test/player{Offline,PauseDuringLoad,Shuffle,Suggested,SuggestionWait}.test.ts`
-- Leer como contexto: «Diagnóstico» de este plan, `src/player/stallWatchdog.ts`, `src/player/suggestionGate.ts`
+- Archivos (exclusivos): `apps/web/src/study/dial.ts`, `apps/web/src/components/study/TimeRing.tsx`,
+  `apps/web/src/components/study/TimeDial.tsx`, `apps/web/src/timeRing.css`, `apps/web/test/studyDial.test.ts`
+- Leer como contexto: `apps/web/src/components/study/KnobSlider.tsx`, `apps/web/src/study/slider.ts`, la maqueta
+  `/tmp/claude-1000/s/091550194061/scratchpad/canvas/project/Main.dc.html` (solo medidas)
 - Qué hacer:
-  - `resume()`: en `idle`, nada; preparando una recomendada, marca que debe sonar; radio parada, la arranca; sin fuente o
-    con error, `loadCurrent(true, posición)`; audio parado, `play()`; si ya suena, nada. No mira `isPlaying`.
-  - `resume.ts`: si `play()` falla y no es `AbortError` ni hubo otra carga o una pausa del usuario, `console.warn` y recargar
-    en el mismo segundo, una vez. Si vuelve a fallar, `isPlaying: false` y `toast.playbackError`. `togglePlay` usa lo mismo.
-  - Notificación: `play` llama a `resume()`; se mantiene `retryHandler` si está atascada y el audio no está en pausa.
-    `auto/sync.ts` y `widget/launch.ts` también usan `resume()`.
-  - Preparando una recomendada, la notificación recibe `playing` o `paused` según lo que quiera el usuario, también al
-    pulsar pausa y play durante la espera.
-  - `runtime.ts`: `pauseAudio()` marca la pausa como nuestra (solo si estaba sonando) y pausa. Todas las pausas del audio
-    principal pasan por ahí: `userPause`, las de `stores/player.ts` y la de `stallRecovery.ts`. `play` limpia la marca.
-  - `interruption.ts` (con dependencias inyectadas; solo Android): una pausa que no es nuestra, ni fin de canción, ni error, es
-    un corte y llama a `watchInterruption({ active: true })`. Con `interruptionEnded`, si sigue parada, es la misma canción o
-    emisora y el usuario no ha tocado nada, `resume()`. Un `play`, una pausa del usuario u otra carga anulan la vigilancia.
-  - `fake-native/askeNative.ts`: guardar si se vigila y ofrecer `window.__endInterruption()` para los tests.
-  - `stores/player.ts` tiene 741 líneas: lo nuevo va en los archivos nuevos y no debe pasar de 800.
-- TDD: sí
+  - SVG de `viewBox` 300, radio 130, trazo 18, desde arriba y en el sentido del reloj. Fondo `--bg-hover`, arco
+    `--accent`, tirador `--text` con centro `--accent-strong`. Las vueltas completas, con `--accent-soft`.
+  - Tamaños: `setup` = `min(72vw, 36vh, 280px)`; `focus` = `min(82vw, 40vh, 320px)`. El texto va en proporción al aro
+    (unidades de contenedor), con `tabular-nums`, y se encoge con `fitScale` si no cabe por el texto grande del sistema.
+  - Arrastrar mueve de 5 en 5 minutos, de 5 a 240, y elige la vuelta más cercana al valor anterior. Tocar el aro fuera del
+    tirador no hace nada. `touch-action: none` solo en el tirador, con zona táctil de 48 px o más.
+  - `role="slider"` con texto de valor («25 minutos»). Flechas ±1, RePág y AvPág ±5, Inicio y Fin.
+  - Sin animación si el sistema pide menos movimiento.
+- TDD: sí, en `dial.ts`
 - Criterios de aceptación:
-  - [ ] Con una recomendada preparándose, el play de la notificación hace que suene al estar lista.
-  - [ ] Con `isPlaying: true` y el audio parado, `resume()` arranca el audio.
-  - [ ] `play()` falla una vez: suena tras recargar, en el mismo segundo. Falla dos: aviso y sin bucle.
-  - [ ] Corte ajeno y fin del corte: sigue sola. Pausa del usuario antes, o durante el corte: no sigue.
-  - [ ] Fin de lista, fin de canción, temporizador de sueño y modo estudio no cuentan como corte.
-- Verificación: `npx vitest run test/playerResume.test.ts test/interruption.test.ts test/mediaSession.test.ts test/autoSync.test.ts test/widgetLaunch.test.ts test/playerOffline.test.ts test/playerPauseDuringLoad.test.ts test/playerShuffle.test.ts test/playerSuggested.test.ts test/playerSuggestionWait.test.ts --root apps/web`
+  - [ ] Tests de `dialParts` (5, 25, 60, 90, 240), de pasar de 55 a 65 y de 65 a 55 cruzando arriba, de los topes 5 y 240, y
+        de todas las teclas.
+  - [ ] Ni pasar de 240 ni bajar de 5 da un salto al otro extremo.
+- Verificación: `npx vitest run test/studyDial.test.ts --root apps/web`
 
-### T6 · Lógica del mix siguiente y canciones de la nube · Grupo B · Estado: HECHA
+## Parte 2: pantallas y entrega
 
-- Archivos (exclusivos): `src/mixes/types.ts`, `src/mixes/dates.ts`, `src/mixes/compose.ts`, `src/mixes/cycle.ts` (nuevo),
-  `src/mixes/preload.ts`, `src/offline/planner.ts`, `src/stores/offline.ts`, `src/views/OfflineView.tsx`,
-  `test/mixesDates.test.ts`, `test/mixesCompose.test.ts`, `test/mixesCycle.test.ts` (nuevo), `test/mixesPreload.test.ts`,
-  `test/planner.test.ts`, `test/offlineMix.test.ts` (nuevo)
-- Leer como contexto: «Decisiones» de este plan, `test/offlineHidden.test.ts`, `src/similar/wait.ts`
+### T7 · Pantalla de preparar y apps permitidas · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/components/study/StudySetup.tsx`, `StudyStats.tsx`, `SetupRow.tsx`,
+  `MinutesSheet.tsx`, `AllowedAppsSheet.tsx`, `GuardPermissionSheet.tsx`, `useGuardPermissions.ts` (mismo directorio),
+  `apps/web/src/studySetup.css`, `apps/web/src/study/appList.ts`, `apps/web/test/studyAppList.test.ts`
+- Leer como contexto: maqueta `Main.dc.html`, `SourcePicker.tsx`, `AmbientMixer.tsx`, `TimeDial.tsx`, `stores/study.ts`,
+  `native/studyGuard.ts`, `components/Sheet.tsx`, `components/HelpSheet.tsx`, `components/ScreenTip.tsx`
 - Qué hacer:
-  - `compose.ts`: `DAILY_OWN = 15`, `DAILY_NEW = 15` y `newSongsFor(n) = min(DAILY_NEW, n)`. `spreadNew` no cambia.
-  - `cycle.ts` según el contrato. Fechas con aritmética de calendario, como `dates.ts`. `shouldPrepare`: siempre en el diario;
-    en el semanal, si el visible no es de esta semana o es viernes, sábado o domingo. `fromV1` acepta datos rotos o vacíos y
-    aplica la regla de migración de «Decisiones».
-  - `preload.ts`: una canción cada vez y nunca dos bucles. Una canción no se repite antes de 10 min; van primero las no
-    intentadas y las intentadas hace más tiempo. Con 3 fallos seguidos para, devuelve `broken` y no vuelve a empezar en
-    30 min. Un fallo cuenta (`onFailed`) si en la pasada llega alguna canción y la pasada no acaba en `broken`; si no,
-    solo si esa canción ya fallaba así hace 1 h o más (un acierto borra esas dudas). Las dudas entran y salen por
-    `doubts()` y `setDoubts()`; una hora futura (cambio de reloj) vuelve a contar desde ahora. `cancelled` no cuenta; `timeout`
-    cuenta como fallo y para el bucle. Un fallo sin red no cuenta.
-  - Modo `mix`: la rotación no lo borra ni lo suma a la cuota, salvo que la canción ya no esté en la biblioteca. «Eliminar
-    descargas automáticas» no lo toca. Fijar la canción a mano la pasa a `pinned`.
-  - `downloadForMix`: si ya está en el móvil, no descarga. Reutiliza `download()`; los errores se registran.
-  - `OfflineView`: las `mix` se ven en la lista con la etiqueta `offline.modeMix`.
-- TDD: sí (no en `OfflineView`)
+  - Orden: título y ayuda, consejo (si no se ha cerrado), aro, atajos 15/25/45/60/90 con `aria-pressed`, tres filas,
+    «Empezar», una línea que explica el bloqueo (`study.pinExplain` o `study.guard.explain`) y las estadísticas.
+  - Cada fila enseña lo elegido y abre su hoja: Música (`SourcePicker`), Sonido de fondo (`AmbientMixer`) y Apps
+    permitidas. Resumen de apps: hasta dos nombres y «+N».
+  - Tocar el número abre `MinutesSheet`, con un campo de 5 a 240.
+  - `StudyStats`: una línea que abre la hoja con las cuatro cifras. Si no hay permiso, la línea abre lo de ahora.
+  - `AllowedAppsSheet`: explicación, privacidad, buscador (sin importar tildes ni mayúsculas), lista con icono, nombre y
+    casilla, elegidas primero al abrir, «Quitar todas» y «Listo». Estados de carga, vacío y error con «Reintentar». Guardar
+    al tocar. Quitar de lo guardado las que ya no estén instaladas. Filtrado y orden, en `study/appList.ts`.
+  - Al cerrar con apps elegidas y sin permisos, abrir `GuardPermissionSheet`. «Empezar» también la abre en ese caso, y
+    ofrece «Empezar sin apps permitidas» (`start(…, 'pin')`), que no borra la lista.
+  - `GuardPermissionSheet`: un paso por permiso, con su estado; se vuelve a leer al volver a la app. Si se vuelve sin
+    concederlo, se despliegan los cuatro pasos de «ajustes restringidos». En Android 8 y 9 solo sale el primero, porque
+    `overlay` llega como `true`. Con todo concedido, «Todo listo» y «Empezar».
+  - Los estilos nuevos van en `studySetup.css`, con las variables de color. No tocar `study.css`.
+  - Para «Listo» no hay clave en `study.*`: usar `playlists.reorderDone`.
+- TDD: sí, en `appList.ts`; no, en lo visual
 - Criterios de aceptación:
-  - [ ] Con 15 y 15 se alternan, empezando por una propia; con 6 propias salen como mucho 6 nuevas.
-  - [ ] Un siguiente incompleto nunca es `isComplete`; si lo único que falta está borrado, sí.
-  - [ ] Dos fallos que cuentan quitan la canción; 3 o 5 canciones malas no dejan el mix sin completar; un corte de
-        YouTube de hasta 1 h no quita ninguna.
-  - [ ] Cambio de hora, de semana y de año correctos en `nextKey`.
-  - [ ] Con la cuota llena, las canciones del mix siguen en el móvil; al soltarlas decide la rotación.
-- Verificación: `npx vitest run test/mixesDates.test.ts test/mixesCompose.test.ts test/mixesCycle.test.ts test/mixesPreload.test.ts test/planner.test.ts test/offlineMix.test.ts test/offlineHidden.test.ts --root apps/web`
+  - [ ] Cabe sin desplazar hasta «Empezar» en 390x844 con el consejo cerrado, y se puede desplazar en 360x640 y 844x390.
+  - [ ] Todo se puede hacer con teclado, con foco visible, y cada hoja tiene nombre.
+  - [ ] Bien en tema claro y oscuro, sin colores escritos a mano.
+  - [ ] Siguen existiendo las clases `.study-setup`, `.study-playlists`, `.study-playlist` y `.study-big` (las usan las pruebas).
+- Verificación: `npx vitest run test/studyAppList.test.ts --root apps/web` y `npm run typecheck -w @aske/web`
 
-### T7 · Almacén de mixes y tarjetas · Grupo C · Estado: HECHA
+### T8 · Pantallas de estudio y de fin · Grupo C · Estado: HECHA
 
-- Archivos (exclusivos): `src/stores/mixes.ts`, `src/mixes/build.ts` (nuevo), `src/mixes/watch.ts`,
-  `src/components/mixes/MixCards.tsx`, `src/views/MixView.tsx`, `test/mixesStore.test.ts`, `test/mixesWatch.test.ts`
-- Leer como contexto: lo hecho en T3, T4 y T6; `src/stores/similar.ts`, `src/native/askeNative.ts` (`storageInfo`)
+- Archivos (exclusivos): `apps/web/src/components/study/StudyFocus.tsx`, `StudyDone.tsx`, `HoldToExit.tsx`, `LockNotice.tsx`,
+  `SoundSheet.tsx`, `StudySong.tsx`, `AllowedAppsRow.tsx` (mismo directorio), `apps/web/src/study.css`
+- Leer como contexto: maqueta `AroEstudiando.dc.html` (misma carpeta que la otra), `TimeRing.tsx`, `stores/study.ts`,
+  `native/studyGuard.ts`, `components/player/Artwork.tsx`, `components/player/usePlayingInfo.ts`,
+  `components/player/Controls.tsx` (`PlayPauseButton`), `apps/web/src/App.tsx:411-420`
 - Qué hacer:
-  - Sacar a `mixes/build.ts` la búsqueda y composición de hoy; ningún archivo pasa de 400 líneas.
-  - `load()`: `mixes-v2`; si no existe, `fromV1`. Si cambia el almacenamiento, vacío. Nunca rechaza. Al guardar por primera
-    vez en `mixes-v2`, dejar `mixes-v1` en `null`.
-  - `refresh()`, en este orden: quitar lo borrado; **pasar a visible lo que ya esté completo, sin esperar a la red**; preparar
-    lo que toque (`shouldPrepare` y sin `next`); descargar por adelantado. Exige además `useOffline.ready`.
-  - Diario: 8 semillas (antes 5), porque ahora hacen falta 15 nuevas; penaliza las del visible. Sin red o si falla YouTube no
-    se crea el siguiente: `needsNetwork` o `failed`, con la espera de 30 min que ya había.
-  - Orden de descarga: lo que falte del visible; los siguientes de un tipo que aún no tiene visible (diario y semanal); el diario
-    siguiente y el semanal siguiente. Las `sg-` con
-    `useSimilar.preload`; las propias, con `downloadForMix`.
-  - Bloqueos: apagado, sin red, `mixNetworkAllowed(isOnWifi(), mixesOnMobileData)`, menos de 500 MB libres y
-    `mayDownloadMixNow`. Si `storageInfo` falla, se registra y se sigue. **Quitar** la espera a las descargas del usuario.
-  - Tras cada canción, actualizar `progress` y pasar a visible si está completo; entonces, volver a llamar a `refresh()` para
-    preparar el siguiente. `onFailed` aplica `withFailures`; si quedan menos de `MIN_SONGS`, se tira y se espera 30 min.
-  - Protección y `syncMixSongs`: ids de `mixes` y `next`, más las que sigan en la lista que suena (`original`). Después,
-    `cleanup()`. Al apagar los mixes, `syncMixSongs` se queda solo con la lista que suena.
-  - `status` explica por qué no avanza el siguiente (`wifi` → `needsWifi`, `space` → `noSpace`, `broken` → `failed`).
-  - Tarjetas: con mix de hoy, el texto de siempre; con uno anterior, `previousHint`; sin ninguno, el estado, con `downloading`
-    y sus números. Sin mix no hay enlace. `MixView` usa los mismos textos.
-  - `watch.ts`: llamar también cuando `useOffline.ready` pase a verdadero y cuando cambie `mixesOnMobileData`.
-- TDD: sí (no en tarjetas ni vista)
+  - Rejilla de filas fijas: cabecera (hora de fin en el centro y botón «Sonido» a la derecha), hueco de avisos, aro, apps,
+    canción y salir. Márgenes con `--safe-top` y `--safe-bottom`.
+  - **El hueco de avisos ocupa siempre lo mismo**, haya aviso o no. En una línea, con «Arreglar» si `lock` es `off`, que
+    abre una hoja con el detalle, «Fijar la pantalla» y «Abrir ajustes». Con `starting` no se avisa. Ahí va también
+    `study.fellBack`.
+  - Aro que se vacía; dentro, el tiempo y «de N minutos». `role="timer"` con el tiempo restante.
+  - Dentro del aro, usar `time-ring-value` y `time-ring-label` (`timeRing.css`), sin pasar `knob`. Si se conserva
+    `.study-clock`, quitarle en `study.css` el tamaño en `vw`, el de 120 px desde 700 px y el margen de 24 px.
+  - `AllowedAppsRow`: solo si la sesión es `guard`. Iconos con `listApps({ ids })`; si fallan, la inicial. Si no caben, se
+    desplaza en horizontal dentro de su fila. Tocar llama a `openApp`, y un fallo avisa con `study.apps.errOpen`.
+  - `StudySong`: portada, título, artista, pausa y siguiente. Se usa también en la pantalla de fin.
+  - `SoundSheet`: volumen, `SourcePicker` y `AmbientMixer`.
+  - `HoldToExit`: mismos 30 s. El avance rellena el propio botón y sus mensajes salen dentro, sin mover nada.
+  - `StudyDone`: aro completo con marca, título, minutos, `StudySong`, «Estudiar otra vez» y «Cerrar».
+  - Contra zoom y saltos en `.study-focus`: `touch-action: pan-y`, sin desbordar en horizontal y sin tamaños de letra en
+    `vw`. En horizontal con poca altura, dos columnas: aro a la izquierda y el resto a la derecha.
+  - En `study.css`, borrar lo que ya no se use y conservar lo que comparten las hojas (`.study-section`, `.study-slider`,
+    `.knob-*`, `.study-big`, `.study-stat*`, `.study-playlist*`).
+- TDD: no (visual; lo comprueba T10 en el navegador)
 - Criterios de aceptación:
-  - [ ] En ningún momento hay en `mixes` un mix con una canción sin audio al pasar a visible.
-  - [ ] Preparado ayer y sin internet hoy: sale el nuevo al momento. Sin preparar: sigue el de ayer entero.
-  - [ ] Tres días sin abrir la app: sale el que estaba listo, con la fecha de hoy, y se prepara el de mañana.
-  - [ ] Con datos y el interruptor apagado no se descarga nada; al encenderlo, sí.
-  - [ ] Descargas del usuario en marcha no paran los mixes.
-  - [ ] Con la biblioteca en Cloudflare, el mix espera también a sus canciones propias.
-  - [ ] Borrar una propia, quedarse sin espacio, cambiar de almacenamiento o una canción que falla siempre no deja el mix
-        bloqueado ni enseña uno a medias.
-  - [ ] Datos de la 0.23: completo sale al momento; incompleto, al terminar.
-- Verificación: `npx vitest run test/mixesStore.test.ts test/mixesWatch.test.ts test/i18n.test.ts --root apps/web`
+  - [ ] El aro no cambia de sitio ni de tamaño al salir o irse un aviso.
+  - [ ] Nada se corta en 360x640, 390x844 y 844x390, en claro y en oscuro.
+  - [ ] Se conservan pausa, siguiente, volumen, cambiar de música y sonido de fondo.
+  - [ ] Siguen existiendo `.study-focus` y `.study-clock`.
+- Verificación: `npm run typecheck -w @aske/web` y revisión visual con el build `fakenative`
 
-### T8 · Ayuda, privacidad y documentos · Grupo C · Estado: HECHA
+### T9 · Documentación técnica y privacidad · Grupo C · Estado: HECHA
 
-- Archivos (exclusivos): `src/help/articles/listen.ts`, `src/help/articles/problems.ts` y, en la raíz, `docs/PRIVACY.md`,
-  `docs/android.md`, `docs/v2/architecture.md`, `docs/ESTADO.md`
-- Leer como contexto: este plan, `src/i18n/recommend.ts`
-- Qué hacer (ayuda en es, en y eu, sencilla y con los mismos enlaces):
-  - Artículo `mixes`: mitad tuyas y mitad nuevas, hasta 15 y 15; se descargan enteros antes de aparecer; mientras, se queda el
-    anterior; primera vez; wifi e interruptor de datos; espacio y gasto; canciones que no se pueden descargar se quitan; con la
-    música en la nube también se guardan las tuyas. Quitar «hasta 20», «5 como mucho» y «solo con sus canciones sin internet».
-  - Artículo `similar-songs`: las que van a sonar se descargan antes que las demás descargas.
-  - Artículo nuevo `music-stops` en `problems.ts`: otra app corta la música, cuándo sigue sola y cuándo no, y qué hacer si no
-    responde (permitir la batería sin límites, con enlace al artículo que ya lo explique, si lo hay).
-  - `PRIVACY.md` (en y es, y la fecha): la app pregunta a YouTube cada día y descarga las canciones de los mixes por
-    adelantado; para seguir sola mira si otra app está sonando, sin saber cuál, y no guarda ni envía nada.
-  - `docs/android.md`: corregir el párrafo de la prioridad de la web (líneas 134-139); añadir los niveles de descarga, la
-    interrupción, el seguir sola y la tabla de pruebas en el móvil de este plan.
-  - `docs/v2/architecture.md`: fila 20 sin marcar y nota breve; la nota de la 19 debe decir que se publicó en v0.23.0.
-  - `docs/ESTADO.md`: la fase 20 en curso en lugar de la petición «sin empezar», con lo pendiente de probar en el móvil.
+- Archivos (exclusivos): `docs/PRIVACY.md`, `docs/android.md`, `docs/architecture.md`, `docs/adr/0015-study-guard.md`,
+  `docs/adr/README.md`, `README.md`, `README.es.md`, `README.eu.md`
+- Leer como contexto: «Diagnóstico», «Decisiones» y «Pruebas en un móvil real» de este plan, `docs/adr/0014-on-device-taste.md`
+- Qué hacer:
+  - `PRIVACY.md`, en inglés y español: apartado del vigilante. Opcional, solo durante la sesión, qué permisos usa y para qué,
+    qué se guarda (la lista elegida), que la app que está delante no se guarda ni se envía, y cómo quitar los permisos.
+    Actualizar la fecha.
+  - `android.md`: el nuevo final, los permisos nuevos en su tabla, el servicio `specialUse`, cómo se apaga siempre, los
+    ajustes restringidos, zoom, giro y saltos (sin dar por segura la causa) y la tabla de pruebas, traducida al inglés.
+  - ADR 0015: acceso a uso y superposición, frente a accesibilidad, modo quiosco (`setLockTaskPackages` exige ser dueño del
+    dispositivo) y VPN o bloqueo por notificaciones. Añadirlo al índice, «phase 21».
+  - `architecture.md`: fila de `StudyGuard`. En los README, una frase sobre apps permitidas y que la música sigue.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Ningún texto cita 20 y 5, ni «solo con wifi» sin el interruptor, ni promete que siempre siga sola.
-  - [ ] Lo demostrado y lo supuesto del fallo del play aparecen separados.
-- Verificación: `npx vitest run test/help.test.ts --root apps/web && npm run docs:check`
+  - [ ] Ningún documento actual dice que la música se pausa al acabar.
+  - [ ] Los permisos coinciden con los del manifiesto.
+- Verificación: `npx prettier --check docs README.md README.es.md README.eu.md` y `npm run docs:check`
 
-### T9 · Tests de navegador · Grupo D · Estado: HECHA
+### T10 · Pruebas de navegador y limpieza · Grupo D · Estado: HECHA
 
-- Archivos (exclusivos): `test/browser/v22_mixes.py`, `test/browser/v24_play_priority.py` (nuevo), `test/browser/README.md`
-- Leer como contexto: `test/browser/v18_similar.py`, `test/fake-native/downloader.ts`, `test/fake-native/askeNative.ts`
+- Archivos (exclusivos): `apps/web/test/browser/v26_study.py`, `apps/web/test/browser/v10_096.py`,
+  `apps/web/test/browser/README.md`, `scripts/docs-media/capture.py`, `apps/web/src/i18n/study.ts` (solo borrar claves sin uso)
+- Leer como contexto: `v22_mixes.py` (`page.clock`), `v9_095.py` (ayudas comunes), `test/fake-native/studyGuard.ts`,
+  `test/fake-native/studyLock.ts`, `scripts/docs-media/capture.py:340-360`
 - Qué hacer:
-  - `v22`: leer `mixes-v2`. Comprobar: la tarjeta no es un enlace hasta estar completo y cuenta «n de total»; mañana se prepara
-    hoy; al cambiar de día sin red sale el nuevo y suena; con datos no se descarga y sigue el anterior con `previousHint`;
-    al encender el interruptor, sí; una canción que falla no bloquea; datos de la 0.23 completos e incompletos; lunes; apagar.
-  - `v24`: con descargas del usuario en marcha y una descarga lenta (`aske:test-suggestion-delay-ms`), tocar una recomendada
-    la pone la primera y la interrumpida termina después; pausa del audio desde fuera y `window.__endInterruption()`: sigue
-    sola; con pausa del usuario, no.
-  - Fijar `aske:stats-consent-v2` = `"off"`. Actualizar la tabla y el texto del README.
-  - Si un test descubre un fallo de la app, no arreglarlo: apuntarlo en la respuesta con los pasos.
+  - `v26_study.py`, con `aske:stats-consent-v2` en `"off"`, en 360x640, 390x844 y 844x390, en claro y oscuro, con capturas en
+    `shots/shots26/`:
+    1. Aro con ratón y teclado, atajos y minutos escritos.
+    2. Sesión de 5 min con el reloj adelantado: al acabar, el audio sigue sonando, el volumen es el de antes y el bloqueo está
+       suelto. Otra con la música en pausa: sigue en pausa.
+    3. Apps: permisos que faltan, pasos de ajustes restringidos con `aske:test-guard-stuck`, conceder, empezar y abrir una.
+    4. `returned('Instagram')` enseña el aviso; `stopped('permission')` enseña «Arreglar» y se puede fijar la pantalla.
+    5. La caja del aro mide y está igual con aviso y sin él; no hay desplazamiento horizontal; `touch-action` correcto.
+    6. Mantener pulsado 30 s sale y para el vigilante.
+  - `v10_096.py` y `capture.py`: abrir antes la hoja de Música para llegar a las playlists.
+  - Borrar de los tres idiomas las claves `study.*` que ya nadie use, buscando también las que se forman por partes
+    (`study.ambient.${id}`).
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Los dos acaban en `ALL OK`, sin errores de página.
-- Verificación: `npm run build -w @aske/web -- --mode fakenative`, reiniciar `wrangler dev` y
-  `python3 apps/web/test/browser/v22_mixes.py && python3 apps/web/test/browser/v24_play_priority.py`
+  - [ ] `v26_study.py` y `v10_096.py` acaban en «ALL OK» sin errores de página.
+- Verificación: build `fakenative`, reiniciar `wrangler dev` y `python v26_study.py && python v10_096.py` desde
+  `apps/web/test/browser`. Al terminar, reconstruir el dist normal.
+
+### T11 · Preparar la v0.25.0 · Grupo D · Estado: HECHA
+
+- Archivos (exclusivos): los 7 `package.json` (raíz, `apps/api`, `apps/hub`, `apps/mobile`, `apps/web`, `packages/shared`,
+  `tools/ingest`), `package-lock.json`, `CHANGELOG.md`, `docs/releases/v0.25.0.md`, `docs/ESTADO.md`, `docs/v2/architecture.md`
+- Leer como contexto: `docs/releases/v0.24.0.md` (tono)
+- Qué hacer:
+  - Subir de 0.24.0 a 0.25.0 con `node`, no con `sed` ni `npm install`. En el lock, solo las entradas del proyecto.
+  - `CHANGELOG.md`: pasar «Unreleased» a `[0.25.0]` con la fecha y añadir lo del modo estudio. Dejar «Unreleased» vacío.
+  - `v0.25.0.md`, en español sencillo: el modo estudio nuevo, la música que sigue, las apps permitidas (opcional, con permisos),
+    la pantalla que no gira ni salta, y lo que ya estaba en `main` (reordenar listas largas, ayuda aparte, servidor). Decir
+    que el vigilante es nuevo y pedir que cuenten si algo va raro. No prometer que el fallo del amigo está resuelto.
+  - `v2/architecture.md`: fila 21. `ESTADO.md`: fase 21 hecha, sin probar en un móvil, con las pruebas pendientes y las
+    decisiones. No escribir «publicada» ni versiones de despliegue: eso lo añade el orquestador después.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] No queda ningún 0.24.0 como versión actual del proyecto.
+  - [ ] El diff del lock solo cambia números de versión propios.
+- Verificación: `node -p "require('./package.json').version"` da 0.25.0 y `npx prettier --check` de los archivos tocados
 
 ## Verificación final (la ejecuta el revisor)
 
-```
-npx prettier --write docs/plan/PLAN.md            # format:check también mira este archivo
-npm run check
-npm run build -w @aske/web -- --mode fakenative   # y reiniciar wrangler dev
-python3 apps/web/test/browser/v18_similar.py
-python3 apps/web/test/browser/v22_mixes.py
-python3 apps/web/test/browser/v24_play_priority.py
-python3 apps/web/test/browser/v9_095.py           # regresión de descargas
-npm run build                                     # deja el dist normal; reiniciar wrangler dev
-npm run test:e2e
-```
+`npx prettier --write docs/plan/PLAN.md && npm run check`
 
-Java: solo en CI. Tras el commit y el `git push`, con permiso de Andoni: `gh workflow run android.yml --ref main`. Compila,
-pasa JUnit y deja el APK de prueba, sin publicar. Hasta que pase, T1 y T2 no están comprobadas.
+Después, con el dist normal recién construido y `wrangler dev` reiniciado: `npm run test:e2e`. Revisar además a mano el Java
+contra los contratos.
 
-Revisar además que `stores/similar.ts` no importa `stores/mixes.ts`, que ningún archivo pasa de 800 líneas y que los números
-de prioridad son iguales en Java y TypeScript.
+Entrega, en este orden y por el orquestador:
+
+1. Commits con el autor acordado y `git push`.
+2. `gh workflow run android.yml --ref main` y esperar a que compile y pase JUnit. Es la primera vez que se compila el Java
+   nuevo, así que cuenta con alguna corrección.
+3. Comprobar con `git ls-remote --tags origin` que no existe `v0.25.0`; crear el tag y subirlo.
+4. `npm run deploy`. No hay migraciones ni cambios en el Hub.
+5. Anotar en `docs/ESTADO.md` lo publicado.
+
+## Pruebas en un móvil real
+
+| Quién       | Prueba                                                                 | Debe pasar                                                                |
+| ----------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Andoni      | Sesión de 5 min con música, sin tocar nada                             | Baja la música, suena la campanilla, vuelve el volumen y sigue            |
+| Andoni      | Igual, con la pantalla apagada                                         | Lo mismo                                                                  |
+| Andoni      | Igual, con la música en pausa                                          | Suena la campanilla y la música sigue en pausa                            |
+| Los dos     | Sin apps elegidas                                                      | Android pregunta si fijar la pantalla; no pide permisos nuevos            |
+| Los dos     | Dar los dos permisos desde cero                                        | Las instrucciones bastan, también con «Ajuste restringido»                |
+| Los dos     | Abrir Claude y la calculadora desde Aske y desde la pantalla de inicio | Se quedan abiertas                                                        |
+| Los dos     | Abrir Instagram, desde inicio y desde una notificación                 | Vuelve a Aske en un par de segundos (algo más tras pulsar Inicio) y avisa |
+| Los dos     | Abrir Ajustes                                                          | Vuelve a Aske                                                             |
+| Los dos     | Recibir una llamada normal y una de WhatsApp                           | Se puede contestar y hablar                                               |
+| Los dos     | Alarma del despertador durante la sesión                               | Suena y se puede apagar                                                   |
+| Andoni      | Adjuntar una foto en Claude                                            | El selector de fotos funciona                                             |
+| Andoni      | Acabar el tiempo estando en Claude                                     | Suena, la música sigue y ya se puede abrir cualquier app                  |
+| Andoni      | Salir manteniendo pulsado 30 s                                         | El vigilante se apaga y su notificación desaparece                        |
+| Andoni      | Quitar Aske de recientes a mitad; otra vez, reiniciar el móvil         | Ninguna app queda bloqueada; al abrir Aske, la sesión continúa            |
+| Amigo       | Pellizcar, girar el móvil y empezar varias veces                       | Ni zoom ni giro ni saltos                                                 |
+| Amigo       | Decir modelo, versión de Android, tamaño de letra y grabar un vídeo    | Si vuelve a ir raro, sabremos la causa                                    |
+| Quien pueda | Android 8 o 9, y una tableta en horizontal                             | Pide un solo permiso; la pantalla se ve entera                            |
 
 ## Riesgos / dudas abiertas
 
-- **Duda para Andoni: ¿cuánto tiempo puede pasar para que la música siga sola?**
-  - Hasta 30 minutos (recomendada, y es lo que hace el plan): cubre un buen rato en Twitter.
-  - Hasta 10 minutos: menos sorpresas, pero tras un rato largo hay que pulsar play.
-  - Sin límite: podría empezar a sonar horas después.
-- **Duda para Andoni: ¿qué versión de Android tiene su móvil?** Si es 12 o anterior, hay que revisar además los botones de la
-  notificación (ver «Diagnóstico»). Con la 13 o posterior no hace falta nada.
-- **Aviso para Andoni:** con 15 nuevas al día, el gasto sube de unos 200 a unos 400 MB a la semana, y el espacio, de 100 a 200 MB.
-- La causa del fallo del play no se puede demostrar sin un móvil; por eso se prueba antes con la 0.23.1.
-- Seguir sola no es seguro: un vídeo sin sonido que la otra app mantenga abierto puede contar como audio, y entre dos vídeos
-  separados más de 2 s la música puede volver un momento.
-- Los mixes solo se preparan con la app abierta o sonando. Quien no la abra con wifi seguirá viendo el anterior.
-- Algunos fabricantes cierran apps en segundo plano aunque suenen; ahí la solución sigue siendo «batería sin límites».
-- Si varias canciones fallan siempre, el mix saldrá con menos de 30.
+Ninguna duda bloquea el trabajo. Decisiones mías que Andoni puede cambiar:
+
+- **La pantalla de inicio se permite durante el vigilante.** Recomendado: si no, para pasar de una app permitida a otra habría
+  que volver siempre por Aske.
+- **Durante una llamada no se vigila nada.** Recomendado: evita cortar una llamada de WhatsApp.
+- **Quitar Aske de recientes apaga el vigilante.** Recomendado: es la salida de emergencia, aunque también sirve para saltárselo.
+
+Riesgos:
+
+- **Se publica sin probar en un móvil.** El CI compila y prueba las reglas, pero no el vigilante en marcha. Lo limita que es
+  opcional: sin apps elegidas no se usa.
+- Tras pulsar Inicio, algunos Android retrasan unos segundos que una app se abra sola. El regreso puede tardar hasta unos 5 s.
+- Algunas marcas (Xiaomi, por ejemplo) piden un permiso propio para abrirse desde segundo plano o cierran servicios. Entonces
+  el vigilante se para tras tres intentos y ofrece fijar la pantalla.
+- Un vídeo en ventana flotante no se detecta, y una app en pantalla partida solo cuando se toca.
+- Una app permitida que abre otra (la cámara o el navegador) hace volver a Aske; hay que añadir también esa otra.
+- La lupa de accesibilidad de Android no se puede apagar desde la app.
+- Las capturas de `docs/media/` quedan antiguas hasta ejecutar `npm run docs:media`.
+- `CLAUDE.md` describe `StudyLock` pero no `StudyGuard`. No se toca en este plan: que lo decida Andoni.

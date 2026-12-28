@@ -15,6 +15,9 @@ apps/mobile/
       ├─ AskeNativePlugin.java keep-awake + in-app updates
       ├─ DownloaderPlugin.java YouTube downloads with yt-dlp (search fallback, playlists, engine updates)
       ├─ GoogleDrivePlugin.java Google sign-in for Drive (Play services Identity, drive.file only)
+      ├─ StudyLockPlugin.java  study mode: screen pinning, portrait lock, end-of-session chime
+      ├─ StudyGuardPlugin.java study mode with allowed apps: app list, permissions, the guard
+      ├─ StudyGuardService.java foreground service that watches the app in front during a session
       └─ DownloadService.java  foreground service + progress notification while downloading
 ```
 
@@ -224,19 +227,34 @@ client exists. Setup: [google-drive.md](google-drive.md).
 
 ## Permissions
 
-| Permission                                                   | Why                                                                         |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `INTERNET`                                                   | Streaming, Google Drive, your Cloudflare, radio catalogue, update check     |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`    | Keep playing with the screen off, with the playback notification            |
-| `WAKE_LOCK`                                                  | Keep CPU and Wi-Fi awake while (and only while) music plays                 |
-| `REQUEST_INSTALL_PACKAGES`                                   | In-app updates. Android still asks the user to confirm every installation   |
-| `USE_EXACT_ALARM` (`SCHEDULE_EXACT_ALARM` up to Android 12L) | Study mode: ring the end-of-session chime on time, even with the screen off |
+| Permission                                                   | Why                                                                                                                                                                                  |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `INTERNET`                                                   | Streaming, Google Drive, your Cloudflare, radio catalogue, update check                                                                                                              |
+| `ACCESS_NETWORK_STATE`                                       | Know when there is no internet, so downloads wait and carry on by themselves                                                                                                         |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`    | Keep playing with the screen off, with the playback notification                                                                                                                     |
+| `WAKE_LOCK`                                                  | Keep CPU and Wi-Fi awake while (and only while) music plays                                                                                                                          |
+| `FOREGROUND_SERVICE_DATA_SYNC`                               | Downloads go on after you leave the app                                                                                                                                              |
+| `POST_NOTIFICATIONS`                                         | Show the progress and playback notifications                                                                                                                                         |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`                       | Ask to be left out of battery saving, so downloads go on with the screen off                                                                                                         |
+| `REQUEST_INSTALL_PACKAGES`                                   | In-app updates. Android still asks the user to confirm every installation                                                                                                            |
+| `USE_EXACT_ALARM` (`SCHEDULE_EXACT_ALARM` up to Android 12L) | Study mode: ring the end-of-session chime on time, even with the screen off                                                                                                          |
+| `FOREGROUND_SERVICE_SPECIAL_USE`                             | Study mode with allowed apps: the guard is a foreground service of type `specialUse`. Granted on install                                                                             |
+| `PACKAGE_USAGE_STATS`                                        | Study mode with allowed apps: know which app is in front. The user turns it on in Settings ("Usage access")                                                                          |
+| `SYSTEM_ALERT_WINDOW`                                        | Study mode with allowed apps: open Aske from the background (needed from Android 10). Nothing is drawn over other apps. The user turns it on in Settings ("Display over other apps") |
 
-No contacts, location, microphone or storage-wide permission is requested. `allowBackup` is off so the device token never ends up in a cloud backup.
+No contacts, location, microphone or storage-wide permission is requested. `allowBackup` is off so
+the device token never ends up in a cloud backup. The last two permissions are only asked for when
+the user chooses allowed apps for study mode. The `<queries>` block lets the app see the apps with
+an icon, the home screen, the phone, the clock and the keyboards, without `QUERY_ALL_PACKAGES`.
 
-## Study mode (`StudyLock` plugin)
+## Study mode (`StudyLock` and `StudyGuard` plugins)
 
-`StudyLock` (Java, with `StudyChimeReceiver` and `ChimePlayer`) backs the study screen:
+A session locks the phone in one of two ways. With no allowed apps the screen is pinned. With
+allowed apps it is not: a guard brings Aske back when another app is opened
+([ADR 0015](adr/0015-study-guard.md)). The allowed apps cannot be changed during a session, and if
+the guard fails or stops the session goes on and a notice offers to pin the screen.
+
+`StudyLock` (Java, with `StudyChimeReceiver` and `ChimePlayer`):
 
 - `pin()` / `unpin()` call `startLockTask()` / `stopLockTask()` (screen pinning). Android shows
   its own "Pin app?" dialog; the app cannot skip it. If "App pinning" is off in Settings, the
@@ -245,9 +263,99 @@ No contacts, location, microphone or storage-wide permission is requested. `allo
   bells unless JS already did (`lastChimedEndsAt`). This is why the app declares
   `USE_EXACT_ALARM` (and `SCHEDULE_EXACT_ALARM` up to API 32): the bell must ring on time with
   the screen off, and a normal alarm could be delayed by Doze.
+- `setPortrait()` keeps the screen upright during a session.
 - Limit: screen pinning is not a kiosk. The user can leave it holding Back and Overview, and some
   manufacturers change how incoming calls behave while pinned. The app's own exit asks for a
   30-second hold on purpose, to avoid leaving by accident.
+
+### When the time is up
+
+The music fades down over the last seconds, the chime rings three times, the volume comes back and
+the lock is released. **The music keeps playing**; the background sound stops. Music the user had
+paused stays paused, and a muted player is left as it is.
+
+### The guard (allowed apps)
+
+> **Not tested on a phone yet.** Only the rules (`GuardRules`, JUnit) have automated tests, and CI
+> compiles the rest. Nothing below about the guard running on a real device is verified: see the
+> table at the end of this section.
+
+`StudyGuardService` is a foreground service with its own quiet notification and no time limit of
+its type. Once a second, only with the screen on, it asks `UsageStatsManager` for the app in front.
+A forbidden app that stays there for 0.8 s makes it open Aske, at most once every 4 s, and the web
+page says which app it was.
+
+- **Always allowed:** Aske, the home screen (the way to reach the allowed apps), the system UI,
+  the keyboards, the phone and call screens, clock apps, permission dialogs, the file and photo
+  pickers, the "open with" chooser and Google Play services.
+- **Never allowed:** Settings, even if another rule would allow it.
+- **Calls:** while there is a call (audio mode not normal, so internet calls count too), nobody is
+  sent back.
+
+It must never trap anyone, so it turns itself off:
+
+| When                                                         | How                                                |
+| ------------------------------------------------------------ | -------------------------------------------------- |
+| The time is up                                               | Its own clock, and the chime alarm also stops it   |
+| The user leaves early or the session ends                    | The web app stops it                               |
+| A permission is taken away                                   | Checked every 5 s                                  |
+| Aske is removed from recent apps, or the plugin is destroyed | `onTaskRemoved` / `handleOnDestroy`                |
+| The process dies                                             | `START_NOT_STICKY`: Android does not bring it back |
+| The phone restarts                                           | It does not start on boot (no `BOOT_COMPLETED`)    |
+| Three returns in a row get no answer from the web page       | It gives up instead of opening Aske for ever       |
+
+### Restricted settings
+
+On Android 15 or later, an app installed from an APK may get "Restricted setting" when the user
+tries to turn on either permission. The way through: try once, close the message, open Aske's app
+page (the app has a button for it), tap the three dots and **Allow restricted settings**, then give
+the permission again. Android has no reliable way to tell the app that this happened, so it shows
+the steps when the user comes back from Settings without the permission.
+
+### Zoom, rotation and jumps
+
+A friend reported that the study screen misbehaved. The cause is **not confirmed**, so the change
+covers the likely ones:
+
+- **Zoom:** switched off in the web view (`MainActivity`, on top of what Capacitor already does).
+  The system's large text is still respected, and Android's magnifier cannot be turned off by an app.
+- **Rotation:** locked to portrait during a session only. Large screens ignore the lock since
+  Android 16, so the screen must also work in landscape.
+- **Jumps:** notices keep a fixed space, so the ring does not move when one appears.
+
+### Known limits of the guard
+
+- A video in a floating window is not detected, and an app in split screen only when touched.
+- An allowed app that opens another one (camera, browser) sends the user back unless that one is
+  allowed too.
+- Removing Aske from recent apps turns the guard off, which also makes it easy to skip.
+- Some Android versions delay opening an app for a few seconds after Home is pressed.
+- Some brands (Xiaomi, for example) may ask for a permission of their own to open from the
+  background, or close services. The guard should then stop after three tries (untested).
+
+### To test on a phone
+
+None of these has been run yet.
+
+| Case                                                      | Expected                                                        |
+| --------------------------------------------------------- | --------------------------------------------------------------- |
+| 5-minute session with music, hands off                    | Music fades, chime, volume comes back, music goes on            |
+| The same with the screen off                              | The same                                                        |
+| The same with the music paused                            | The chime rings and the music stays paused                      |
+| No apps chosen                                            | Android asks to pin the screen; no new permission is asked      |
+| Give both permissions from scratch                        | The instructions are enough, also with "Restricted setting"     |
+| Open two allowed apps, from Aske and from the home screen | They stay open                                                  |
+| Open a forbidden app, from home and from a notification   | Back to Aske within about 2 s (longer after Home) with a notice |
+| Open Settings                                             | Back to Aske                                                    |
+| Get a normal call and a WhatsApp call                     | They can be answered and held                                   |
+| The alarm clock rings during the session                  | It rings and can be turned off                                  |
+| Attach a photo in an allowed app                          | The photo picker works                                          |
+| Time runs out while in an allowed app                     | Chime, music goes on, any app can be opened                     |
+| Leave by holding for 30 s                                 | The guard stops and its notification goes                       |
+| Remove Aske from recents; another time, restart the phone | No app stays blocked; opening Aske, the session goes on         |
+| Pinch, turn the phone and start several times             | No zoom, no rotation, no jumps                                  |
+| Note model, Android version, text size and record a video | Enough to find the cause if it still misbehaves                 |
+| Android 8 or 9, and a tablet in landscape                 | One permission only; the whole screen is visible                |
 
 ## Send to phone through the Hub
 

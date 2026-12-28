@@ -127,8 +127,9 @@ gordetzen.
 
 ### Ikasketa modua eta laguntza
 
-- **Ikasketa modua** (Android): aplikazioa pantailan finkatzen du zuk aukeratutako minutuetan,
-  musika lasaiarekin, hondoko soinuekin eta amaieran kanpaitxo batekin.
+- **Ikasketa modua** (Android): zuk aukeratutako minutuetan aplikazioan mantentzen zaitu, musika
+  lasaiarekin, hondoko soinuekin eta amaieran txilin batekin; ondoren musikak jarraitu egiten du.
+  Nahi baduzu, beste aplikazio batzuk ere baimendu ditzakezu.
 - **Recap:** zure hileko eta urteko laburpena, onartu arte itzalita eta zure gailuan gordeta.
 - Lehen urratsen gida, aholku bat pantaila bakoitzean eta bilatzailea duen laguntza-gunea,
   **euskaraz, gaztelaniaz eta ingelesez**.

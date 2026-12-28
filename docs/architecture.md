@@ -380,7 +380,8 @@ The Android app wraps the same web build and plays through the WebView's `<audio
 | `GoogleDrive`   | Drive tokens from Google Play services                     |
 | `CloudflareApi` | Calls to the Cloudflare API for the guided setup (no CORS) |
 | `QrScanner`     | Reads pairing and Send codes                               |
-| `StudyLock`     | Screen pinning and the end-of-session chime                |
+| `StudyLock`     | Screen pinning, portrait lock and the end-of-session chime |
+| `StudyGuard`    | Study mode with allowed apps: brings Aske back             |
 | `ShareTarget`   | Receives "Share -> Aske Stream"                            |
 | `AskeAuto`      | Android Auto: what is playing and the list to choose from  |
 | `AskeWidget`    | The three home-screen widgets                              |

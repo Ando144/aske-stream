@@ -1,6 +1,6 @@
 # Aske Stream: Privacy Policy / Política de privacidad
 
-Last updated / Última actualización: 2026-12-24
+Last updated / Última actualización: 2026-12-28
 
 Aske Stream is a free, open-source (MIT) music app. Source code:
 <https://github.com/Ando144/aske-stream>
@@ -84,6 +84,30 @@ those songs and your IP address. You can turn the mixes off in Settings → Reco
 When another app cuts your music, the app checks whether the phone is still playing something else,
 to carry on when it stops. It does not find out which app it is or what it plays, needs no extra
 permission, and saves and sends nothing about it.
+
+### Study mode with allowed apps (Android app only)
+
+Optional. Study mode works without it: if you choose no apps, it pins the screen, needs none of
+these permissions and does not look at your apps. If you choose apps you may keep using, the app
+watches which one is in front **only while a study session is running**, and brings you back to
+Aske if you open another one.
+
+- **Permissions, which you give in your phone's Settings:**
+  - _Usage data access_ (`PACKAGE_USAGE_STATS`): to know which app is in front. Android grants
+    wider access to app usage with it, but Aske only reads which app came to the front in the last
+    few seconds (the last minute when a session starts).
+  - _Display over other apps_ (`SYSTEM_ALERT_WINDOW`): to be able to open Aske again from the
+    background, from Android 10 on. Aske draws nothing on top of other apps.
+  - A permission Android gives on install (`FOREGROUND_SERVICE_SPECIAL_USE`) keeps that watch
+    running during the session, with a notification you can see.
+- **To show you the list:** the app reads the name and icon of the apps that have an icon on your
+  phone. The full list is not saved.
+- **What is saved, only on your phone:** the apps you chose (their internal id and name).
+- **What is not:** the app in front is kept in memory only. It is not saved, written to logs or
+  sent: not to us, not to the Hub, not in the usage statistics, not to anyone.
+- **How to remove it:** untick the apps (or remove them all) and, in your phone's Settings, turn
+  off Aske Stream under **Usage data access** and **Display over other apps** (usually in Apps →
+  Special app access; it depends on the phone). Removing the app removes everything.
 
 ### Android Auto
 
@@ -271,6 +295,26 @@ aceptas, estadísticas de uso anónimas.**
 - **Seguir sola tras otra app (solo en la app de Android):** cuando otra app corta tu música, la app
   mira si el móvil sigue reproduciendo otra cosa, para seguir cuando pare. No sabe qué app es ni qué
   suena, no pide ningún permiso nuevo y no guarda ni envía nada de ello.
+- **Modo estudio con apps permitidas (solo en la app de Android):** es opcional. El modo estudio
+  funciona sin él: si no eliges apps, fija la pantalla, no necesita estos permisos y no mira tus
+  apps. Si eliges las apps que puedes seguir usando, la app mira cuál está delante **solo mientras
+  dura una sesión de estudio** y te devuelve a Aske si abres otra.
+  - **Permisos, que das tú en los Ajustes del móvil:** _Acceso a datos de uso_
+    (`PACKAGE_USAGE_STATS`), para saber qué app está delante. Android da con él un acceso más amplio
+    al uso de tus apps, pero Aske solo lee qué app ha pasado delante en los últimos segundos (en el
+    último minuto al empezar la sesión). _Mostrar sobre otras apps_ (`SYSTEM_ALERT_WINDOW`), para
+    poder volver a abrir Aske desde segundo plano a partir de Android 10; Aske no dibuja nada encima
+    de otras apps. Otro permiso que Android concede al instalar
+    (`FOREGROUND_SERVICE_SPECIAL_USE`) mantiene esa vigilancia durante la sesión, con una
+    notificación a la vista.
+  - **Para enseñarte la lista:** la app lee el nombre y el icono de las apps de tu móvil que tienen
+    icono. La lista completa no se guarda.
+  - **Qué se guarda, solo en tu móvil:** las apps que eliges (su identificador interno y su nombre).
+  - **Qué no:** la app que está delante solo vive en memoria. No se guarda, no se escribe en el
+    registro y no se envía: ni a nosotros, ni al Hub, ni en las estadísticas, ni a nadie.
+  - **Cómo quitarlo:** desmarca las apps (o quítalas todas) y, en los Ajustes del móvil, desactiva
+    Aske Stream en **Acceso a datos de uso** y en **Mostrar sobre otras apps** (suelen estar en
+    Apps → Acceso especial; cambia según el móvil). Desinstalar la app lo borra todo.
 - **Android Auto:** no envía nada a terceros: todo queda entre tu móvil y tu coche.
 - **Miniaturas y títulos de YouTube:** las imágenes de canciones que **no están en tu biblioteca**
   (Jam, listas compartidas, «Enviar», resultados de búsqueda y la ficha de «Compartir → Aske
