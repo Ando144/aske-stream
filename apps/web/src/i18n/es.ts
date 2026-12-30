@@ -621,7 +621,6 @@ export const es: Messages = {
   'similar.sparkLabel': 'Sugerida',
   'similar.removed': 'Hemos quitado las sugeridas al cambiar de lista',
   'similar.keep': 'Guardar en mi música',
-  'similar.kept': 'Guardando en tu música…',
   'similar.tip':
     'La chispa marca las canciones sugeridas. Las que vienen de YouTube se descargan solas y se borran 15 minutos después de sonar, salvo que pulses «Guardar en mi música».',
   'settings.similarIncludeOwn': 'Parecidas: incluir también tus canciones',
@@ -662,9 +661,6 @@ export const es: Messages = {
   'settings.dataSaver': 'Ahorro de datos',
   'settings.dataSaverHint':
     'Cuando pulsas Reproducir en una lista, primero suenan las canciones guardadas en este dispositivo y después las que necesitan internet. Si tocas una canción concreta, suena esa.',
-  'settings.normalizeVolume': 'Igualar el volumen',
-  'settings.normalizeVolumeHint':
-    'Baja las canciones que suenan mucho más fuerte que el resto, para no tener que tocar el volumen.',
   'settings.crossfade': 'Transición entre canciones',
   'settings.crossfadeHint':
     'La siguiente canción empieza mientras se apaga la actual. Con 0 s, una detrás de otra como siempre.',

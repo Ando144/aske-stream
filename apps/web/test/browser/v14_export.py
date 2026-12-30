@@ -133,7 +133,7 @@ def check_menu(page):
 
 def check_export_summary(page):
     sheet = open_export(page, "p-mixed")
-    expect(sheet).to_contain_text("Se pasan 4 de 7 canciones")
+    expect(sheet).to_contain_text("Se pasan 4 de 6 canciones")
     expect(sheet).to_contain_text("1 ya no está en tu biblioteca")
     rows = sheet.locator(".exp-excluded li")
     expect(rows).to_have_count(2)

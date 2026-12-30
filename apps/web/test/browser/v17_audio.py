@@ -1,7 +1,10 @@
-"""v0.18: volume levelling (measured on play) and the crossfade between songs.
+"""The crossfade between songs, and the handover to the second player that must not be heard.
 
-Needs the fakenative build (see README.md) and ffmpeg. Two 10 s songs, one loud and one quiet, are
-served by this test in place of the fake downloader's song. SHOTS overrides the screenshot folder.
+Needs the fakenative build (see README.md) and ffmpeg. A short song made by this test is served in
+place of the fake downloader's song. The handover is sampled every 10 ms: one player with the
+outgoing song must always be sounding for real, and the two must be in step when they swap. It is
+checked with the second player ready at once and with its file arriving 2 s late.
+SHOTS overrides the screenshot folder.
 """
 
 import os
@@ -14,45 +17,117 @@ from v9_095 import BASE, CHROME, HERE, PHONE, Network, read
 from v9_095 import open_tab, set_up_phone_library, wait_downloads, wait_for
 
 OUT = os.environ.get("SHOTS") or os.path.join(HERE, "shots", "shots17")
-VIDEO_IDS = ["loud0000001", "quiet000001"]
-SONG_SECONDS = 10
+VIDEO_IDS = ["song0000001", "song0000002"]
+SONG_SECONDS = 11
+LATE_MS = 2000
+MAX_GAP_MS = 60  # noise of measuring from a timer
+MAX_APART_MS = 40
 
-# The consent sheet would otherwise open by itself; Audio is wrapped to watch the crossfade tail.
+# The consent sheet would otherwise open by itself; Audio is wrapped to watch the players and,
+# when `window.__lateMs` is set, to make the file of every new player arrive that much later.
 INIT_SCRIPT = """
 localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));
 window.__audios = [];
+window.__lateMs = 0;
 const NativeAudio = window.Audio;
+const media = HTMLMediaElement.prototype;
+const nativeSrc = Object.getOwnPropertyDescriptor(media, 'src');
+
+function arriveLate(el, ms) {
+  let waiting = null;
+  Object.defineProperty(el, 'src', {
+    configurable: true,
+    get: () => nativeSrc.get.call(el),
+    set: (url) => {
+      waiting = { play: false, time: 0 };
+      const mine = waiting;
+      setTimeout(() => {
+        if (waiting !== mine) return;
+        waiting = null;
+        nativeSrc.set.call(el, url);
+        if (mine.time) el.currentTime = mine.time;
+        if (mine.play) media.play.call(el).catch(() => undefined);
+      }, ms);
+    },
+  });
+  const time = Object.getOwnPropertyDescriptor(media, 'currentTime');
+  Object.defineProperty(el, 'currentTime', {
+    configurable: true,
+    get: () => time.get.call(el),
+    set: (value) => {
+      if (waiting) waiting.time = value;
+      else time.set.call(el, value);
+    },
+  });
+  el.play = () => {
+    if (!waiting) return media.play.call(el);
+    waiting.play = true;
+    return Promise.resolve();
+  };
+  el.removeAttribute = (name) => {
+    if (name === 'src') waiting = null;
+    Element.prototype.removeAttribute.call(el, name);
+  };
+}
+
 window.Audio = function (...args) {
   const el = new NativeAudio(...args);
+  if (window.__lateMs) arriveLate(el, window.__lateMs);
   window.__audios.push(el);
   return el;
 };
 window.Audio.prototype = NativeAudio.prototype;
 """
 
+# Samples the players that carry the song now in the main one, until it reaches its end (or
+# nothing has sounded for 3 s). A player counts when it is really sounding.
+WATCH = """(end) => {
+  const AUDIBLE = 0.01;
+  const src = window.__audios[0].currentSrc;
+  const last = new Map();
+  const seen = { gap: 0, apart: 0, together: 0, players: 0, reached: 0 };
+  let heard = performance.now();
+  window.__watch = new Promise((done) => {
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const carrying = window.__audios.filter((a) => a.currentSrc === src);
+      const sounding = carrying.filter((a) => {
+        const moved = last.has(a) && a.currentTime > last.get(a);
+        last.set(a, a.currentTime);
+        return moved && !a.paused && !a.seeking && !a.muted && a.volume > AUDIBLE;
+      });
+      seen.players = Math.max(seen.players, carrying.length);
+      if (sounding.length) {
+        seen.gap = Math.max(seen.gap, now - heard);
+        heard = now;
+        seen.reached = Math.max(seen.reached, ...sounding.map((a) => a.currentTime));
+      }
+      if (sounding.length > 1) {
+        seen.together += 1;
+        const [a, b] = sounding;
+        seen.apart = Math.max(seen.apart, Math.abs(a.currentTime - b.currentTime) * 1000);
+      }
+      if (seen.reached < end && now - heard < 3000) return;
+      clearInterval(timer);
+      if (seen.reached < end) seen.gap = Math.max(seen.gap, now - heard);
+      done(seen);
+    }, 10);
+  });
+}"""
 
-def make_song(folder, name, gain_db):
-    path = os.path.join(folder, name)
+
+def make_song(folder):
+    path = os.path.join(folder, "short.webm")
     source = f"sine=frequency=330:duration={SONG_SECONDS}"
-    command = ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", source, "-af", f"volume={gain_db}dB"]
+    command = ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", source]
     subprocess.run(command + ["-c:a", "libopus", "-b:a", "32k", path], check=True)
     return read(path)
 
 
-class TwoSongs(Network):
-    """The first song asked for is the loud one, the second the quiet one."""
-
-    def __init__(self, loud, quiet):
+class ShortSong(Network):
+    def __init__(self, song):
         super().__init__()
-        self.songs = [loud, quiet]
-        self.asked = 0
-
-    def handle(self, route):
-        if route.request.url.endswith("/test-media/song.webm"):
-            body = self.songs[min(self.asked, 1)]
-            self.asked += 1
-            return route.fulfill(body=body, content_type="audio/webm")
-        super().handle(route)
+        self.song = song
 
 
 def shot(page, name):
@@ -81,14 +156,14 @@ def open_playback_settings(page):
 
 def check_settings(page):
     open_playback_settings(page)
-    expect(page.locator("#normalize-volume")).to_be_checked()
+    expect(page.locator("#normalize-volume")).to_have_count(0)
     page.locator("#crossfade-seconds").fill("4")
     expect(page.locator("#crossfade-seconds")).to_have_value("4")
     shot(page, "01-ajustes")
     page.reload()
     open_playback_settings(page)
     expect(page.locator("#crossfade-seconds")).to_have_value("4")
-    print("ok settings: levelling on by default, the crossfade survives a reload")
+    print("ok settings: no volume levelling, the crossfade survives a reload")
 
 
 def mini_title(page):
@@ -104,36 +179,67 @@ def play_first(page):
 
 def tail_volumes(page):
     return page.evaluate(
-        "() => window.__audios.filter((a) => !a.isConnected).map((a) => [a.volume, a.paused])"
+        "() => window.__audios.slice(1).filter((a) => a.currentSrc).map((a) => [a.volume, a.paused])"
     )
 
 
 def check_crossfade(page):
     first = play_first(page)
     seen = set()
-    for _ in range(40):
-        for volume, paused in tail_volumes(page):
-            if not paused:
-                seen.add(round(volume, 2))
+    for _ in range(80):
+        seen.update(round(v, 2) for v, paused in tail_volumes(page) if not paused)
         if mini_title(page) != first:
             break
-        page.wait_for_timeout(200)
-    page.wait_for_timeout(300)
+        page.wait_for_timeout(100)
     assert mini_title(page) != first, "the song did not change"
-    elapsed = page.evaluate("() => performance.now()")
     shot(page, "02-fundido")
     # The fade runs after the title changes, so keep sampling the outgoing audio through it.
-    for _ in range(23):
-        for volume, paused in tail_volumes(page):
-            if not paused:
-                seen.add(round(volume, 2))
+    for _ in range(20):
+        seen.update(round(v, 2) for v, paused in tail_volumes(page) if not paused)
         page.wait_for_timeout(200)
     intermediate = [v for v in seen if 0 < v < max(seen)]
     # advance(true) must bump loadSeq at once: otherwise the tail is cut on its first tick.
     assert len(intermediate) >= 3, f"the tail did not fade gradually: {sorted(seen)}"
-    assert mini_title(page) != first
-    assert elapsed > 0
     print(f"ok crossfade: next song started before the end, tail faded in {len(seen)} steps")
+
+
+def watch_handover(page, late_ms):
+    """Plays the first song and samples it from before the fade until it ends."""
+    page.reload()
+    page.wait_for_selector(".tabbar")
+    first = play_first(page)
+    wait_for(page, lambda: page.evaluate("() => window.__audios[0].currentTime") > 0.5, "music")
+    # Before the second player is created; the main one already has its file.
+    page.evaluate("(ms) => { window.__lateMs = ms; }", late_ms)
+    page.evaluate(WATCH, SONG_SECONDS - 0.5)
+    seen = page.evaluate("() => window.__watch")
+    page.evaluate("() => { window.__lateMs = 0; }")
+    seen["changed"] = mini_title(page) != first
+    return seen
+
+
+def check_handover(page, late_ms):
+    """Returns what went wrong, so that both cases and the checks after them always run."""
+    seen = watch_handover(page, late_ms)
+    label = f"second player {late_ms} ms late" if late_ms else "second player on time"
+    print(
+        f"  handover, {label}: gap {seen['gap']:.0f} ms, apart {seen['apart']:.0f} ms,"
+        f" {seen['together']} samples with both"
+    )
+    wrong = []
+    if not seen["changed"]:
+        wrong.append("the song did not change")
+    if seen["players"] != 2:
+        wrong.append(f"{seen['players']} players carried the song")
+    if seen["gap"] > MAX_GAP_MS:
+        wrong.append(f"silence of {seen['gap']:.0f} ms")
+    if not seen["together"]:
+        wrong.append("the two players never sounded together")
+    if seen["apart"] > MAX_APART_MS:
+        wrong.append(f"the two players were {seen['apart']:.0f} ms apart")
+    if not wrong:
+        print(f"ok handover, {label}: the outgoing song never stops and both are in step")
+    return [f"{label}: {line}" for line in wrong]
 
 
 def check_title_timing(page):
@@ -149,35 +255,16 @@ def check_without_crossfade(page):
     open_playback_settings(page)
     page.locator("#crossfade-seconds").fill("0")
     first = play_first(page)
+    players = page.evaluate("() => window.__audios.length")
     page.wait_for_timeout(8000)
     assert mini_title(page) == first, "the song changed too early with the crossfade off"
+    assert page.evaluate("() => window.__audios.length") == players, "a second player was created"
     wait_for(page, lambda: mini_title(page) != first, "the next song", timeout_ms=8000)
-    print("ok no crossfade: the change comes when the song ends")
+    print("ok no crossfade: no second player, the change comes when the song ends")
 
 
-def check_loudness(page):
-    entries = page.evaluate(
-        """async () => {
-          const db = await new Promise((ok, fail) => {
-            const r = indexedDB.open('aske');
-            r.onsuccess = () => ok(r.result);
-            r.onerror = () => fail(r.error);
-          });
-          return await new Promise((ok, fail) => {
-            const r = db.transaction('loudness').objectStore('loudness').getAll();
-            r.onsuccess = () => ok(r.result);
-            r.onerror = () => fail(r.error);
-          });
-        }"""
-    )
-    values = sorted(e["lufs"] for e in entries if e["lufs"] is not None)
-    assert len(values) == 2, entries
-    assert values[1] - values[0] > 15, values
-    print(f"ok loudness: both songs measured, {values[1] - values[0]:.0f} LU apart")
-
-
-def run(browser, songs):
-    net = TwoSongs(*songs)
+def run(browser, song):
+    net = ShortSong(song)
     context = browser.new_context(
         viewport=PHONE,
         device_scale_factor=2,
@@ -196,17 +283,18 @@ def run(browser, songs):
     download_songs(page)
     check_settings(page)
     check_crossfade(page)
+    wrong = check_handover(page, 0) + check_handover(page, LATE_MS)
     check_title_timing(page)
     check_without_crossfade(page)
-    check_loudness(page)
     context.close()
     assert not errors, errors
+    assert not wrong, "bad handover:\n" + "\n".join(wrong)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
-        songs = (make_song(folder, "loud.webm", -6), make_song(folder, "quiet.webm", -26))
+        song = make_song(folder)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
             executable_path=CHROME,
@@ -214,7 +302,7 @@ def main():
             args=["--autoplay-policy=no-user-gesture-required"],
         )
         try:
-            run(browser, songs)
+            run(browser, song)
         finally:
             browser.close()
     print("ALL OK")

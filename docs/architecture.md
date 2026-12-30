@@ -98,8 +98,15 @@ flowchart TD
   session on Android). The source is chosen per song: file on the device, offline cache,
   Cloudflare stream, then Google Drive (`storage/media.ts`). Shuffle keeps a seeded order per
   round ([ADR 0011](adr/0011-seeded-shuffle.md)).
-- **Volume and crossfade.** `audio/` measures the loudness of songs that play from the device and
-  works out the gain that evens them; `player/` applies it and overlaps songs when crossfade is on.
+- **Crossfade.** When it is on, `player/crossfadeTail.ts` prepares a second `<audio>` element with
+  the ending song a few seconds ahead, starts it muted and keeps it in step with the main one
+  (`audio/handover.ts`). Only once both are aligned does it take over, in about 120 ms; then the
+  main element moves on to the next song and the two fade. If it is not ready in time there is no
+  crossfade and the song ends as usual. Tested with simulated players only.
+- **Suggested songs that get saved.** A suggestion plays under a temporary `sg-<videoId>` id and
+  saving downloads it again under a new one. The two are joined at lookup (`lib/savedCopy.ts`), not
+  by changing the id in the player. A playlist chosen before the download ends is kept in
+  `localStorage` (`stores/keep.ts`) and filled in later.
 - **Lyrics.** Synced lyrics come from LRCLIB (`lyrics/`) and are cached in IndexedDB.
 - **Similar songs and mixes** (Android). `similar/` finds songs related to yours on YouTube and
   `mixes/` builds the daily and weekly lists, shown only once all their audio is on the phone.
@@ -217,12 +224,12 @@ The bucket is private. The Worker streams objects under `/media/*` with `Range` 
 
 ### Drive home and device
 
-| Where              | What                                                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Google Drive       | `Aske Stream/library.json`, `audio/`, `covers/` ([details](google-drive.md))                               |
-| IndexedDB (`aske`) | Library (device home or cached copy), offline entries, plays, study, phone extras, lyrics, loudness, taste |
-| OPFS               | Audio and covers stored on the device (`storage/deviceFiles.ts`)                                           |
-| Cache Storage      | Offline copies of cloud songs (`aske-audio-v1`)                                                            |
+| Where              | What                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Google Drive       | `Aske Stream/library.json`, `audio/`, `covers/` ([details](google-drive.md))                                        |
+| IndexedDB (`aske`) | Library (device home or cached copy), offline entries, plays, study, phone extras, lyrics, taste, loudness (unused) |
+| OPFS               | Audio and covers stored on the device (`storage/deviceFiles.ts`)                                                    |
+| Cache Storage      | Offline copies of cloud songs (`aske-audio-v1`)                                                                     |
 
 ## Security
 

@@ -1,6 +1,6 @@
 # Aske Stream: Privacy Policy / Política de privacidad
 
-Last updated / Última actualización: 2026-12-28
+Last updated / Última actualización: 2026-12-30
 
 Aske Stream is a free, open-source (MIT) music app. Source code:
 <https://github.com/Ando144/aske-stream>
@@ -123,6 +123,13 @@ Android Auto sends nothing to third parties: everything stays between your phone
   service, which therefore sees your IP address and the video.
 - The covers of your library and the amber drawings shown when there is no picture **never leave
   your device**. Friend group statistics do not send YouTube ids.
+
+### Links to YouTube and Spotify
+
+"Share outside Aske" and the page of a shared playlist offer links to YouTube and Spotify. Nothing
+is sent to them until you, or the person you send the link to, open or share it. A Spotify link, and
+a YouTube link for a song that does not come from YouTube, is a search that carries the song's title
+and artist. Once opened, YouTube (Google) and Spotify apply their own privacy policies.
 
 ### Aske Hub (shared playlists and Jams)
 
@@ -323,6 +330,11 @@ aceptas, estadísticas de uso anónimas.**
   miniatura en su web. Al compartir un enlace de YouTube con la app, el título se pide al oEmbed
   público de YouTube, que ve tu IP y el vídeo. Las portadas de tu biblioteca y los dibujos ámbar
   **no salen de tu aparato**. Las estadísticas de grupos no envían ids de YouTube.
+- **Enlaces a YouTube y Spotify:** «Compartir fuera de Aske» y la página de una playlist compartida
+  ofrecen enlaces a YouTube y a Spotify. No se les envía nada hasta que tú, o quien reciba el enlace,
+  lo abre o lo comparte. El enlace de Spotify, y el de YouTube de una canción que no viene de
+  YouTube, es una búsqueda que lleva el título y el artista. Al abrirlos, YouTube (Google) y Spotify
+  aplican sus propias políticas de privacidad.
 - **Aske Hub (playlists compartidas y Jams):** solo si usas estas funciones opcionales. Es un
   servidor pequeño que **nunca guarda música**. El nombre de la playlist y las referencias de las
   canciones se guardan 90 días y luego se borran; los apodos y la cola de una Jam, solo mientras

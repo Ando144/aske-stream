@@ -30,6 +30,7 @@ import {
 } from '../study/session';
 import { useLibrary } from './library';
 import { usePlayer } from './player';
+import type { PlayerState } from '../player/types';
 import { useSleepTimer } from './sleepTimer';
 import { recapVisible, useStats } from './stats';
 import { toast } from './ui';
@@ -145,11 +146,53 @@ function queueFor(source: StudySource) {
   return buildStudyQueue(list, playlists, source);
 }
 
-function playQueue(ids: string[], source: StudySource) {
+/** A song is loaded, playing or paused. */
+export function songLoaded(s: Pick<PlayerState, 'mode' | 'currentId'>): boolean {
+  return s.mode === 'track' && !!s.currentId;
+}
+
+/** A song or a radio station is loaded: there is something to carry on with. */
+export function musicLoaded(s: Pick<PlayerState, 'mode' | 'currentId'>): boolean {
+  return s.mode === 'radio' || songLoaded(s);
+}
+
+function resumeIfPaused() {
+  const { isPlaying, resume } = usePlayer.getState();
+  if (!isPlaying) resume();
+}
+
+function playQueue(ids: string[], source: StudySource, playlistPath?: string) {
+  const keepCurrent = songLoaded(usePlayer.getState());
   usePlayer.getState().playTracks(ids, null, {
     shuffle: true,
-    context: { label: t('study.queueLabel'), cycleKey: `study:${source.kind}` },
+    keepCurrent,
+    context: {
+      label: t('study.queueLabel'),
+      cycleKey: `study:${source.kind}`,
+      ...(playlistPath ? { path: playlistPath } : {}),
+    },
   });
+  if (keepCurrent) resumeIfPaused();
+}
+
+/** Puts the music of `source`; `null` (and a warning) when there is none. */
+function playSource(source: StudySource): { fellBack: boolean } | null {
+  if (source.kind === 'keep') return { fellBack: false };
+  const { ids, fellBack } = queueFor(source);
+  if (ids.length === 0) {
+    toast(t('study.err.noMusic'));
+    return null;
+  }
+  const isPlaylist = source.kind === 'playlist' && !fellBack;
+  playQueue(ids, source, isPlaylist ? `/playlist/${source.id}` : undefined);
+  return { fellBack };
+}
+
+/** "Keep" only says something about this session, so it is not remembered as a source. */
+function rememberChoice(previous: StudyChoice, minutes: number, source: StudySource) {
+  const choice = { minutes, source: source.kind === 'keep' ? previous.source : source };
+  savePref(LAST_KEY, choice);
+  return choice;
 }
 
 async function saveRecord(session: StudySession, now: number, completed: boolean) {
@@ -274,39 +317,33 @@ export const useStudy = create<StudyState>((set, get) => ({
     set({ allowedApps: apps });
   },
 
-  async start(minutes, source, lock) {
+  async start(minutes, requested, lock) {
     if (get().phase === 'running') return;
-    const { ids, fellBack } = queueFor(source);
-    if (ids.length === 0) {
-      toast(t('study.err.noMusic'));
-      return;
-    }
+    const nothingToKeep = requested.kind === 'keep' && !musicLoaded(usePlayer.getState());
+    const source = nothingToKeep ? get().lastChoice.source : requested;
+    const played = playSource(source);
+    if (!played) return;
+    if (source.kind === 'keep') resumeIfPaused();
     useSleepTimer.getState().cancel();
-    playQueue(ids, source);
     const mode = lock ?? (get().allowedApps.length ? 'guard' : 'pin');
     const session = createSession(Date.now(), minutes, source, crypto.randomUUID(), mode);
-    const lastChoice = { minutes: clampStudyMinutes(minutes), source };
     savePref(SESSION_KEY, session);
-    savePref(LAST_KEY, lastChoice);
-    set({ phase: 'running', session, fellBack, lastChoice, lastResult: null });
+    const lastChoice = rememberChoice(get().lastChoice, clampStudyMinutes(minutes), source);
+    set({ phase: 'running', session, fellBack: played.fellBack, lastChoice, lastResult: null });
     applyAmbient(get().ambient);
     startTick();
     await lockFor(session);
   },
 
   changeSource(source) {
-    const { session } = get();
+    const { session, lastChoice } = get();
     if (!session) return;
-    const { ids, fellBack } = queueFor(source);
-    if (ids.length === 0) {
-      toast(t('study.err.noMusic'));
-      return;
-    }
-    playQueue(ids, source);
+    const played = playSource(source);
+    if (!played) return;
     const next = { ...session, source };
     savePref(SESSION_KEY, next);
-    savePref(LAST_KEY, { minutes: get().lastChoice.minutes, source });
-    set({ session: next, fellBack, lastChoice: { ...get().lastChoice, source } });
+    const choice = rememberChoice(lastChoice, lastChoice.minutes, source);
+    set({ session: next, fellBack: played.fellBack, lastChoice: choice });
   },
 
   setAmbient(id, level) {

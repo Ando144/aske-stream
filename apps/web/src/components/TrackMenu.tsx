@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowDownToLine,
   CircleMinus,
@@ -13,12 +13,15 @@ import {
   Music,
   Pencil,
   Send,
+  Share2,
   Trash2,
   Users,
 } from 'lucide-react';
 import { hubAvailable } from '../hub/client';
 import { addTracksToJam, jamIsActive } from '../hub/jamFromLibrary';
 import { useT } from '../i18n';
+import { useTrackById } from '../lib/trackLookup';
+import { isSuggestionId } from '../similar/types';
 import { isOnlyOnDevice } from '../storage/localExtras';
 import type { LocalTrack } from '../storage/types';
 import { useJam } from '../stores/jam';
@@ -31,20 +34,34 @@ import { useSetup } from '../stores/setup';
 import { confirmDialog, useUi } from '../stores/ui';
 import { Cover } from './Cover';
 import { Sheet } from './Sheet';
+import { SuggestionMenu } from './SuggestionMenu';
 
 /** The ⋮ menu of a song. One instance, driven by the UI store. */
 export function TrackMenu() {
   const menu = useUi((s) => s.trackMenu);
   const close = useUi((s) => s.closeTrackMenu);
-  const track = useLibrary((s) => (menu ? s.tracks[menu.trackId] : undefined));
+  // A saved suggestion asked by its 'sg-' id gives the library song, with its own id.
+  const track = useTrackById(menu?.trackId);
   const playlist = useLibrary((s) =>
     menu?.playlistId ? s.playlists.find((p) => p.id === menu.playlistId) : undefined,
   );
   const toJam = useJam(() => jamIsActive());
   const t = useT();
-  const finished = usePodcasts((s) => (menu ? !!s.progress[menu.trackId]?.finished : false));
+  const finished = usePodcasts((s) => (track ? !!s.progress[track.id]?.finished : false));
+  const gone = !!menu && !track;
+
+  useEffect(() => {
+    if (gone) close();
+  }, [gone, close]);
 
   if (!menu || !track) return null;
+  if (isSuggestionId(track.id)) {
+    return (
+      <SuggestionMenu track={track}>
+        <ShareOutItem track={track} />
+      </SuggestionMenu>
+    );
+  }
   const liked = track.likedAt !== null;
 
   const run = (fn: () => void) => () => {
@@ -106,6 +123,7 @@ export function TrackMenu() {
           <Send size={20} /> {t('parcel.sendSelected')}
         </button>
       )}
+      {track.kind !== 'podcast' && <ShareOutItem track={track} />}
       {track.kind === 'podcast' && (
         <button
           className="menu-item"
@@ -151,6 +169,24 @@ export function TrackMenu() {
         <Trash2 size={20} /> {t('track.delete')}
       </button>
     </Sheet>
+  );
+}
+
+/** Sends YouTube and Spotify links to someone without Aske. */
+function ShareOutItem({ track }: { track: LocalTrack }) {
+  const t = useT();
+  const share = () => {
+    useUi.getState().closeTrackMenu();
+    useUi.getState().openSongShare({
+      title: track.title,
+      artist: track.artist,
+      videoId: track.source === 'youtube' ? track.sourceRef : null,
+    });
+  };
+  return (
+    <button className="menu-item" onClick={share}>
+      <Share2 size={20} /> {t('shareOut.menu')}
+    </button>
   );
 }
 

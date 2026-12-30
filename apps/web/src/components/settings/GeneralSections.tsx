@@ -144,22 +144,6 @@ export function PlaybackSection() {
             <span />
           </span>
         </div>
-        <div className="setting">
-          <label className="grow" htmlFor="normalize-volume">
-            <div>{t('settings.normalizeVolume')}</div>
-            <div className="faint small">{t('settings.normalizeVolumeHint')}</div>
-          </label>
-          <span className="toggle">
-            <input
-              id="normalize-volume"
-              type="checkbox"
-              role="switch"
-              checked={prefs.normalizeVolume}
-              onChange={(e) => prefs.set({ normalizeVolume: e.target.checked })}
-            />
-            <span />
-          </span>
-        </div>
         {isNative && (
           <div className="setting">
             <label className="grow" htmlFor="similar-include-own">

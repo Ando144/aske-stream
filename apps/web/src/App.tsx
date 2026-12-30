@@ -10,6 +10,7 @@ import { Dialogs } from './components/Dialogs';
 import { Sidebar, TabBar } from './components/Nav';
 import { MiniPlayer, PlayerBar } from './components/player/MiniPlayer';
 import { NowPlaying } from './components/player/NowPlaying';
+import { KeepSheet } from './components/player/KeepSheet';
 import { Toasts } from './components/Toasts';
 import { TrackMenu } from './components/TrackMenu';
 import { ShowPickSheet } from './components/podcasts/ShowPickSheet';
@@ -58,11 +59,13 @@ import { useJamBarVisible } from './hub/jamRemote';
 import { useTips } from './stores/tips';
 import { useDownloads } from './stores/downloads';
 import { useSimilar } from './stores/similar';
+import { useKeep } from './stores/keep';
 import { useSend } from './stores/send';
 import { SelectionBar } from './components/SelectionBar';
 import { PlaylistSelectionBar } from './components/PlaylistSelectionBar';
 import { ParcelSheet } from './components/send/ParcelSheet';
 import { ShareInSheet } from './components/share/ShareInSheet';
+import { ShareSongSheet } from './components/share/ShareSongSheet';
 import { ImportHelpSheet } from './components/importHelp/ImportHelpSheet';
 import { useImportHelp } from './stores/importHelp';
 import { StatsPromptCard } from './components/stats/StatsPromptCard';
@@ -218,7 +221,13 @@ function AppScreens() {
     return <JamView onExit={() => setJamIntroDone(true)} />;
   }
   if (beforeSetup && pendingListId && !introDone) {
-    return <SharedListView id={pendingListId} onStart={() => setIntroDone(true)} />;
+    return (
+      <div className="app">
+        <main className="main no-player">
+          <SharedListView id={pendingListId} onStart={() => setIntroDone(true)} />
+        </main>
+      </div>
+    );
   }
   if (status === 'choose' && !welcomeSeen && !changing) {
     return <WelcomeView onDone={() => useTips.getState().finishWelcome()} />;
@@ -267,6 +276,7 @@ function useBackgroundSync() {
       // Saved mixes first: their suggestions are protected from the first cleanup.
       await useMixes.getState().load();
       await useSimilar.getState().init();
+      useKeep.getState().init();
       void useMixes.getState().refresh();
       resumeSpotifyImport();
       checkInbox();
@@ -471,7 +481,9 @@ function Shell() {
       <PlayerBar />
       <TabBar />
       <NowPlaying />
+      <KeepSheet />
       <TrackMenu />
+      <ShareSongSheet />
       <ShowPickSheet />
       <AddToPlaylistSheet />
       <Dialogs />

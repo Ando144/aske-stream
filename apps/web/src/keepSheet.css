@@ -1,0 +1,32 @@
+/* "Where does this saved song go?" The list scrolls; the header and the last button stay. */
+
+.sheet.keep-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.keep-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.keep-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.keep-featured {
+  background: var(--accent-soft);
+}
+
+.keep-heading {
+  padding: 10px 14px 4px;
+}
+
+.keep-only {
+  flex-shrink: 0;
+  justify-content: center;
+  margin: 8px 6px 0;
+}

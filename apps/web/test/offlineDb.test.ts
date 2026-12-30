@@ -127,4 +127,13 @@ describe('offline db', () => {
     expect(db.createObjectStore.mock.calls).toEqual([['taste', { keyPath: 'id' }]]);
     expect(createIndex).toHaveBeenCalledWith('by-at', 'at');
   });
+
+  it('keeps version 9 and touches no store when opening a database that already has it', async () => {
+    const { getDb } = await loadModule();
+    await getDb();
+    expect(state.openDB.mock.calls[0]![1]).toBe(9);
+    const { db } = fakeDb();
+    (state.options as OpenOptions).upgrade(db, 9);
+    expect(db.createObjectStore).not.toHaveBeenCalled();
+  });
 });

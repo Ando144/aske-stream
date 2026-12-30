@@ -3,6 +3,7 @@ import type { AskeNativePlugin } from '../../src/native/askeNative';
 declare global {
   interface Window {
     __savedFiles?: { fileName: string; mimeType: string; text: string }[];
+    __sharedTexts?: string[];
     __watchingInterruption?: boolean;
     /** Tests: the app that cut the music has stopped sounding. */
     __endInterruption?: () => void;
@@ -41,6 +42,9 @@ export const AskeNative: AskeNativePlugin = {
   saveTextFile: async ({ fileName, mimeType, text }) => {
     (window.__savedFiles ??= []).push({ fileName, mimeType, text });
     return { where: 'downloads', fileName };
+  },
+  shareText: async ({ text }) => {
+    (window.__sharedTexts ??= []).push(text);
   },
   watchInterruption: async ({ active }) => {
     window.__watchingInterruption = active;

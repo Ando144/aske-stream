@@ -622,7 +622,6 @@ export const eu: Messages = {
   'similar.sparkLabel': 'Iradokia',
   'similar.removed': 'Iradokitako abestiak kendu ditugu zerrenda aldatu duzulako',
   'similar.keep': 'Gorde nire musikan',
-  'similar.kept': 'Zure musikan gordetzen…',
   'similar.tip':
     'Txinpartak iradokitako abestiak markatzen ditu. YouTubekoak bere kabuz deskargatzen dira eta entzun eta 15 minutura ezabatzen dira, «Gorde nire musikan» sakatzen ez baduzu.',
   'settings.similarIncludeOwn': 'Antzekoak: sartu zure abestiak ere',
@@ -664,9 +663,6 @@ export const eu: Messages = {
   'settings.dataSaver': 'Datu-aurrezpena',
   'settings.dataSaverHint':
     'Zerrenda batean Erreproduzitu sakatzean, lehenik gailu honetan gordetako abestiak entzungo dira, eta gero Internet behar dutenak. Abesti zehatz bat ukitzen baduzu, hori entzungo da.',
-  'settings.normalizeVolume': 'Berdindu bolumena',
-  'settings.normalizeVolumeHint':
-    'Gainerakoak baino askoz ozenago entzuten diren abestiak jaisten ditu, bolumena ukitu behar ez izateko.',
   'settings.crossfade': 'Abestien arteko trantsizioa',
   'settings.crossfadeHint':
     'Hurrengo abestia hasten da oraingoa itzaltzen ari den bitartean. 0 s-rekin, ohi bezala, bata bestearen atzetik.',

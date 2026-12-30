@@ -75,7 +75,8 @@ Una canción normal ocupa unos 4 MB, así que en 10 GB caben unas 2.500 cancione
 - Cola de reproducción, modo aleatorio que pone todas antes de repetir, repetición y temporizador
   para dormir.
 - Deslizar con el dedo para pasar de canción o para añadirla a la cola.
-- Letras sincronizadas, volumen parejo entre canciones y transición suave si la activas.
+- Letras sincronizadas y transición suave entre canciones si la activas.
+- Compartir una canción o una playlist con quien no usa Aske, con enlaces de YouTube y Spotify.
 - En «Este dispositivo», importar los archivos de música que ya tienes. Y copiar tu música de un
   sitio de guardado a otro.
 - Traer playlists de Spotify, o llevar las tuyas a Spotify o YouTube Music.

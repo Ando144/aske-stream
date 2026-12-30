@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { CircleHelp, CloudRain, LayoutGrid, Music } from 'lucide-react';
 import { useT, type MessageKey } from '../../i18n';
 import { useLibrary } from '../../stores/library';
-import { useStudy } from '../../stores/study';
+import { usePlayer } from '../../stores/player';
+import { musicLoaded, useStudy } from '../../stores/study';
 import { availableAmbient } from '../../study/ambient';
 import { appsSummary } from '../../study/appList';
 import { clampStudyMinutes, STUDY_PRESETS_MIN, type StudySource } from '../../study/session';
 import { HelpSheet } from '../HelpSheet';
+import { Artwork } from '../player/Artwork';
+import { usePlayingInfo } from '../player/usePlayingInfo';
 import { PlaylistArt } from '../PlaylistArt';
 import { ScreenTip } from '../ScreenTip';
 import { AllowedAppsSheet } from './AllowedAppsSheet';
@@ -55,24 +58,25 @@ function Presets({ minutes, onPick }: { minutes: number; onPick: (m: number) => 
   );
 }
 
+function PlayingArt() {
+  return <Artwork info={usePlayingInfo()} size={32} />;
+}
+
 function MusicRow({ source, onClick }: { source: StudySource; onClick: () => void }) {
   const t = useT();
   const playlists = useLibrary((s) => s.playlists);
   const tracks = useLibrary((s) => s.tracks);
   const playlist =
     source.kind === 'playlist' ? playlists.find((pl) => pl.id === source.id) : undefined;
-  const fallback = source.kind === 'calm' ? 'study.source.calm' : 'study.source.library';
+  const kind = source.kind === 'playlist' ? 'library' : source.kind;
+  let icon = <Music size={22} />;
+  if (source.kind === 'keep') icon = <PlayingArt />;
+  else if (playlist) icon = <PlaylistArt playlist={playlist} tracks={tracks} size={32} />;
   return (
     <SetupRow
-      icon={
-        playlist ? (
-          <PlaylistArt playlist={playlist} tracks={tracks} size={32} />
-        ) : (
-          <Music size={22} />
-        )
-      }
+      icon={icon}
       title={t('study.source')}
-      value={playlist?.name ?? t(fallback)}
+      value={playlist?.name ?? t(`study.source.${kind}`)}
       onClick={onClick}
     />
   );
@@ -111,6 +115,8 @@ interface SheetsProps {
   onMinutes: (minutes: number) => void;
   source: StudySource;
   onSource: (source: StudySource) => void;
+  /** A song or station is loaded, so "keep" can be offered. */
+  loaded: boolean;
   onStart: (lock?: 'pin') => void;
 }
 
@@ -121,7 +127,7 @@ async function closeApps(onOpen: OpenSheet) {
   if (!allGranted(await readPermissions())) onOpen('permissions');
 }
 
-function ChoiceSheet({ sheet, onOpen, source, onSource }: SheetsProps) {
+function ChoiceSheet({ sheet, onOpen, source, onSource, loaded }: SheetsProps) {
   const t = useT();
   const close = () => onOpen(null);
   const music = sheet === 'music';
@@ -131,7 +137,11 @@ function ChoiceSheet({ sheet, onOpen, source, onSource }: SheetsProps) {
       className={music ? '' : 'study-sheet-mixer'}
       onClose={close}
     >
-      {music ? <SourcePicker value={source} onChange={onSource} /> : <AmbientMixer />}
+      {music ? (
+        <SourcePicker value={source} onChange={onSource} keepAvailable={loaded} />
+      ) : (
+        <AmbientMixer />
+      )}
       <button type="button" className="btn primary" onClick={close}>
         {t('playlists.reorderDone')}
       </button>
@@ -152,12 +162,22 @@ function Sheets(props: SheetsProps) {
   return null;
 }
 
+/** Without a choice in this visit: carry on with what is loaded, or else the last source. */
+function useStudySource() {
+  const last = useStudy((s) => s.lastChoice.source);
+  const loaded = usePlayer(musicLoaded);
+  const [picked, setSource] = useState<StudySource | null>(null);
+  const usable = picked && (loaded || picked.kind !== 'keep') ? picked : null;
+  const source: StudySource = usable ?? (loaded ? { kind: 'keep' } : last);
+  return { source, setSource, loaded };
+}
+
 export function StudySetup() {
   const t = useT();
   const lastChoice = useStudy((s) => s.lastChoice);
   const hasApps = useStudy((s) => s.allowedApps.length > 0);
   const [minutes, setMinutes] = useState(lastChoice.minutes);
-  const [source, setSource] = useState<StudySource>(lastChoice.source);
+  const { source, setSource, loaded } = useStudySource();
   const [sheet, setSheet] = useState<SheetName | null>(null);
 
   const start = (lock?: 'pin') =>
@@ -192,6 +212,7 @@ export function StudySetup() {
         onMinutes={setMinutes}
         source={source}
         onSource={setSource}
+        loaded={loaded}
         onStart={start}
       />
     </div>

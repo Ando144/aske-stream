@@ -5,8 +5,11 @@ import { useOffline } from '../stores/offline';
 import { nextPlayable, type Cursor, type CursorMove } from './playable';
 import { suggestionStatus } from './suggestionGate';
 
-export const availableOffline = (id: string) =>
-  !!findTrack(id)?.locations.device || !!useOffline.getState().entries[id];
+/** The cache is keyed by the id of the song found: a saved suggestion has another one. */
+export function availableOffline(id: string): boolean {
+  const track = findTrack(id);
+  return !!track?.locations.device || !!useOffline.getState().entries[track?.id ?? id];
+}
 
 /** A suggestion that is still downloading can play once it is ready, if there is a network. */
 export function canPlayNow(id: string): boolean {
@@ -22,7 +25,7 @@ export function canPlayNow(id: string): boolean {
 export async function sourceFor(trackId: string): Promise<string | null> {
   const track = findTrack(trackId);
   if (!track) return null;
-  return resolveAudio(track, !!useOffline.getState().entries[trackId]);
+  return resolveAudio(track, !!useOffline.getState().entries[track.id]);
 }
 
 export type Target = { move: CursorMove; src: string } | { move: CursorMove; waitFor: string };

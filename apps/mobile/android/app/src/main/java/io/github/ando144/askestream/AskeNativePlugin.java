@@ -1,6 +1,7 @@
 package io.github.ando144.askestream;
 
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -13,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Log;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
@@ -37,6 +39,7 @@ import java.util.concurrent.Executors;
  *    by the media-session plugin's foreground service).
  *  - watchInterruption: tell the web app when the app that cut the music stops.
  *  - becomingNoisy: tell the web app that the headphones were unplugged.
+ *  - shareText: Android's share menu (the WebView has no navigator.share).
  *  - in-app updates: download the new APK from GitHub Releases and open
  *    Android's installer. Android always asks the user to confirm, and only
  *    accepts an update signed with the same key as the installed app.
@@ -44,6 +47,8 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "AskeNative")
 public class AskeNativePlugin extends Plugin {
 
+    private static final String TAG = "AskeNative";
+    private static final int MAX_SHARE_CHARS = 2_000;
     private static final String UPDATE_DIR = "updates";
     private static final long MAX_APK_BYTES = 200L * 1024 * 1024;
 
@@ -284,6 +289,34 @@ public class AskeNativePlugin extends Plugin {
         }
         TextFileSaver saver = new TextFileSaver(getContext());
         executor.execute(() -> saver.save(call, fileName, mimeType, text));
+    }
+
+    /* ------------------------------ sharing ------------------------------- */
+
+    /** Opens the share menu with a text. Aske itself is left out of it. */
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        String text = call.getString("text");
+        if (text == null || text.trim().isEmpty() || text.length() > MAX_SHARE_CHARS) {
+            call.reject("The text to share is empty or too long", "invalid");
+            return;
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        Intent chooser = Intent.createChooser(send, null);
+        ComponentName self = new ComponentName(getContext(), MainActivity.class);
+        chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] { self });
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mainHandler.post(() -> {
+            try {
+                getContext().startActivity(chooser);
+                call.resolve();
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Could not open the share sheet", e);
+                call.reject("Could not open the share sheet", "share_failed", e);
+            }
+        });
     }
 
     /* ------------------------------ updates ------------------------------- */

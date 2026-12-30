@@ -122,6 +122,11 @@
   outline-offset: 4px;
 }
 
+/* Three sources, some with long names: they wrap instead of scrolling out of sight. */
+.study-source-chips {
+  flex-wrap: wrap;
+}
+
 .study-sheet .study-section {
   margin: 0;
 }

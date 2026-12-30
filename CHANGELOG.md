@@ -6,6 +6,40 @@ All notable changes to Aske Stream are listed here, newest first. The format fol
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-30
+
+### Added
+
+- Saving a suggested song asks which playlist it goes to, also before its download ends.
+- A menu for suggested songs that are not saved yet.
+- "Share outside Aske": send a song as a YouTube link or a Spotify search.
+- The page of a shared playlist lets people without Aske listen on YouTube or search on Spotify.
+- Study mode can keep what is playing.
+
+### Changed
+
+- Starting study mode or changing its music no longer cuts the current song: the chosen music
+  comes after it and the queue (radio is replaced at once).
+- The crossfade prepares the second player before the main one fades. If it is not ready in time,
+  the song ends without a crossfade. Not tested on a phone yet.
+- On Android, sharing a playlist link opens the share menu instead of only copying it.
+
+### Fixed
+
+- Songs shorter than three times the crossfade could end without one.
+- A shared playlist opened before the app is set up no longer touches the edges of the screen.
+
+### Removed
+
+- The "Even out the volume" setting.
+
+### Fixed
+
+- The bookmark of a suggested song no longer looks switched off while saving, and can be tapped
+  again if the download fails.
+- The ⋮ menu of a suggested song did nothing.
+- A saved suggestion could be skipped after 15 minutes or show up twice in "Up next".
+
 ## [0.25.0] - 2026-12-28
 
 ### Added

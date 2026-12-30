@@ -31,6 +31,7 @@ npm run db:migrate:local
 | `v24_play_priority.py`                  | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v25_reorder.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v26_study.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v27_keep_share.py`                     | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -42,9 +43,11 @@ playlists from Spotify (with `--web`, the paste field), and saves screenshots to
 stable and then the nightly yt-dlp, and the waiting notice when nothing fixes it; it saves screenshots
 to `shots/shots15/`. `v16_lyrics.py` answers LRCLIB itself and checks the synced lyrics, the jump
 when tapping a line, the cache after a reload and the setting that turns them off; it saves screenshots
-to `shots/shots16/`. `v17_audio.py` makes a loud and a quiet song with `ffmpeg`, checks the volume
-and crossfade settings, that the next song starts before the end with a 4 s crossfade (and not with
-0 s) and that both songs were measured; it saves screenshots to `shots/shots17/`. `v18_similar.py` checks similar songs, with the mixes off: the question about learning (asked once), the spark in the full screen player turning them on and off (also while it searches), that the spark does not drag the cover and stays whole at 360 px, suggestions with a spark (at most 10, spaced out), only the next ones downloaded, "Change similar songs" in the queue, playing and saving one, the 15-minute expiry (with `page.clock`), the YouTube failure notice, the tip, the shuffle and changing list, only new songs by default, waiting (not skipping) for a far suggestion to download, a failed download, the refill and the "include your own" switch; it saves screenshots to `shots/shots18/`. `v19_old_worker.py` simulates an old Cloudflare Worker by answering `/api/health` with version 0.9.0 (it needs `apps/api` running with the key from `.dev.vars.example`): the banner shows once and does not come back, Settings lists what is missing and opens the help article, the playlist menu has no "take out of the library" and a pasted SoundCloud link has no download button; then the version becomes the current one and all of it comes back. With `--web`, "Load more" goes through the Hub for 0.9.0 and through the Worker for the current version. It saves screenshots to `shots/shots19/`. Rebuild the normal `dist` afterwards. `v21_sessions.py` checks closing the session of one device with two browsers (it needs
+to `shots/shots16/`. `v17_audio.py` makes a short song with `ffmpeg` and checks that the crossfade setting survives a
+reload, that the next song starts before the end with 4 s (and not with 0 s) and the handover to the
+second player: sampled every 10 ms, the outgoing song never goes silent for more than 60 ms and the two
+players are at most 40 ms apart, also when the file of the second one arrives 2 s late; it saves
+screenshots to `shots/shots17/`. `v18_similar.py` checks similar songs, with the mixes off: the question about learning (asked once), the spark in the full screen player turning them on and off (also while it searches), that the spark does not drag the cover and stays whole at 360 px, suggestions with a spark (at most 10, spaced out), only the next ones downloaded, "Change similar songs" in the queue, playing one and saving it with its sheet (the bookmark stays lit), the 15-minute expiry (with `page.clock`), the YouTube failure notice, the tip, the shuffle and changing list, only new songs by default, waiting (not skipping) for a far suggestion to download, a failed download, the refill and the "include your own" switch; it saves screenshots to `shots/shots18/`. `v19_old_worker.py` simulates an old Cloudflare Worker by answering `/api/health` with version 0.9.0 (it needs `apps/api` running with the key from `.dev.vars.example`): the banner shows once and does not come back, Settings lists what is missing and opens the help article, the playlist menu has no "take out of the library" and a pasted SoundCloud link has no download button; then the version becomes the current one and all of it comes back. With `--web`, "Load more" goes through the Hub for 0.9.0 and through the Worker for the current version. It saves screenshots to `shots/shots19/`. Rebuild the normal `dist` afterwards. `v21_sessions.py` checks closing the session of one device with two browsers (it needs
 `apps/api` running with the key from `.dev.vars.example`, or set `ACCESS_KEY`, and `ffmpeg`; it
 closes every session of that local server): a `v1` token that registers itself, rename, the states of
 the panel at phone width, that only a confirmed closed session deletes the offline Cloudflare copy,
@@ -75,10 +78,17 @@ and after cancelling with Escape. It reuses `v23_long_list.py`.
 
 `v26_study.py` checks the study mode with `page.clock` and the fake watcher
 (`test/fake-native/studyGuard.ts`): the time ring, the music carrying on after the chime (and staying
-paused if it was), the allowed apps and their permissions, the notices, a ring that does not move and
+paused if it was), starting with music on (same song, no jump) and a playlist that waits for it and for the
+queue, the allowed apps and their permissions, the notices, a ring that does not move and
 the 30 s exit. It also looks for cut or overlapping texts in the three languages, with normal and large
 text, and saves screenshots to `shots/shots26/`. The sizes can run on their own (`python v26_study.py
 360x640`, `390x844` or `844x390`), at most two at the same time: with four, wrangler dev hangs.
+
+`v27_keep_share.py` checks keeping a suggestion: its sheet with and without a playlist playing, choosing a
+playlist before the download ends, a failed download and the second try, and 100 playlists. Also the
+three dots on a suggestion (not saved, saving and saved), sharing a song or a playlist link, and a shared
+list opened before the app is set up. It answers the Hub itself, looks for cut texts in the three
+languages at 360 px with large text, and saves screenshots to `shots/shots27/`.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

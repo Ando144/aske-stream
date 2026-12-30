@@ -15,7 +15,7 @@ import { LyricsPanel } from './LyricsPanel';
 import { QueuePanel } from './QueuePanel';
 import { SparkButton } from './SparkButton';
 import { TasteConsentSheet } from './TasteConsentSheet';
-import { usePlayingInfo, type PlayingInfo } from './usePlayingInfo';
+import { usePlayingInfo, type CurrentInfo } from './usePlayingInfo';
 
 export function NowPlaying() {
   const t = useT();
@@ -110,7 +110,7 @@ export function NowPlaying() {
 }
 
 /** Cover and title: the only part of the full screen player that can be swiped. */
-function SwipeableSong({ info, onAskTaste }: { info: PlayingInfo; onAskTaste: () => void }) {
+function SwipeableSong({ info, onAskTaste }: { info: CurrentInfo; onAskTaste: () => void }) {
   const t = useT();
   const { dx, phase, width, handlers } = useSwipe({ onSwipe: changeSong, allows: canChangeSong });
   const preparing = usePlayer((s) => s.preparingId !== null && s.preparingId === s.currentId);
@@ -143,7 +143,12 @@ function SwipeableSong({ info, onAskTaste }: { info: PlayingInfo; onAskTaste: ()
             // Pressing the spark or the heart must not start a drag.
             <span className="row" onPointerDown={(e) => e.stopPropagation()}>
               <SparkButton onAsk={onAskTaste} />
-              <LikeButton trackId={info.trackId!} liked={info.liked} size={24} />
+              <LikeButton
+                trackId={info.trackId!}
+                liked={info.liked}
+                size={24}
+                suggestionId={info.suggestionId}
+              />
             </span>
           )}
         </div>

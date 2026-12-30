@@ -1,4 +1,6 @@
-export type StudySource = { kind: 'library' } | { kind: 'calm' } | { kind: 'playlist'; id: string };
+/** `keep`: what is playing goes on, without touching what comes next. */
+export type StudySource =
+  { kind: 'keep' } | { kind: 'library' } | { kind: 'calm' } | { kind: 'playlist'; id: string };
 
 /** How the phone is kept on Aske: pinned screen, or watching which app is in front. */
 export type LockMode = 'pin' | 'guard';
@@ -70,7 +72,7 @@ export type RestoreDecision =
 function isSource(v: unknown): v is StudySource {
   if (typeof v !== 'object' || v === null) return false;
   const o = v as { kind?: unknown; id?: unknown };
-  if (o.kind === 'library' || o.kind === 'calm') return true;
+  if (o.kind === 'keep' || o.kind === 'library' || o.kind === 'calm') return true;
   return o.kind === 'playlist' && typeof o.id === 'string' && o.id !== '';
 }
 

@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, ChevronLeft, LoaderCircle } from 'lucide-react';
 import { useLocation } from 'wouter';
-import type { SharedList } from '@aske/shared/hub';
+import type { HubSong, SharedList } from '@aske/shared/hub';
+import { SpotifyLogo, YtMusicLogo } from '../components/art/AppLogos';
 import { SongMosaic } from '../components/art/SongMosaic';
+import { YoutubeWatchButtons } from '../components/export/YoutubeWatchOption';
 import { SongRows } from '../components/send/ParcelSheet';
+import { watchLinksForIds } from '../export/youtubeWatch';
 import { songCount, useI18n, useT } from '../i18n';
 import { getSharedList } from '../hub/client';
 import { hubErrorText } from '../hub/errors';
 import { splitByLibrary } from '../hub/sharedList';
 import { isNative } from '../native/platform';
+import { songOutLinks } from '../share/outLinks';
 import { useDownloads } from '../stores/downloads';
 import { useLibrary } from '../stores/library';
 import { toast } from '../stores/ui';
@@ -57,6 +61,25 @@ function DownloadAction({ list, missingCount }: { list: SharedList; missingCount
   );
 }
 
+/** Listen to one song outside Aske, for people who do not have it. */
+function SongOutLinks({ song }: { song: HubSong }) {
+  const t = useT();
+  const { youtube, spotify } = songOutLinks(song);
+  const links = [
+    { url: youtube, label: t('shared.openYoutube', { title: song.title }), Logo: YtMusicLogo },
+    { url: spotify, label: t('shared.openSpotify', { title: song.title }), Logo: SpotifyLogo },
+  ];
+  return (
+    <div className="social-out">
+      {links.map(({ url, label, Logo }) => (
+        <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={label} title={label}>
+          <Logo size={28} />
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function ListDetails({ list, readOnly }: { list: SharedList; readOnly: boolean }) {
   const t = useT();
   const language = useI18n((s) => s.language);
@@ -77,7 +100,11 @@ function ListDetails({ list, readOnly }: { list: SharedList; readOnly: boolean }
         {t('shared.expires', { date: new Date(list.expiresAt).toLocaleDateString(language) })}
       </div>
       <div className="social-shared">
-        <SongRows songs={list.songs} />
+        <p className="muted small">{t('shared.openHint')}</p>
+        <div className="social-watch">
+          <YoutubeWatchButtons links={watchLinksForIds(list.songs.map((s) => s.videoId))} />
+        </div>
+        <SongRows songs={list.songs} actions={(song) => <SongOutLinks song={song} />} />
       </div>
     </>
   );

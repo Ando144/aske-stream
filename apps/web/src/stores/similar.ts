@@ -3,6 +3,7 @@ import { PRIORITY, type DownloadPriority } from '../downloads/types';
 import { t, useI18n } from '../i18n';
 import { kvGet, kvSet } from '../offline/db';
 import { mainLibraryIds } from '../lib/mainLibrary';
+import { savedCopyOf } from '../lib/savedCopy';
 import { Downloader } from '../native/downloader';
 import { isNative } from '../native/platform';
 import type { PlayerState } from '../player/types';
@@ -68,6 +69,17 @@ const PLAYS_WINDOW_MS = 90 * 24 * 3600 * 1000;
 
 const player = () => usePlayer.getState();
 
+const isSaved = (id: string) => !!savedCopyOf(id, useLibrary.getState().tracks);
+
+/** Downloads the video to the library, or retries the download that failed. */
+async function saveToLibrary({ title, artist, suggestion }: EphemeralTrack) {
+  const { videoId, thumbnail } = suggestion;
+  const downloads = useDownloads.getState();
+  const last = downloads.jobs.filter((j) => j.videoId === videoId).at(-1);
+  if (last?.status === 'error') return downloads.retry(last.id);
+  await downloads.enqueue([{ videoId, title, author: artist, thumbnail }], { quiet: true });
+}
+
 interface SimilarState {
   tracks: Record<string, EphemeralTrack>;
   /** A search is running: the button shows a spinner. */
@@ -90,7 +102,8 @@ interface SimilarState {
   retryFailed(ids: readonly string[]): void;
   /** Songs never to suggest again; a fresh object on every call. */
   known(): KnownSongs;
-  keep(id: string): Promise<void>;
+  /** Saves it to the library; false for an unknown song. */
+  keep(id: string): Promise<boolean>;
   cleanup(): Promise<void>;
 }
 
@@ -200,7 +213,7 @@ export const useSimilar = create<SimilarState>((set, get) => {
 
   const needsDownload = (id: string) => {
     const track = get().tracks[id];
-    return !!track && !track.locations.device && !track.suggestion.failed;
+    return !!track && !isSaved(id) && !track.locations.device && !track.suggestion.failed;
   };
 
   /** Whether the phone still has to be told: not asked yet, or asked with a lower priority. */
@@ -244,6 +257,8 @@ export const useSimilar = create<SimilarState>((set, get) => {
   }
 
   function gateState(id: string): SuggestionState {
+    // Saved to the library: it plays from there, with or without the temporary file.
+    if (isSaved(id)) return 'ready';
     const track = get().tracks[id];
     if (!track) return 'missing';
     if (track.locations.device) return 'ready';
@@ -598,16 +613,14 @@ export const useSimilar = create<SimilarState>((set, get) => {
 
     async keep(id) {
       const track = get().tracks[id];
-      if (!track) return;
-      const { videoId, thumbnail } = track.suggestion;
-      await useDownloads
-        .getState()
-        .enqueue([{ videoId, title: track.title, author: track.artist, thumbnail }], {
-          quiet: true,
-        });
-      patchTrack(id, { suggestion: { ...track.suggestion, keptAt: Date.now() } });
-      recordKeep({ trackId: id, title: track.title, artist: track.artist });
-      toast(t('similar.kept'));
+      if (!track) return isSaved(id);
+      // Before waiting: the download can take a while to be queued.
+      if (track.suggestion.keptAt === null) {
+        patchTrack(id, { suggestion: { ...track.suggestion, keptAt: Date.now() } });
+        recordKeep({ trackId: id, title: track.title, artist: track.artist });
+      }
+      if (!isSaved(id)) await saveToLibrary(track);
+      return true;
     },
 
     async cleanup() {

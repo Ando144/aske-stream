@@ -240,6 +240,9 @@ You need a Cloudflare account and to be logged in with `npx wrangler login`.
 5. Put the URL Cloudflare gives you in `HUB_URL` in `apps/web/src/config.ts` (or in the
    `VITE_HUB_URL` variable when building) and build the app again.
 
+The Hub Worker also serves the web app from `apps/web/dist`, including the page of a shared list
+that friends without Aske open. Changes to that page only reach them after `npm run deploy:hub`.
+
 ## Testing it locally
 
 1. `npm run hub:migrate:local`

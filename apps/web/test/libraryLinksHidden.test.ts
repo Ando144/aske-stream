@@ -215,3 +215,34 @@ describe('library shuffle round', () => {
     expect(usePlayer.getState().shuffleCycles.library!.played).toEqual([]);
   });
 });
+
+describe('saved suggestions', () => {
+  const copy = (id: string, ref: string) =>
+    ({ id, kind: 'song', source: 'youtube', sourceRef: ref, locations: {} }) as never;
+
+  it('does not add again the song that plays as a suggestion', () => {
+    setLibrary(['a']);
+    usePlayer.setState({
+      currentId: 'sg-v',
+      index: 0,
+      context: ['sg-v', 'a'],
+      original: ['a'],
+      contextInfo: ALL,
+    });
+    useLibrary.setState({
+      tracks: { ...useLibrary.getState().tracks, s1: copy('s1', 'v') },
+      order: ['s1', 'a'],
+    });
+    expect(usePlayer.getState().context).toEqual(['sg-v', 'a']);
+  });
+
+  it('forgets a suggestion whose saved copy is deleted and has no temporary one', () => {
+    useLibrary.setState({
+      tracks: { ...tracksOf(['a']), s1: copy('s1', 'v') },
+      order: ['a', 's1'],
+    });
+    usePlayer.setState({ currentId: 'a', index: 0, context: ['a', 'sg-v'], original: [] });
+    setLibrary(['a']);
+    expect(usePlayer.getState().context).toEqual(['a']);
+  });
+});

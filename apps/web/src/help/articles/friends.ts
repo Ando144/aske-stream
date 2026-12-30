@@ -5,12 +5,12 @@ export const friendsArticles: HelpArticle[] = [
     id: 'share-playlist',
     section: 'friends',
     title: {
-      es: 'Compartir una playlist con un amigo',
-      en: 'Sharing a playlist with a friend',
-      eu: 'Zerrenda bat lagun batekin partekatu',
+      es: 'Compartir una playlist o una canción',
+      en: 'Sharing a playlist or a song',
+      eu: 'Zerrenda edo abesti bat partekatu',
     },
     body: {
-      es: `Puedes mandar una playlist a un amigo con un enlace o un código QR. Él la abre en su Aske Stream y descarga las canciones.
+      es: `Puedes mandar una playlist a un amigo con un enlace o un código QR. Si tiene Aske Stream, puede descargar las canciones; si no lo tiene, puede escucharlas en YouTube o buscarlas en Spotify.
 
 **Qué se comparte:** solo la lista de canciones (los nombres), no la música. Tu amigo descarga cada canción de YouTube en su propio móvil.
 
@@ -19,12 +19,20 @@ export const friendsArticles: HelpArticle[] = [
 3. Tu amigo abre el enlace, o en **Playlists → Con amigos** pulsa **Recibir** y pega el enlace o escanea el QR.
 4. En la app de Android, él pulsa **Descargar en mi biblioteca**. En la web solo puede ver la lista: para descargar hay que abrir el enlace en la app de Android.
 
+**Si tu amigo no tiene Aske Stream:** el enlace se abre en su navegador, sin instalar ni configurar nada. Ve la lista con sus portadas, botones para **abrirla en YouTube** (de 50 en 50 canciones) y, junto a cada canción, un botón de YouTube y otro de Spotify.
+
+**Compartir una sola canción:** menú **⋮** de la canción → **Compartir fuera de Aske** y elige YouTube o Spotify. En Android se abre el menú de compartir del móvil; en la web, el del navegador o se copia el enlace. Los podcasts no tienen esta opción.
+
+**Por qué Spotify es una búsqueda:** la app no conoce el enlace exacto de cada canción en Spotify, así que abre una búsqueda con el título y el artista. Puede salir otra versión o ninguna. Si la canción no viene de YouTube, el enlace de YouTube también es una búsqueda.
+
+Si quieres crear la playlist entera en Spotify o YouTube Music, mira [[playlist-export|pasar una playlist a Spotify o YouTube Music]].
+
 **Cuánto dura:** el enlace funciona 90 días. Si quieres que deje de funcionar antes, abre **Compartir** otra vez y pulsa **Dejar de compartir**.
 
 **Qué no se comparte:** las canciones que no vienen de YouTube (por ejemplo, archivos que subiste desde tu ordenador). La pantalla te avisa con un mensaje como «2 canciones no se pueden compartir porque no vienen de YouTube».
 
 **Si el enlace caduca:** si ves «Este enlace ha caducado. Los enlaces duran 90 días: pide a tu amigo uno nuevo.», pide a tu amigo que comparta la playlist otra vez. Si ves «Este enlace no existe. Quizá lo han borrado. Pide a tu amigo uno nuevo.», es que dejó de compartirla.`,
-      en: `You can send a playlist to a friend with a link or a QR code. They open it in their Aske Stream and download the songs.
+      en: `You can send a playlist to a friend with a link or a QR code. If they have Aske Stream, they can download the songs; if not, they can listen to them on YouTube or search for them on Spotify.
 
 **What is shared:** only the list of songs (the names), not the music. Your friend downloads each song from YouTube onto their own phone.
 
@@ -33,12 +41,20 @@ export const friendsArticles: HelpArticle[] = [
 3. Your friend opens the link, or in **Playlists → With friends** taps **Receive** and pastes the link or scans the QR.
 4. In the Android app, they tap **Download to my library**. On the web they can only see the list: to download, the link has to be opened in the Android app.
 
+**If your friend does not have Aske Stream:** the link opens in their browser, with nothing to install or set up. They see the list with its covers, buttons to **open it in YouTube** (50 songs at a time) and, next to each song, a YouTube button and a Spotify one.
+
+**Sharing a single song:** the song's **⋮** menu → **Share outside Aske** and choose YouTube or Spotify. On Android the phone's share menu opens; on the web, the browser's one, or the link is copied. Podcasts do not have this option.
+
+**Why Spotify is a search:** the app does not know the exact Spotify link of each song, so it opens a search with the title and artist. Another version may come up, or none. If the song does not come from YouTube, the YouTube link is a search too.
+
+If you want to create the whole playlist in Spotify or YouTube Music, see [[playlist-export|moving a playlist to Spotify or YouTube Music]].
+
 **How long it lasts:** the link works for 90 days. If you want it to stop working sooner, open **Share** again and tap **Stop sharing**.
 
 **What is not shared:** songs that do not come from YouTube (for example, files you uploaded from your computer). The screen tells you with a message like “2 songs cannot be shared because they do not come from YouTube”.
 
 **If the link expires:** if you see “This link has expired. Links last 90 days: ask your friend for a new one.”, ask your friend to share the playlist again. If you see “This link does not exist. Maybe it was deleted. Ask your friend for a new one.”, they stopped sharing it.`,
-      eu: `Zerrenda bat lagun bati bidal diezaiokezu esteka edo QR kode batekin. Berak bere Aske Stream-en irekitzen du eta abestiak deskargatzen ditu.
+      eu: `Zerrenda bat lagun bati bidal diezaiokezu esteka edo QR kode batekin. Aske Stream badu, abestiak deskargatu ditzake; ez badu, YouTuben entzun edo Spotifyn bilatu ditzake.
 
 **Zer partekatzen da:** abesti-zerrenda bakarrik (izenak), ez musika. Zure lagunak abesti bakoitza YouTubetik deskargatzen du bere telefonoan.
 
@@ -46,6 +62,14 @@ export const friendsArticles: HelpArticle[] = [
 2. Erakutsi QR kodea zure lagunari, edo sakatu **Partekatu esteka** bidaltzeko.
 3. Zure lagunak esteka irekitzen du, edo **Zerrendak → Lagunekin** atalean **Jaso** sakatzen du eta esteka itsasten du edo QR kodea eskaneatzen du.
 4. Android aplikazioan, **Deskargatu nire liburutegian** sakatzen du. Webean zerrenda ikus dezake bakarrik: deskargatzeko, esteka Android aplikazioan ireki behar da.
+
+**Zure lagunak Aske Stream ez badu:** esteka bere nabigatzailean irekitzen da, ezer instalatu edo konfiguratu gabe. Zerrenda azalekin ikusten du, **YouTuben irekitzeko** botoiak (50 abestiko) eta, abesti bakoitzaren ondoan, YouTubeko botoi bat eta Spotifyko beste bat.
+
+**Abesti bakarra partekatu:** abestiaren **⋮** menua → **Partekatu Asketik kanpo** eta aukeratu YouTube edo Spotify. Androiden mugikorraren partekatzeko menua irekitzen da; webean, nabigatzailearena, edo esteka kopiatzen da. Podcastek ez dute aukera hau.
+
+**Zergatik den Spotify bilaketa bat:** aplikazioak ez daki abesti bakoitzaren Spotifyko esteka zehatza, beraz izenburuarekin eta artistarekin bilaketa bat irekitzen du. Beste bertsio bat ager daiteke, edo bat ere ez. Abestia YouTubetik ez badator, YouTubeko esteka ere bilaketa bat da.
+
+Zerrenda osoa Spotifyn edo YouTube Music-en sortu nahi baduzu, ikusi [[playlist-export|zerrenda bat Spotifyra edo YouTube Music-era pasatu]].
 
 **Zenbat irauten du:** estekak 90 egun irauten du. Lehenago geldiarazi nahi baduzu, ireki **Partekatu** berriro eta sakatu **Utzi partekatzeari**.
 

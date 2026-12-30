@@ -89,3 +89,10 @@ describe('formatClock', () => {
     expect(formatClock(-5)).toBe('0:00');
   });
 });
+
+describe('keep source', () => {
+  it('survives a restart', () => {
+    const session = createSession(1000, 25, { kind: 'keep' }, 'k');
+    expect(restoreDecision(session, 2000)).toEqual({ kind: 'resume', session });
+  });
+});

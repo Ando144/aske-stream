@@ -387,3 +387,21 @@ describe('persistence', () => {
     expect(fresh.usePlayer.getState().position).toBe(10);
   });
 });
+
+describe('saved suggestion whose temporary file is gone', () => {
+  it('plays again from the saved copy, on the phone, cached or in the cloud', async () => {
+    const { canPlayNow, sourceFor } = await import('../src/player/target');
+    for (const [locations, cached] of [
+      [{ device: true }, false],
+      [{ drive: true }, true],
+      [{ cloudflare: true }, false],
+    ] as const) {
+      const copy = { id: 's1', source: 'youtube', sourceRef: 'v', locations };
+      useLibrary.setState({ tracks: { s1: copy as unknown as LocalTrack } });
+      useOffline.setState({ entries: cached ? { s1: {} as never } : {} });
+      expect(canPlayNow('sg-v')).toBe(true);
+      expect(await sourceFor('sg-v')).toMatch(/s1$/);
+    }
+    useOffline.setState({ entries: {} });
+  });
+});

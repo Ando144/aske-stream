@@ -6,6 +6,9 @@ export const studyEn = {
   'study.minutes': '{minutes} min',
   'study.minutes.one': '1 min',
   'study.source': 'Music',
+  'study.source.keep': 'Keep what is playing',
+  'study.source.keepHint': 'Neither the song nor what comes next changes.',
+  'study.source.afterHint': 'It will start after the song playing and your queue.',
   'study.source.library': 'All my music',
   'study.source.calm': 'Calm, no lyrics',
   'study.source.calmHint':
@@ -106,6 +109,9 @@ export const studyEs: Record<keyof typeof studyEn, string> = {
   'study.minutes': '{minutes} min',
   'study.minutes.one': '1 min',
   'study.source': 'Música',
+  'study.source.keep': 'Seguir con lo que suena',
+  'study.source.keepHint': 'No cambia ni la canción ni lo que viene después.',
+  'study.source.afterHint': 'Empezará cuando acaben la canción que suena y las de tu cola.',
   'study.source.library': 'Toda mi música',
   'study.source.calm': 'Tranquila, sin letra',
   'study.source.calmHint':
@@ -205,6 +211,9 @@ export const studyEu: Record<keyof typeof studyEn, string> = {
   'study.minutes': '{minutes} min',
   'study.minutes.one': '1 min',
   'study.source': 'Musika',
+  'study.source.keep': 'Jarraitu entzuten ari zarenarekin',
+  'study.source.keepHint': 'Ez da aldatzen ez abestia ez ondoren datorrena.',
+  'study.source.afterHint': 'Entzuten ari zaren abestia eta zure ilarakoak amaitzean hasiko da.',
   'study.source.library': 'Nire musika guztia',
   'study.source.calm': 'Lasaia, letrarik gabe',
   'study.source.calmHint':

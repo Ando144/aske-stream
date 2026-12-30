@@ -1,583 +1,492 @@
-# PLAN: Modo estudio renovado: aro, música que sigue y apps permitidas (fase 21, v0.25.0)
+# PLAN: Guardar bien lo recomendado, mezcla sin tirón y compartir hacia fuera (fase 22, v0.26.0)
 
-Fecha: 2026-12-28 · Estado: EN CURSO
+Fecha: 2026-12-30 · Estado: COMPLETADO
 
 ## Objetivo
 
-Renovar el modo estudio con el diseño «Aro». Al acabar suena la campanilla, se suelta el bloqueo y la música sigue.
-Quien quiera puede elegir apps permitidas, y un vigilante devuelve a Aske si abre otra. La pantalla no cambia de
-tamaño, no gira y no deja hacer zoom durante la sesión. Sale como v0.25.0.
+Arreglar lo que falla al guardar una canción recomendada y preguntar en qué playlist va. Quitar el tirón de la mezcla y
+la función de igualar el volumen. Que el modo estudio no corte la canción que suena. Poder pasar canciones y playlists a
+gente sin Aske, con YouTube y Spotify. Queda lista la v0.26.0, **sin publicar ni desplegar**.
 
-- **Parte 1, base:** grupo A (T1, T2, T3) y grupo B (T4, T5, T6).
-- **Parte 2, pantallas y entrega:** grupo C (T7, T8, T9) y grupo D (T10, T11).
+- **Parte 1, código:** grupo A (T1, T2, T3) y grupo B (T4, T5, T6).
+- **Parte 2, comprobación y entrega:** grupo C (T7, T8).
 
-Cada grupo depende del anterior. Commit, push, tag, CI y despliegue los hace el orquestador.
+Cada grupo depende del anterior. Commits, push, tag y despliegue los decide el usuario después.
 
 ## Diagnóstico
 
 **Demostrado leyendo el código:**
 
-- La música se para porque `playChime()` (`stores/study.ts`) llama a `pause()` tras la campanilla. `ChimePlayer` no pide
-  foco de audio, así que la campanilla no corta nada por sí sola.
-- Con la pantalla apagada y música sonando, el reloj de la web sigue en marcha. Con la música en pausa, Android puede
-  dormir la web: la alarma nativa toca a su hora, pero al despertar la web baja el volumen y espera 6,6 s sin motivo.
-- La rama `ended` de `restoreStudySession` no pausa ni arranca nada: es correcta. La rama `resume` no vuelve a
-  programar la alarma, que se pierde si el móvil se reinicia.
-- Durante la sesión no hay márgenes para las barras del sistema (`.study-focus` no los pone y `.main` no se dibuja).
-  Fijar la pantalla esconde esas barras.
-- `pin` empieza en `none`, así que el aviso de «no está fijada» sale siempre al empezar, y se va hasta 2 s después,
-  empujando todo. El reloj mide `22vw` y no hay bloqueo de giro: en horizontal crece mucho.
+- **El marcapáginas se apaga.** Al guardar, `KeepButton` (`MiniPlayer.tsx`) se pone `disabled`, y
+  `styles.css:109` deja todo botón desactivado al 45 % de opacidad. El ámbar encendido se ve apagado.
+- **Tarda en reaccionar.** `keep()` marca la canción después de `await enqueue(...)`, que pide el permiso de avisos y puede
+  arrancar el motor de descargas.
+- **Los tres puntos no hacen nada.** El reproductor abre el menú con el id temporal (`sg-…`), pero `TrackMenu` solo busca en
+  la biblioteca, no la encuentra y no dibuja nada. Pasa con toda recomendada, guardada o no. Además `ui.trackMenu` queda
+  puesto y se come una pulsación de Atrás.
+- **No se arregla al acabar la descarga.** Guardar baja la canción otra vez y la guarda con otro id. La que suena sigue con
+  `sg-…`, y nada une los dos ids hasta que se vuelve a poner desde la biblioteca.
+- **A los 15 minutos de sonar se borra la copia temporal**, aunque esté guardada. Volver a ella la salta.
+- **Si la descarga falla, el botón queda desactivado para siempre**: `keptAt` ya está puesto y no se puede reintentar.
+- **Canción repetida:** si suena toda la biblioteca, la recién guardada entra también en «A continuación» con su id nuevo.
+- **El corte de la mezcla.** `begin()` (`crossfadeTail.ts`) crea un segundo reproductor para la canción que acaba, llama a
+  `play()` sin esperar y en el mismo instante pone a 0 el principal. Hasta que el segundo carga el archivo, salta al punto y
+  suena, no se oye la canción. Además arranca en la posición de antes de cargar, así que repite un trocito.
+- **El estudio cambia de canción** porque `start()` y `changeSource()` llaman siempre a `playTracks()`.
+- **Compartir en la app de Android solo copia el enlace**: su navegador interno no tiene `navigator.share`.
 
-**Supuesto, sin demostrar:** cuál de esas cosas vio el amigo. Lo del aviso y las barras encaja con «dos formatos». El
-zoom con los dedos no encaja con el código, porque Capacitor ya lo apaga (`Bridge.java:618`). También pudo ser la
-lupa de accesibilidad de Android, que una app no puede apagar. Se cubren zoom, giro y saltos.
+**Supuesto, sin demostrar:**
+
+- Que ese hueco sea exactamente el tirón que oye el usuario. Encaja en momento y síntoma, pero su duración no está medida.
+- Que contribuya la medida del volumen, que descodifica la canción entera al empezar por primera vez. T1 la elimina.
+- Que en la WebView de Android el segundo reproductor se pueda alinear a menos de 30 ms. Hay que oírlo en un móvil.
 
 ## Decisiones de arquitectura
 
-- **Vigilante con acceso a uso (`UsageStatsManager.queryEvents`) y «mostrar sobre otras apps»** — el primero dice qué app
-  está delante; el segundo permite abrir Aske desde segundo plano a partir de Android 10. En Android 8 y 9 solo hace
-  falta el primero.
-- **Accesibilidad, descartada** — es un solo permiso, pero deja leer toda la pantalla, y se bloquea ya desde Android 13 en
-  apps instaladas por APK.
-- **Servicio propio en primer plano, tipo `specialUse`** — sin límite de horas. No se apoya en el de la música porque es de
-  una librería y se para cuando no hay nada cargado; tampoco en el de descargas, que tiene límite de 6 h.
-- **Nunca atrapa.** El servicio se apaga solo al llegar la hora (reloj propio y alarma de la campanilla), si falta un
-  permiso, si se quita Aske de recientes, si muere el proceso (`START_NOT_STICKY`) y si tres regresos seguidos no
-  obtienen respuesta de la web. Tras reiniciar el móvil no arranca nada.
-- **Siempre permitido:** Aske, pantalla de inicio, interfaz del sistema, teclado, teléfono, reloj, avisos de permisos y
-  selector de archivos y fotos. La pantalla de inicio va aquí porque desde ella se llega a las apps permitidas. Con una
-  llamada en curso, también de WhatsApp, no se echa a nadie. **Ajustes nunca**, aunque coincida con otra regla.
-- **Sin apps elegidas no cambia nada:** `startLockTask`, sin permisos nuevos. Con apps elegidas no se fija la pantalla.
-- **Si el vigilante se cae a mitad, la sesión sigue** y un aviso ofrece fijar la pantalla.
-- **Las apps permitidas no se cambian durante la sesión** — sería la forma fácil de saltárselo.
-- **Lista de apps con `<queries>` MAIN/LAUNCHER** — basta para todas las que tienen icono, sin `QUERY_ALL_PACKAGES`.
-- **«Ajustes restringidos» no se puede consultar de forma fiable.** Si alguien vuelve de Ajustes sin el permiso, se le
-  enseñan los pasos para desbloquearlo. El permiso concedido se detecta solo al volver a la app.
-- **Las funciones que la maqueta no enseña:**
-  - Preparar: ayuda en la cabecera; estadísticas en una línea bajo «Empezar» que abre una hoja; los minutos exactos,
-    tocando el número del aro.
-  - Estudiando: volumen, música y sonido de fondo en una hoja «Sonido», con un botón arriba a la derecha.
-  - Fin: aro completo, tarjeta de la canción con pausa, «Estudiar otra vez» y «Cerrar».
-- **Giro bloqueado en vertical solo durante la sesión.** Desde Android 16 las pantallas grandes lo ignoran, así que la
-  pantalla también debe verse bien en horizontal.
-- **Privacidad:** la app que está delante solo vive en memoria. Se guardan en el móvil la lista elegida (id y nombre) y
-  nada más. No va al Hub ni a las estadísticas.
+- **Unir los dos ids al buscar, no cambiarlos en el reproductor** — `findTrack('sg-X')` devuelve la copia guardada si existe.
+  Cambiar `currentId` a mitad de canción partiría estadísticas y gusto y dispararía el temporizador de dormir.
+- **El estado del marcapáginas se calcula** de la biblioteca y de la cola de descargas, no de `keptAt`. Vale tras reiniciar
+  y tras un fallo.
+- **Mientras suena esa recomendada, el marcapáginas queda relleno y encendido**, sin pasar a corazón: un corazón vacío
+  parecería que se ha apagado otra vez. «Me gusta» está en los tres puntos.
+- **Playlist elegida antes de acabar la descarga: lista propia de pendientes** (`localStorage`). No se reutiliza
+  `rememberImport`, porque coloca las canciones al principio y reordena la playlist del usuario.
+- **Se sigue descargando de nuevo al guardar** — así pasa por la vía normal, igual en dispositivo, Drive y Cloudflare.
+- **Mezcla: el segundo reproductor se prepara antes, en silencio, y se alinea.** Solo se baja el principal cuando el otro ya
+  suena. Si no llega a tiempo, no hay mezcla y la canción acaba normal: nunca un corte.
+- **Igualar el volumen: fuera sin migración.** El ajuste guardado se ignora. El almacén `loudness` de IndexedDB se queda
+  vacío de uso y la base sigue en la versión 9. Las copias de seguridad y el servidor no guardan nada de esto. El fundido y
+  la bajada del estudio usan `setFadeGain` y `setVolume`, que se quedan.
+- **Estudio: `playTracks` gana `keepCurrent`** — cambia lo que viene detrás sin cargar nada. La cola del usuario ya suena
+  antes que la lista.
+- **«Música puesta» quiere decir que hay una canción cargada, sonando o en pausa** (decisión del usuario, 2026-12-30). Si está
+  en pausa, al empezar se reanuda y la fuente elegida se encadena detrás de ella y de la cola, igual que si sonara.
+- **Radio puesta:** «Seguir» la mantiene. Otra fuente la sustituye, porque una emisora no acaba nunca.
+- **Compartir canción: enlaces normales, sin claves ni Hub.** Spotify es una búsqueda por título y artista y se dice así.
+- **Botón de compartir de Android con un método propio** (`AskeNative.shareText`), sin dependencia nueva.
+- **Hub: sin cambios de código ni migraciones.** Pero el Worker del Hub sirve la web de `apps/web/dist`: la página de lista
+  compartida solo cambia para la gente **cuando se ejecute `npm run deploy:hub`**.
+- **Canciones sin origen de YouTube:** siguen fuera del enlace de playlist (`HubSong` exige `videoId`) y se avisa de
+  cuántas. Una a una sí se comparten, con una búsqueda en YouTube y en Spotify.
 
 ## Contratos (interfaces compartidas)
 
-### Java, paquete `io.github.ando144.askestream`
-
-```java
-/** Pure, no android.*. Times: any monotonic clock, in ms. */
-final class GuardRules {
-    enum Action { NONE, RETURN, STOP_ENDED, STOP_PERMISSION, STOP_UNANSWERED }
-    static final long GRACE_MS = 800L;      // a forbidden app must stay this long in front
-    static final long RETRY_MS = 4_000L;    // minimum time between two returns
-    static final int MAX_UNANSWERED = 3;
-    GuardRules(Set<String> allowed, Set<String> blocked, long deadline)
-    /** foreground may be null (unknown): NONE. blocked wins over allowed. */
-    Action check(long now, String foreground, boolean inCall, boolean hasPermission)
-    void answered();                        // the web page confirmed it is in front
-}
-
-final class SystemPackages {
-    static Set<String> alwaysAllowed(Context ctx)
-    static Set<String> blocked(Context ctx)  // Settings
-}
-
-final class GuardPermissions {
-    static boolean usage(Context ctx)
-    static boolean overlay(Context ctx)      // true below API 29
-    static boolean all(Context ctx)
-}
-
-public class StudyGuardService extends Service {
-    interface Listener { void onReturned(String id, String label); void onStopped(String reason); }
-    static void setListener(Listener l)      // null to remove
-    /** Throws if Android refuses to start it. */
-    static void start(Context ctx, long endsAt, ArrayList<String> allowed, String title, String text)
-    static void stop(Context ctx, String reason)  // no effect if not running
-    static void answered()
-    static boolean isActive()
-    static String stoppedBy()                // null while active or never started
-}
-```
-
-Motivos de parada: `ended`, `requested`, `permission`, `unanswered`, `closed` (quitada de recientes).
-
-### TypeScript, puente `apps/web/src/native/studyGuard.ts`
-
 ```ts
-export interface InstalledApp {
-  id: string;
-  label: string;
-  icon: string;
-} // icon: data URI, '' if none
-export interface GuardPermissions {
-  usage: boolean;
-  overlay: boolean;
+// lib/savedCopy.ts (T2). Pure; index by sourceRef cached in a WeakMap per `tracks` object.
+export function savedCopyOf(
+  id: string | null | undefined,
+  tracks: Record<string, LocalTrack>,
+): LocalTrack | undefined; // only for 'sg-' ids: library song with source 'youtube' and that video
+
+// similar/keepStatus.ts (T2). Pure.
+export type KeepStatus = 'none' | 'saving' | 'saved';
+export function keepStatusOf(o: {
+  videoId: string;
+  saved: boolean;
+  sending: boolean;
+  jobs: readonly { videoId: string; status: JobStatus }[];
+}): KeepStatus;
+export function playingPlaylistId(
+  context: PlayContext | null,
+  playlists: readonly { id: string }[],
+): string | null; // from path '/playlist/<id>', only if it still exists
+
+// stores/similar.ts (T2)
+keep(id: string): Promise<boolean>; // false: unknown song. No toast any more.
+
+// stores/keep.ts (T2)
+export interface PendingAdd { videoId: string; playlistId: string; at: number }
+interface KeepState {
+  sheet: { suggestionId: string } | null;
+  sending: Record<string, true>; // by videoId, while keep() runs
+  pending: PendingAdd[];
+  init(): void;
+  /** Bookmark: saves if needed and opens the sheet at once. */
+  open(suggestionId: string): void;
+  close(): void;
+  /** Adds now if saved; otherwise when its download ends. */
+  addTo(suggestionId: string, playlistId: string): Promise<void>;
+  createAndAdd(suggestionId: string, name: string): Promise<void>;
 }
-export type GuardStopReason = 'ended' | 'requested' | 'permission' | 'unanswered' | 'closed';
-export interface StudyGuardPlugin {
-  listApps(o?: { ids?: string[] }): Promise<{ apps: InstalledApp[] }>;
-  permissions(): Promise<GuardPermissions>;
-  openPermission(o: { which: 'usage' | 'overlay' | 'appInfo' }): Promise<void>;
-  /** Rejects with code 'permission' or 'start_failed'. */
-  start(o: { endsAt: number; allowed: string[]; title: string; text: string }): Promise<void>;
-  stop(): Promise<void>;
-  status(): Promise<{ active: boolean; stoppedBy: GuardStopReason | null }>;
-  /** Rejects with code 'not_found'. */
-  openApp(o: { id: string }): Promise<void>;
-  ack(): Promise<void>;
-  addListener(
-    e: 'guardReturned',
-    fn: (d: { id: string; label: string }) => void,
-  ): Promise<PluginListenerHandle>;
-  addListener(
-    e: 'guardStopped',
-    fn: (d: { reason: GuardStopReason }) => void,
-  ): Promise<PluginListenerHandle>;
-}
-export const StudyGuard = registerPlugin<StudyGuardPlugin>('StudyGuard');
-```
+export const useKeep; // zustand store
+export function useKeepStatus(suggestionId: string | null): KeepStatus;
 
-`StudyLock` gana `setPortrait(o: { on: boolean }): Promise<void>`.
+// components/player/usePlayingInfo.ts (T6): PlayingInfo gains
+suggestionId: string | null; // the 'sg-' id in the player, even when trackId is the saved copy
 
-### Sesión y store
+// share/outLinks.ts (T3). Pure.
+export interface SongToShare { title: string; artist: string; videoId?: string | null }
+export interface OutLinks { youtube: string; youtubeIsSearch: boolean; spotify: string }
+export function songOutLinks(song: SongToShare): OutLinks;
+// share/shareOut.ts (T3)
+export function shareOut(o: { text: string; url: string }): Promise<'shared' | 'copied' | 'dismissed'>;
+// native/askeNative.ts (T3)
+shareText(options: { text: string }): Promise<void>; // rejects 'invalid' or 'share_failed'
+// stores/ui.ts (T3)
+songShare: SongToShare | null; openSongShare(song: SongToShare): void; closeSongShare(): void;
+// export/youtubeWatch.ts (T3)
+export function watchLinksForIds(videoIds: readonly string[]): WatchLinks['links'];
 
-```ts
-// study/session.ts
-export type LockMode = 'pin' | 'guard';
-// StudySession gains `lock: LockMode`; a saved session without it is read as 'pin'.
-export function chimeWaitMs(s: StudySession, now: number): number; // CHIME_TOTAL_MS minus the delay, never < 0
+// player/gain.ts after T1
+effectiveVolume(userVol, fadeGain); initVolume; setUserVolume; setFadeGain; userVolume;
 
-// study/lock.ts
-export type LockState = 'starting' | 'on' | 'off';
-export interface AllowedApp { id: string; label: string }
-
-// stores/study.ts: `pin` is replaced by `lock`
-lock: LockState;
-allowedApps: AllowedApp[];                      // pref 'study-allowed-apps'
-setAllowedApps(apps: AllowedApp[]): void;
-start(minutes: number, source: StudySource, lock?: LockMode): Promise<void>;
-// default lock: allowedApps.length ? 'guard' : 'pin'
-repin(): Promise<void>;                         // always pins; the session becomes lock: 'pin'
-```
-
-### Aro
-
-```ts
-// study/dial.ts (one turn = 60 minutes)
-export function dialParts(minutes: number): { laps: number; fraction: number }; // 25 → 0, 25/60; 60 → 0, 1; 90 → 1, .5
-export function minutesFromPoint(dx: number, dy: number, previous: number): number; // from the centre, y down
-export function dialKey(key: string, minutes: number): number | null;
-export function fitScale(available: number, actual: number): number; // ≤ 1
-
-// components/study/TimeRing.tsx
-<TimeRing fraction laps? size="setup" | "focus" knob?>{children}</TimeRing>
-// components/study/TimeDial.tsx
-<TimeDial minutes onChange onEdit />            // onEdit: the number was tapped
+// player/types.ts (T5): playTracks options gain
+keepCurrent?: boolean; // the loaded song goes on; `ids` come after it and after the queue
+// study/session.ts (T5)
+export type StudySource = { kind: 'keep' } | { kind: 'library' } | { kind: 'calm' } | { kind: 'playlist'; id: string };
 ```
 
 ## Tareas
 
-## Parte 1: base
+### T1 · Quitar «Igualar el volumen» · Grupo A · Estado: HECHA
 
-### T1 · Final de sesión: la música sigue · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/stores/study.ts`, `apps/web/src/study/session.ts`,
-  `apps/web/test/studyStore.test.ts`, `apps/web/test/studyStoreEdge.test.ts`, `apps/web/test/studySession.test.ts`
-- Leer como contexto: `apps/web/src/player/actions.ts` (`setVolume` quita el silencio y guarda el volumen)
+- Archivos (exclusivos), en `apps/web/`: `src/player/{normalizer,gain,crossfadeTail,radioEngine}.ts`, `src/stores/player.ts`,
+  `src/audio/{analyze,loudness}.ts`, `src/stores/prefs.ts`, `src/offline/db.ts`,
+  `src/components/settings/GeneralSections.tsx`, `src/i18n/{es,en,eu}.ts`,
+  `test/{normalizer,loudness,gain,crossfadeTail,radioEngine,offlineDb}.test.ts`, `test/prefs.test.ts` (nuevo)
 - Qué hacer:
-  - Quitar el `pause()` del final. No llamar a `pause`, `resume` ni `togglePlay` en ningún final.
-  - Añadir `chimeWaitMs` y esperar solo ese tiempo. Si la web despierta tarde y ya no queda espera, no bajar el volumen.
-  - Orden al completar: parar el reloj, apagar el sonido de fondo, campanilla y espera, devolver el volumen, soltar el
-    bloqueo, guardar el registro y pasar a `done`.
-  - Devolver el volumen en unos 1,2 s y 6 pasos al completar; de golpe al salir antes de tiempo. El último paso deja el
-    valor exacto y borra `study-base-volume`.
-  - Si el usuario mueve el volumen durante la bajada (el actual no es el último aplicado), el suyo pasa a ser el bueno.
-  - Si el reproductor está en silencio (`muted`), no tocar el volumen: `setVolume` lo quitaría.
-  - Soltar el bloqueo aunque falle cualquier otro paso (`try/finally`).
-  - En la rama `resume`, volver a llamar a `scheduleChime`.
+  - Borrar `normalizer.ts`, `analyze.ts`, `loudness.ts` y sus dos tests.
+  - `gain.ts`: quitar `norm`, `setNormGain`, `currentNormGain` y la rampa. Dejar la firma del contrato.
+  - `stores/player.ts`: quitar los imports, `watchNormalizePref()`, `normalizeFor(...)` y corregir el comentario de cabecera.
+  - `radioEngine.ts`: quitar `resetNormalizer`. `crossfadeTail.ts`: quitar solo `oldNorm`; el resto lo cambia T4.
+  - `prefs.ts`: quitar `normalizeVolume` del tipo y de los valores por defecto. Al cargar, descartar esa clave si viene
+    guardada, para que no se reescriba.
+  - `GeneralSections.tsx`: quitar el interruptor. i18n: quitar `settings.normalizeVolume` y `settings.normalizeVolumeHint`.
+  - `db.ts`: **no** subir la versión ni borrar el almacén. Dejar el tipo y un comentario: ya no se usa y se conserva para no
+    migrar.
+  - No tocar la ayuda ni `docs/` (T8), ni `test/browser` (T7).
+- TDD: no, salvo el test de `prefs`.
+- Criterios de aceptación:
+  - [ ] Con `prefs` guardadas que incluyen `normalizeVolume: true`, la app carga el resto igual y no vuelve a escribir la clave.
+  - [ ] Una base en versión 9 con filas en `loudness` se abre sin error y sigue en la 9.
+  - [ ] `audio.volume` es siempre volumen del usuario × fundido.
+  - [ ] No queda ninguna mención a `normalizeVolume`, `normalizer` ni `NormGain` en `apps/web/src`, salvo el descarte en `prefs.ts`.
+- Verificación: `npx vitest run test/gain.test.ts test/crossfadeTail.test.ts test/radioEngine.test.ts test/offlineDb.test.ts test/prefs.test.ts test/i18n.test.ts --root apps/web`
+
+### T2 · Guardar una recomendada: lógica · Grupo A · Estado: HECHA
+
+- Archivos (exclusivos), en `apps/web/`: `src/lib/{savedCopy,trackLookup}.ts`, `src/similar/keepStatus.ts`,
+  `src/stores/{similar,keep}.ts`, `src/player/{target,libraryLinks,mediaSession}.ts`, `src/i18n/recommend.ts`,
+  `test/{savedCopy,keepStatus,keepStore}.test.ts` (nuevos), `test/{trackLookup,similarStore,similarStoreModes,mediaSession,libraryLinksHidden,playerOffline}.test.ts`,
+  `test/{similarStoreMocks,similarStoreSetup}.ts`
+- Leer como contexto: `src/downloads/{jobsStore,imports,types}.ts`, `src/stores/{downloads,libraryPlaylistActions}.ts`,
+  `src/storage/localExtras.ts`, `src/similar/types.ts`, `src/player/suggestionGate.ts`
+- Qué hacer:
+  - **Unir ids.** `findTrack` y `useTrackById`: biblioteca, después `savedCopyOf`, después la sugerencia. Ojo: el `id` de la
+    canción devuelta puede no ser el pedido. Por eso:
+    - `target.ts`: mirar `useOffline.entries` con el `id` de la canción encontrada, no con el pedido.
+    - `mediaSession.ts`: comparar con el `currentId` guardado antes de cargar la portada, no con `track.id`.
+    - `libraryLinks.ts`, canciones protegidas: añadir también el `id` de la copia guardada.
+  - **`similar.ts`:** con copia guardada, `gateStatus` devuelve `'none'` y `needsDownload` es falso, aunque la temporal ya no
+    exista. `keep()`: si ya hay copia guardada, no descarga; si su último trabajo está en `error`, `retry(jobId)`; si no,
+    `enqueue` como ahora con `quiet`. Marcar `keptAt` y llamar a `recordKeep` **antes** de esperar y solo la primera vez.
+  - **`libraryLinks.ts`:** en `addNewSongs`, no añadir una canción cuyo `sg-<videoId>` ya esté en la lista, en la cola o
+    sonando. En `watchRemovals`, tratar como quitados los `sg-` cuya copia guardada se ha borrado y que ya no tienen
+    sugerencia.
+  - **`stores/keep.ts`:**
+    - `open()` abre la hoja en el acto. Con estado `none`, borra los pendientes viejos de ese vídeo y llama a `similar.keep`,
+      con `sending` puesto mientras dura. Si `keep` lanza, registrar y avisar con `similar.keepFailed`.
+    - `addTo()`: si hay copia guardada, `addToPlaylist`. Si no, guardar el pendiente en `localStorage` (`keep-pending-v1`) en
+      el acto, y avisar con `similar.keepQueued`. No duplicar pendientes. Cerrar la hoja en ambos casos.
+      Si la playlist está llena (`LIMITS.playlistMaxTracks`), usar el aviso que ya da `addToPlaylist` y no dejar pendiente.
+    - `createAndAdd()`: con copia guardada, crear la playlist con la canción; si no, crearla vacía y dejar el pendiente.
+    - `init()` (una sola vez): carga los pendientes, descarta los de más de 30 días y se suscribe a la biblioteca y a
+      `online`. Por cada pendiente cuya canción ya esté: `addToPlaylist(playlistId, [id], true)`, de una en una.
+      `addToPlaylist` no lanza: comprobar después que la playlist la contiene; si no, conservar el pendiente para otro intento.
+      Descartar el pendiente si la playlist ya no existe, si está llena o si la canción quedó solo en el móvil
+      (`isOnlyOnDevice`), en estos dos últimos casos con aviso (llamada no silenciosa).
+      Con la biblioteca aún sin cargar, no descartar nada.
+    - Si una canción guardada en esta sesión pasa a `error`, avisar una vez con `similar.keepFailed`.
+  - **Textos** en `recommend.ts` (es / en / eu):
+    - `similar.keepFailed`: «No se ha podido guardar “{title}”. Toca el marcapáginas para probar otra vez.» / «“{title}” could
+      not be saved. Tap the bookmark to try again.» / «Ezin izan da “{title}” gorde. Sakatu orri-marka berriro saiatzeko.»
+    - `similar.keepQueued`: «Se añadirá a “{name}” cuando acabe de descargarse.» / «It will be added to “{name}” when it
+      finishes downloading.» / «“{name}” zerrendara gehituko da deskarga amaitzean.»
 - TDD: sí
-- Criterios de aceptación:
-  - [ ] Al completar, `pause` no se llama nunca y el último volumen es el original.
-  - [ ] Con la música en pausa antes del final, nada la arranca.
-  - [ ] El sonido de fondo se apaga al empezar la campanilla, no después.
-  - [ ] Con la web despierta 60 min tarde, no se llama a `setVolume` y se llega a `done` sin esperar 6,6 s.
-  - [ ] Con silencio puesto, `setVolume` no se llama.
-  - [ ] Si falla `stopAllAmbient` o el registro, se llama igualmente a `unpin`.
-  - [ ] Una sesión recuperada programa otra vez la alarma.
-- Verificación: `npx vitest run test/studyStore.test.ts test/studyStoreEdge.test.ts test/studySession.test.ts --root apps/web`
+- Criterios de aceptación (con tests):
+  - [ ] `findTrack('sg-X')` devuelve la guardada si existe, también si la temporal se borró; si no, la temporal.
+  - [ ] Con la temporal borrada y la copia guardada (en el móvil, en caché o en la nube), la canción se puede volver a poner.
+  - [ ] Estados: sin nada `none`; en cola, bajando, descargada o guardándose `saving`; en biblioteca `saved`; en error o
+        cancelada `none`, y `open()` reintenta.
+  - [ ] `open()` pone la hoja y el estado `saving` antes de que resuelva `enqueue`.
+  - [ ] Elegir playlist a mitad de descarga la añade al final de la playlist, sin mover las demás, también tras reiniciar.
+  - [ ] Sin conexión el pendiente se conserva y entra al volver internet. Vale con biblioteca en dispositivo, Drive y Cloudflare.
+  - [ ] Guardar mientras suena la biblioteca no repite la canción en «A continuación».
+  - [ ] El `currentId` del reproductor no cambia al guardar.
+  - [ ] La notificación conserva la portada de una recomendada ya guardada.
+- Verificación: `npx vitest run test/savedCopy.test.ts test/keepStatus.test.ts test/keepStore.test.ts test/trackLookup.test.ts test/similarStore.test.ts test/similarStoreModes.test.ts test/mediaSession.test.ts test/libraryLinksHidden.test.ts test/playerOffline.test.ts --root apps/web`
 
-### T2 · Vigilante nativo: reglas y servicio · Grupo A · Estado: HECHA
+### T3 · Compartir canciones y playlists hacia fuera · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos), en `apps/mobile/android/app/src/`: `main/java/io/github/ando144/askestream/GuardRules.java`,
-  `SystemPackages.java`, `GuardPermissions.java`, `ForegroundReader.java`, `StudyGuardService.java`,
-  `StudyChimeReceiver.java` (mismo directorio), `test/java/io/github/ando144/askestream/GuardRulesTest.java`,
-  `main/AndroidManifest.xml`, `main/res/values/strings.xml`, `values-es/strings.xml`, `values-eu/strings.xml`
-- Leer como contexto: `InterruptionRules.java`, `InterruptionRulesTest.java` (estilo), `DownloadService.java:123-223`
+- Archivos (exclusivos): en `apps/web/`: `src/share/{outLinks,shareOut}.ts`, `src/components/share/ShareSongSheet.tsx`,
+  `src/components/{TrackMenu,SharePlaylistSheet}.tsx`, `src/components/send/ParcelSheet.tsx`,
+  `src/components/export/YoutubeWatchOption.tsx`, `src/export/youtubeWatch.ts`, `src/views/SharedListView.tsx`,
+  `src/stores/ui.ts`, `src/native/{askeNative,shell}.ts`, `src/App.tsx`, `src/i18n/share.ts`, `src/socialCovers.css`,
+  `test/fake-native/askeNative.ts`, `test/{outLinks,shareOut}.test.ts` (nuevos), `test/youtubeWatch.test.ts`;
+  en `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/`: `AskeNativePlugin.java`
+- Leer como contexto: `src/components/art/AppLogos.tsx`, `src/hub/sharedList.ts`, `TextFileSaver.java` (método `share`)
 - Qué hacer:
-  - `GuardRules` según el contrato. Orden: hora, permiso, llamada, app. Contar un regreso sin respuesta en cada
-    `RETURN`; `answered()` pone la cuenta a cero. Al ir a hacer el cuarto sin respuesta, `STOP_UNANSWERED`.
-  - `ForegroundReader`: cada lectura pide los eventos de los últimos 10 s, y la primera, los del último minuto. Se queda
-    con el paquete del último `MOVE_TO_FOREGROUND` (vale 1, igual que `ACTIVITY_RESUMED`) por fecha. Sin eventos
-    nuevos, mantiene el anterior. Tolera `null`. No guarda ni escribe en el registro ningún nombre de app.
-  - `SystemPackages.alwaysAllowed`: el propio paquete, `android`, `com.android.systemui`, `com.android.intentresolver`,
-    inicio por defecto (`resolveActivity` de MAIN/HOME), teclados activos, `TelecomManager.getDefaultDialerPackage()`,
-    apps que responden a `AlarmClock.ACTION_SHOW_ALARMS` y estos fijos: `com.android.server.telecom`,
-    `com.android.phone`, `com.android.incallui`, `com.samsung.android.incallui`, `com.google.android.dialer`,
-    `com.google.android.gms`, `com.android.permissioncontroller`, `com.google.android.permissioncontroller`,
-    `com.android.documentsui`, `com.google.android.documentsui`, `com.android.providers.media.module`,
-    `com.google.android.providers.media.module`.
-  - `SystemPackages.blocked`: `com.android.settings` y el paquete que resuelve `Settings.ACTION_SETTINGS`.
-  - `GuardPermissions.usage`: `OPSTR_GET_USAGE_STATS` con `unsafeCheckOpNoThrow` (API 29+) o `checkOpNoThrow`; con
-    `MODE_DEFAULT`, mirar `checkCallingOrSelfPermission(PACKAGE_USAGE_STATS)`.
-  - `StudyGuardService`:
-    - Mira cada segundo en el hilo principal, solo con la pantalla encendida (receptor de `SCREEN_ON`/`SCREEN_OFF`; al
-      encender, mira al momento). Comprueba los permisos cada 5 s. Llamada: `AudioManager.getMode() != MODE_NORMAL`.
-    - Límite: `elapsedRealtime() + (endsAt - currentTimeMillis())`, como mucho 241 min. Para también si
-      `currentTimeMillis() >= endsAt`.
-    - `RETURN`: `startActivity` de `MainActivity` con `FLAG_ACTIVITY_NEW_TASK`, y `onReturned` con el nombre de la app
-      (si no se puede leer, el nombre va vacío). Un fallo al abrir se registra sin el nombre y cuenta como sin respuesta.
-    - Notificación discreta, sin botón de salir, que abre Aske. Con API 34+, `startForeground` con
-      `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`; en anteriores, `startForeground(id, n)`. Id distinto de los existentes.
-    - `START_NOT_STICKY`; `onTaskRemoved` para con `closed`. `onDestroy` quita siempre receptor y temporizador. Un
-      segundo `start` sustituye las reglas sin duplicar nada. Con `intent` nulo, se para.
-  - `StudyChimeReceiver`: además de tocar, llama a `StudyGuardService.stop(app, "ended")`, también si la campanilla falla.
-  - Manifiesto: servicio no exportado `specialUse` con su `<property
-android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE">`; permisos `FOREGROUND_SERVICE_SPECIAL_USE`,
-    `PACKAGE_USAGE_STATS` (con `tools:ignore="ProtectedPermissions"`) y `SYSTEM_ALERT_WINDOW`, cada uno con su
-    comentario; `<queries>` para MAIN/LAUNCHER, MAIN/HOME, `DIAL` y `SHOW_ALARMS`. No añadir `BOOT_COMPLETED`.
-  - Textos nativos: solo el nombre del canal, `study_channel` («Study mode», «Modo estudio», «Ikasketa modua»).
-- TDD: sí, en `GuardRules`
+  - **`outLinks.ts`:** con `videoId` válido (`isVideoId`), `https://www.youtube.com/watch?v=<id>`; si no,
+    `https://www.youtube.com/results?search_query=<título artista>`. Spotify: `https://open.spotify.com/search/<título artista>`.
+    Juntar espacios y codificar con `encodeURIComponent`. Sin artista, solo el título.
+  - **`shareOut.ts`:** en Android `AskeNative.shareText({ text: texto + ' ' + url })`; en web `navigator.share`; si no existe o
+    falla (menos `AbortError`, que es `dismissed`), copiar el enlace. Si copiar falla, lanzar: quien llama avisa.
+  - **Java `shareText`:** texto obligatorio, máximo 2.000 caracteres (si no, rechazar con `invalid`). `ACTION_SEND` con
+    `text/plain`, `createChooser`, excluir la propia app con `EXTRA_EXCLUDE_COMPONENTS` y rechazar con `share_failed` si no abre.
+  - **`ShareSongSheet`**, montada en `App.tsx` y movida por `ui.songShare`: portada (`SongThumb` con `videoId`, dibujo ámbar si
+    no hay), título, artista y dos botones con logo: YouTube y Spotify. Debajo, la nota de Spotify y, si YouTube es una
+    búsqueda, la suya. Atrás la cierra (`shell.ts`, antes que `trackMenu`).
+  - **`TrackMenu`:** opción «Compartir fuera de Aske», con `videoId` solo si `source === 'youtube'`. No en podcasts.
+    No cambiar nada más: T6 vuelve sobre este archivo.
+  - **`SharePlaylistSheet`:** el botón usa `shareOut`, así en Android sale el menú de compartir. Cambiar `share.intro`.
+  - **`SharedListView`:** cada canción lleva dos enlaces con logo, a YouTube y a Spotify (`target="_blank"`, `rel="noreferrer"`,
+    al menos 44 px de zona táctil, nombre accesible con el título). `SongRows` gana una prop opcional
+    `actions?: (song: HubSong) => ReactNode`; sin ella no cambia. Encima de la lista, la frase `shared.openHint` y los botones de
+    escuchar en YouTube por tandas de 50. Debe funcionar igual en `readOnly`, antes de configurar nada.
+  - **No duplicar:** sacar de `watchVideosLinks` la función `watchLinksForIds` y de `YoutubeWatchOption` la parte que pinta los
+    botones, y usarlas en los dos sitios.
+  - **Textos** en `share.ts` (es / en / eu):
+    - `shareOut.menu`: «Compartir fuera de Aske» / «Share outside Aske» / «Partekatu Asketik kanpo»
+    - `shareOut.title`: «Compartir esta canción» / «Share this song» / «Partekatu abesti hau»
+    - `shareOut.youtube`: «Enlace de YouTube» / «YouTube link» / «YouTubeko esteka»
+    - `shareOut.youtubeSearch`: «Buscarla en YouTube» / «Search on YouTube» / «Bilatu YouTuben»
+    - `shareOut.spotify`: «Buscarla en Spotify» / «Search on Spotify» / «Bilatu Spotifyn»
+    - `shareOut.spotifyHint`: «En Spotify se abre una búsqueda con el nombre de la canción. Puede salir otra versión.» / «Spotify
+      opens a search with the song name. Another version may come up.» / «Spotifyn abestiaren izenarekin bilaketa bat irekitzen da.
+      Beste bertsio bat ager daiteke.»
+    - `shareOut.searchHint`: «Esta canción no viene de YouTube, así que se manda una búsqueda.» / «This song does not come from
+      YouTube, so a search is sent.» / «Abesti hau ez dator YouTubetik, beraz bilaketa bat bidaltzen da.»
+    - `shareOut.text`: «Escucha “{title}”, de {artist}» / «Listen to “{title}” by {artist}» / «Entzun “{title}” ({artist})»; y
+      `shareOut.textNoArtist` sin el artista.
+    - `shareOut.failed`: «No se ha podido compartir. Prueba otra vez.» / «It could not be shared. Try again.» / «Ezin izan da
+      partekatu. Saiatu berriro.»
+    - `share.intro`: «Quien abra el enlace verá la lista y podrá escuchar cada canción en YouTube o Spotify. Si tiene Aske, también
+      puede descargarla.» / «Anyone who opens the link sees the list and can listen to each song on YouTube or Spotify. With Aske,
+      they can download it too.» / «Esteka irekitzen duenak zerrenda ikusiko du eta abesti bakoitza YouTuben edo Spotifyn entzun
+      ahal izango du. Aske badu, deskargatu ere bai.»
+    - `shared.openHint`: «¿No tienes Aske Stream? Toca YouTube o Spotify junto a una canción para escucharla allí. En Spotify se
+      abre una búsqueda.» / «No Aske Stream? Tap YouTube or Spotify next to a song to listen there. Spotify opens a search.» /
+      «Ez duzu Aske Stream? Sakatu YouTube edo Spotify abesti baten ondoan, han entzuteko. Spotifyn bilaketa bat irekitzen da.»
+    - `shared.openYoutube` / `shared.openSpotify`: «Abrir “{title}” en YouTube» / «Buscar “{title}” en Spotify», y en en/eu igual.
+- TDD: sí en `outLinks`, `shareOut` y `watchLinksForIds`; no en pantallas ni Java.
 - Criterios de aceptación:
-  - [ ] JUnit cubre: permitida, prohibida antes y después de `GRACE_MS`, `RETRY_MS`, Ajustes aunque esté en permitidas,
-        app desconocida, llamada, permiso retirado, hora cumplida con una app prohibida delante, tres regresos sin
-        respuesta y respuesta que pone la cuenta a cero.
-  - [ ] `GuardRules` no importa `android.*`.
-  - [ ] Todas las salidas del servicio pasan por un solo método que limpia y avisa una vez.
-- Verificación: aquí no hay SDK. Si hay JDK, compila `GuardRules.java` con `javac` en una carpeta temporal; si no, repasa a
-  mano firmas e importaciones. El JUnit y la compilación los ejecuta el CI.
+  - [ ] Títulos con `&`, `/`, `#`, tildes o emojis dan enlaces válidos.
+  - [ ] Una canción de archivo, SoundCloud o Bandcamp se comparte como búsqueda y lo dice.
+  - [ ] En Android sale el menú de compartir, y Aske no está en él. Cancelar no da error.
+  - [ ] La lista compartida se abre sin cuenta ni ajustes y cada canción se abre en YouTube y en Spotify.
+  - [ ] El Hub y `packages/shared` no cambian. El envío por QR (`ParcelSheet`) se ve igual que antes.
+- Verificación: `npx vitest run test/outLinks.test.ts test/shareOut.test.ts test/youtubeWatch.test.ts test/sharedList.test.ts test/i18n.test.ts --root apps/web`
+  y, para el Java, `ANDROID_HOME=~/Android/Sdk ./gradlew :app:compileReleaseJavaWithJavac` en `apps/mobile/android`
 
-### T3 · Textos y artículo de ayuda · Grupo A · Estado: HECHA
+### T4 · Mezcla sin tirón · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/i18n/study.ts`, `apps/web/src/help/articles/study.ts`
-- Leer como contexto: `apps/web/src/i18n/en.ts` (qué claves `common.*` ya existen, para no repetirlas)
-- Qué hacer: añadir estas claves en en, es y eu, con frases cortas y sin jerga. **No borrar claves todavía** (lo hace T10).
-  Texto en español:
-  - `study.minutesWord` «minutos» · `study.dial` «Minutos de estudio» · `study.dial.edit` «Escribir los minutos»
-  - `study.endsAt` «Terminas a las {time}» · `study.of` «de {minutes} minutos» · `study.sound` «Sonido»
-  - `study.ambient.none` «Ninguno» · `study.openStats` «Ver tu tiempo de estudio»
-  - `study.stats.line` «Hoy {today} min · Esta semana {week} min»
-  - `study.apps` «Apps permitidas» · `study.apps.none` «Ninguna: se fija la pantalla»
-  - `study.apps.intro` «Elige las apps que podrás abrir mientras estudias. Si abres otra, volverás a Aske. El teléfono y el
-    despertador funcionan siempre. Los Ajustes, no.»
-  - `study.apps.private` «Tu lista se queda en este móvil. No guardamos ni enviamos qué apps abres.»
-  - `study.apps.search` «Buscar una app» · `study.apps.empty` «No hay ninguna app con ese nombre.»
-  - `study.apps.clear` «Quitar todas» · `study.apps.err` «No se han podido leer tus apps. Inténtalo otra vez.»
-  - `study.apps.errOpen` «No se ha podido abrir {app}. Puede que ya no esté instalada.»
-  - `study.apps.open` «Abrir {app}»
-  - `study.perm.title` «Faltan permisos» · `study.perm.intro` «Android los pide para saber qué app está abierta y poder volver
-    a Aske.» · `study.perm.usage` «Acceso a datos de uso» · `study.perm.usageHint` «Busca Aske Stream en la lista y actívalo.»
-  - `study.perm.overlay` «Mostrar sobre otras apps» · `study.perm.overlayHint` «Busca Aske Stream en la lista y permítelo.»
-  - `study.perm.give` «Dar permiso» · `study.perm.given` «Concedido» · `study.perm.ready` «Todo listo»
-  - `study.perm.blocked` «¿Android no te deja activarlo?» · `study.perm.step1` «Intenta activarlo una vez. Si sale “Ajuste
-    restringido”, ciérralo.» · `study.perm.step2` «Abre la ficha de Aske Stream con el botón de abajo.» ·
-    `study.perm.step3` «Toca los tres puntos de arriba y “Permitir ajustes restringidos”.» · `study.perm.step4` «Vuelve
-    aquí y dale el permiso otra vez.» · `study.perm.appInfo` «Abrir la ficha de Aske»
-  - `study.perm.withoutApps` «Empezar sin apps permitidas»
-  - `study.guard.explain` «Mientras estudias, solo podrás abrir las apps de tu lista.»
-  - `study.guard.returned` «{app} no está en tu lista» · `study.guard.returnedUnknown` «Esa app no está en tu lista»
-  - `study.guard.title` «Modo estudio» · `study.guard.text` «Vigilando hasta las {time}. Toca para volver a Aske.»
-  - `study.guard.off` «Las apps ya no se vigilan.» · `study.err.guard` «No se han podido vigilar las apps. Puedes fijar la
-    pantalla.» · `study.lock.off` «La pantalla no está fijada.» · `study.lock.fix` «Arreglar»
-  - Cambiar `study.tip` por «Arrastra el aro para elegir los minutos y pulsa Empezar.»
-  - Artículo `study-mode`, en los tres idiomas y con el mismo id: la música sigue al acabar y el sonido de fondo se apaga;
-    cómo elegir apps, los dos permisos y por qué se piden, los pasos de «ajustes restringidos» (Android 15 o posterior),
-    qué se permite siempre, que durante una llamada no se vigila, que quitar Aske de recientes, forzar el cierre o
-    reiniciar el móvil apaga el vigilante, cómo quitar los permisos, y dónde están ahora volumen, estadísticas y minutos
-    exactos. Mantener que es una ayuda, no un candado, y los enlaces `[[…]]`.
+- Archivos (exclusivos), en `apps/web/`: `src/player/{crossfadeTail,fadeTail}.ts` (el segundo, nuevo), `src/audio/handover.ts` (nuevo),
+  `test/crossfadeTail.test.ts`, `test/handover.test.ts` (nuevo)
+- Leer como contexto: `src/audio/crossfade.ts`, `src/player/{gain,runtime,audioEvents,interruption}.ts`, y en `stores/player.ts`
+  `advance`, `loadCurrent`, `startSource`, `prepareSuggestion` y `resetSource`
+- Qué hacer. **Regla principal: el reproductor principal no baja hasta que el segundo está sonando y alineado.** Fases:
+  1. **Preparar**, cuando quedan `fundido + 6 s`: crear el segundo reproductor con el mismo `src`, `preload='auto'` y volumen 0, y
+     colocarlo en `inicio del fundido − 1,5 s` al llegar los metadatos. El blob sigue siendo de `rt.objectUrl`.
+  2. **Arrancar en silencio** al llegar el principal a ese punto, si `readyState >= 3` y no está buscando.
+  3. **Alinear** cada 50 ms, cuando `currentTime` del segundo ya avanza: diferencia = segundo − principal, leídas juntas. Hasta
+     0,5 s, corregir con `playbackRate` (como mucho ±25 % sobre el del principal); más, un solo salto. Al bajar de 30 ms, volver a
+     la velocidad del principal. La regla de corrección es una función pura en `handover.ts`.
+  4. **Relevo de unos 120 ms**, en el inicio del fundido y solo si está alineado: el segundo sube y el principal baja en línea recta
+     (es la misma señal: la suma debe quedar constante). Después pasar el blob al segundo (`rt.objectUrl = null`), `advance(true)` y
+     el fundido como ahora.
+  5. **Si no está listo**, seguir intentándolo y hacer un fundido más corto con lo que quede. Con menos de 1 s, tirar el segundo y
+     dejar que la canción acabe con `ended`.
+  - **Cancelar antes del relevo**, sin tocar el volumen ni revocar el blob: cambia `loadedId`, `loadSeq` o `userPauseSeq`; el
+    principal se pausa; se retrocede fuera de la zona; se pone repetir una, se vacía lo siguiente, se apaga el ajuste o cambia el
+    `src`. Tras un retroceso, la mezcla debe poder volver a empezar.
+  - **Cancelar durante el relevo:** devolver el principal a su volumen. Después del relevo, como ahora; además, si el segundo se
+    pausa solo (otra app corta el audio), terminar.
+  - `isCrossfadeHandoverPending()` es cierto desde el principio del relevo hasta que `loadedId` cambia.
+  - Silencio y volumen del usuario se aplican a los dos en cada paso. Ajuste a 0 s: no se crea ningún segundo reproductor.
+  - Nunca más de un segundo reproductor vivo, y soltarlo siempre (`pause`, quitar `src`, `load`).
+  - Funciones de menos de 50 líneas; no tocar `stores/player.ts`.
+- TDD: sí. Primero, un test que falle con el código actual: `play()` del segundo tarda 400 ms y el principal no baja mientras.
+- Criterios de aceptación (con tests):
+  - [ ] Con arranque lento, rechazado o que nunca llega, el principal sigue a su volumen y la canción acaba normal.
+  - [ ] En todo el relevo, la suma de los dos volúmenes queda entre el 95 % y el 105 % del volumen del usuario.
+  - [ ] No hay relevo con más de 30 ms de diferencia.
+  - [ ] Saltar, pausar o retroceder durante la preparación no cambia el volumen, no revoca el blob y no avanza la canción.
+  - [ ] `advance` se llama una sola vez. El blob se revoca una sola vez, al final.
+  - [ ] Siguen pasando los casos actuales: podcast, repetir una, sin siguiente, silencio y 0 s.
+- Verificación: `npx vitest run test/crossfadeTail.test.ts test/handover.test.ts test/crossfade.test.ts test/gain.test.ts --root apps/web`
+
+### T5 · Estudio sin cambiar de canción · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos), en `apps/web/`: `src/stores/{study,player}.ts`, `src/player/types.ts`, `src/study/session.ts`,
+  `src/components/study/{StudySetup,SourcePicker,SoundSheet,StudyDone}.tsx`, `src/studySetup.css`, `src/i18n/study.ts`,
+  `test/{studyStore,studyStoreEdge,studySession}.test.ts`, `test/playerKeepCurrent.test.ts` (nuevo)
+- Leer como contexto: `src/player/{queue,reorder,shuffleCycle}.ts`, `src/components/player/{Artwork.tsx,usePlayingInfo.ts}`,
+  `test/playerShuffle.test.ts`
+- Qué hacer:
+  - **`playTracks` con `keepCurrent`:** solo si `mode === 'track'` y hay `currentId`; si no, como ahora. Pone la canción actual la
+    primera, seguida de `ids` sin ella: `context`, `original`, `index: 0` y `contextInfo`. Baraja igual que ahora con
+    esa canción como primera. No cambia `currentId`, `position`, `queue`, `mode` ni `preparingId`, y no llama a `loadCurrent`.
+    Termina con `persist()`. `stores/player.ts` debe quedar por debajo de 800 líneas.
+  - **`session.ts`:** añadir `keep` a `StudySource` y a `isSource`.
+  - **`study.ts`:**
+    - `start` con `keep`: no toca lista ni cola; si está en pausa, `resume()`. Si no hay nada cargado, usa la última fuente
+      elegida. Es válido aunque la biblioteca esté vacía (radio o recomendada).
+    - Con otra fuente y una canción cargada (`mode === 'track'` y `currentId`), suene o esté en pausa:
+      `playTracks(..., { keepCurrent: true })` y, si está en pausa, `resume()` (sigue por donde iba). Sin nada cargado o con
+      radio, como ahora. Lo mismo en `changeSource`.
+    - `changeSource({ kind: 'keep' })` no toca el reproductor.
+    - No guardar `keep` en `lastChoice`: conservar la fuente anterior y cambiar solo los minutos.
+    - Con fuente playlist, añadir `path: /playlist/<id>` al contexto (sin quitar `cycleKey`), para que al guardar una recomendada
+      se sepa qué playlist suena.
+  - **Pantallas:** `SourcePicker` gana `keepAvailable`. «Seguir con lo que suena» sale la primera si hay algo cargado; durante la
+    sesión, solo si es la fuente actual. En `StudySetup`, sin elección hecha en esta visita, la fuente es `keep` si hay
+    algo cargado (suene o esté en pausa) y la última elegida si no; se recalcula si eso cambia. La fila de música enseña la portada de lo que
+    suena (`Artwork`). Al elegir otra fuente con una canción cargada, enseñar `study.source.afterHint`.
+  - **`StudyDone`, «Estudiar otra vez»:** `keep` si hay algo cargado; si no, la última fuente.
+  - **Textos** en `study.ts` (es / en / eu):
+    - `study.source.keep`: «Seguir con lo que suena» / «Keep what is playing» / «Jarraitu entzuten ari zarenarekin»
+    - `study.source.keepHint`: «No cambia ni la canción ni lo que viene después.» / «Neither the song nor what comes next changes.»
+      / «Ez da aldatzen ez abestia ez ondoren datorrena.»
+    - `study.source.afterHint`: «Empezará cuando acaben la canción que suena y las de tu cola.» / «It will start after the song
+      playing and your queue.» / «Entzuten ari zaren abestia eta zure ilarakoak amaitzean hasiko da.»
+- TDD: sí en `playTracks`, `study.ts` y `session.ts`; no en pantallas.
+- Criterios de aceptación (con tests):
+  - [ ] Con `keep`, `currentId`, `context`, `index` y `queue` no cambian y no se recarga el audio.
+  - [ ] Con otra fuente y música puesta: no se recarga el audio, suenan primero la actual y la cola, y después la fuente.
+  - [ ] La canción actual no sale repetida justo después. Aleatorio, anterior y siguiente funcionan tras encadenar.
+  - [ ] Con la canción en pausa: se reanuda en su posición, sin recargar, y la fuente elegida va detrás de ella y de la cola.
+  - [ ] Sin nada cargado, empezar hace lo mismo que en la v0.25.
+  - [ ] Una sesión con `keep` se guarda y se recupera tras reiniciar; las guardadas por la v0.25 también.
+  - [ ] Cambiar de fuente a mitad de sesión tampoco corta la canción.
+- Verificación: `npx vitest run test/playerKeepCurrent.test.ts test/studyStore.test.ts test/studyStoreEdge.test.ts test/studySession.test.ts test/playerShuffle.test.ts test/playerSuggested.test.ts test/i18n.test.ts --root apps/web`
+
+### T6 · Guardar una recomendada: pantallas · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos), en `apps/web/`: `src/components/player/{MiniPlayer,NowPlaying,KeepSheet}.tsx` (la última, nueva),
+  `src/components/player/{usePlayingInfo.ts}`, `src/components/{TrackMenu,SuggestionMenu}.tsx` (la segunda, nueva), `src/App.tsx`,
+  `src/native/shell.ts`, `src/i18n/{recommend,es,en,eu}.ts`, `src/keepSheet.css` (nuevo)
+- Leer como contexto: `src/stores/keep.ts`, `src/similar/keepStatus.ts`, `src/components/{AddToPlaylistSheet,PlaylistArt,SongThumb}.tsx`,
+  `src/stores/ui.ts` (`openSongShare`)
+- Qué hacer:
+  - **`usePlayingInfo`:** añadir `suggestionId`.
+  - **`LikeButton`/`KeepButton`:** con `suggestionId`, siempre marcapáginas; sin él, corazón. `none`: contorno. `saving` y `saved`:
+    relleno y clase `on`. **Nunca `disabled`.** Etiqueta según estado y `aria-pressed`. Al tocar, `useKeep.open()`. Pasar
+    `suggestionId` desde mini reproductor, barra de escritorio y reproductor grande.
+  - **`KeepSheet`**, montada en `App.tsx` después de `NowPlaying` y movida por `useKeep.sheet`:
+    - Cabecera con miniatura, título y una línea: guardándose, guardada, o «se guardará cuando vuelva internet» sin conexión.
+    - Primero, si suena una playlist, «Añadir a [nombre]» destacada, con su imagen. Después «Nueva playlist» y las demás, con
+      imagen. Las que ya la contienen o la tienen pendiente llevan una marca y no hacen nada al tocarlas.
+    - Abajo, siempre visible aunque la lista sea larga, «Solo en la biblioteca», que cierra. Fondo, Atrás y Escape hacen lo mismo.
+  - **`TrackMenu`:** buscar con `useTrackById`. Si es una canción de la biblioteca (también al abrir con un `sg-` ya guardado), el
+    menú de siempre y todas las acciones con `track.id`. Si es una sugerencia sin guardar, `SuggestionMenu`: guardar o
+    «Guardándose…», reproducir a continuación, añadir a la cola, añadir a una playlist (abre `KeepSheet`) y compartir fuera. Si la
+    descarga acaba con el menú abierto, pasa solo al normal. Si el id ya no existe, cerrar el menú en vez de dejarlo puesto.
+  - **`App.tsx`:** llamar a `useKeep.getState().init()` después de `useSimilar.init()`. **`shell.ts`:** Atrás cierra antes `KeepSheet`.
+  - **Textos** en `recommend.ts` (es / en / eu); quitar `similar.kept` de `es/en/eu.ts`:
+    - `similar.keepSaving`: «Guardándose en tu música…» / «Saving to your music…» / «Zure musikan gordetzen…»
+    - `similar.keepSaved`: «Guardada en tu música» / «Saved to your music» / «Zure musikan gordeta»
+    - `similar.keepOffline`: «Se guardará cuando vuelva internet.» / «It will be saved when internet is back.» / «Internet
+      itzultzean gordeko da.»
+    - `similar.keepAddTo`: «Añadir a “{name}”» / «Add to “{name}”» / «Gehitu “{name}” zerrendara»
+    - `similar.keepPlaying`: «Es la que está sonando» / «It is the one playing» / «Entzuten ari zarena da»
+    - `similar.keepOthers`: «Otras playlists» / «Other playlists» / «Beste zerrendak»
+    - `similar.keepOnlyLibrary`: «Solo en la biblioteca» / «Only in the library» / «Liburutegian bakarrik»
+- TDD: no (la lógica está probada en T2)
+- Criterios de aceptación:
+  - [ ] Al tocar el marcapáginas se rellena y se enciende en el acto, y sigue encendido al acabar la descarga.
+  - [ ] Un toque basta para añadirla a una playlist. Cerrar equivale a «Solo en la biblioteca».
+  - [ ] Los tres puntos abren un menú útil en una recomendada sin guardar, guardándose y guardada.
+  - [ ] Si falla, el marcapáginas vuelve al contorno y se puede tocar otra vez.
+  - [ ] La hoja se usa bien en 360 px de ancho, con letra grande y con 100 playlists.
+- Verificación: `npm run typecheck -w @aske/web` (si falla por archivos de T4 o T5, comprobar que ninguno de los tuyos sale) y
+  `npx vitest run test/i18n.test.ts test/keepStore.test.ts --root apps/web`
+
+### T7 · Pruebas en el navegador · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos), en `apps/web/test/browser/`: `v17_audio.py`, `v18_similar.py`, `v26_study.py`, `v14_export.py`,
+  `v27_keep_share.py` (nuevo), `README.md`
+- Leer como contexto: los componentes de T3, T5 y T6; `test/fake-native/*`
+- Qué hacer:
+  - `v17_audio.py`: quitar lo del volumen parejo. Nuevo control del relevo: cada ~10 ms, mirar los reproductores que llevan la
+    canción saliente y comprobar que siempre hay uno sonando de verdad (`!paused`, sin buscar, `currentTime` avanzando,
+    volumen > 0) y que no se separan más de 40 ms al relevarse. Hueco máximo admitido: 60 ms, por el ruido de la medida.
+    Repetir con el archivo del segundo reproductor retrasado 2 s.
+  - `v18_similar.py`: la hoja nueva tras tocar el marcapáginas y que sigue encendido.
+  - `v26_study.py`: empezar con música puesta: misma canción y sin salto; y encadenar una playlist con cola.
+  - `v27_keep_share.py`: guardar sonando una playlist y sin ella, elegir playlist antes de acabar, fallo y reintento, menú ⋮ en los
+    tres estados, compartir canción y lista compartida sin configurar. Tres idiomas, y 360 px con letra grande.
+  - Fijar siempre `aske:stats-consent-v2` = `"off"`. Reconstruir el `dist` normal al terminar.
+  - Si algo de la app falla, no arreglarlo aquí: devolver el fallo con los pasos.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Paridad de claves y enlaces entre artículos en verde.
-  - [ ] Ningún texto dice ya que la música se pausa al acabar.
-- Verificación: `npx vitest run i18n help --root apps/web`
+  - [x] Los cinco archivos acaban en `ALL OK` con la build `fakenative`.
+  - [x] El control de `v17_audio.py` falla con el `crossfadeTail.ts` de `cc2c861` (hueco de 70 ms). Comprobarlo en una copia temporal del repo, sin
+        tocar el árbol de trabajo, y anotar el hueco medido.
+- Verificación: `npm run build -w @aske/web -- --mode fakenative` y después cada `.py` como explica el `README.md` de esa carpeta
 
-### T4 · Plugin del vigilante, giro y zoom · Grupo B · Estado: HECHA
+### T8 · Ayuda, documentación y versión 0.26.0 · Grupo C · Estado: HECHA
 
-- Archivos (exclusivos), en `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/`:
-  `StudyGuardPlugin.java`, `AppCatalog.java`, `StudyLockPlugin.java`, `MainActivity.java`
-- Leer como contexto: `StudyGuardService.java`, `GuardPermissions.java`, `SystemPackages.java`,
-  `AskeNativePlugin.java:409-420` (abrir una pantalla de Ajustes)
+- Archivos (exclusivos): `apps/web/src/help/articles/{listen,study,friends,export}.ts`, los 7 `package.json` (raíz, `apps/{api,hub,mobile,web}`,
+  `packages/shared`, `tools/ingest`), `package-lock.json`, `CHANGELOG.md`, `README.md`, `README.es.md`, `docs/releases/v0.26.0.md`,
+  `docs/{ESTADO,architecture,android,hub,PRIVACY}.md`, `docs/v2/architecture.md`
+- Leer como contexto: los textos nuevos de `src/i18n/{recommend,share,study}.ts`, `docs/releases/v0.25.0.md`
 - Qué hacer:
-  - `StudyGuardPlugin` (nombre `StudyGuard`) con los métodos y códigos del contrato. `load()` pone el `Listener`, que
-    emite los eventos con `notifyListeners(nombre, datos, true)`; `handleOnDestroy()` lo quita y para el servicio
-    (`closed`). `stop()` siempre resuelve.
-  - `start`: sin permisos, `permission`; cualquier excepción al arrancar, `start_failed`. Validar `endsAt` y la lista.
-  - `openPermission`: uso, `ACTION_USAGE_ACCESS_SETTINGS`; superposición, `ACTION_MANAGE_OVERLAY_PERMISSION`; ficha,
-    `ACTION_APPLICATION_DETAILS_SETTINGS`. Primero con `package:` y, si falla, sin él.
-  - `AppCatalog`: apps MAIN/LAUNCHER sin repetir, ordenadas por nombre con `Collator`, sin Aske, sin Ajustes y sin las
-    siempre permitidas. Con `ids`, solo esas. Icono de 72 px en WebP con calidad 80 y base64. En un hilo aparte; un icono
-    que falle va vacío y no rompe la lista.
-  - `openApp`: `getLaunchIntentForPackage`; si es `null`, `not_found`.
-  - `StudyLockPlugin.setPortrait`: `SCREEN_ORIENTATION_PORTRAIT` o `UNSPECIFIED`, en el hilo principal.
-  - `MainActivity`: registrar el plugin y, tras `super.onCreate`, apagar de forma explícita `setSupportZoom` y
-    `setBuiltInZoomControls` en los ajustes de la web. No tocar `setTextZoom`: el texto grande del sistema se respeta.
-- TDD: no (no hay SDK; la decisión está probada en T2)
-- Criterios de aceptación:
-  - [ ] Nombres de métodos, campos, eventos y códigos idénticos a los del contrato.
-  - [ ] No se registra ni se guarda qué app se abre.
-- Verificación: repaso a mano contra el contrato. Compila en el CI (Verificación final).
-
-### T5 · Bloqueo en la web: fijar o vigilar · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/native/studyLock.ts`, `apps/web/src/native/studyGuard.ts`,
-  `apps/web/test/fake-native/studyLock.ts`, `apps/web/test/fake-native/studyGuard.ts`, `apps/web/vite.config.ts`,
-  `apps/web/src/study/lock.ts`, `apps/web/src/study/session.ts`, `apps/web/src/stores/study.ts`,
-  `apps/web/src/components/study/StudyFocus.tsx` (solo lo justo para que compile con `lock`), `apps/web/test/studyLock.test.ts`,
-  `apps/web/test/studyStore.test.ts`, `apps/web/test/studyStoreEdge.test.ts`, `apps/web/test/studySession.test.ts`
-- Leer como contexto: `apps/web/src/native/askeNative.ts` (estilo de eventos), `apps/web/src/native/platform.ts`
-- Qué hacer:
-  - Puentes y dobles según el contrato, con su alias en `vite.config.ts`. El doble de `studyGuard` trae seis apps con
-    iconos SVG, lee `localStorage['aske:test-guard']` (`granted` o `none`; por defecto `none`), concede el permiso al
-    llamar a `openPermission` salvo que `aske:test-guard-stuck` sea `1`, y expone `window.__studyGuard` con
-    `returned(label)`, `stopped(reason)`, `opened` (ids abiertas) y `active`.
-  - `study/lock.ts` lleva todo lo del bloqueo, para que `stores/study.ts` no crezca:
-    - Poner: vertical siempre; luego fijar o arrancar el vigilante. Si el vigilante no arranca, `lock: 'off'` y aviso
-      `study.err.guard`. No fijar por sorpresa.
-    - Soltar: cancelar alarma, parar vigilante, soltar pantalla y quitar el vertical. Los cuatro siempre, cada uno con su
-      `try`, sea cual sea el modo.
-    - Estado: `starting` al empezar; `on` en cuanto se confirma; `off` solo tras dos lecturas seguidas malas y pasados 6 s
-      desde el inicio. Función pura con tests.
-    - `guardReturned`: aviso con el nombre (o el texto sin nombre) y `ack()`, pero solo cuando la página se ve; si está
-      oculta, espera a `visibilitychange`.
-    - `guardStopped` con `permission`, `unanswered` o `closed` durante la sesión: `lock: 'off'` al momento.
-  - `restoreStudySession`: en `resume`, volver a poner el bloqueo del modo guardado. En `none`, y solo en la app, parar un
-    vigilante que siguiera activo.
-  - Si se sale mientras se está poniendo el bloqueo, soltarlo después (ya hay un test parecido con `pin`).
-  - Una app permitida sin `id` o `label` válidos en lo guardado se descarta.
-- TDD: sí
-- Criterios de aceptación:
-  - [ ] Sin apps, se llama a `pin` y nunca a `StudyGuard.start`; con apps, al revés.
-  - [ ] Completar, salir antes y restaurar una sesión acabada llaman siempre a `StudyGuard.stop`, `unpin` y
-        `setPortrait({ on: false })`, aunque falle cualquiera de ellas.
-  - [ ] Una sesión guardada por la 0.24, sin `lock`, se recupera como `pin`.
-  - [ ] Una sola lectura mala no cambia `lock`.
-  - [ ] No se llama a `ack` con la página oculta.
-  - [ ] `repin` deja la sesión y lo guardado en `pin`, y para el vigilante.
-- Verificación: `npx vitest run study --root apps/web` y `npm run typecheck -w @aske/web`
-
-### T6 · El aro · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/study/dial.ts`, `apps/web/src/components/study/TimeRing.tsx`,
-  `apps/web/src/components/study/TimeDial.tsx`, `apps/web/src/timeRing.css`, `apps/web/test/studyDial.test.ts`
-- Leer como contexto: `apps/web/src/components/study/KnobSlider.tsx`, `apps/web/src/study/slider.ts`, la maqueta
-  `/tmp/claude-1000/s/091550194061/scratchpad/canvas/project/Main.dc.html` (solo medidas)
-- Qué hacer:
-  - SVG de `viewBox` 300, radio 130, trazo 18, desde arriba y en el sentido del reloj. Fondo `--bg-hover`, arco
-    `--accent`, tirador `--text` con centro `--accent-strong`. Las vueltas completas, con `--accent-soft`.
-  - Tamaños: `setup` = `min(72vw, 36vh, 280px)`; `focus` = `min(82vw, 40vh, 320px)`. El texto va en proporción al aro
-    (unidades de contenedor), con `tabular-nums`, y se encoge con `fitScale` si no cabe por el texto grande del sistema.
-  - Arrastrar mueve de 5 en 5 minutos, de 5 a 240, y elige la vuelta más cercana al valor anterior. Tocar el aro fuera del
-    tirador no hace nada. `touch-action: none` solo en el tirador, con zona táctil de 48 px o más.
-  - `role="slider"` con texto de valor («25 minutos»). Flechas ±1, RePág y AvPág ±5, Inicio y Fin.
-  - Sin animación si el sistema pide menos movimiento.
-- TDD: sí, en `dial.ts`
-- Criterios de aceptación:
-  - [ ] Tests de `dialParts` (5, 25, 60, 90, 240), de pasar de 55 a 65 y de 65 a 55 cruzando arriba, de los topes 5 y 240, y
-        de todas las teclas.
-  - [ ] Ni pasar de 240 ni bajar de 5 da un salto al otro extremo.
-- Verificación: `npx vitest run test/studyDial.test.ts --root apps/web`
-
-## Parte 2: pantallas y entrega
-
-### T7 · Pantalla de preparar y apps permitidas · Grupo C · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/components/study/StudySetup.tsx`, `StudyStats.tsx`, `SetupRow.tsx`,
-  `MinutesSheet.tsx`, `AllowedAppsSheet.tsx`, `GuardPermissionSheet.tsx`, `useGuardPermissions.ts` (mismo directorio),
-  `apps/web/src/studySetup.css`, `apps/web/src/study/appList.ts`, `apps/web/test/studyAppList.test.ts`
-- Leer como contexto: maqueta `Main.dc.html`, `SourcePicker.tsx`, `AmbientMixer.tsx`, `TimeDial.tsx`, `stores/study.ts`,
-  `native/studyGuard.ts`, `components/Sheet.tsx`, `components/HelpSheet.tsx`, `components/ScreenTip.tsx`
-- Qué hacer:
-  - Orden: título y ayuda, consejo (si no se ha cerrado), aro, atajos 15/25/45/60/90 con `aria-pressed`, tres filas,
-    «Empezar», una línea que explica el bloqueo (`study.pinExplain` o `study.guard.explain`) y las estadísticas.
-  - Cada fila enseña lo elegido y abre su hoja: Música (`SourcePicker`), Sonido de fondo (`AmbientMixer`) y Apps
-    permitidas. Resumen de apps: hasta dos nombres y «+N».
-  - Tocar el número abre `MinutesSheet`, con un campo de 5 a 240.
-  - `StudyStats`: una línea que abre la hoja con las cuatro cifras. Si no hay permiso, la línea abre lo de ahora.
-  - `AllowedAppsSheet`: explicación, privacidad, buscador (sin importar tildes ni mayúsculas), lista con icono, nombre y
-    casilla, elegidas primero al abrir, «Quitar todas» y «Listo». Estados de carga, vacío y error con «Reintentar». Guardar
-    al tocar. Quitar de lo guardado las que ya no estén instaladas. Filtrado y orden, en `study/appList.ts`.
-  - Al cerrar con apps elegidas y sin permisos, abrir `GuardPermissionSheet`. «Empezar» también la abre en ese caso, y
-    ofrece «Empezar sin apps permitidas» (`start(…, 'pin')`), que no borra la lista.
-  - `GuardPermissionSheet`: un paso por permiso, con su estado; se vuelve a leer al volver a la app. Si se vuelve sin
-    concederlo, se despliegan los cuatro pasos de «ajustes restringidos». En Android 8 y 9 solo sale el primero, porque
-    `overlay` llega como `true`. Con todo concedido, «Todo listo» y «Empezar».
-  - Los estilos nuevos van en `studySetup.css`, con las variables de color. No tocar `study.css`.
-  - Para «Listo» no hay clave en `study.*`: usar `playlists.reorderDone`.
-- TDD: sí, en `appList.ts`; no, en lo visual
-- Criterios de aceptación:
-  - [ ] Cabe sin desplazar hasta «Empezar» en 390x844 con el consejo cerrado, y se puede desplazar en 360x640 y 844x390.
-  - [ ] Todo se puede hacer con teclado, con foco visible, y cada hoja tiene nombre.
-  - [ ] Bien en tema claro y oscuro, sin colores escritos a mano.
-  - [ ] Siguen existiendo las clases `.study-setup`, `.study-playlists`, `.study-playlist` y `.study-big` (las usan las pruebas).
-- Verificación: `npx vitest run test/studyAppList.test.ts --root apps/web` y `npm run typecheck -w @aske/web`
-
-### T8 · Pantallas de estudio y de fin · Grupo C · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/src/components/study/StudyFocus.tsx`, `StudyDone.tsx`, `HoldToExit.tsx`, `LockNotice.tsx`,
-  `SoundSheet.tsx`, `StudySong.tsx`, `AllowedAppsRow.tsx` (mismo directorio), `apps/web/src/study.css`
-- Leer como contexto: maqueta `AroEstudiando.dc.html` (misma carpeta que la otra), `TimeRing.tsx`, `stores/study.ts`,
-  `native/studyGuard.ts`, `components/player/Artwork.tsx`, `components/player/usePlayingInfo.ts`,
-  `components/player/Controls.tsx` (`PlayPauseButton`), `apps/web/src/App.tsx:411-420`
-- Qué hacer:
-  - Rejilla de filas fijas: cabecera (hora de fin en el centro y botón «Sonido» a la derecha), hueco de avisos, aro, apps,
-    canción y salir. Márgenes con `--safe-top` y `--safe-bottom`.
-  - **El hueco de avisos ocupa siempre lo mismo**, haya aviso o no. En una línea, con «Arreglar» si `lock` es `off`, que
-    abre una hoja con el detalle, «Fijar la pantalla» y «Abrir ajustes». Con `starting` no se avisa. Ahí va también
-    `study.fellBack`.
-  - Aro que se vacía; dentro, el tiempo y «de N minutos». `role="timer"` con el tiempo restante.
-  - Dentro del aro, usar `time-ring-value` y `time-ring-label` (`timeRing.css`), sin pasar `knob`. Si se conserva
-    `.study-clock`, quitarle en `study.css` el tamaño en `vw`, el de 120 px desde 700 px y el margen de 24 px.
-  - `AllowedAppsRow`: solo si la sesión es `guard`. Iconos con `listApps({ ids })`; si fallan, la inicial. Si no caben, se
-    desplaza en horizontal dentro de su fila. Tocar llama a `openApp`, y un fallo avisa con `study.apps.errOpen`.
-  - `StudySong`: portada, título, artista, pausa y siguiente. Se usa también en la pantalla de fin.
-  - `SoundSheet`: volumen, `SourcePicker` y `AmbientMixer`.
-  - `HoldToExit`: mismos 30 s. El avance rellena el propio botón y sus mensajes salen dentro, sin mover nada.
-  - `StudyDone`: aro completo con marca, título, minutos, `StudySong`, «Estudiar otra vez» y «Cerrar».
-  - Contra zoom y saltos en `.study-focus`: `touch-action: pan-y`, sin desbordar en horizontal y sin tamaños de letra en
-    `vw`. En horizontal con poca altura, dos columnas: aro a la izquierda y el resto a la derecha.
-  - En `study.css`, borrar lo que ya no se use y conservar lo que comparten las hojas (`.study-section`, `.study-slider`,
-    `.knob-*`, `.study-big`, `.study-stat*`, `.study-playlist*`).
-- TDD: no (visual; lo comprueba T10 en el navegador)
-- Criterios de aceptación:
-  - [ ] El aro no cambia de sitio ni de tamaño al salir o irse un aviso.
-  - [ ] Nada se corta en 360x640, 390x844 y 844x390, en claro y en oscuro.
-  - [ ] Se conservan pausa, siguiente, volumen, cambiar de música y sonido de fondo.
-  - [ ] Siguen existiendo `.study-focus` y `.study-clock`.
-- Verificación: `npm run typecheck -w @aske/web` y revisión visual con el build `fakenative`
-
-### T9 · Documentación técnica y privacidad · Grupo C · Estado: HECHA
-
-- Archivos (exclusivos): `docs/PRIVACY.md`, `docs/android.md`, `docs/architecture.md`, `docs/adr/0015-study-guard.md`,
-  `docs/adr/README.md`, `README.md`, `README.es.md`, `README.eu.md`
-- Leer como contexto: «Diagnóstico», «Decisiones» y «Pruebas en un móvil real» de este plan, `docs/adr/0014-on-device-taste.md`
-- Qué hacer:
-  - `PRIVACY.md`, en inglés y español: apartado del vigilante. Opcional, solo durante la sesión, qué permisos usa y para qué,
-    qué se guarda (la lista elegida), que la app que está delante no se guarda ni se envía, y cómo quitar los permisos.
-    Actualizar la fecha.
-  - `android.md`: el nuevo final, los permisos nuevos en su tabla, el servicio `specialUse`, cómo se apaga siempre, los
-    ajustes restringidos, zoom, giro y saltos (sin dar por segura la causa) y la tabla de pruebas, traducida al inglés.
-  - ADR 0015: acceso a uso y superposición, frente a accesibilidad, modo quiosco (`setLockTaskPackages` exige ser dueño del
-    dispositivo) y VPN o bloqueo por notificaciones. Añadirlo al índice, «phase 21».
-  - `architecture.md`: fila de `StudyGuard`. En los README, una frase sobre apps permitidas y que la música sigue.
+  - Ayuda en es, en y eu, en lenguaje llano:
+    - `volume-crossfade`: solo la transición, con título nuevo. **Conservar el id**, que puede estar enlazado. Decir que si la
+      mezcla no se puede preparar a tiempo, la canción acaba normal.
+    - `similar-songs` y `mixes`: el marcapáginas, la hoja, qué pasa sin internet, si falla o si se cierra la app.
+    - `study-mode`: «Seguir con lo que suena» y que otra música empieza después de la actual y de la cola.
+    - `share-playlist`: qué ve quien no tiene Aske, compartir una canción y por qué Spotify es una búsqueda. Enlace al
+      artículo de exportar, y desde ese a este.
+  - Versión de 0.25.0 a 0.26.0 con `node`, no con `sed` ni `npm install`; en el lock, solo las entradas del proyecto.
+  - `CHANGELOG.md`, notas de la versión en español sencillo y fase 22 en `docs/v2/architecture.md`.
+  - Quitar el volumen parejo de los README y de `docs/architecture.md`, y explicar allí el relevo de la mezcla y la unión de ids.
+  - `docs/PRIVACY.md`: revisar si hay que decir que esos enlaces abren YouTube o Spotify, que tienen su propia política.
+  - `docs/android.md`: añadir las pruebas a mano de abajo. `docs/hub.md`: la página de lista compartida viaja con `deploy:hub`.
+  - `docs/ESTADO.md`: fase 22 lista y sin publicar, qué falta probar y que el Hub hay que desplegarlo, sin migraciones.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Ningún documento actual dice que la música se pausa al acabar.
-  - [ ] Los permisos coinciden con los del manifiesto.
-- Verificación: `npx prettier --check docs README.md README.es.md README.eu.md` y `npm run docs:check`
-
-### T10 · Pruebas de navegador y limpieza · Grupo D · Estado: HECHA
-
-- Archivos (exclusivos): `apps/web/test/browser/v26_study.py`, `apps/web/test/browser/v10_096.py`,
-  `apps/web/test/browser/README.md`, `scripts/docs-media/capture.py`, `apps/web/src/i18n/study.ts` (solo borrar claves sin uso)
-- Leer como contexto: `v22_mixes.py` (`page.clock`), `v9_095.py` (ayudas comunes), `test/fake-native/studyGuard.ts`,
-  `test/fake-native/studyLock.ts`, `scripts/docs-media/capture.py:340-360`
-- Qué hacer:
-  - `v26_study.py`, con `aske:stats-consent-v2` en `"off"`, en 360x640, 390x844 y 844x390, en claro y oscuro, con capturas en
-    `shots/shots26/`:
-    1. Aro con ratón y teclado, atajos y minutos escritos.
-    2. Sesión de 5 min con el reloj adelantado: al acabar, el audio sigue sonando, el volumen es el de antes y el bloqueo está
-       suelto. Otra con la música en pausa: sigue en pausa.
-    3. Apps: permisos que faltan, pasos de ajustes restringidos con `aske:test-guard-stuck`, conceder, empezar y abrir una.
-    4. `returned('Instagram')` enseña el aviso; `stopped('permission')` enseña «Arreglar» y se puede fijar la pantalla.
-    5. La caja del aro mide y está igual con aviso y sin él; no hay desplazamiento horizontal; `touch-action` correcto.
-    6. Mantener pulsado 30 s sale y para el vigilante.
-  - `v10_096.py` y `capture.py`: abrir antes la hoja de Música para llegar a las playlists.
-  - Borrar de los tres idiomas las claves `study.*` que ya nadie use, buscando también las que se forman por partes
-    (`study.ambient.${id}`).
-- TDD: no
-- Criterios de aceptación:
-  - [ ] `v26_study.py` y `v10_096.py` acaban en «ALL OK» sin errores de página.
-- Verificación: build `fakenative`, reiniciar `wrangler dev` y `python v26_study.py && python v10_096.py` desde
-  `apps/web/test/browser`. Al terminar, reconstruir el dist normal.
-
-### T11 · Preparar la v0.25.0 · Grupo D · Estado: HECHA
-
-- Archivos (exclusivos): los 7 `package.json` (raíz, `apps/api`, `apps/hub`, `apps/mobile`, `apps/web`, `packages/shared`,
-  `tools/ingest`), `package-lock.json`, `CHANGELOG.md`, `docs/releases/v0.25.0.md`, `docs/ESTADO.md`, `docs/v2/architecture.md`
-- Leer como contexto: `docs/releases/v0.24.0.md` (tono)
-- Qué hacer:
-  - Subir de 0.24.0 a 0.25.0 con `node`, no con `sed` ni `npm install`. En el lock, solo las entradas del proyecto.
-  - `CHANGELOG.md`: pasar «Unreleased» a `[0.25.0]` con la fecha y añadir lo del modo estudio. Dejar «Unreleased» vacío.
-  - `v0.25.0.md`, en español sencillo: el modo estudio nuevo, la música que sigue, las apps permitidas (opcional, con permisos),
-    la pantalla que no gira ni salta, y lo que ya estaba en `main` (reordenar listas largas, ayuda aparte, servidor). Decir
-    que el vigilante es nuevo y pedir que cuenten si algo va raro. No prometer que el fallo del amigo está resuelto.
-  - `v2/architecture.md`: fila 21. `ESTADO.md`: fase 21 hecha, sin probar en un móvil, con las pruebas pendientes y las
-    decisiones. No escribir «publicada» ni versiones de despliegue: eso lo añade el orquestador después.
-- TDD: no
-- Criterios de aceptación:
-  - [ ] No queda ningún 0.24.0 como versión actual del proyecto.
-  - [ ] El diff del lock solo cambia números de versión propios.
-- Verificación: `node -p "require('./package.json').version"` da 0.25.0 y `npx prettier --check` de los archivos tocados
+  - [ ] La ayuda no menciona igualar el volumen y todos los enlaces entre artículos existen.
+  - [ ] Las 7 versiones y el lock dicen 0.26.0, y en el lock no cambia nada más.
+  - [ ] No se ha hecho commit, tag, push ni despliegue.
+- Verificación: `npx vitest run test/help.test.ts --root apps/web && npm run docs:check && node -p "require('./package.json').version"`
 
 ## Verificación final (la ejecuta el revisor)
 
-`npx prettier --write docs/plan/PLAN.md && npm run check`
+`npm run check && npm run test:e2e`
 
-Después, con el dist normal recién construido y `wrangler dev` reiniciado: `npm run test:e2e`. Revisar además a mano el Java
-contra los contratos.
+Y además:
 
-Entrega, en este orden y por el orquestador:
+- `ANDROID_HOME=~/Android/Sdk ./gradlew :app:testReleaseUnitTest` en `apps/mobile/android` (hay Java nuevo).
+- Las pruebas de T7 con la build `fakenative`, si algo cambió después de ellas; al final, reconstruir el `dist` normal.
+- Límites de tamaño: `stores/player.ts` y `stores/similar.ts` por debajo de 800 líneas y funciones de menos de 50.
 
-1. Commits con el autor acordado y `git push`.
-2. `gh workflow run android.yml --ref main` y esperar a que compile y pase JUnit. Es la primera vez que se compila el Java
-   nuevo, así que cuenta con alguna corrección.
-3. Comprobar con `git ls-remote --tags origin` que no existe `v0.25.0`; crear el tag y subirlo.
-4. `npm run deploy`. No hay migraciones ni cambios en el Hub.
-5. Anotar en `docs/ESTADO.md` lo publicado.
+### A mano, en un móvil Android
 
-## Pruebas en un móvil real
+**Mezcla (lo principal):** con la transición en 4 s y en 12 s, y con auriculares.
 
-| Quién       | Prueba                                                                 | Debe pasar                                                                |
-| ----------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Andoni      | Sesión de 5 min con música, sin tocar nada                             | Baja la música, suena la campanilla, vuelve el volumen y sigue            |
-| Andoni      | Igual, con la pantalla apagada                                         | Lo mismo                                                                  |
-| Andoni      | Igual, con la música en pausa                                          | Suena la campanilla y la música sigue en pausa                            |
-| Los dos     | Sin apps elegidas                                                      | Android pregunta si fijar la pantalla; no pide permisos nuevos            |
-| Los dos     | Dar los dos permisos desde cero                                        | Las instrucciones bastan, también con «Ajuste restringido»                |
-| Los dos     | Abrir Claude y la calculadora desde Aske y desde la pantalla de inicio | Se quedan abiertas                                                        |
-| Los dos     | Abrir Instagram, desde inicio y desde una notificación                 | Vuelve a Aske en un par de segundos (algo más tras pulsar Inicio) y avisa |
-| Los dos     | Abrir Ajustes                                                          | Vuelve a Aske                                                             |
-| Los dos     | Recibir una llamada normal y una de WhatsApp                           | Se puede contestar y hablar                                               |
-| Los dos     | Alarma del despertador durante la sesión                               | Suena y se puede apagar                                                   |
-| Andoni      | Adjuntar una foto en Claude                                            | El selector de fotos funciona                                             |
-| Andoni      | Acabar el tiempo estando en Claude                                     | Suena, la música sigue y ya se puede abrir cualquier app                  |
-| Andoni      | Salir manteniendo pulsado 30 s                                         | El vigilante se apaga y su notificación desaparece                        |
-| Andoni      | Quitar Aske de recientes a mitad; otra vez, reiniciar el móvil         | Ninguna app queda bloqueada; al abrir Aske, la sesión continúa            |
-| Amigo       | Pellizcar, girar el móvil y empezar varias veces                       | Ni zoom ni giro ni saltos                                                 |
-| Amigo       | Decir modelo, versión de Android, tamaño de letra y grabar un vídeo    | Si vuelve a ir raro, sabremos la causa                                    |
-| Quien pueda | Android 8 o 9, y una tableta en horizontal                             | Pide un solo permiso; la pantalla se ve entera                            |
+1. Escuchar cinco cambios seguidos: sin corte, eco ni salto al empezar a entrar la siguiente.
+2. Repetir con la pantalla apagada, por Bluetooth y con una descarga en marcha.
+3. Repetir con música del móvil, de Drive y de Cloudflare sin guardar en el móvil, también con mala cobertura.
+4. Justo antes de la mezcla: pausar, saltar, retroceder y cambiar el volumen.
+5. Que entre una llamada durante la mezcla. Con una recomendada como siguiente, y con un móvil lento si lo hay.
+
+**Guardar:** marcapáginas con y sin playlist sonando; elegir playlist antes de que acabe; ⋮ en cada momento; modo avión; cerrar la
+app a medias y volver; esperar 15 minutos y volver a la canción. En dispositivo, Drive y Cloudflare.
+
+**Estudio:** empezar con canción, con cola, con radio, con la música en pausa y sin nada. Cambiar de música a mitad.
+
+**Compartir:** mandar una canción y una playlist por WhatsApp y abrirlas en otro móvil sin Aske. La página nueva solo se ve
+después de `npm run deploy:hub`.
 
 ## Riesgos / dudas abiertas
 
-Ninguna duda bloquea el trabajo. Decisiones mías que Andoni puede cambiar:
-
-- **La pantalla de inicio se permite durante el vigilante.** Recomendado: si no, para pasar de una app permitida a otra habría
-  que volver siempre por Aske.
-- **Durante una llamada no se vigila nada.** Recomendado: evita cortar una llamada de WhatsApp.
-- **Quitar Aske de recientes apaga el vigilante.** Recomendado: es la salida de emergencia, aunque también sirve para saltárselo.
-
-Riesgos:
-
-- **Se publica sin probar en un móvil.** El CI compila y prueba las reglas, pero no el vigilante en marcha. Lo limita que es
-  opcional: sin apps elegidas no se usa.
-- Tras pulsar Inicio, algunos Android retrasan unos segundos que una app se abra sola. El regreso puede tardar hasta unos 5 s.
-- Algunas marcas (Xiaomi, por ejemplo) piden un permiso propio para abrirse desde segundo plano o cierran servicios. Entonces
-  el vigilante se para tras tres intentos y ofrece fijar la pantalla.
-- Un vídeo en ventana flotante no se detecta, y una app en pantalla partida solo cuando se toca.
-- Una app permitida que abre otra (la cámara o el navegador) hace volver a Aske; hay que añadir también esa otra.
-- La lupa de accesibilidad de Android no se puede apagar desde la app.
-- Las capturas de `docs/media/` quedan antiguas hasta ejecutar `npm run docs:media`.
-- `CLAUDE.md` describe `StudyLock` pero no `StudyGuard`. No se toca en este plan: que lo decida Andoni.
+- **La alineación en la WebView no se puede asegurar sin un móvil.** Si se oye eco, ajustar primero la tolerancia y la duración del
+  relevo. Si un móvil no alinea nunca, no habrá mezcla, pero tampoco corte.
+- **Resuelto: música en pausa al empezar a estudiar.** Se reanuda y se encadena detrás (decisión del usuario).
+- **Repetir canción activado:** la fuente elegida para estudiar no llegaría nunca, porque la actual se repite. El plan respeta el
+  ajuste del usuario.
+- **Spotify es una búsqueda**: puede salir otra versión o ninguna. El enlace de YouTube de varias canciones (`watch_videos`) no es
+  oficial y puede dejar de funcionar; los de cada canción, no.
+- **Orden al publicar**, cuando el usuario lo decida: `deploy:hub` (sin `hub:migrate`), después `deploy` y el tag `v0.26.0`. No hay
+  migraciones de D1 en ningún Worker.

@@ -117,14 +117,15 @@ export function createMediaSession(audio: HTMLAudioElement, player: () => Player
       }
       return;
     }
-    const track = findTrack(s.currentId);
+    const id = s.currentId;
+    const track = findTrack(id);
     if (!track) return;
     const info = { title: track.title, artist: track.artist, album: track.album };
     controls.setMetadata({ ...info, artwork: FALLBACK_ART });
     setSeekHandlers(track.kind === 'podcast' ? 15 : 10);
     if (track.hasCover) {
       void resolveCoverDataUrl(track).then((src) => {
-        if (src && player().currentId === track.id) {
+        if (src && player().currentId === id) {
           controls.setMetadata({
             ...info,
             artwork: [{ src, sizes: '512x512', type: 'image/jpeg' }],

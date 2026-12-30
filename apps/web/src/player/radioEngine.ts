@@ -1,7 +1,6 @@
 import { t } from '../i18n';
 import { catalog } from '../stores/radio';
 import { toast } from '../stores/ui';
-import { resetNormalizer } from './normalizer';
 import { audio, resetSource, rt } from './runtime';
 import type { RadioItem } from './types';
 
@@ -101,7 +100,6 @@ export async function startRadio(
   }
   const seq = ++rt.loadSeq;
   resetSource();
-  resetNormalizer();
   const url = upgradedUrl(forceUrl ?? item.streamUrl, !!forceUrl);
   deps.set({ mode: 'radio', station: item, position: 0, duration: 0, buffering: true, rate: 1 });
   audio.playbackRate = 1;

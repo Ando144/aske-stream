@@ -14,6 +14,13 @@ export const studyArticles: HelpArticle[] = [
 
 **Cómo empezar**: abre **Estudio**, arrastra el aro para elegir los minutos (o toca el número para escribirlos), elige la música y, si quieres, un sonido de fondo. Pulsa **Empezar**. Si no has elegido apps, Android te preguntará «¿Fijar esta app?»: pulsa «Fijar» o «Aceptar». Mientras esté fijada no podrás abrir otras apps ni ver las notificaciones, pero sí coger llamadas.
 
+**La música**: si ya hay algo puesto, sale elegido **Seguir con lo que suena**, que no cambia ni la canción ni lo que viene después. Si eliges otra música (toda la tuya, tranquila o una playlist), la canción puesta no se corta: la nueva empieza cuando acaben esa canción y las de tu [[queue|cola]]. Lo mismo si la cambias durante la sesión.
+
+- Si la canción estaba en pausa, al empezar sigue por donde iba.
+- Si suena la radio y eliges otra música, la radio se cambia en el momento.
+- Con **Repetir canción** puesto, la música que elijas no llega a sonar: quítalo si quieres oírla.
+- Si no hay nada puesto, empieza directamente la música elegida.
+
 **Apps permitidas**: si necesitas alguna app para estudiar, tócala en **Apps permitidas** antes de empezar. Con apps elegidas no se fija la pantalla: si abres una que no está en tu lista, vuelves a Aske. La lista no se puede cambiar durante la sesión. Si una app permitida abre otra (por ejemplo, la cámara o el navegador), añade también esa.
 
 **Los dos permisos**: Android los pide solo si eliges apps. **Acceso a datos de uso** sirve para saber qué app está abierta. **Mostrar sobre otras apps** sirve para poder volver a Aske (en Android 8 y 9 no hace falta). Tu lista se queda en este móvil, y no guardamos ni enviamos qué apps abres.
@@ -49,6 +56,13 @@ export const studyArticles: HelpArticle[] = [
 
 **How to start**: open **Study**, drag the ring to choose the minutes (or tap the number to type them), choose the music and, if you want, a background sound. Tap **Start**. If you have not chosen any apps, Android will ask “Pin this app?”: tap “Pin” or “OK”. While the app is pinned you cannot open other apps or see notifications, but you can still answer calls.
 
+**The music**: if something is already on, **Keep what is playing** comes selected, and it changes neither the song nor what comes next. If you pick other music (all yours, calm or a playlist), the current song is not cut off: the new music starts after that song and the ones in your [[queue|queue]]. The same if you change it during the session.
+
+- If the song was paused, it carries on from where it was when you start.
+- If the radio is on and you pick other music, the radio is replaced right away.
+- With **Repeat song** on, the music you pick never gets to play: turn it off if you want to hear it.
+- If nothing is on, the music you chose starts right away.
+
 **Allowed apps**: if you need an app to study, tick it in **Allowed apps** before you start. With apps chosen the screen is not pinned: if you open one that is not on your list, you are brought back to Aske. The list cannot be changed during the session. If an allowed app opens another one (for example, the camera or the browser), add that one too.
 
 **The two permissions**: Android only asks for them if you choose apps. **Usage data access** is used to know which app is open. **Display over other apps** is used to go back to Aske (not needed on Android 8 and 9). Your list stays on this phone, and we do not save or send which apps you open.
@@ -83,6 +97,13 @@ export const studyArticles: HelpArticle[] = [
       eu: `**Ikasketa modua** kontzentratzeko minutu batzuetako saio bat da: aplikazioa zure aurrean geratzen da, edo zuk aukeratutako aplikazioak bakarrik ireki ditzakezu. Android aplikazioan bakarrik dabil.
 
 **Nola hasi**: ireki **Ikasketa**, arrastatu eraztuna minutuak aukeratzeko (edo sakatu zenbakia idazteko), aukeratu musika eta, nahi baduzu, hondoko soinu bat. Sakatu **Hasi**. Aplikaziorik aukeratu ez baduzu, Androidek «Aplikazio hau finkatu?» galdetuko dizu: sakatu «Finkatu» edo «Onartu». Finkatuta dagoen bitartean ezin izango duzu beste aplikaziorik ireki ez jakinarazpenik ikusi, baina deiak hartu ahal izango dituzu.
+
+**Musika**: zerbait jarrita badago, **Jarraitu entzuten ari zarenarekin** dator aukeratuta, eta ez du aldatzen ez abestia ez ondoren datorrena. Beste musika bat aukeratzen baduzu (zure guztia, lasaia edo zerrenda bat), oraingo abestia ez da mozten: berria abesti hori eta zure [[queue|ilarakoak]] amaitzean hasten da. Berdin saioan zehar aldatzen baduzu.
+
+- Abestia pausatuta bazegoen, hastean utzi zenuen lekutik jarraitzen du.
+- Irratia jotzen ari bada eta beste musika bat aukeratzen baduzu, irratia berehala ordezkatzen da.
+- **Errepikatu abestia** jarrita dagoela, aukeratutako musika ez da inoiz entzuten: kendu entzun nahi baduzu.
+- Ezer jarrita ez badago, aukeratutako musika zuzenean hasten da.
 
 **Baimendutako aplikazioak**: ikasteko aplikazioren bat behar baduzu, markatu **Baimendutako aplikazioak** atalean hasi aurretik. Aplikazioak aukeratuta, pantaila ez da finkatzen: zure zerrendan ez dagoen bat irekitzen baduzu, Askera itzultzen zara. Zerrenda ezin da saioan zehar aldatu. Baimendutako aplikazio batek beste bat irekitzen badu (adibidez, kamera edo nabigatzailea), gehitu hori ere.
 

@@ -1,6 +1,9 @@
 import type { usePlayer } from '../stores/player';
 import { useLibrary } from '../stores/library';
 import { hiddenTrackIds, mainLibraryIds } from '../lib/mainLibrary';
+import { savedCopyOf } from '../lib/savedCopy';
+import { findTrack } from '../lib/trackLookup';
+import { suggestionIdFor } from '../similar/types';
 import { setProtectedProvider } from '../stores/offline';
 import { insertShuffled } from './shuffleCycle';
 
@@ -10,12 +13,25 @@ export interface LibraryLinkDeps {
   persist: () => void;
 }
 
+type Tracks = ReturnType<typeof useLibrary.getState>['tracks'];
+
+/** `sg-` ids left with nothing to play: saved copy deleted and temporary one gone. */
+function orphanedSuggestions(removed: Set<string>, before: Tracks): string[] {
+  return [...removed].flatMap((id) => {
+    const track = before[id];
+    if (track?.source !== 'youtube' || !track.sourceRef) return [];
+    const suggestionId = suggestionIdFor(track.sourceRef);
+    return findTrack(suggestionId) ? [] : [suggestionId];
+  });
+}
+
 /** Deleting the playing song (or any queued one) must not leave the player on a ghost. */
 function watchRemovals({ store, forgetTracks }: LibraryLinkDeps): void {
   useLibrary.subscribe((state, prev) => {
     if (state.tracks === prev.tracks) return;
     const removed = new Set(Object.keys(prev.tracks).filter((id) => !(id in state.tracks)));
     if (!removed.size) return;
+    for (const id of orphanedSuggestions(removed, prev.tracks)) removed.add(id);
     const p = store.getState();
     const used = [p.currentId, ...p.context, ...p.queue].some(
       (id) => id !== null && removed.has(id),
@@ -38,7 +54,15 @@ function addNewSongs(
   if (!prev.order.length && state.order.some((id) => known.has(id))) return;
   // Only songs that are new to the library, or the ones taken out of "up next" would come back.
   const before = new Set(prev.order);
-  const fresh = state.order.filter((id) => !known.has(id) && !before.has(id));
+  const inPlayer = new Set([...p.original, ...p.context, ...p.queue, p.currentId]);
+  // The copy just saved from a suggestion that is already there is the same song.
+  const playsAsSuggestion = (id: string) => {
+    const track = state.tracks[id];
+    return track?.source === 'youtube' && inPlayer.has(suggestionIdFor(track.sourceRef ?? ''));
+  };
+  const fresh = state.order.filter(
+    (id) => !known.has(id) && !before.has(id) && !playsAsSuggestion(id),
+  );
   const added = mainLibraryIds(fresh, state.tracks, state.playlists ?? []);
   if (!added.length) return;
   store.setState({
@@ -82,9 +106,14 @@ function protectPlayingSongs({ store }: LibraryLinkDeps): void {
     const s = store.getState();
     const ids = new Set<string>();
     if (s.mode === 'track') {
-      if (s.currentId) ids.add(s.currentId);
       const nextId = s.queue[0] ?? s.context[s.index + 1];
-      if (nextId) ids.add(nextId);
+      const { tracks } = useLibrary.getState();
+      for (const id of [s.currentId, nextId]) {
+        if (!id) continue;
+        ids.add(id);
+        const copy = savedCopyOf(id, tracks);
+        if (copy) ids.add(copy.id);
+      }
     }
     return ids;
   });

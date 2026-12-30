@@ -7,11 +7,13 @@ export const h = {
   library: { tracks: {} as Record<string, unknown>, order: [] as string[], playlists: [] },
   pending: { queued: [] as string[], current: null as string | null, results: [] as unknown[] },
   finished: null as null | ((r: unknown) => void),
+  jobs: [] as object[],
   unsubscribers: [] as (() => void)[],
 };
 
 export const toast = vi.fn();
 export const enqueue = vi.fn(async () => undefined);
+export const retry = vi.fn();
 export const downloadSuggestion = vi.fn(async (_t: unknown, _priority: unknown) => undefined);
 export const applySuggestionResult = vi.fn();
 export const deleteSuggestionFiles = vi.fn(async (_id: string) => undefined);
@@ -40,7 +42,7 @@ export const db = {
 export const statsRepo = { idbStatsRepo: { listBetween: async () => [] } };
 export const library = { useLibrary: { getState: () => h.library } };
 export const connectivity = { canUseNetwork: () => h.online };
-export const downloads = { useDownloads: { getState: () => ({ enqueue }) } };
+export const downloads = { useDownloads: { getState: () => ({ enqueue, retry, jobs: h.jobs }) } };
 export const ui = { toast };
 export const taste = { loadAffinity, recordKeep };
 export const download = { downloadSuggestion, applySuggestionResult, deleteSuggestionFiles };

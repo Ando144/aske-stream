@@ -611,7 +611,6 @@ export const en = {
   'similar.sparkLabel': 'Suggested',
   'similar.removed': 'We removed the suggested songs because you changed list',
   'similar.keep': 'Save to my music',
-  'similar.kept': 'Saving to your music…',
   'similar.tip':
     'The spark marks suggested songs. The ones from YouTube download by themselves and are deleted 15 minutes after they play, unless you tap “Save to my music”.',
   'settings.similarIncludeOwn': 'Similar songs: also include your songs',
@@ -651,9 +650,6 @@ export const en = {
   'settings.dataSaver': 'Data saver',
   'settings.dataSaverHint':
     'When you press Play on a list, songs saved on this device play first, and only then the ones that need internet. Tapping a specific song always plays that song.',
-  'settings.normalizeVolume': 'Even out the volume',
-  'settings.normalizeVolumeHint':
-    'Turns down songs that are much louder than the rest, so you do not have to touch the volume.',
   'settings.crossfade': 'Transition between songs',
   'settings.crossfadeHint':
     'The next song starts while the current one fades out. At 0 s, one after another as usual.',

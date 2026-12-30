@@ -258,19 +258,47 @@ def wait_playing(page):
     expect(pause).to_be_visible(timeout=10000)
 
 
+def bookmark(page, key):
+    return page.locator(".np-swipe button[aria-label='%s']" % msg(key))
+
+
+def assert_lit(button):
+    expect(button).to_have_attribute("aria-pressed", "true")
+    expect(button).to_have_class(re.compile(r"\bon\b"))
+    expect(button).to_be_enabled()
+    expect(button.locator("svg")).to_have_attribute("fill", "currentColor")
+
+
+def check_keep_sheet(page, video):
+    """The sheet opens at once; "only in the library" closes it and the bookmark stays lit."""
+    bookmark(page, "similar.keep").click()
+    sheet = page.locator(".keep-sheet")
+    expect(sheet).to_be_visible()
+    expect(sheet.locator(".sheet-header .track-title")).to_contain_text(video)
+    expect(sheet.locator(".sheet-header img, .sheet-header svg").first).to_be_visible()
+    expect(sheet.get_by_role("button", name=msg("playlists.new"))).to_be_visible()
+    shot(page, "02-guardar")
+    sheet.get_by_role("button", name=msg("similar.keepOnlyLibrary")).click()
+    expect(sheet).to_have_count(0)
+
+
 def check_play_and_keep(page):
     current = play_until_suggestion(page)
     wait_playing(page)
-    keep = page.locator(".now-playing button[aria-label='%s']" % msg("similar.keep"))
-    keep.click()
     video = current[len("sg-") :]
+    check_keep_sheet(page, video)
     wait_for(
         page,
         lambda: sum(1 for c in calls(page) if c == f"download {video}") >= 2,
         "the normal download of the kept song",
     )
-    shot(page, "02-guardar")
-    print("ok play and keep: the suggestion plays and 'Save to my music' queues a normal download")
+    wait_for(page, lambda: video in source_refs(page).values(), "the song in the library")
+    saved = bookmark(page, "similar.keepSaved")
+    expect(saved).to_be_visible()
+    assert_lit(saved)
+    assert current_id(page) == current, "saving changed the song"
+    shot(page, "02b-guardada")
+    print("ok play and keep: the sheet opens, the bookmark stays lit after the normal download")
     return current
 
 

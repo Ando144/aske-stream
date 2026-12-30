@@ -1,9 +1,9 @@
-import { BookmarkPlus, EllipsisVertical, Heart } from 'lucide-react';
+import { Bookmark, BookmarkPlus, EllipsisVertical, Heart } from 'lucide-react';
 import { useJamBarVisible } from '../../hub/jamRemote';
 import { useT } from '../../i18n';
+import { useKeep, useKeepStatus } from '../../stores/keep';
 import { useLibrary } from '../../stores/library';
 import { usePlayer } from '../../stores/player';
-import { useSimilar } from '../../stores/similar';
 import { isSuggestionId } from '../../similar/types';
 import { useUi } from '../../stores/ui';
 import { SwipeTrack } from '../gestures/SwipeTrack';
@@ -57,7 +57,9 @@ export function MiniPlayer() {
           </div>
         </SwipeTrack>
       </button>
-      {info.kind === 'track' && <LikeButton trackId={info.trackId!} liked={info.liked} />}
+      {info.kind === 'track' && (
+        <LikeButton trackId={info.trackId!} liked={info.liked} suggestionId={info.suggestionId} />
+      )}
       <PlayPauseButton className="icon-btn" size={24} />
       {info.kind === 'track' && (
         <div className="mini-progress">
@@ -86,7 +88,9 @@ export function PlayerBar() {
             <div className="muted small ellipsis">{info.subtitle}</div>
           </div>
         </button>
-        {info.kind === 'track' && <LikeButton trackId={info.trackId!} liked={info.liked} />}
+        {info.kind === 'track' && (
+          <LikeButton trackId={info.trackId!} liked={info.liked} suggestionId={info.suggestionId} />
+        )}
         {info.kind === 'track' && (
           <button
             className="icon-btn"
@@ -112,14 +116,18 @@ export function LikeButton({
   trackId,
   liked,
   size = 20,
+  suggestionId,
 }: {
   trackId: string;
   liked: boolean;
   size?: number;
+  /** The player's 'sg-' id: the bookmark stays even once `trackId` is the saved copy. */
+  suggestionId?: string | null;
 }) {
   const t = useT();
   const toggleLike = useLibrary((s) => s.toggleLike);
-  if (isSuggestionId(trackId)) return <KeepButton trackId={trackId} size={size} />;
+  const suggested = suggestionId ?? (isSuggestionId(trackId) ? trackId : null);
+  if (suggested) return <KeepButton suggestionId={suggested} size={size} />;
   return (
     <button
       className={`icon-btn${liked ? ' on' : ''}`}
@@ -135,22 +143,30 @@ export function LikeButton({
   );
 }
 
-/** A YouTube suggestion is not in the library yet, so the heart becomes "Save to my music". */
-function KeepButton({ trackId, size }: { trackId: string; size: number }) {
+const KEEP_LABELS = {
+  none: 'similar.keep',
+  saving: 'similar.keepSaving',
+  saved: 'similar.keepSaved',
+} as const;
+
+/** A YouTube suggestion has a bookmark instead of the heart: "Save to my music". */
+function KeepButton({ suggestionId, size }: { suggestionId: string; size: number }) {
   const t = useT();
-  const kept = useSimilar((s) => s.tracks[trackId]?.suggestion.keptAt != null);
+  const status = useKeepStatus(suggestionId);
+  const on = status !== 'none';
+  const Icon = on ? Bookmark : BookmarkPlus;
   return (
     <button
-      className={`icon-btn${kept ? ' on' : ''}`}
+      className={`icon-btn${on ? ' on' : ''}`}
       onClick={(e) => {
         e.stopPropagation();
-        void useSimilar.getState().keep(trackId);
+        useKeep.getState().open(suggestionId);
       }}
-      disabled={kept}
-      aria-label={t('similar.keep')}
-      title={t('similar.keep')}
+      aria-label={t(KEEP_LABELS[status])}
+      aria-pressed={on}
+      title={t(KEEP_LABELS[status])}
     >
-      <BookmarkPlus size={size} />
+      <Icon size={size} fill={on ? 'currentColor' : 'none'} />
     </button>
   );
 }

@@ -352,44 +352,29 @@ Letra agertzen ez bada, litekeena da LRCLIBek ez izatea. Internetik gabe ere ezi
     id: 'volume-crossfade',
     section: 'listen',
     title: {
-      es: 'Igualar el volumen y transición entre canciones',
-      en: 'Even volume and transition between songs',
-      eu: 'Bolumena berdindu eta abestien arteko trantsizioa',
+      es: 'Transición entre canciones',
+      en: 'Transition between songs',
+      eu: 'Abestien arteko trantsizioa',
     },
     body: {
-      es: `En **Ajustes → Reproducción** hay dos ajustes para que la música suene más cómoda.
-
-- **Igualar el volumen** baja las canciones que suenan mucho más fuerte que el resto, para que no tengas que tocar el volumen. Viene encendido de serie.
-- **Transición entre canciones** hace que la siguiente empiece mientras se apaga la actual. Con 0 s, una canción detrás de otra como siempre.
+      es: `En **Ajustes → Reproducción**, **Transición entre canciones** hace que la siguiente empiece mientras se apaga la actual. Con 0 s, una canción detrás de otra como siempre.
 
 Cosas que conviene saber:
 
-- La primera vez que suena una canción, el volumen puede cambiar a los pocos segundos: se mide una vez y se recuerda.
-- Solo se igualan las canciones que ya están en el móvil (guardadas en el dispositivo o en la caché sin conexión). Así no se gastan datos.
-- Las que suenan por internet se igualan cuando entran en la caché.
-- No se aplica a podcasts ni a la radio.`,
-      en: `In **Settings → Playback** there are two settings to make music more comfortable to listen to.
-
-- **Even out the volume** turns down songs that are much louder than the rest, so you do not have to touch the volume. It is on by default.
-- **Transition between songs** makes the next song start while the current one fades out. At 0 s, one song after another as usual.
+- La app prepara la mezcla unos segundos antes. Si no le da tiempo a prepararla, la canción acaba normal y empieza la siguiente, sin mezcla.
+- No se aplica a podcasts ni a la radio, ni con **Repetir canción** puesto.`,
+      en: `In **Settings → Playback**, **Transition between songs** makes the next song start while the current one fades out. At 0 s, one song after another as usual.
 
 Good to know:
 
-- The first time a song plays, the volume may change after a few seconds: it is measured once and remembered.
-- Only songs already on the phone (saved on the device or in the offline cache) are evened out. This way no data is used.
-- Songs that play over the internet are evened out once they enter the cache.
-- It does not apply to podcasts or radio.`,
-      eu: `**Ezarpenak → Erreprodukzioa** atalean bi ezarpen daude musika erosoago entzuteko.
-
-- **Berdindu bolumena** ezarpenak gainerakoak baino askoz ozenago entzuten diren abestiak jaisten ditu, bolumena ukitu behar ez izateko. Hasieratik aktibatuta dator.
-- **Abestien arteko trantsizioa** ezarpenarekin, hurrengo abestia hasten da oraingoa itzaltzen ari den bitartean. 0 s-rekin, ohi bezala, bata bestearen atzetik.
+- The app gets the mix ready a few seconds before. If there is not enough time, the song ends as usual and the next one starts, with no mix.
+- It does not apply to podcasts or radio, or while **Repeat song** is on.`,
+      eu: `**Ezarpenak → Erreprodukzioa** atalean, **Abestien arteko trantsizioa** ezarpenarekin hurrengo abestia hasten da oraingoa itzaltzen ari den bitartean. 0 s-rekin, ohi bezala, bata bestearen atzetik.
 
 Jakitea komeni da:
 
-- Abesti bat lehen aldiz entzutean, bolumena aldatu daiteke segundo batzuen buruan: behin neurtzen da eta gogoratu egiten da.
-- Mugikorrean dauden abestiak bakarrik berdintzen dira (gailuan edo konexiorik gabeko cachean gordeta daudenak). Horrela ez da daturik gastatzen.
-- Internet bidez entzuten direnak cachean sartzen direnean berdintzen dira.
-- Ez da podcastetan ez irratian aplikatzen.`,
+- Aplikazioak segundo batzuk lehenago prestatzen du nahasketa. Garaiz prestatzerik ez badu, abestia ohi bezala amaitzen da eta hurrengoa hasten da, nahasketarik gabe.
+- Ez da podcastetan ez irratian aplikatzen, ezta **Errepikatu abestia** jarrita dagoenean ere.`,
     },
   },
   {
@@ -410,10 +395,19 @@ Jakitea komeni da:
 - Con el **aleatorio** puesto, las sugeridas siguen en la cola y se recolocan al mezclar. Se quitan si apagas la chispa o pones otra lista.
 - En la cola, las sugeridas llevan una chispa.
 - Las sugeridas que van a sonar se descargan **antes que las demás descargas**. Si tocas una que aún no está, pasa la primera: la app deja para después lo que se esté bajando si va por menos del 70 %; si no puede, espera a que termine.
-- Las de YouTube se descargan solas cuando se acerca su turno y se borran **15 minutos después de sonar** (las que están en un [[mixes|mix]] duran lo que el mix). Si te gusta una, pulsa **Guardar en mi música**: se descarga a tu música como cualquier descarga y sustituye al corazón mientras suena.
+- Las de YouTube se descargan solas cuando se acerca su turno y se borran **15 minutos después de sonar** (las que están en un [[mixes|mix]] duran lo que el mix). Si te gusta una, guárdala con el **marcapáginas** (mira abajo).
 - Si te toca una que aún se está preparando, verás **«Preparando esta canción…»** y la app espera unos segundos. Si no se puede preparar, te avisa y pasa a la siguiente.
 
-**Aprender de lo que escuchas.** La primera vez que enciendes la chispa, la app te pregunta si puede aprender. Si dices que sí, apunta qué parte de cada canción escuchas, también si la dejas a medias, y cuáles guardas con **Guardar en mi música**. Escucharla casi entera cuenta a favor y saltarla casi al empezar, en contra. Lo de esta semana pesa más que lo de antes, y un salto suelto casi no cuenta. Todo se queda en este móvil. Si dices que no, las parecidas funcionan igual, pero sin aprender.
+**Guardar una sugerida.** Mientras suena una sugerida, en lugar del corazón ves un **marcapáginas** (**Guardar en mi música**). Al tocarlo se rellena, la canción empieza a guardarse y se abre una hoja para elegir playlist:
+
+- Si estás escuchando una playlist, la primera opción es añadirla a esa. También puedes elegir otra o crear una nueva.
+- **Solo en la biblioteca** (o cerrar la hoja) la guarda sin ponerla en ninguna playlist.
+- Puedes elegir la playlist antes de que acabe la descarga: entra al final cuando termine. La app lo recuerda aunque la cierres, durante 30 días.
+- **Sin internet**, la hoja te avisa de que se guardará cuando vuelva. No hace falta esperar.
+- **Si no se puede guardar**, sale un aviso y el marcapáginas vuelve a estar sin rellenar. Tócalo otra vez y elige de nuevo la playlist.
+- En el menú **⋮** de una sugerida también puedes guardarla, ponerla a continuación o en la cola, añadirla a una playlist y [[share-playlist|compartirla]].
+
+**Aprender de lo que escuchas.** La primera vez que enciendes la chispa, la app te pregunta si puede aprender. Si dices que sí, apunta qué parte de cada canción escuchas, también si la dejas a medias, y cuáles guardas con el marcapáginas. Escucharla casi entera cuenta a favor y saltarla casi al empezar, en contra. Lo de esta semana pesa más que lo de antes, y un salto suelto casi no cuenta. Todo se queda en este móvil. Si dices que no, las parecidas funcionan igual, pero sin aprender.
 
 En **Ajustes → Recomendaciones** puedes encender o apagar **Aprender de lo que escucho** (al apagarlo se borra lo aprendido), o pulsar **Empezar de cero** para borrarlo y seguir aprendiendo. Con o sin permiso, el móvil recuerda las sugeridas que ya han sonado (hasta 500) para no repetirlas; esa lista no se usa para aprender.
 
@@ -427,10 +421,19 @@ En **Ajustes → Recomendaciones** puedes encender o apagar **Aprender de lo que
 - With **shuffle** on, suggested songs stay in the queue and are moved around when it mixes. They are removed if you turn the spark off or play another list.
 - In the queue, suggested songs have a spark.
 - Suggested songs about to play download **before your other downloads**. If you tap one that is not ready yet, it goes first: the app leaves the current download for later if it is below 70%; if it cannot, it waits for it to finish.
-- The ones from YouTube download by themselves when their turn gets close and are deleted **15 minutes after they play** (those in a [[mixes|mix]] last as long as the mix). If you like one, tap **Save to my music**: it downloads to your music like any download and replaces the heart while it plays.
+- The ones from YouTube download by themselves when their turn gets close and are deleted **15 minutes after they play** (those in a [[mixes|mix]] last as long as the mix). If you like one, keep it with the **bookmark** (see below).
 - If one is still getting ready when its turn comes, you will see **“Getting this song ready…”** and the app waits a few seconds. If it cannot be made ready, it tells you and moves on to the next one.
 
-**Learning from what you listen to.** The first time you turn the spark on, the app asks whether it may learn. If you say yes, it notes how much of each song you listen to, also when you leave it halfway, and which ones you keep with **Save to my music**. Listening to almost all of it counts in favour and skipping it near the start counts against. This week counts more than earlier ones, and a single skip hardly counts. It all stays on this phone. If you say no, similar songs work just the same, but without learning.
+**Keeping a suggested song.** While a suggested song plays, you see a **bookmark** (**Save to my music**) instead of the heart. Tap it: it fills in, the song starts saving and a sheet opens to choose a playlist:
+
+- If you are listening to a playlist, the first option is to add it to that one. You can also pick another or create a new one.
+- **Only in the library** (or closing the sheet) saves it without putting it in any playlist.
+- You can choose the playlist before the download ends: the song goes in at the end once it finishes. The app remembers it even if you close it, for 30 days.
+- **Without internet**, the sheet tells you it will be saved when internet is back. No need to wait.
+- **If it cannot be saved**, you get a message and the bookmark is empty again. Tap it again and choose the playlist again.
+- The **⋮** menu of a suggested song also lets you save it, play it next, add it to the queue, add it to a playlist and [[share-playlist|share it]].
+
+**Learning from what you listen to.** The first time you turn the spark on, the app asks whether it may learn. If you say yes, it notes how much of each song you listen to, also when you leave it halfway, and which ones you keep with the bookmark. Listening to almost all of it counts in favour and skipping it near the start counts against. This week counts more than earlier ones, and a single skip hardly counts. It all stays on this phone. If you say no, similar songs work just the same, but without learning.
 
 In **Settings → Recommendations** you can turn **Learn from what I listen to** on or off (turning it off deletes what was learnt), or tap **Start from scratch** to delete it and keep learning. With or without permission, the phone remembers the suggested songs that have already played (up to 500) so they are not repeated; that list is not used to learn.
 
@@ -444,10 +447,19 @@ Got a warning? If it says there is no internet, connect and try again. If it say
 - **Ausazkoa** aktibatuta dagoenean, iradokitakoak ilaran jarraitzen dute eta nahastean lekuz aldatzen dira. Txinparta itzaltzen baduzu edo beste zerrenda bat jartzen baduzu kentzen dira.
 - Ilaran, iradokitakoek txinparta bat dute.
 - Entzutera doazen iradokitakoak **beste deskargak baino lehen** deskargatzen dira. Oraindik prest ez dagoen bat ukitzen baduzu, lehena izatera pasatzen da: deskargatzen ari dena geroko uzten du aplikazioak, % 70 baino gutxiago badarama; ezin badu, hura amaitu arte itxaroten du.
-- YouTubekoak beren txanda hurbiltzean bere kabuz deskargatzen dira eta **entzun eta 15 minutura** ezabatzen dira ([[mixes|nahasketa]] batean daudenek nahasketak adina irauten dute). Bat gustatzen bazaizu, sakatu **Gorde nire musikan**: zure musikara deskargatzen da edozein deskarga bezala eta entzuten ari den bitartean bihotzaren ordez agertzen da.
+- YouTubekoak beren txanda hurbiltzean bere kabuz deskargatzen dira eta **entzun eta 15 minutura** ezabatzen dira ([[mixes|nahasketa]] batean daudenek nahasketak adina irauten dute). Bat gustatzen bazaizu, gorde **orri-markarekin** (ikus behean).
 - Txanda iristean oraindik prestatzen ari bada, **«Abesti hau prestatzen…»** ikusiko duzu eta aplikazioak segundo batzuk itxaroten ditu. Prestatu ezin bada, ohartarazi eta hurrengora pasatzen da.
 
-**Entzuten duzunetik ikastea.** Txinparta pizten duzun lehen aldian, aplikazioak ikas dezakeen galdetzen dizu. Baietz esaten baduzu, apuntatzen du abesti bakoitzaren zer zati entzuten duzun, erdizka uzten duzunean ere bai, eta zein gordetzen dituzun **Gorde nire musikan** erabilita. Ia osorik entzutea aldekoa da eta hasi berritan saltatzea kontrakoa. Aste honetakoak lehengoak baino gehiago balio du, eta salto bakar batek ia ez du kontatzen. Dena mugikor honetan geratzen da. Ezetz esaten baduzu, antzekoak berdin dabiltza, baina ikasi gabe.
+**Iradokitako abesti bat gordetzea.** Iradokitako bat entzuten ari den bitartean, bihotzaren ordez **orri-marka** ikusiko duzu (**Gorde nire musikan**). Sakatzean bete egiten da, abestia gordetzen hasten da eta orri bat irekitzen da zerrenda aukeratzeko:
+
+- Zerrenda bat entzuten ari bazara, lehen aukera hartara gehitzea da. Beste bat aukeratu edo berri bat sortu ere egin dezakezu.
+- **Liburutegian bakarrik** aukerak (edo orria ixteak) abestia gordetzen du, inongo zerrendatan sartu gabe.
+- Zerrenda deskarga amaitu aurretik aukera dezakezu: amaitzen denean sartzen da, bukaeran. Aplikazioak gogoratu egiten du itxi arren, 30 egunez.
+- **Internetik gabe**, orriak abisatzen dizu Internet itzultzean gordeko dela. Ez duzu itxaron beharrik.
+- **Ezin bada gorde**, abisu bat agertzen da eta orri-marka berriro hutsik geratzen da. Sakatu berriro eta aukeratu zerrenda berriro.
+- Iradokitako abesti baten **⋮** menuan ere gorde dezakezu, hurrengo edo ilaran jarri, zerrenda batera gehitu eta [[share-playlist|partekatu]].
+
+**Entzuten duzunetik ikastea.** Txinparta pizten duzun lehen aldian, aplikazioak ikas dezakeen galdetzen dizu. Baietz esaten baduzu, apuntatzen du abesti bakoitzaren zer zati entzuten duzun, erdizka uzten duzunean ere bai, eta zein gordetzen dituzun orri-markarekin. Ia osorik entzutea aldekoa da eta hasi berritan saltatzea kontrakoa. Aste honetakoak lehengoak baino gehiago balio du, eta salto bakar batek ia ez du kontatzen. Dena mugikor honetan geratzen da. Ezetz esaten baduzu, antzekoak berdin dabiltza, baina ikasi gabe.
 
 **Ezarpenak → Gomendioak** atalean **Entzuten dudanetik ikasi** piztu edo itzal dezakezu (itzaltzean ikasitakoa ezabatzen da), edo **Hutsetik hasi** sakatu, ikasitakoa ezabatu eta ikasten jarraitzeko. Baimenarekin edo gabe, mugikorrak entzun diren iradokitako abestiak gogoratzen ditu (500 arte), ez errepikatzeko; zerrenda hori ez da ikasteko erabiltzen.
 
@@ -486,7 +498,7 @@ Hacen falta **al menos 5 canciones** en tu música. Si has dejado que la app [[s
 
 **Guardar lo que te gusta**
 - Las nuevas llevan una chispa y **se borran cuando cambia el mix**. Si lo estás escuchando en ese momento, se borran después de dejar la lista.
-- Para quedarte una canción, tócala y pulsa **Guardar en mi música**.
+- Para quedarte una canción, ponla y toca el **marcapáginas** del reproductor: puedes elegir playlist, y funciona como en las [[similar-songs|canciones parecidas]] (también sin internet, si falla o si cierras la app).
 - Para quedarte la lista entera, pulsa **Guardar como playlist**. Las canciones nuevas se descargan en ese momento, también si no hay wifi.
 
 Para apagarlos, ve a **Ajustes → Recomendaciones → Mixes diario y semanal**. Se quitan las dos listas y sus canciones descargadas; las que has guardado se quedan.`,
@@ -513,7 +525,7 @@ You need **at least 5 songs** in your music. If you have let the app [[similar-s
 
 **Keeping what you like**
 - New songs have a spark and are **deleted when the mix changes**. If you are listening to it at that moment, they are deleted after you leave the list.
-- To keep a song, tap it and then **Save to my music**.
+- To keep a song, play it and tap the **bookmark** in the player: you can choose a playlist, and it works as in [[similar-songs|similar songs]] (also without internet, if it fails or if you close the app).
 - To keep the whole list, tap **Save as playlist**. The new songs download right then, even without Wi-Fi.
 
 To turn them off, go to **Settings → Recommendations → Daily and weekly mixes**. Both lists and their downloaded songs are removed; the ones you have saved stay.`,
@@ -540,7 +552,7 @@ Zure musikan **gutxienez 5 abesti** behar dira. Aplikazioari [[similar-songs|ent
 
 **Gustuko duzuna gordetzea**
 - Berriek txinparta bat dute eta **nahasketa aldatzean ezabatzen dira**. Une horretan entzuten ari bazara, zerrenda uzten duzunean ezabatzen dira.
-- Abesti bat gordetzeko, sakatu eta gero sakatu **Gorde nire musikan**.
+- Abesti bat gordetzeko, jarri eta sakatu erreproduzigailuko **orri-marka**: zerrenda aukera dezakezu, eta [[similar-songs|antzeko abestietan]] bezala dabil (Internetik gabe, huts egiten badu edo aplikazioa ixten baduzu ere bai).
 - Zerrenda osoa gordetzeko, sakatu **Gorde playlist gisa**. Abesti berriak une horretan deskargatzen dira, wifirik gabe ere.
 
 Itzaltzeko, joan **Ezarpenak → Gomendioak → Eguneko eta asteko nahasketak** atalera. Bi zerrendak eta deskargatutako abestiak kentzen dira; gorde dituzunak geratzen dira.`,

@@ -9,8 +9,6 @@ interface Prefs {
   dataSaver: boolean;
   /** Look up song lyrics on LRCLIB. */
   lyricsEnabled: boolean;
-  /** Turn down songs that are much louder than the rest. */
-  normalizeVolume: boolean;
   /** Seconds of overlap between songs; 0 means no transition. */
   crossfadeSeconds: number;
   /** Similar songs may also mix in songs from the user's own library. */
@@ -29,7 +27,6 @@ const DEFAULTS: Prefs = {
   theme: 'system',
   dataSaver: false,
   lyricsEnabled: true,
-  normalizeVolume: true,
   crossfadeSeconds: 0,
   similarIncludeOwn: false,
   mixesEnabled: true,
@@ -48,9 +45,17 @@ function applyTheme(p: Prefs) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#14110f');
 }
 
+/** Reads the stored prefs, dropping settings that no longer exist so they are not saved again. */
+function storedPrefs(): Partial<Prefs> {
+  const { normalizeVolume: _removed, ...prefs } = loadPref<
+    Partial<Prefs> & { normalizeVolume?: boolean }
+  >('prefs', {});
+  return prefs;
+}
+
 export const usePrefs = create<PrefsState>((set, get) => ({
   ...DEFAULTS,
-  ...loadPref<Partial<Prefs>>('prefs', {}),
+  ...storedPrefs(),
   set(patch) {
     const next = { ...get(), ...patch };
     const { set: _set, ...prefs } = next;

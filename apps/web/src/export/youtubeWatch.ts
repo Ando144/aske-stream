@@ -15,12 +15,9 @@ function videoIdOf(track: Track | undefined): string | null {
   return isVideoId(track.sourceRef) ? track.sourceRef : null;
 }
 
-export function watchVideosLinks(
-  trackIds: readonly string[],
-  tracks: Readonly<Record<string, Track>>,
-): WatchLinks {
-  const known = trackIds.map((id) => videoIdOf(tracks[id])).filter((id) => id !== null);
-  const unique = [...new Set(known)];
+/** One «watch these videos» link per block of 50, without repeats or invalid ids. */
+export function watchLinksForIds(videoIds: readonly string[]): WatchLinks['links'] {
+  const unique = [...new Set(videoIds.filter(isVideoId))];
   const links: WatchLinks['links'] = [];
   for (let start = 0; start < unique.length; start += WATCH_VIDEOS_MAX) {
     const block = unique.slice(start, start + WATCH_VIDEOS_MAX);
@@ -30,9 +27,17 @@ export function watchVideosLinks(
       to: start + block.length,
     });
   }
+  return links;
+}
+
+export function watchVideosLinks(
+  trackIds: readonly string[],
+  tracks: Readonly<Record<string, Track>>,
+): WatchLinks {
+  const known = trackIds.map((id) => videoIdOf(tracks[id])).filter((id) => id !== null);
   return {
-    links,
+    links: watchLinksForIds(known),
     withoutId: trackIds.length - known.length,
-    duplicates: known.length - unique.length,
+    duplicates: known.length - new Set(known).size,
   };
 }

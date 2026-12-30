@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { formatJamCode, hubSendLink, type HubSong } from '@aske/shared/hub';
@@ -19,7 +19,15 @@ const COLLAPSED_SONGS = 4;
 const EXPANDED_SONGS = 30;
 
 /** Songs that may not be in this library, each with its YouTube thumbnail. */
-export function SongRows({ songs, size }: { songs: readonly HubSong[]; size?: number }) {
+export function SongRows({
+  songs,
+  size,
+  actions,
+}: {
+  songs: readonly HubSong[];
+  size?: number;
+  actions?: (song: HubSong) => ReactNode;
+}) {
   return (
     <ul className="social-songs">
       {songs.map((song) => (
@@ -29,6 +37,7 @@ export function SongRows({ songs, size }: { songs: readonly HubSong[]; size?: nu
             <div className="ellipsis">{song.title}</div>
             {song.artist && <div className="muted small ellipsis">{song.artist}</div>}
           </div>
+          {actions?.(song)}
         </li>
       ))}
     </ul>

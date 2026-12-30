@@ -1,5 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { useKeep } from '../stores/keep';
 import { useSetup } from '../stores/setup';
 import { useStudy } from '../stores/study';
 import { useUi } from '../stores/ui';
@@ -32,6 +33,9 @@ export function initNativeShell() {
     const ui = useUi.getState();
     if (ui.confirm) return ui.confirm.resolve(false);
     if (ui.prompt) return ui.prompt.resolve(null);
+    if (ui.songShare) return ui.closeSongShare();
+    const keep = useKeep.getState();
+    if (keep.sheet) return keep.close();
     if (ui.trackMenu) return ui.closeTrackMenu();
     if (ui.playlistSheet) return ui.closePlaylistSheet();
     if (ui.nowPlayingOpen) return ui.setNowPlayingOpen(false);

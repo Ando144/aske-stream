@@ -58,7 +58,12 @@ export interface PlayerState {
   playTracks: (
     ids: string[],
     startId?: string | null,
-    opts?: { shuffle?: boolean; context?: PlayContext },
+    opts?: {
+      shuffle?: boolean;
+      context?: PlayContext;
+      /** The loaded song goes on; `ids` come after it and after the queue. */
+      keepCurrent?: boolean;
+    },
   ) => void;
   playAt: (contextIndex: number) => void;
   playFromQueue: (queueIndex: number) => void;

@@ -32,7 +32,10 @@ interface AskeDB extends DBSchema {
   study: { key: string; value: StudyRecord; indexes: { 'by-startedAt': number } };
   /** Lyrics found (or not) per song, from LRCLIB (v7). */
   lyrics: { key: string; value: CachedLyrics };
-  /** Integrated loudness (LUFS) measured when a song played from the device (v8). */
+  /**
+   * Loudness measured by the removed volume levelling (v8). No longer read or written;
+   * the store stays so that no migration is needed.
+   */
   loudness: { key: string; value: { trackId: string; lufs: number | null; measuredAt: number } };
   /** What recommendations learn from, with its own permission (v9). */
   taste: { key: string; value: TasteEvent; indexes: { 'by-at': number } };

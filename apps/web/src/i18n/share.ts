@@ -25,7 +25,7 @@ export const shareEn = {
   'share.button': 'Share',
   'share.title': 'Share this playlist',
   'share.intro':
-    'Your friends get the list of songs, not the music itself. They can download them in their own app.',
+    'Anyone who opens the link sees the list and can listen to each song on YouTube or Spotify. With Aske, they can download it too.',
   'share.comingSoon': 'Coming soon',
   'share.comingSoonText': 'Sharing playlists is not ready yet. It will arrive in a future update.',
   'share.noYoutube':
@@ -72,6 +72,21 @@ export const shareEn = {
   'plsel.count.one': '1 playlist',
   'plsel.queue': 'Queue',
   'plsel.download': 'Download',
+
+  'shareOut.menu': 'Share outside Aske',
+  'shareOut.title': 'Share this song',
+  'shareOut.youtube': 'YouTube link',
+  'shareOut.youtubeSearch': 'Search on YouTube',
+  'shareOut.spotify': 'Search on Spotify',
+  'shareOut.spotifyHint': 'Spotify opens a search with the song name. Another version may come up.',
+  'shareOut.searchHint': 'This song does not come from YouTube, so a search is sent.',
+  'shareOut.text': 'Listen to “{title}” by {artist}',
+  'shareOut.textNoArtist': 'Listen to “{title}”',
+  'shareOut.failed': 'It could not be shared. Try again.',
+  'shared.openHint':
+    'No Aske Stream? Tap YouTube or Spotify next to a song to listen there. Spotify opens a search.',
+  'shared.openYoutube': 'Open “{title}” on YouTube',
+  'shared.openSpotify': 'Search for “{title}” on Spotify',
 } as const;
 
 export const shareEs: Record<keyof typeof shareEn, string> = {
@@ -103,7 +118,7 @@ export const shareEs: Record<keyof typeof shareEn, string> = {
   'share.button': 'Compartir',
   'share.title': 'Compartir esta playlist',
   'share.intro':
-    'Tus amigos reciben la lista de canciones, no la música. Pueden descargarlas en su propia app.',
+    'Quien abra el enlace verá la lista y podrá escuchar cada canción en YouTube o Spotify. Si tiene Aske, también puede descargarla.',
   'share.comingSoon': 'Próximamente',
   'share.comingSoonText':
     'Compartir playlists aún no está listo. Llegará en una próxima actualización.',
@@ -151,6 +166,22 @@ export const shareEs: Record<keyof typeof shareEn, string> = {
   'plsel.count.one': '1 playlist',
   'plsel.queue': 'Cola',
   'plsel.download': 'Descargar',
+
+  'shareOut.menu': 'Compartir fuera de Aske',
+  'shareOut.title': 'Compartir esta canción',
+  'shareOut.youtube': 'Enlace de YouTube',
+  'shareOut.youtubeSearch': 'Buscarla en YouTube',
+  'shareOut.spotify': 'Buscarla en Spotify',
+  'shareOut.spotifyHint':
+    'En Spotify se abre una búsqueda con el nombre de la canción. Puede salir otra versión.',
+  'shareOut.searchHint': 'Esta canción no viene de YouTube, así que se manda una búsqueda.',
+  'shareOut.text': 'Escucha “{title}”, de {artist}',
+  'shareOut.textNoArtist': 'Escucha “{title}”',
+  'shareOut.failed': 'No se ha podido compartir. Prueba otra vez.',
+  'shared.openHint':
+    '¿No tienes Aske Stream? Toca YouTube o Spotify junto a una canción para escucharla allí. En Spotify se abre una búsqueda.',
+  'shared.openYoutube': 'Abrir “{title}” en YouTube',
+  'shared.openSpotify': 'Buscar “{title}” en Spotify',
 };
 
 export const shareEu: Record<keyof typeof shareEn, string> = {
@@ -182,7 +213,7 @@ export const shareEu: Record<keyof typeof shareEn, string> = {
   'share.button': 'Partekatu',
   'share.title': 'Partekatu zerrenda hau',
   'share.intro':
-    'Zure lagunek abestien zerrenda jasotzen dute, ez musika. Beren aplikazioan deskarga ditzakete.',
+    'Esteka irekitzen duenak zerrenda ikusiko du eta abesti bakoitza YouTuben edo Spotifyn entzun ahal izango du. Aske badu, deskargatu ere bai.',
   'share.comingSoon': 'Laster',
   'share.comingSoonText':
     'Zerrendak partekatzea ez dago oraindik prest. Hurrengo eguneraketa batean iritsiko da.',
@@ -231,4 +262,20 @@ export const shareEu: Record<keyof typeof shareEn, string> = {
   'plsel.count.one': 'Zerrenda 1',
   'plsel.queue': 'Ilara',
   'plsel.download': 'Deskargatu',
+
+  'shareOut.menu': 'Partekatu Asketik kanpo',
+  'shareOut.title': 'Partekatu abesti hau',
+  'shareOut.youtube': 'YouTubeko esteka',
+  'shareOut.youtubeSearch': 'Bilatu YouTuben',
+  'shareOut.spotify': 'Bilatu Spotifyn',
+  'shareOut.spotifyHint':
+    'Spotifyn abestiaren izenarekin bilaketa bat irekitzen da. Beste bertsio bat ager daiteke.',
+  'shareOut.searchHint': 'Abesti hau ez dator YouTubetik, beraz bilaketa bat bidaltzen da.',
+  'shareOut.text': 'Entzun “{title}” ({artist})',
+  'shareOut.textNoArtist': 'Entzun “{title}”',
+  'shareOut.failed': 'Ezin izan da partekatu. Saiatu berriro.',
+  'shared.openHint':
+    'Ez duzu Aske Stream? Sakatu YouTube edo Spotify abesti baten ondoan, han entzuteko. Spotifyn bilaketa bat irekitzen da.',
+  'shared.openYoutube': 'Ireki “{title}” YouTuben',
+  'shared.openSpotify': 'Bilatu “{title}” Spotifyn',
 };

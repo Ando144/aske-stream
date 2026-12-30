@@ -1,7 +1,7 @@
 """Study mode on a phone with the fake native plugins (see README.md).
 
 At 360x640, 390x844 and 844x390, light and dark: the time ring, the end of a
-session, the allowed apps and their permissions, the watcher notices, a screen
+session, starting with music already on, the allowed apps and their permissions, the watcher notices, a screen
 that does not move and leaving early. Then every study screen in the three
 languages, also with large text, looking for cut texts. Playwright's clock runs
 the sessions. Reuses the helpers of v9_095.py, so nothing leaves the machine.
@@ -30,11 +30,13 @@ INIT_SCRIPT = """
 localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));
 window.__media = new Set();
 window.__volumes = [];
+window.__emptied = 0;
 const play = HTMLMediaElement.prototype.play;
 HTMLMediaElement.prototype.play = function () {
   if (!window.__media.has(this)) {
     window.__media.add(this);
     this.addEventListener('volumechange', () => window.__volumes.push(this.volume));
+    this.addEventListener('emptied', () => { window.__emptied += 1; });
   }
   return play.apply(this, arguments);
 };
@@ -42,8 +44,20 @@ HTMLMediaElement.prototype.play = function () {
 AUDIO = """() => {
   const all = [...window.__media];
   const a = all.find((m) => !m.paused) || all[0];
-  return a ? { paused: a.paused, volume: a.volume } : null;
+  return a ? { paused: a.paused, volume: a.volume, time: a.currentTime, src: a.currentSrc } : null;
 }"""
+SEED_PLAYLIST = """([id, name, trackIds]) => new Promise((resolve, reject) => {
+  const open = indexedDB.open('aske');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const tx = open.result.transaction('playlists', 'readwrite');
+    tx.objectStore('playlists').put(
+      { id, name, description: '', trackIds, createdAt: 1, updatedAt: 1 });
+    tx.oncomplete = () => { open.result.close(); resolve(); };
+    tx.onerror = () => reject(tx.error);
+  };
+})"""
+PLAYLIST = "Para repasar"
 # Texts that are clipped, spill out of their button or leave the screen.
 CUT = """(scope) => {
   // The minutes have a line height of 1: the box of the letters is taller than what is drawn.
@@ -249,6 +263,179 @@ def check_end_paused(page):
     expect(page.locator(".study-setup")).to_be_visible()
 
 
+def player_state(page):
+    return pref(page, "player-v2")
+
+
+def chips(page):
+    return page.locator("[role=dialog] .study-source-chips .chip")
+
+
+def pick_playlist(page):
+    page.locator(".study-row").first.click()
+    page.locator("[role=dialog] .study-playlist", has_text=PLAYLIST).click()
+    expect(page.locator("[role=dialog]")).to_contain_text("Empezará cuando acaben la canción")
+    page.keyboard.press("Escape")
+
+
+def go_to_study(page):
+    """Inside the app, so that the music goes on."""
+    page.evaluate("() => history.pushState({}, '', '/study')")
+    expect(page.locator(".study-setup")).to_be_visible()
+
+
+def play_with_queue(page):
+    """Plays the first song of the library and puts the second one in the queue."""
+    forget_music(page)
+    page.goto(BASE + "/")
+    page.locator(".track").first.locator(".track-main").click()
+    wait_for(page, lambda: (page.evaluate(AUDIO) or {}).get("paused") is False, "the music")
+    page.locator(".track").nth(1).get_by_role("button", name="Más opciones").click()
+    page.get_by_role("button", name="Añadir a la cola").click()
+    wait_for(page, lambda: len(player_state(page)["queue"]) == 1, "the queued song")
+    wait_for(page, lambda: page.evaluate(AUDIO)["time"] > 2, "two seconds of music")
+
+
+def begin(page):
+    """Presses Start and returns what was on just before."""
+    before = page.evaluate(AUDIO), player_state(page)
+    page.evaluate("() => { window.__emptied = 0; }")
+    page.locator(".study-start").click()
+    expect(page.locator(".study-focus .study-clock")).to_be_visible()
+    wait_for(page, lambda: (page.evaluate(AUDIO) or {}).get("paused") is False, "the music")
+    page.wait_for_timeout(1000)
+    return before
+
+
+def assert_same_song(page, before):
+    """The same song carries on from where it was, without loading the audio again."""
+    audio, state = before
+    now = page.evaluate(AUDIO)
+    assert player_state(page)["currentId"] == state["currentId"], "another song"
+    assert now["src"] == audio["src"], "another source"
+    assert page.evaluate("() => window.__emptied") == 0, "the audio was loaded again"
+    assert audio["time"] <= now["time"] < audio["time"] + 8, (audio["time"], now["time"])
+
+
+def assert_chained(page, before, playlist):
+    state, old = player_state(page), before[1]
+    assert state["queue"] == old["queue"], "the queue changed"
+    assert state["index"] == 0 and state["context"][0] == old["currentId"], state["context"]
+    rest = state["context"][1:]
+    assert sorted(rest) == sorted(i for i in playlist if i != old["currentId"]), rest
+
+
+def forget_music(page):
+    """No song loaded and no session running on the next load."""
+    # Out of the app first: while it runs, it writes the player state again.
+    page.goto(BASE + "/test-media/thumb.jpg")
+    put_pref(page, "player-v2", None)
+    put_pref(page, "study-session", None)
+
+
+def check_nothing_loaded(page):
+    forget_music(page)
+    open_study(page)
+    page.locator(".study-row").first.click()
+    expect(chips(page)).to_have_count(2)
+    expect(chips(page).first).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("[role=dialog]")).not_to_contain_text("Empezará cuando acaben")
+    page.keyboard.press("Escape")
+
+
+def make_playlist(page):
+    """The playing song and the one that is neither playing nor queued."""
+    state = player_state(page)
+    other = [i for i in state["context"] if i not in [state["currentId"], *state["queue"]]]
+    ids = [state["currentId"], other[0]]
+    page.evaluate(SEED_PLAYLIST, ["p-study", PLAYLIST, ids])
+    return ids
+
+
+def check_keep_playing(page, look):
+    play_with_queue(page)
+    go_to_study(page)
+    expect(page.locator(".study-row").first).to_contain_text("Seguir con lo que suena")
+    expect(page.locator(".study-row").first.locator("img, svg").first).to_be_visible()
+    look.shot("01b-setup-keep")
+    before = begin(page)
+    assert_same_song(page, before)
+    state = player_state(page)
+    assert (state["queue"], state["context"]) == (before[1]["queue"], before[1]["context"])
+    page.locator(".study-sound-btn").click()
+    expect(chips(page)).to_have_count(3)
+    expect(chips(page).first).to_have_attribute("aria-pressed", "true")
+    # Changing to other music in the middle of the session does not cut the song either.
+    on = page.evaluate(AUDIO), player_state(page)
+    chips(page).nth(1).click()
+    page.wait_for_timeout(800)
+    assert_same_song(page, on)
+    assert player_state(page)["queue"] == on[1]["queue"]
+    page.keyboard.press("Escape")
+
+
+def resume_in_app(page, seconds):
+    """Play on the mini player of the paused song that a reload brought back."""
+    page.evaluate("() => history.pushState({}, '', '/')")
+    page.locator(".mini-player button[aria-label='Reproducir']").click()
+    wait_for(page, lambda: (page.evaluate(AUDIO) or {}).get("paused") is False, "the music")
+    wait_for(page, lambda: page.evaluate(AUDIO)["time"] > seconds, f"{seconds} s of music")
+
+
+def queued_and_seeded(page):
+    """A song playing with a queue behind it and a playlist. The reload shows the playlist."""
+    play_with_queue(page)
+    playlist = make_playlist(page)
+    open_study(page)
+    return playlist
+
+
+def check_chain_playing(page):
+    playlist = queued_and_seeded(page)
+    resume_in_app(page, 2)
+    go_to_study(page)
+    pick_playlist(page)
+    before = begin(page)
+    assert_same_song(page, before)
+    assert_chained(page, before, playlist)
+
+
+def check_chain_paused(page):
+    """Paused inside the app: the song goes on where it was and the playlist comes after."""
+    playlist = queued_and_seeded(page)
+    resume_in_app(page, 3)
+    page.locator(".mini-player button[aria-label='Pausar']").click()
+    wait_for(page, lambda: page.evaluate(AUDIO)["paused"], "the pause")
+    go_to_study(page)
+    pick_playlist(page)
+    before = begin(page)
+    assert before[0]["paused"] is True
+    assert_same_song(page, before)
+    assert_chained(page, before, playlist)
+
+
+def check_chain_restored(page):
+    """Paused since the app was opened: it resumes at the saved position."""
+    playlist = queued_and_seeded(page)
+    pick_playlist(page)
+    saved = player_state(page)
+    assert saved["position"] > 1, saved["position"]
+    before = begin(page)
+    now = page.evaluate(AUDIO)
+    assert player_state(page)["currentId"] == saved["currentId"], "another song"
+    assert saved["position"] - 0.5 <= now["time"] < saved["position"] + 8, (saved["position"], now)
+    assert_chained(page, (before[0], saved), playlist)
+
+
+def check_music(page, look):
+    check_nothing_loaded(page)
+    check_keep_playing(page, look)
+    check_chain_playing(page)
+    check_chain_paused(page)
+    check_chain_restored(page)
+    print(f"ok {look.label}: the song goes on; a playlist comes after it and after the queue")
+
+
 def choose_apps(page, look):
     page.locator(".study-row").nth(2).click()
     sheet = page.get_by_role("dialog", name="Apps permitidas")
@@ -359,6 +546,12 @@ def look_setup(page, look, lang, scale):
         page.locator(".study-row").nth(index).click()
         look.texts("[role=dialog]", f"{lang}-x{scale}-{name}", scale)
         page.keyboard.press("Escape")
+    # Other music with a song loaded: the sheet and the row say when it will start.
+    page.locator(".study-row").first.click()
+    chips(page).nth(1).click()
+    look.texts("[role=dialog]", f"{lang}-x{scale}-music-after", scale)
+    page.keyboard.press("Escape")
+    look.texts(".study-setup", f"{lang}-x{scale}-setup-other", scale)
     page.locator(".study-row").nth(2).click()
     expect(page.locator(".study-choose")).to_have_count(6)
     page.locator(".study-choose").first.click()
@@ -375,7 +568,7 @@ def look_focus(page, look, lang, scale):
     """A calm session (too few songs: the fallback notice), then the watcher warning."""
     open_study(page, apps=["Calculator", "Maps"], granted=True, language=lang)
     page.locator(".study-row").first.click()
-    page.locator("[role=dialog] .chip").nth(1).click()
+    chips(page).last.click()
     page.keyboard.press("Escape")
     start(page, 240)
     expect(page.locator(".study-notice .banner")).to_have_count(1)
@@ -421,6 +614,7 @@ def check_size(page, size, scheme):
     check_dial(page, look)
     check_end_playing(page, look)
     check_end_paused(page)
+    check_music(page, look)
     check_apps(page, look)
     check_watcher(page, look)
     check_hold(page)

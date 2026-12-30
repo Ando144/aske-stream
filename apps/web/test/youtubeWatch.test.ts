@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '@aske/shared';
-import { watchVideosLinks } from '../src/export/youtubeWatch';
+import { watchLinksForIds, watchVideosLinks } from '../src/export/youtubeWatch';
 
 function track(id: string, source: Track['source'], sourceRef: string | null): Track {
   return {
@@ -99,6 +99,26 @@ describe('watchVideosLinks', () => {
     ]);
     expect(watchVideosLinks(ids, tracks).links.map((l) => l.url)).toEqual([
       'https://www.youtube.com/watch_videos?video_ids=abc_DEF-123,ZYX-987_wvu',
+    ]);
+  });
+});
+
+describe('watchLinksForIds', () => {
+  it('returns no links without ids', () => {
+    expect(watchLinksForIds([])).toEqual([]);
+  });
+
+  it('splits the ids in blocks of 50', () => {
+    const ids = Array.from({ length: 51 }, (_, i) => videoId(i));
+    expect(watchLinksForIds(ids).map(({ from, to }) => [from, to])).toEqual([
+      [1, 50],
+      [51, 51],
+    ]);
+  });
+
+  it('skips invalid and repeated ids', () => {
+    expect(watchLinksForIds([videoId(1), 'bad,id', videoId(1)])).toEqual([
+      { url: `https://www.youtube.com/watch_videos?video_ids=${videoId(1)}`, from: 1, to: 1 },
     ]);
   });
 });

@@ -3,12 +3,21 @@ import { Check } from 'lucide-react';
 import { useT } from '../../i18n';
 import { nextRadioIndex } from '../../lib/radioKeys';
 import { useLibrary } from '../../stores/library';
+import { usePlayer } from '../../stores/player';
+import { songLoaded } from '../../stores/study';
 import type { StudySource } from '../../study/session';
 import { PlaylistArt } from '../PlaylistArt';
 
 interface Props {
   value: StudySource;
   onChange: (source: StudySource) => void;
+}
+
+interface PickerProps extends Props {
+  /** Offers to carry on with what is playing. */
+  keepAvailable: boolean;
+  /** Whether to say that another source starts after the loaded song. */
+  showAfterHint?: boolean;
 }
 
 /** Radio list instead of a <select>, which cannot show pictures. */
@@ -70,28 +79,39 @@ function PlaylistOptions({
   );
 }
 
-/** Library, calm mix or one playlist: shared by the setup screen and the "Change" sheet. */
-export function SourcePicker({ value, onChange }: Props) {
+function SourceChips({ value, onChange, keepAvailable }: PickerProps) {
   const t = useT();
+  const kinds = [...(keepAvailable ? (['keep'] as const) : []), 'library', 'calm'] as const;
+  return (
+    <div className="chips study-source-chips">
+      {kinds.map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          className={`chip${value.kind === kind ? ' active' : ''}`}
+          aria-pressed={value.kind === kind}
+          onClick={() => onChange({ kind })}
+        >
+          {t(`study.source.${kind}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Keep, library, calm mix or one playlist: shared by the setup screen and the "Change" sheet. */
+export function SourcePicker(props: PickerProps) {
+  const { value, onChange, showAfterHint = true } = props;
+  const t = useT();
+  const hasSong = usePlayer(songLoaded);
   return (
     <div className="study-section">
-      <div className="chips">
-        <button
-          className={`chip${value.kind === 'library' ? ' active' : ''}`}
-          aria-pressed={value.kind === 'library'}
-          onClick={() => onChange({ kind: 'library' })}
-        >
-          {t('study.source.library')}
-        </button>
-        <button
-          className={`chip${value.kind === 'calm' ? ' active' : ''}`}
-          aria-pressed={value.kind === 'calm'}
-          onClick={() => onChange({ kind: 'calm' })}
-        >
-          {t('study.source.calm')}
-        </button>
-      </div>
+      <SourceChips {...props} />
+      {value.kind === 'keep' && <p className="small muted">{t('study.source.keepHint')}</p>}
       {value.kind === 'calm' && <p className="small muted">{t('study.source.calmHint')}</p>}
+      {showAfterHint && hasSong && value.kind !== 'keep' && (
+        <p className="small muted">{t('study.source.afterHint')}</p>
+      )}
       <PlaylistOptions
         selectedId={value.kind === 'playlist' ? value.id : ''}
         onPick={(id) => onChange({ kind: 'playlist', id })}

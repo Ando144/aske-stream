@@ -1,6 +1,15 @@
 /** Texts for learning your taste and for the daily and weekly mixes. English is the source. */
 export const recommendEn = {
   'similar.turnedOff': 'Similar songs are off. We have removed the ones that had not played.',
+  'similar.keepSaving': 'Saving to your music…',
+  'similar.keepSaved': 'Saved to your music',
+  'similar.keepOffline': 'It will be saved when internet is back.',
+  'similar.keepAddTo': 'Add to “{name}”',
+  'similar.keepPlaying': 'It is the one playing',
+  'similar.keepOthers': 'Other playlists',
+  'similar.keepOnlyLibrary': 'Only in the library',
+  'similar.keepFailed': '“{title}” could not be saved. Tap the bookmark to try again.',
+  'similar.keepQueued': 'It will be added to “{name}” when it finishes downloading.',
   'taste.ask.title': 'Shall I learn from what you listen to?',
   'taste.ask.body':
     'If you say yes, the app notes how much of each song you listen to and which ones you save, to do better with similar songs and mixes. It never leaves this phone. If you say no, they work the same, without learning. You can change it in Settings. Either way, the phone remembers which suggested songs have played, only so they are not repeated.',
@@ -49,6 +58,16 @@ export const recommendEn = {
 
 export const recommendEs: Record<keyof typeof recommendEn, string> = {
   'similar.turnedOff': 'Parecidas apagadas. Hemos quitado las que no habían sonado.',
+  'similar.keepSaving': 'Guardándose en tu música…',
+  'similar.keepSaved': 'Guardada en tu música',
+  'similar.keepOffline': 'Se guardará cuando vuelva internet.',
+  'similar.keepAddTo': 'Añadir a “{name}”',
+  'similar.keepPlaying': 'Es la que está sonando',
+  'similar.keepOthers': 'Otras playlists',
+  'similar.keepOnlyLibrary': 'Solo en la biblioteca',
+  'similar.keepFailed':
+    'No se ha podido guardar “{title}”. Toca el marcapáginas para probar otra vez.',
+  'similar.keepQueued': 'Se añadirá a “{name}” cuando acabe de descargarse.',
   'taste.ask.title': '¿Aprendo de lo que escuchas?',
   'taste.ask.body':
     'Si dices que sí, la app apunta qué parte de cada canción escuchas y cuáles guardas, para acertar más con las parecidas y los mixes. No sale de este móvil. Si dices que no, funcionan igual, sin aprender. Se cambia en Ajustes. En ambos casos, el móvil recuerda las sugeridas que ya han sonado, solo para no repetirlas.',
@@ -95,6 +114,15 @@ export const recommendEs: Record<keyof typeof recommendEn, string> = {
 
 export const recommendEu: Record<keyof typeof recommendEn, string> = {
   'similar.turnedOff': 'Antzekoak itzalita. Entzun gabeko iradokizunak kendu ditugu.',
+  'similar.keepSaving': 'Zure musikan gordetzen…',
+  'similar.keepSaved': 'Zure musikan gordeta',
+  'similar.keepOffline': 'Internet itzultzean gordeko da.',
+  'similar.keepAddTo': 'Gehitu “{name}” zerrendara',
+  'similar.keepPlaying': 'Entzuten ari zarena da',
+  'similar.keepOthers': 'Beste zerrendak',
+  'similar.keepOnlyLibrary': 'Liburutegian bakarrik',
+  'similar.keepFailed': 'Ezin izan da “{title}” gorde. Sakatu orri-marka berriro saiatzeko.',
+  'similar.keepQueued': '“{name}” zerrendara gehituko da deskarga amaitzean.',
   'taste.ask.title': 'Entzuten duzunetik ikasiko dut?',
   'taste.ask.body':
     'Baietz esaten baduzu, aplikazioak apuntatzen du abesti bakoitzaren zer zati entzuten duzun eta zein gordetzen dituzun, antzekoekin eta nahasketekin hobeto asmatzeko. Ez da mugikor honetatik ateratzen. Ezetz esaten baduzu, berdin dabiltza, ikasi gabe. Ezarpenetan alda daiteke. Bi kasuetan, mugikorrak entzun diren iradokitako abestiak gogoratzen ditu, ez errepikatzeko bakarrik.',

@@ -1,5 +1,6 @@
 import { useT } from '../../i18n';
 import { useTrackById } from '../../lib/trackLookup';
+import { isSuggestionId } from '../../similar/types';
 import { useCurrentTrackId, usePlayer } from '../../stores/player';
 
 export interface PlayingInfo {
@@ -12,8 +13,13 @@ export interface PlayingInfo {
   liked: boolean;
 }
 
+export interface CurrentInfo extends PlayingInfo {
+  /** The 'sg-' id in the player, even when `trackId` is the saved copy. */
+  suggestionId: string | null;
+}
+
 /** What the player is showing right now, for the mini player, bar and full screen. */
-export function usePlayingInfo(): PlayingInfo {
+export function usePlayingInfo(): CurrentInfo {
   const t = useT();
   const mode = usePlayer((s) => s.mode);
   const station = usePlayer((s) => s.station);
@@ -29,6 +35,7 @@ export function usePlayingInfo(): PlayingInfo {
       hasCover: false,
       favicon: station.favicon,
       liked: false,
+      suggestionId: null,
     };
   }
   if (mode === 'track' && track) {
@@ -40,6 +47,7 @@ export function usePlayingInfo(): PlayingInfo {
       hasCover: track.hasCover,
       favicon: '',
       liked: track.likedAt !== null,
+      suggestionId: isSuggestionId(trackId) ? trackId : null,
     };
   }
   return {
@@ -50,5 +58,6 @@ export function usePlayingInfo(): PlayingInfo {
     hasCover: false,
     favicon: '',
     liked: false,
+    suggestionId: null,
   };
 }

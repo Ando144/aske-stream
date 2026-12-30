@@ -5,7 +5,11 @@ const h = vi.hoisted(() => {
   g.Audio = class {
     preload = '';
   };
-  return { handlers: new Map<string, () => void>() };
+  return {
+    handlers: new Map<string, () => void>(),
+    metadata: [] as { artwork: { src: string }[] }[],
+    track: undefined as unknown,
+  };
 });
 
 vi.mock('../src/native/mediaControls', () => ({
@@ -13,12 +17,14 @@ vi.mock('../src/native/mediaControls', () => ({
     setActionHandler: (action: string, fn: () => void) => void h.handlers.set(action, fn),
     setPlaybackState() {},
     setPositionState() {},
-    setMetadata() {},
+    setMetadata: (m: { artwork: { src: string }[] }) => void h.metadata.push(m),
   },
 }));
 vi.mock('../src/native/platform', () => ({ isNative: false }));
-vi.mock('../src/storage/media', () => ({ resolveCoverDataUrl: vi.fn() }));
-vi.mock('../src/lib/trackLookup', () => ({ findTrack: () => undefined }));
+vi.mock('../src/storage/media', () => ({
+  resolveCoverDataUrl: async () => 'data:cover',
+}));
+vi.mock('../src/lib/trackLookup', () => ({ findTrack: () => h.track }));
 
 import { createMediaSession } from '../src/player/mediaSession';
 import { rt } from '../src/player/runtime';
@@ -58,5 +64,20 @@ describe('notification play', () => {
     press();
     expect(player.resume).toHaveBeenCalledTimes(1);
     expect(retry).not.toHaveBeenCalled();
+  });
+});
+
+describe('notification cover', () => {
+  it('shows it for a suggestion that resolves to its saved copy', async () => {
+    h.track = { id: 's1', title: 'T', artist: 'A', album: '', hasCover: true };
+    const current = { mode: 'track', currentId: 'sg-x' };
+    createMediaSession(
+      element as unknown as HTMLAudioElement,
+      () => current as never,
+    ).updateMediaSession();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(h.metadata.at(-1)!.artwork[0]!.src).toBe('data:cover');
+    h.track = undefined;
   });
 });

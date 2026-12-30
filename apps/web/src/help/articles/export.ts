@@ -34,7 +34,7 @@ Se pasan las canciones que tienen título. Los **podcasts** y las **canciones si
 
 **TuneMyMusic no es nuestra.** Es una web de otras personas, con sus propias condiciones. Aske Stream no ve tus contraseñas de Spotify ni de YouTube Music.
 
-Si lo que quieres es el camino contrario, mira [[spotify-import|traer tus playlists de Spotify]].
+Si lo que quieres es el camino contrario, mira [[spotify-import|traer tus playlists de Spotify]]. Y para mandársela a un amigo con un enlace, [[share-playlist|compartir una playlist o una canción]].
 
 **Y si solo quieres escucharla en YouTube**, en esa misma pantalla, debajo, está **Abrir en YouTube** (si hay canciones que vienen de YouTube). Es un atajo para ponerla allí: no se guarda ninguna playlist. Si son más de 50, verás un botón por cada 50 canciones.`,
       en: `Aske Stream saves the **list of names** of the songs in your playlist in a small file. With that file, a website called TuneMyMusic creates the same playlist for you in Spotify or in YouTube Music. Your music is not sent, and nothing is deleted or changed in Aske Stream.
@@ -61,7 +61,7 @@ The songs that have a title are moved. **Podcasts** and **songs without a title*
 
 **TuneMyMusic is not ours.** It is someone else’s website, with its own terms. Aske Stream never sees your Spotify or YouTube Music passwords.
 
-If what you want is the other way round, see [[spotify-import|bringing your playlists from Spotify]].
+If what you want is the other way round, see [[spotify-import|bringing your playlists from Spotify]]. And to send it to a friend with a link, see [[share-playlist|sharing a playlist or a song]].
 
 **And if you just want to listen to it on YouTube**, on that same screen, further down, there is **Open in YouTube** (if some songs come from YouTube). It is a shortcut to play it there: no playlist is saved. If there are more than 50, you will see one button for every 50 songs.`,
       eu: `Aske Streamek zure zerrendako abestien **izenen zerrenda** fitxategi txiki batean gordetzen du. Fitxategi horrekin, TuneMyMusic izeneko webgune batek zerrenda bera sortzen dizu Spotifyn edo YouTube Music-en. Zure musika ez da bidaltzen, eta Aske Streamen ez da ezer ezabatzen ez aldatzen.
@@ -88,7 +88,7 @@ Izenburua duten abestiak pasatzen dira. **Podcastak** eta **izenbururik gabeko a
 
 **TuneMyMusic ez da gurea.** Beste batzuen webgunea da, bere baldintzekin. Aske Streamek ez ditu zure Spotifyko edo YouTube Music-eko pasahitzak ikusten.
 
-Kontrakoa nahi baduzu, ikusi [[spotify-import|Spotifyko zure zerrendak ekarri]].
+Kontrakoa nahi baduzu, ikusi [[spotify-import|Spotifyko zure zerrendak ekarri]]. Eta lagun bati esteka batekin bidaltzeko, [[share-playlist|zerrenda edo abesti bat partekatu]].
 
 **Eta YouTuben entzun besterik nahi ez baduzu**, pantaila horretan bertan, beherago, **Ireki YouTuben** dago (abestiren bat YouTubetik badator). Han jartzeko lasterbide bat da: ez da zerrendarik gordetzen. 50 baino gehiago badira, botoi bat ikusiko duzu 50 abestiko.`,
     },

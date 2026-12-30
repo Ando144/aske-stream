@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { SongToShare } from '../share/outLinks';
 
 export interface Toast {
   id: number;
@@ -30,6 +31,8 @@ interface UiState {
   showPicker: string[] | null;
   /** Song whose ⋮ menu is open (and the playlist it was opened from, if any). */
   trackMenu: { trackId: string; playlistId?: string } | null;
+  /** Song being shared outside Aske; null when that sheet is closed. */
+  songShare: SongToShare | null;
   confirm: ConfirmRequest | null;
   prompt: PromptRequest | null;
   online: boolean;
@@ -55,6 +58,8 @@ interface UiState {
   closeShowPicker: () => void;
   openTrackMenu: (trackId: string, playlistId?: string) => void;
   closeTrackMenu: () => void;
+  openSongShare: (song: SongToShare) => void;
+  closeSongShare: () => void;
   startSelection: (firstId?: string, target?: UiState['selectionTarget']) => void;
   toggleSelected: (id: string) => void;
   selectAll: () => void;
@@ -75,6 +80,7 @@ export const useUi = create<UiState>((set, get) => ({
   playlistSheet: null,
   showPicker: null,
   trackMenu: null,
+  songShare: null,
   selection: null,
   selectionTarget: null,
   visibleIds: [],
@@ -98,6 +104,8 @@ export const useUi = create<UiState>((set, get) => ({
   closeShowPicker: () => set({ showPicker: null }),
   openTrackMenu: (trackId, playlistId) => set({ trackMenu: { trackId, playlistId } }),
   closeTrackMenu: () => set({ trackMenu: null }),
+  openSongShare: (songShare) => set({ songShare }),
+  closeSongShare: () => set({ songShare: null }),
   startSelection: (firstId, target = null) =>
     set({
       selection: firstId ? [firstId] : [],

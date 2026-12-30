@@ -66,3 +66,15 @@ describe('findTrack', () => {
     expect(findTrack(null)).toBeUndefined();
   });
 });
+
+describe('findTrack with a saved suggestion', () => {
+  const copy = { id: 's1', source: 'youtube', sourceRef: 'x', title: 'Saved' } as LocalTrack;
+
+  it('gives the saved copy, also when the temporary one is gone', () => {
+    useLibrary.setState({ tracks: { s1: copy } });
+    useSimilar.setState({ tracks: { 'sg-x': { id: 'sg-x' } } as never });
+    expect(findTrack('sg-x')).toBe(copy);
+    useSimilar.setState({ tracks: {} });
+    expect(findTrack('sg-x')).toBe(copy);
+  });
+});

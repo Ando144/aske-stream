@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   cancelSleep: vi.fn(),
   consent: 'on',
+  player: { mode: 'idle', currentId: null as string | null, isPlaying: false },
   library: {
     order: [] as string[],
     tracks: {} as Record<string, unknown>,
@@ -48,6 +49,7 @@ vi.mock('../src/stores/player', () => ({
       resume: mocks.resume,
       togglePlay: mocks.togglePlay,
       playTracks: mocks.playTracks,
+      ...mocks.player,
     }),
   },
 }));
@@ -107,6 +109,8 @@ describe('useStudy', () => {
     mocks.consent = 'on';
     mocks.volume = 0.8;
     mocks.muted = false;
+    mocks.player = { mode: 'idle', currentId: null, isPlaying: false };
+    mocks.resume.mockClear();
     // Like the real player: the new volume is what the next read returns.
     mocks.setVolume.mockImplementation((v: number) => {
       mocks.volume = v;
@@ -206,5 +210,97 @@ describe('useStudy', () => {
     expect(useStudy.getState().phase).toBe('running');
     expect(mocks.lock.pin).toHaveBeenCalled();
     expect(mocks.lock.scheduleChime).toHaveBeenCalledWith({ endsAt: NOW + 10 * MIN });
+  });
+
+  const song = (isPlaying: boolean) => ({ mode: 'track', currentId: 't1', isPlaying });
+  const playOpts = () => mocks.playTracks.mock.calls[0]![2];
+
+  it('keeps what is playing without touching the list', async () => {
+    mocks.player = song(true);
+    await useStudy.getState().start(25, { kind: 'keep' });
+    expect(mocks.playTracks).not.toHaveBeenCalled();
+    expect(mocks.resume).not.toHaveBeenCalled();
+    expect(useStudy.getState().session?.source).toEqual({ kind: 'keep' });
+    expect(mocks.prefs.get('study-session')).toMatchObject({ source: { kind: 'keep' } });
+  });
+
+  it('resumes a paused song when keeping it', async () => {
+    mocks.player = song(false);
+    await useStudy.getState().start(25, { kind: 'keep' });
+    expect(mocks.playTracks).not.toHaveBeenCalled();
+    expect(mocks.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a radio station even with an empty library', async () => {
+    addTracks(0);
+    mocks.player = { mode: 'radio', currentId: null, isPlaying: true };
+    await useStudy.getState().start(25, { kind: 'keep' });
+    expect(useStudy.getState().phase).toBe('running');
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('with nothing loaded, keep means the last chosen source', async () => {
+    useStudy.setState({ lastChoice: { minutes: 25, source: { kind: 'calm' } } });
+    await useStudy.getState().start(25, { kind: 'keep' });
+    expect(useStudy.getState().session?.source).toEqual({ kind: 'calm' });
+    expect(mocks.playTracks).toHaveBeenCalledTimes(1);
+    expect(playOpts().keepCurrent).toBeFalsy();
+  });
+
+  it('chains another source after the song that plays', async () => {
+    mocks.player = song(true);
+    await useStudy.getState().start(25, { kind: 'library' });
+    expect(playOpts().keepCurrent).toBe(true);
+    expect(mocks.resume).not.toHaveBeenCalled();
+  });
+
+  it('chains after a paused song and resumes it', async () => {
+    mocks.player = song(false);
+    await useStudy.getState().start(25, { kind: 'library' });
+    expect(playOpts().keepCurrent).toBe(true);
+    expect(mocks.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces a radio station with the chosen source', async () => {
+    mocks.player = { mode: 'radio', currentId: null, isPlaying: true };
+    await useStudy.getState().start(25, { kind: 'library' });
+    expect(playOpts().keepCurrent).toBeFalsy();
+  });
+
+  it('does not remember keep as the last source', async () => {
+    useStudy.setState({ lastChoice: { minutes: 25, source: { kind: 'calm' } } });
+    mocks.player = song(true);
+    await useStudy.getState().start(45, { kind: 'keep' });
+    const expected = { minutes: 45, source: { kind: 'calm' } };
+    expect(useStudy.getState().lastChoice).toEqual(expected);
+    expect(mocks.prefs.get('study-last')).toEqual(expected);
+  });
+
+  it('changing the source mid session does not cut the song', async () => {
+    mocks.player = song(true);
+    await useStudy.getState().start(25, { kind: 'keep' });
+    useStudy.getState().changeSource({ kind: 'library' });
+    expect(playOpts().keepCurrent).toBe(true);
+    expect(useStudy.getState().lastChoice.source).toEqual({ kind: 'library' });
+  });
+
+  it('changing to keep does not touch the player', async () => {
+    await useStudy.getState().start(25, { kind: 'library' });
+    mocks.playTracks.mockClear();
+    mocks.player = song(false);
+    useStudy.getState().changeSource({ kind: 'keep' });
+    expect(mocks.playTracks).not.toHaveBeenCalled();
+    expect(mocks.resume).not.toHaveBeenCalled();
+    expect(useStudy.getState().lastChoice.source).toEqual({ kind: 'library' });
+  });
+
+  it('tells which playlist plays', async () => {
+    mocks.library.playlists = [{ id: 'p1', trackIds: ['t0'] }];
+    await useStudy.getState().start(25, { kind: 'playlist', id: 'p1' });
+    expect(playOpts().context).toMatchObject({
+      path: '/playlist/p1',
+      cycleKey: 'study:playlist',
+    });
+    mocks.library.playlists = [];
   });
 });

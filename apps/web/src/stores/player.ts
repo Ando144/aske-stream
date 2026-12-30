@@ -17,7 +17,6 @@ import { pendingSuggestions } from '../similar/mix';
 import { arrangeWithSuggestions } from '../player/reorder';
 import { createAudioControls, createListActions } from '../player/actions';
 import { initVolume } from '../player/gain';
-import { normalizeFor, watchNormalizePref } from '../player/normalizer';
 import { attachAudioEvents } from '../player/audioEvents';
 import { attachCrossfade } from '../player/crossfadeTail';
 import { linkPlayerToLibrary } from '../player/libraryLinks';
@@ -60,8 +59,6 @@ export type { PlayContext, RadioItem };
  * One <audio> element lives for the whole app session. Using a plain media
  * element (no Web Audio graph) is what keeps audio alive in the background on
  * mobile and gives lock-screen controls through the Media Session API.
- * The element has no Web Audio graph: loudness is measured on a copy of the file,
- * and the result only scales audio.volume (see player/gain.ts).
  *
  * Two lists, like a real music app:
  *  - `queue`   — songs the user explicitly queued ("Add to queue", swipe).
@@ -84,7 +81,6 @@ const savedVolume = loadValue<{ volume: number; muted: boolean }>('volume', {
   muted: false,
 });
 initVolume(savedVolume.volume);
-watchNormalizePref();
 audio.muted = savedVolume.muted;
 
 const isPodcast = (id: string | null) => findTrack(id)?.kind === 'podcast';
@@ -304,7 +300,6 @@ export const usePlayer = create<PlayerState>((set, get) => {
     audio.src = src;
     audio.playbackRate = rate;
     audio.defaultPlaybackRate = rate;
-    void normalizeFor(id, src, podcast);
     updateMediaSession();
     persist();
     scheduleRunThrottled();
@@ -539,28 +534,31 @@ export const usePlayer = create<PlayerState>((set, get) => {
     playTracks(ids, startId = null, opts = {}) {
       if (!ids.length) return;
       const shuffle = opts.shuffle ?? (get().shuffle && !opts.context?.fixedOrder);
-      let context: string[];
+      const held = opts.keepCurrent && get().mode === 'track' ? get().currentId : null;
+      const list = held ? [held, ...ids.filter((id) => id !== held)] : [...ids];
+      const first = held ?? startId;
+      let context = list;
       if (shuffle) {
-        context = shuffledOrder(ids, startId, opts.context ?? null);
-      } else if (!startId && savingData()) {
-        context = orderForDataSaver(ids, availableOffline, false);
-      } else {
-        context = [...ids];
+        context = shuffledOrder(list, first, opts.context ?? null);
+      } else if (!first && savingData()) {
+        context = orderForDataSaver(list, availableOffline, false);
       }
-      const index = startId ? Math.max(0, context.indexOf(startId)) : 0;
+      const index = first ? Math.max(0, context.indexOf(first)) : 0;
       rt.consecutiveErrors = 0;
       set({
         ...dropSuggestions(),
         context,
-        original: [...ids],
+        original: list,
         index,
-        currentId: context[index]!,
         fromQueue: false,
-        position: 0,
         contextShuffled: shuffle,
         contextInfo: opts.context ?? null,
-        mode: 'track',
       });
+      if (held) {
+        if (shuffle) recordShufflePlay(held);
+        return persist();
+      }
+      set({ currentId: context[index]!, position: 0, mode: 'track' });
       void loadCurrent(true);
     },
 

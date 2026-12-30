@@ -9,6 +9,8 @@ import {
   filterYoutube,
   h,
   pickFromLibrary,
+  recordKeep,
+  retry,
   toast,
   youtubeCandidates,
 } from './similarStoreMocks';
@@ -434,11 +436,36 @@ describe('keep', () => {
       { quiet: true },
     );
     expect(useSimilar.getState().tracks['sg-A']!.suggestion.keptAt).toBe(NOW);
-    expect(toast).toHaveBeenCalledWith(t('similar.kept'));
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('marks it before the download is queued and only the first time', async () => {
+    useSimilar.setState({ tracks: { 'sg-A': sug('A') } });
+    const kept = useSimilar.getState().keep('sg-A');
+    expect(useSimilar.getState().tracks['sg-A']!.suggestion.keptAt).toBe(NOW);
+    expect(recordKeep).toHaveBeenCalledTimes(1);
+    expect(await kept).toBe(true);
+    await useSimilar.getState().keep('sg-A');
+    expect(recordKeep).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries the failed download instead of queuing another', async () => {
+    h.jobs = [{ id: 'j1', videoId: 'A', status: 'error', createdAt: 1 }];
+    useSimilar.setState({ tracks: { 'sg-A': sug('A') } });
+    await useSimilar.getState().keep('sg-A');
+    expect(retry).toHaveBeenCalledWith('j1');
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('downloads nothing when the library already has it', async () => {
+    h.library.tracks = { s: { id: 's', source: 'youtube', sourceRef: 'A' } };
+    useSimilar.setState({ tracks: { 'sg-A': sug('A') } });
+    expect(await useSimilar.getState().keep('sg-A')).toBe(true);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it('ignores unknown ids', async () => {
-    await useSimilar.getState().keep('sg-nope');
+    expect(await useSimilar.getState().keep('sg-nope')).toBe(false);
     expect(enqueue).not.toHaveBeenCalled();
   });
 });

@@ -357,6 +357,30 @@ None of these has been run yet.
 | Note model, Android version, text size and record a video | Enough to find the cause if it still misbehaves                 |
 | Android 8 or 9, and a tablet in landscape                 | One permission only; the whole screen is visible                |
 
+## To test by hand in v0.26.0
+
+None of these has been run yet. The new crossfade is only tested with simulated players.
+
+**Crossfade** (the main one), with the transition at 4 s and at 12 s, wearing headphones:
+
+1. Listen to five changes in a row: no cut, echo or jump when the next song starts to come in.
+2. Repeat with the screen off, over Bluetooth and with a download running.
+3. Repeat with music on the phone, from Drive and from Cloudflare without a saved copy, also with
+   poor signal.
+4. Just before the mix: pause, skip, seek back and change the volume.
+5. Get a call during the mix. Try with a suggested song as the next one, and on a slow phone.
+
+**Saving a suggested song:** tap the bookmark with and without a playlist playing; choose a
+playlist before the download ends; open the ⋮ menu at each stage; use airplane mode; close the app
+halfway and come back; wait 15 minutes and go back to the song. With the library on the device, in
+Drive and in Cloudflare.
+
+**Study:** start with a song, with a queue, with radio, with the music paused and with nothing on.
+Change the music halfway through a session.
+
+**Sharing:** send a song and a playlist over WhatsApp and open them on another phone without Aske.
+The new shared list page only shows after `npm run deploy:hub`.
+
 ## Send to phone through the Hub
 
 Browsers cannot download from YouTube, so people without Cloudflare (a computer using Drive or

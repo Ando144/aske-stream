@@ -73,7 +73,8 @@ An average song takes about 4 MB, so 10 GB holds around 2,500 songs.
 - Search, sorting, liked songs and playlists, with folders, custom covers, pinning and merging.
 - Queue, shuffle that plays everything once before repeating, repeat and a sleep timer.
 - Swipe to go to the next song or to add a song to the queue.
-- Synced lyrics, even volume between songs and an optional crossfade.
+- Synced lyrics and an optional crossfade between songs.
+- Share a song or a playlist with people who do not use Aske, through YouTube and Spotify links.
 - On "This device", import the audio files you already have. Copy your music from one storage to
   another.
 - Bring playlists from Spotify, or take yours to Spotify or YouTube Music.

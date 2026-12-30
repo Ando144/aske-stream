@@ -15,6 +15,7 @@ import {
   loadAffinity,
   pickFromLibrary,
   recordKeep,
+  retry,
   toast,
   youtubeCandidates,
 } from './similarStoreMocks';
@@ -66,6 +67,7 @@ export function setupSimilarStore() {
     vi.setSystemTime(NOW);
     h.online = true;
     h.kv.clear();
+    h.jobs = [];
     h.pending = { queued: [], current: null, results: [] };
     for (const f of [
       toast,
@@ -79,6 +81,7 @@ export function setupSimilarStore() {
       loadAffinity,
       recordKeep,
       cancel,
+      retry,
     ])
       f.mockClear();
     loadAffinity.mockResolvedValue(null);

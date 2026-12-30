@@ -8,6 +8,7 @@ import { createSharedList, deleteSharedList, hubAvailable, HubError } from '../h
 import { hubErrorText } from '../hub/errors';
 import { songsFromPlaylist } from '../hub/sharedList';
 import { useLibrary } from '../stores/library';
+import { canShareOut, shareOut } from '../share/shareOut';
 import { useSharedLists, type MyShare } from '../stores/sharedLists';
 import { toast } from '../stores/ui';
 import { QrCode } from './QrCode';
@@ -59,17 +60,16 @@ function LinkBlock({ share, name, skipped }: { share: MyShare; name: string; ski
   const t = useT();
   const language = useI18n((s) => s.language);
   const link = hubListLink(HUB_URL, share.id);
-  const canShare = typeof navigator.share === 'function';
+  const canShare = canShareOut();
 
   const send = async () => {
-    if (canShare) {
-      await navigator.share({ text: t('share.shareText', { name }), url: link }).catch(() => {});
-      return;
+    try {
+      const outcome = await shareOut({ text: t('share.shareText', { name }), url: link });
+      if (outcome === 'copied') toast(t('share.copied'));
+    } catch (err) {
+      console.error('Could not share the playlist link', err);
+      toast(t('shareOut.failed'), 'error');
     }
-    await navigator.clipboard.writeText(link).then(
-      () => toast(t('share.copied')),
-      () => toast(t('hub.err.internal_error'), 'error'),
-    );
   };
 
   return (

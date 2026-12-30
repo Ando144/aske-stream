@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useT } from '../../i18n';
-import { useStudy } from '../../stores/study';
+import { usePlayer } from '../../stores/player';
+import { musicLoaded, useStudy } from '../../stores/study';
 import { StudySong } from './StudySong';
 import { TimeRing } from './TimeRing';
 
@@ -10,7 +11,10 @@ export function StudyDone() {
   const lastChoice = useStudy((s) => s.lastChoice);
   const again = () => {
     useStudy.getState().dismissDone();
-    void useStudy.getState().start(lastChoice.minutes, lastChoice.source);
+    const source = musicLoaded(usePlayer.getState())
+      ? ({ kind: 'keep' } as const)
+      : lastChoice.source;
+    void useStudy.getState().start(lastChoice.minutes, source);
   };
   return (
     <div className="page study-done">
