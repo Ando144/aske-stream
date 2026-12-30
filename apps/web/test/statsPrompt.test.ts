@@ -5,7 +5,7 @@ const now = Date.UTC(2026, 11, 16);
 const DAY = 24 * 60 * 60 * 1000;
 const base: PromptContext = {
   consent: 'unset',
-  extra: 'off',
+  detail: 'off',
   snoozeUntil: 0,
   now,
   hasSongs: true,
@@ -21,8 +21,8 @@ describe('shouldPrompt', () => {
     ['on', 'off', false],
     ['off', 'off', false],
     ['off', 'ask', false],
-  ] as const)('consent %s + extra %s -> %s', (consent, extra, expected) => {
-    expect(shouldPrompt({ ...base, consent, extra })).toBe(expected);
+  ] as const)('consent %s + detail %s -> %s', (consent, detail, expected) => {
+    expect(shouldPrompt({ ...base, consent, detail })).toBe(expected);
   });
 
   it('waits until there are songs', () => {
@@ -33,7 +33,7 @@ describe('shouldPrompt', () => {
     expect(shouldPrompt({ ...base, path })).toBe(false);
   });
 
-  it.each([base, { ...base, consent: 'on', extra: 'ask' } as const])(
+  it.each([base, { ...base, consent: 'on', detail: 'ask' } as const])(
     'a question closed without an answer comes back after 3 days ($consent)',
     (ctx) => {
       const snoozeUntil = snoozeFor(now);

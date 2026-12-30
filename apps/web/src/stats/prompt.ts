@@ -6,7 +6,7 @@ const OWN_SHEET_PATHS = ['/recap', '/study', '/settings'];
 
 export interface PromptContext {
   consent: StatsConsent;
-  extra: ExtraConsent;
+  detail: ExtraConsent;
   snoozeUntil: number;
   now: number;
   hasSongs: boolean;
@@ -17,8 +17,7 @@ export function shouldPrompt(ctx: PromptContext): boolean {
   const unanswered =
     ctx.consent === 'unset' ||
     ctx.consent === 'legacy' ||
-    // Same rule as needsExtraAnswer, inlined so this module does not load the store.
-    (ctx.consent === 'on' && ctx.extra === 'ask');
+    (ctx.consent === 'on' && ctx.detail === 'ask');
   return (
     unanswered && ctx.now >= ctx.snoozeUntil && ctx.hasSongs && !OWN_SHEET_PATHS.includes(ctx.path)
   );

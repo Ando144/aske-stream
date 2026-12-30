@@ -63,6 +63,8 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
 tr.clickable { cursor: pointer; }
 tr.clickable:hover td { background: var(--raised); }
 .search { width: 100%; margin-bottom: 10px; }
+.ranges { display: flex; gap: 8px; margin-bottom: 10px; }
+.ranges button[aria-pressed='false'] { background: var(--raised); border-color: var(--line); color: var(--text); }
 .name { display: flex; gap: 10px; align-items: center; min-width: 150px; }
 .art { flex: none; display: grid; place-items: center; width: 30px; height: 30px;
   border-radius: 8px; color: var(--bg);

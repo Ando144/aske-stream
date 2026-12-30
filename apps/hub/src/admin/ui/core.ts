@@ -16,7 +16,9 @@ const BASE = String.raw`'use strict';
     value: (id) => VALUES[id] || id,
   };
   const FEATURES = { radio: 'Radio', podcast: 'Podcasts', jam_host: 'Crear Jam',
-    jam_join: 'Unirse a Jam', study: 'Modo estudio', youtube_download: 'Descargas de YouTube' };
+    jam_join: 'Unirse a Jam', study: 'Modo estudio', youtube_download: 'Descargas de YouTube',
+    similar: 'Encender parecidas', similar_saved: 'Guardar una recomendada', mix: 'Escuchar un mix',
+    share: 'Compartir fuera', widget: 'Widgets', android_auto: 'Android Auto' };
   const AREAS = { play: 'Reproducir', download: 'Descargar', save: 'Guardar' };
   const CAUSES = { offline: 'Sin conexión', network: 'Red', auth: 'Permiso',
     not_found: 'No encontrado', storage_full: 'Almacenamiento lleno', format: 'Formato', youtube_changed: 'YouTube cambió', other: 'Otro' };
@@ -192,13 +194,65 @@ const USER = String.raw`
     return device.model ? device.model + ' · ' + os : os;
   }
 
+  function setupFacts(s) {
+    if (!s) return [];
+    const yes = (on) => (on ? 'Sí' : 'No');
+    return [['Canciones en el dispositivo', fmt.num(s.songs.device)], ['Canciones en Google Drive', fmt.num(s.songs.drive)],
+      ['Canciones en Cloudflare', fmt.num(s.songs.cloudflare)], ['Canciones sin conexión', fmt.num(s.offlineSongs)],
+      ['Transición', s.crossfadeSeconds ? s.crossfadeSeconds + ' s' : 'No'],
+      ['Mixes', yes(s.mixes)], ['Aprende sus gustos', yes(s.learning)]];
+  }
+
+  const RANGES = [30, 90];
+
+  /** Minutes day by day, with buttons to choose how many days. */
+  function dailyMinutes(days) {
+    if (!days) return card('Minutos día a día', el('div', 'No ha aceptado enviar los datos por día.', 'empty'), 'wide');
+    const body = el('div');
+    const buttons = el('div', null, 'ranges');
+    const plot = el('div');
+    let drawn = null;
+    const draw = (count) => {
+      const shown = days.slice(-count);
+      if (drawn) {
+        state.userCharts.splice(state.userCharts.indexOf(drawn), 1);
+        drawn.destroy();
+      }
+      const before = state.userCharts.length;
+      const wasInUser = state.inUser;
+      state.inUser = true;
+      const node = chart({ type: 'bar', labels: shown.map((d) => fmt.day(d.day)),
+        series: [{ label: 'Minutos', data: shown.map((d) => d.minutes) }] });
+      state.inUser = wasInUser;
+      drawn = state.userCharts.length > before ? state.userCharts[before] : null;
+      const total = (key) => shown.reduce((sum, d) => sum + d[key], 0);
+      plot.replaceChildren(node || el('div', 'Sin música en estos días', 'empty'), el('div',
+        fmt.num(total('minutes')) + ' min en ' + shown.filter((d) => d.minutes > 0).length + ' días con música · '
+        + fmt.num(total('plays')) + ' reproducciones · ' + fmt.num(total('skipped')) + ' saltadas · '
+        + fmt.num(total('offlineMinutes')) + ' min sin conexión', 'kpi-note'));
+      for (const button of buttons.children) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.days) === count));
+      }
+    };
+    for (const count of RANGES) {
+      const button = el('button', count + ' días');
+      button.type = 'button';
+      button.dataset.days = count;
+      button.addEventListener('click', () => draw(count));
+      buttons.append(button);
+    }
+    body.append(buttons, plot);
+    draw(RANGES[0]);
+    return card('Minutos día a día', body, 'wide');
+  }
+
   function profileFacts(user) {
-    const rows = [['Alta', fmt.date(user.firstSeen)], ['Último envío', fmt.date(user.lastSeen)],
+    const rows = [['Alta', fmt.date(user.firstSeen)], ['Último envío', fmt.date(user.lastSeen) + ' ' + fmt.time(user.lastSeen)],
       ['Plataforma', fmt.value(user.platform)], ['Versión de la app', user.appVersion]];
     const p = user.profile;
     if (!p) return facts([...rows, ['Perfil', 'Sin permiso ampliado']]);
     const browser = (fmt.value(p.device.browser) + ' ' + p.device.browserVersion).trim();
-    return facts([...rows, ['Dispositivo', deviceName(p.device)], ['Navegador', browser],
+    return facts([...rows, ['Dispositivo', deviceName(p.device)], ['Navegador', browser], ...setupFacts(p.setup),
       ['Idioma', fmt.value(p.language)], ['Guarda en', p.homes.map(fmt.value).join(', ')],
       ['Canciones', fmt.num(p.tracks)], ['Playlists', fmt.num(p.playlists)],
       ['Grupos', fmt.num(p.groups)]]);
@@ -219,6 +273,7 @@ const USER = String.raw`
     const uses = user.habits ? Object.entries(user.habits.features) : [];
     const plays = { label: 'Reproducciones', value: (r) => r.plays, num: true };
     return [
+      dailyMinutes(user.days),
       card('Perfil', profileFacts(user)),
       card('Minutos en 6 meses', chart({ type: 'bar', labels: user.history.map((h) => fmt.month(h.month)),
         series: [{ label: 'Minutos', data: user.history.map((h) => h.minutes) }] })),

@@ -19,6 +19,29 @@ const OVERVIEW = String.raw`'use strict';
       series: [{ label: 'Personas', data: items.map((i) => i.installs) }] });
   }
 
+  function dailyCard(daily) {
+    const last = daily.slice(-30);
+    return card('Día a día (30 días, quien lo comparte)', chart({ type: 'line', dualAxis: true,
+      labels: last.map((d) => fmt.day(d.day)),
+      series: [{ label: 'Minutos', data: last.map((d) => d.minutes) },
+        { label: 'Personas que escuchan', data: last.map((d) => d.listeners) }] }), 'wide');
+  }
+
+  /** People out of a total: [[label, people]]. */
+  function peopleTable(title, rows, total) {
+    const items = rows.map(([label, people]) => ({ label, people }));
+    return card(title, table([
+      { label: 'De ' + fmt.num(total) + ' personas', value: (r) => r.label },
+      { label: 'Personas', value: (r) => r.people, num: true },
+      { label: 'Parte', value: (r) => r.people / total, num: true, render: (r) => fmt.percent(r.people / total) },
+    ], total ? items : []));
+  }
+
+  function firstSteps(f) {
+    return peopleTable('Primeros pasos', [['Tienen canciones', f.songs], ['Tienen playlists', f.playlists],
+      ['Han escuchado algo (90 días)', f.listened], ['Han vuelto otro día', f.cameBack]], f.reporting);
+  }
+
   function resumen(stats, box) {
     const o = stats.overview;
     const months = stats.timeline;
@@ -35,6 +58,8 @@ const OVERVIEW = String.raw`'use strict';
         labels: months.map((m) => fmt.month(m.month)),
         series: [{ label: 'Minutos', data: months.map((m) => m.minutes) },
           { label: 'Usuarios activos', data: months.map((m) => m.activeUsers) }] }), 'wide'),
+      dailyCard(stats.daily),
+      firstSteps(stats.firstSteps),
       card('Plataformas', counts('doughnut', stats.byPlatform, fmt.value)),
       card('Versiones de la app', counts('bar', stats.byVersion, String)),
     );
@@ -94,6 +119,9 @@ const OVERVIEW = String.raw`'use strict';
       ...habitCards(habits),
       spread('Canciones en la biblioteca', lib.tracks, lib.reporting),
       spread('Playlists en la biblioteca', lib.playlists, lib.reporting),
+      card('Canciones guardadas en cada sitio', chart({ type: 'bar',
+        labels: Object.keys(stats.setup.songs).map(fmt.value),
+        series: [{ label: 'Canciones', data: Object.values(stats.setup.songs) }] })),
       card('Dónde guardan la música', counts('doughnut', lib.homes, fmt.value), 'third'),
       card('Idioma', counts('doughnut', lib.languages, fmt.value), 'third'),
       card('Grupos por persona', counts('doughnut', lib.groups, String), 'third'),
@@ -118,6 +146,9 @@ const OVERVIEW = String.raw`'use strict';
         } },
         { label: 'Mes anterior', value: (f) => f.uses.previous, num: true },
       ], used ? items : []), 'wide'),
+      peopleTable('Ajustes encendidos', [['Canciones sin conexión', stats.setup.offline],
+        ['Transición entre canciones', stats.setup.crossfade], ['Mixes', stats.setup.mixes],
+        ['Aprender sus gustos', stats.setup.learning]], stats.setup.reporting),
     );
   }
 
@@ -131,6 +162,12 @@ const OVERVIEW = String.raw`'use strict';
       card('Fallos por día', chart({ type: 'line', stacked: true, labels: byDay.map((d) => fmt.day(d.day)),
         series: ['play', 'download', 'save'].map((k) => ({ label: fmt.area(k),
           data: byDay.map((d) => d[k]) })) }), 'wide'),
+      card('Descargas y guardados que salen bien (30 días)', table([
+        { label: 'Qué', value: (r) => fmt.area(r.kind) }, { label: 'Versión', value: (r) => r.appVersion },
+        { label: 'Bien', value: (r) => r.ok, num: true }, { label: 'Fallos', value: (r) => r.failed, num: true },
+        { label: 'Éxito', value: (r) => r.ok / (r.ok + r.failed), num: true,
+          render: (r) => (r.ok + r.failed ? fmt.percent(r.ok / (r.ok + r.failed)) : '—') },
+      ], stats.success), 'wide'),
       card('Por versión (30 días)', table([
         { label: 'Qué falló', value: (r) => fmt.area(r.kind) },
         { label: 'Versión', value: (r) => r.appVersion }, times,

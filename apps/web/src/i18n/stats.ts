@@ -52,13 +52,16 @@ export const statsEn = {
   'stats.consent.bodyLegacy':
     'Your Recap stays as it is and, if you accept, you will also send us anonymous usage data.',
   'stats.consent.privacy': 'Privacy policy',
-  'stats.consent.extraTitle': 'Send us a bit more?',
-  'stats.consent.extraBody':
-    'Will you also send us, anonymously, which features you use, your type of phone and what times you listen?',
-  'stats.consent.extraAccept': 'Yes, send it',
-  'stats.consent.extraDecline': 'No, only what I sent before',
-  'stats.settings.extra': 'Only the basic data is sent right now.',
-  'stats.settings.extraButton': 'See the new data',
+  'stats.consent.updateTitle': 'We have updated the privacy policy',
+  'stats.consent.updateBody':
+    'If you accept, you will also send us, anonymously, how much and when you listen, which features you use, your type of phone, where you keep your music and whether downloads go well. Never your name or which song you play each day.',
+  'stats.consent.updateChoice':
+    'If you turn off the Recap, what you sent is deleted and your history stays here. If you close this, nothing changes.',
+  'stats.consent.updateAccept': 'Accept',
+  'stats.consent.updateDecline': 'Turn off the Recap',
+  'stats.settings.extra':
+    'You have not accepted the updated privacy policy yet: nothing new is sent.',
+  'stats.settings.extraButton': 'See what changes',
   'stats.settings.legacy':
     'Your Recap is still on and nothing is sent until you answer a new question.',
   'stats.settings.legacyButton': 'Read and answer',
@@ -122,13 +125,16 @@ export const statsEs: Record<keyof typeof statsEn, string> = {
   'stats.consent.bodyLegacy':
     'Tu Recap sigue igual y, si aceptas, también nos enviarás datos de uso anónimos.',
   'stats.consent.privacy': 'Política de privacidad',
-  'stats.consent.extraTitle': '¿Nos envías algún dato más?',
-  'stats.consent.extraBody':
-    '¿Nos envías también, de forma anónima, qué funciones usas, tu tipo de móvil y a qué horas escuchas?',
-  'stats.consent.extraAccept': 'Sí, enviarlos',
-  'stats.consent.extraDecline': 'No, solo lo de antes',
-  'stats.settings.extra': 'Ahora solo se envían los datos básicos.',
-  'stats.settings.extraButton': 'Ver los datos nuevos',
+  'stats.consent.updateTitle': 'Hemos actualizado la política de privacidad',
+  'stats.consent.updateBody':
+    'Si aceptas, también nos enviarás, de forma anónima, cuánto y cuándo escuchas, qué funciones usas, tu tipo de móvil, dónde guardas la música y si las descargas salen bien. Nunca tu nombre ni qué canción pones cada día.',
+  'stats.consent.updateChoice':
+    'Si apagas el Recap, se borra lo que enviaste y tu historial se queda aquí. Si cierras esto, no cambia nada.',
+  'stats.consent.updateAccept': 'Aceptar',
+  'stats.consent.updateDecline': 'Apagar el Recap',
+  'stats.settings.extra':
+    'Aún no has aceptado la nueva política de privacidad: no se envía nada nuevo.',
+  'stats.settings.extraButton': 'Ver qué cambia',
   'stats.settings.legacy':
     'Tu Recap sigue encendido y no se envía nada hasta que respondas a una pregunta nueva.',
   'stats.settings.legacyButton': 'Leer y responder',
@@ -194,13 +200,16 @@ export const statsEu: Record<keyof typeof statsEn, string> = {
   'stats.consent.bodyLegacy':
     'Zure Recap-ak berdin jarraitzen du eta, onartzen baduzu, erabilera-datu anonimoak ere bidaliko dizkiguzu.',
   'stats.consent.privacy': 'Pribatutasun-politika',
-  'stats.consent.extraTitle': 'Datu gehiagoren bat bidaliko diguzu?',
-  'stats.consent.extraBody':
-    'Modu anonimoan bidaliko diguzu ere zein funtzio erabiltzen dituzun, zer mugikor mota duzun eta zer ordutan entzuten duzun?',
-  'stats.consent.extraAccept': 'Bai, bidali',
-  'stats.consent.extraDecline': 'Ez, lehengoa bakarrik',
-  'stats.settings.extra': 'Orain oinarrizko datuak bakarrik bidaltzen dira.',
-  'stats.settings.extraButton': 'Ikusi datu berriak',
+  'stats.consent.updateTitle': 'Pribatutasun-politika eguneratu dugu',
+  'stats.consent.updateBody':
+    'Onartzen baduzu, modu anonimoan hau ere bidaliko diguzu: zenbat eta noiz entzuten duzun, zein funtzio erabiltzen dituzun, zer mugikor mota duzun, non gordetzen duzun musika eta deskargak ondo ateratzen diren. Inoiz ez zure izena, ezta egun bakoitzean zein abesti jartzen duzun ere.',
+  'stats.consent.updateChoice':
+    'Recap-a itzaltzen baduzu, bidalitakoa ezabatuko da eta zure historiala hemen geratuko da. Hau ixten baduzu, ez da ezer aldatuko.',
+  'stats.consent.updateAccept': 'Onartu',
+  'stats.consent.updateDecline': 'Itzali Recap-a',
+  'stats.settings.extra':
+    'Oraindik ez duzu pribatutasun-politika berria onartu: ez da ezer berririk bidaltzen.',
+  'stats.settings.extraButton': 'Ikusi zer aldatzen den',
   'stats.settings.legacy':
     'Zure Recap-ak piztuta jarraitzen du eta ez da ezer bidaltzen galdera berri bati erantzun arte.',
   'stats.settings.legacyButton': 'Irakurri eta erantzun',

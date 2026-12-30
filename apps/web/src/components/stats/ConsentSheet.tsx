@@ -4,9 +4,12 @@ import { useStats } from '../../stores/stats';
 import { Sheet } from '../Sheet';
 
 function answer(accepted: boolean): void {
-  const { consent, setEnabled, setExtra } = useStats.getState();
-  if (consent === 'on') setExtra(accepted);
-  else if (accepted) void setEnabled(true);
+  const { consent, setEnabled, acceptUpdate } = useStats.getState();
+  if (consent === 'on') {
+    if (accepted) acceptUpdate();
+    // The history stays on the device: nobody loses it because of a policy change.
+    else void setEnabled(false, { keepHistory: true });
+  } else if (accepted) void setEnabled(true);
   // Someone already off has nothing to refuse, and must not lose a history they kept.
   else if (consent !== 'off') void setEnabled(false, { keepHistory: consent === 'legacy' });
 }
@@ -14,10 +17,10 @@ function answer(accepted: boolean): void {
 function textKeys(consent: string) {
   if (consent === 'on') {
     return {
-      title: 'stats.consent.extraTitle',
-      body: 'stats.consent.extraBody',
-      accept: 'stats.consent.extraAccept',
-      decline: 'stats.consent.extraDecline',
+      title: 'stats.consent.updateTitle',
+      body: 'stats.consent.updateBody',
+      accept: 'stats.consent.updateAccept',
+      decline: 'stats.consent.updateDecline',
     } as const;
   }
   return {
@@ -30,11 +33,12 @@ function textKeys(consent: string) {
 
 /**
  * The statistics question: the full one (Recap and anonymous sending) or, for someone who
- * already accepted, the one about the extended data. Closing it is not an answer.
+ * already accepted, the one about the updated policy. Closing it is not an answer.
  */
 export function ConsentSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const keys = textKeys(useStats((s) => s.consent));
+  const consent = useStats((s) => s.consent);
+  const keys = textKeys(consent);
   const reply = (accepted: boolean) => {
     // Answer first, so whoever handles the close can tell an answer from a dismissal.
     answer(accepted);
@@ -45,6 +49,7 @@ export function ConsentSheet({ onClose }: { onClose: () => void }) {
       <div className="sheet-body">
         <h2>{t(keys.title)}</h2>
         <p className="muted">{t(keys.body)}</p>
+        {consent === 'on' && <p className="muted">{t('stats.consent.updateChoice')}</p>}
         <p>
           <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
             {t('stats.consent.privacy')}

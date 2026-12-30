@@ -1,4 +1,5 @@
 import {
+  TELEMETRY_DETAIL_FEATURES,
   TELEMETRY_EXTRA_LIMITS as LIMIT,
   TELEMETRY_FEATURES,
   type TelemetryFeature,
@@ -10,8 +11,10 @@ import { useDownloads, type JobStatus } from '../stores/downloads';
 import { useJam } from '../stores/jam';
 import { useLibrary } from '../stores/library';
 import { usePlayer } from '../stores/player';
-import { maySendExtra, useStats } from '../stores/stats';
+import { useKeep } from '../stores/keep';
+import { detailAllowed, maySendExtra, useStats } from '../stores/stats';
 import { useStudy } from '../stores/study';
+import { countSuccess } from './detail';
 
 type FeatureCounts = Partial<Record<TelemetryFeature, number>>;
 
@@ -43,6 +46,8 @@ function readMonths(now: number): Record<string, FeatureCounts> {
 export function countFeature(feature: TelemetryFeature, now: number = Date.now()): void {
   const { consent, extra } = useStats.getState();
   if (!maySendExtra(consent, extra)) return;
+  if ((TELEMETRY_DETAIL_FEATURES as readonly string[]).includes(feature) && !detailAllowed())
+    return;
   const months = readMonths(Date.now());
   const month = monthKeyOfPeriod(currentPeriod('month', now));
   const counts = months[month] ?? {};
@@ -56,6 +61,26 @@ export function featureCountsFor(month: string): FeatureCounts {
 
 export function clearFeatureCounts(): void {
   savePref(KEY, {});
+}
+
+const isMix = (path: string | undefined) => !!path?.startsWith('/mix/');
+
+function watchSuggestions(): () => void {
+  const stopPlayer = usePlayer.subscribe((s, prev) => {
+    if (s.similarOn && !prev.similarOn) countFeature('similar');
+    if (isMix(s.contextInfo?.path) && s.contextInfo?.path !== prev.contextInfo?.path) {
+      countFeature('mix');
+    }
+  });
+  const stopKeep = useKeep.subscribe((s, prev) => {
+    if (s.sending === prev.sending) return;
+    const added = Object.keys(s.sending).filter((videoId) => !prev.sending[videoId]);
+    added.forEach(() => countFeature('similar_saved'));
+  });
+  return () => {
+    stopPlayer();
+    stopKeep();
+  };
 }
 
 function watchPlayer(): () => void {
@@ -94,22 +119,28 @@ const DOWNLOADED: readonly JobStatus[] = ['downloaded', 'saving', 'done'];
 
 function watchDownloads(): () => void {
   const counted = new Set<string>();
+  const saved = new Set<string>();
   return useDownloads.subscribe((s, prev) => {
     if (s.jobs === prev.jobs) return;
     const before = new Map(prev.jobs.map((job) => [job.id, job.status]));
     for (const job of s.jobs) {
       if (job.status !== 'downloaded' && job.status !== 'done') continue;
       const previous = before.get(job.id);
+      if (previous && previous !== 'done' && job.status === 'done' && !saved.has(job.id)) {
+        saved.add(job.id);
+        countSuccess('save');
+      }
       // Jobs restored from storage have no previous status: they are not new downloads.
       if (!previous || DOWNLOADED.includes(previous) || counted.has(job.id)) continue;
       counted.add(job.id);
       countFeature('youtube_download');
+      countSuccess('download');
     }
   });
 }
 
 /** Counts uses of the measured features from store changes. Returns an unsubscribe. */
 export function startUsageWatch(): () => void {
-  const stops = [watchPlayer(), watchJam(), watchStudy(), watchDownloads()];
+  const stops = [watchPlayer(), watchJam(), watchStudy(), watchDownloads(), watchSuggestions()];
   return () => stops.forEach((stop) => stop());
 }

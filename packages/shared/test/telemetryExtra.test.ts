@@ -55,6 +55,12 @@ describe('sanitizeTelemetryExtra', () => {
       'jam_join',
       'study',
       'youtube_download',
+      'similar',
+      'similar_saved',
+      'mix',
+      'share',
+      'widget',
+      'android_auto',
     ]);
     expect(TELEMETRY_ERROR_CAUSES).toEqual([
       'offline',

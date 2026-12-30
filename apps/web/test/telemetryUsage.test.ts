@@ -9,11 +9,12 @@ vi.mock('../src/lib/storage', () => ({
   savePref: (key: string, value: unknown) => void h.prefs.set(key, value),
 }));
 vi.mock('../src/stores/stats', () => {
-  stores.stats = create(() => ({ consent: 'on', extra: 'on' }));
+  stores.stats = create(() => ({ consent: 'on', extra: 'on', detail: 'on' }));
   return {
     useStats: stores.stats,
     maySendTelemetry: (c: string) => c === 'on',
     maySendExtra: (c: string, e: string) => c === 'on' && e === 'on',
+    detailAllowed: () => stores.stats.getState().detail === 'on',
   };
 });
 vi.mock('../src/stores/player', () => {
@@ -25,6 +26,10 @@ vi.mock('../src/stores/library', () => {
     tracks: { p1: { kind: 'podcast' }, p2: { kind: 'podcast' }, s1: { kind: 'music' } },
   }));
   return { useLibrary: stores.library };
+});
+vi.mock('../src/stores/keep', () => {
+  stores.keep = create(() => ({ sending: {} }));
+  return { useKeep: stores.keep };
 });
 vi.mock('../src/stores/jam', () => {
   stores.jam = create(() => ({ session: null }));
@@ -46,6 +51,7 @@ import {
   takeErrorCounts,
   takeErrorDetails,
 } from '../src/telemetry/errors';
+import { takeSuccesses } from '../src/telemetry/detail';
 import {
   clearFeatureCounts,
   countFeature,
@@ -60,7 +66,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   h.prefs.clear();
-  stores.stats.setState({ consent: 'on', extra: 'on' });
+  stores.stats.setState({ consent: 'on', extra: 'on', detail: 'on' });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -251,5 +257,41 @@ describe('error details', () => {
     countError('play');
     clearErrorDetails();
     expect(takeErrorDetails()).toEqual([]);
+  });
+});
+
+describe('data of the updated policy', () => {
+  let stop: () => void;
+  beforeEach(() => {
+    stores.player.setState({ similarOn: false, contextInfo: null });
+    stores.keep.setState({ sending: {} });
+    stores.downloads.setState({ jobs: [] });
+    stop = startUsageWatch();
+  });
+  afterEach(() => stop());
+
+  const useEverything = () => {
+    stores.player.setState({ similarOn: true });
+    stores.player.setState({ contextInfo: { path: '/mix/daily' } });
+    stores.player.setState({ position: 3 });
+    stores.keep.setState({ sending: { v1: true } });
+    stores.keep.setState({ sending: {} });
+    for (const status of ['downloading', 'downloaded', 'saving', 'done']) {
+      stores.downloads.setState({ jobs: [{ id: 'j1', status }] });
+    }
+  };
+
+  it('counts each use, download and save once', () => {
+    useEverything();
+    expect(counts()).toEqual({ similar: 1, mix: 1, similar_saved: 1, youtube_download: 1 });
+    expect(takeSuccesses()).toEqual({ download: 1, save: 1 });
+    expect(takeSuccesses()).toEqual({});
+  });
+
+  it.each(['ask', 'off'])('counts none of it with the answer in "%s"', (detail) => {
+    stores.stats.setState({ detail });
+    useEverything();
+    expect(counts()).toEqual({ youtube_download: 1 });
+    expect(takeSuccesses()).toEqual({});
   });
 });

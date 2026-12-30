@@ -6,7 +6,14 @@ import { hubAvailable, hubFetch } from '../hub/client';
 import { loadValue, savePref } from '../lib/storage';
 import { isNative } from '../native/platform';
 import { currentPeriod, shiftPeriod, type PlayRecord, type RecapPeriod } from '../stats/recap';
-import { getStatsRepo, maySendExtra, maySendTelemetry, useStats } from '../stores/stats';
+import {
+  detailAllowed,
+  getStatsRepo,
+  maySendExtra,
+  maySendTelemetry,
+  useStats,
+} from '../stores/stats';
+import { buildDays, detailFrom, restoreSuccesses, takeSuccesses } from './detail';
 import {
   clearErrorDetails,
   restoreErrorCounts,
@@ -23,6 +30,7 @@ const LAST_KEY = 'telemetry-last';
 const PENDING_KEY = 'telemetry-erase-pending';
 const SINCE_KEY = 'telemetry-since';
 const EXTRA_SINCE_KEY = 'telemetry-extra-since';
+const DETAIL_SINCE_KEY = 'telemetry-detail-since';
 const SENT_LISTENS_KEY = 'telemetry-sent-listens';
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 
@@ -128,13 +136,29 @@ async function profileIfAllowed() {
   }
 }
 
-async function collect(periods: RecapPeriod[]) {
+/** Never from before any of the three yeses. */
+async function daysToSend(now: number) {
+  const from = detailFrom(loadValue<number | null>(LAST_KEY, null), now);
+  const stored = await getStatsRepo().listBetween(from, now + 1);
+  const since = Math.max(
+    ...[SINCE_KEY, EXTRA_SINCE_KEY, DETAIL_SINCE_KEY].map((key) => consentedSince(key)),
+  );
+  return buildDays(stored.filter((r) => r.startedAt >= since));
+}
+
+async function collect(periods: RecapPeriod[], now: number) {
   const records = await recordsFor(periods);
+  const days = detailAllowed() ? await daysToSend(now) : [];
   const profile = await profileIfAllowed();
   // Built after the last await, so it reflects the permission as it is now.
   const extra: TelemetryExtra | null =
     profile && maySendExtraNow()
-      ? { profile, habits: habitsFor(records, periods), errors: [] }
+      ? {
+          profile,
+          habits: habitsFor(records, periods),
+          errors: [],
+          ...(detailAllowed() && { detail: { days, successes: {} } }),
+        }
       : null;
   const listens = fingerprintOf(records, periods[0]!);
   return { months: monthsFor(records, periods), extra, listens };
@@ -147,6 +171,17 @@ function restoreAfterFailure(sent: TelemetryReport, extraSince: number | null): 
   // A different date means it was switched off and on again: those details were withdrawn.
   if (loadValue<number | null>(EXTRA_SINCE_KEY, null) !== extraSince) return;
   restoreErrorDetails(sent.extra.errors);
+  if (sent.extra.detail) restoreSuccesses(sent.extra.detail.successes);
+}
+
+/** Takes what is counted since the last report, so that it is not sent twice. */
+function withCounts(extra: TelemetryExtra): TelemetryExtra {
+  const { detail } = extra;
+  return {
+    ...extra,
+    errors: takeErrorDetails(),
+    ...(detail && { detail: { ...detail, successes: takeSuccesses() } }),
+  };
 }
 
 async function post(months: MonthStats[], extra: TelemetryExtra | null): Promise<void> {
@@ -157,7 +192,7 @@ async function post(months: MonthStats[], extra: TelemetryExtra | null): Promise
     platform: isNative ? 'android' : 'web',
     months,
     errors: takeErrorCounts(),
-    ...(extra && { extra: { ...extra, errors: takeErrorDetails() } }),
+    ...(extra && { extra: withCounts(extra) }),
   };
   try {
     await hubFetch('/telemetry', {
@@ -190,7 +225,7 @@ async function report(): Promise<void> {
   const now = Date.now();
   const periods = await periodsToSend(now);
   if (!periods) return;
-  const { months, extra, listens } = await collect(periods);
+  const { months, extra, listens } = await collect(periods, now);
   // The permission may have been withdrawn while the history or the profile was being read.
   if (!maySendNow()) return;
   await post(months, extra);
@@ -208,6 +243,8 @@ function forgetExtra(): void {
   clearFeatureCounts();
   clearErrorDetails();
   savePref(EXTRA_SINCE_KEY, null);
+  takeSuccesses();
+  savePref(DETAIL_SINCE_KEY, null);
 }
 
 function withdraw(): void {
@@ -218,7 +255,7 @@ function withdraw(): void {
   void enqueue(erase);
 }
 
-type Permissions = Pick<ReturnType<typeof useStats.getState>, 'consent' | 'extra'>;
+type Permissions = Pick<ReturnType<typeof useStats.getState>, 'consent' | 'extra' | 'detail'>;
 
 function onPermissionChange(now: Permissions, before: Permissions): void {
   const consentGiven = now.consent === 'on' && before.consent !== 'on';
@@ -226,11 +263,13 @@ function onPermissionChange(now: Permissions, before: Permissions): void {
   const extraGiven =
     maySendExtra(now.consent, now.extra) && !maySendExtra(before.consent, before.extra);
   const extraLost = consentLost || (now.extra === 'off' && before.extra !== 'off');
+  const detailGiven = now.detail === 'on' && before.detail !== 'on';
   if (extraLost) forgetExtra();
   if (consentLost) withdraw();
   if (consentGiven) savePref(SINCE_KEY, Date.now());
   if (extraGiven) savePref(EXTRA_SINCE_KEY, Date.now());
-  if (consentGiven || extraGiven) void maybeReport();
+  if (detailGiven) savePref(DETAIL_SINCE_KEY, Date.now());
+  if (consentGiven || extraGiven || detailGiven) void maybeReport();
 }
 
 function eraseLeftovers(): void {

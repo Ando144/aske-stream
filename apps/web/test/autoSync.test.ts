@@ -52,6 +52,7 @@ const lib = vi.hoisted(() => {
   };
 });
 
+vi.mock('../src/telemetry/usage', () => ({ countFeature: vi.fn() }));
 vi.mock('../src/stores/player', () => ({ usePlayer: player.store }));
 vi.mock('../src/stores/library', () => ({ useLibrary: lib.store }));
 vi.mock('../src/stores/similar', () => ({

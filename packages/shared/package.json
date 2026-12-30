@@ -21,6 +21,7 @@
     "./spotify/types": "./src/spotify/types.ts",
     "./spotify/zip": "./src/spotify/zip.ts",
     "./telemetry": "./src/telemetry.ts",
+    "./telemetryDetail": "./src/telemetryDetail.ts",
     "./telemetryExtra": "./src/telemetryExtra.ts",
     "./version": "./src/version.ts",
     "./workerFeatures": "./src/workerFeatures.ts",

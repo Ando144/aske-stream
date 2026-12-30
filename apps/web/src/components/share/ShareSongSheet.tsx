@@ -7,6 +7,7 @@ import { SpotifyLogo, YtMusicLogo } from '../art/AppLogos';
 import { Sheet } from '../Sheet';
 import { SongThumb } from '../SongThumb';
 import '../../socialCovers.css';
+import { countFeature } from '../../telemetry/usage';
 
 function ShareButton({ logo, label, url }: { logo: ReactNode; label: string; url: string }) {
   const t = useT();
@@ -21,6 +22,7 @@ function ShareButton({ logo, label, url }: { logo: ReactNode; label: string; url
     try {
       const outcome = await shareOut({ text, url });
       if (outcome === 'dismissed') return;
+      countFeature('share');
       if (outcome === 'copied') toast(t('share.copied'));
       useUi.getState().closeSongShare();
     } catch (err) {

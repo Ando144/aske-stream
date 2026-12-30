@@ -32,6 +32,7 @@ npm run db:migrate:local
 | `v25_reorder.py`                        | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v26_study.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v27_keep_share.py`                     | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v28_stats_update.py`                   | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -89,6 +90,11 @@ playlist before the download ends, a failed download and the second try, and 100
 three dots on a suggestion (not saved, saving and saved), sharing a song or a playlist link, and a shared
 list opened before the app is set up. It answers the Hub itself, looks for cut texts in the three
 languages at 360 px with large text, and saves screenshots to `shots/shots27/`.
+
+`v28_stats_update.py` checks the notice about the updated privacy policy for someone who had accepted the
+statistics: nothing new is sent before the answer, closing it changes nothing, accepting starts the new
+data and turning the Recap off deletes what was sent but keeps the history. It saves screenshots to
+`shots/shots28/`.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

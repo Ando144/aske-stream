@@ -6,6 +6,7 @@ import type { PlayContext } from '../player/types';
 import { useLibrary } from '../stores/library';
 import { usePlayer } from '../stores/player';
 import { toast } from '../stores/ui';
+import { countFeature } from '../telemetry/usage';
 
 export interface WidgetLaunchDeps {
   player: {
@@ -84,6 +85,7 @@ export function startWidgetLaunch(navigate: (p: string) => void): () => void {
   const cancels = new Set<() => void>();
   const handle = (cmd: WidgetCommand) => {
     if (stopped) return;
+    countFeature('widget');
     const run = () => applyWidgetCommand(cmd, liveDeps(navigate));
     if (cmd === 'play' || cmd === 'shuffle') cancels.add(whenLibraryLoaded(run));
     else run();

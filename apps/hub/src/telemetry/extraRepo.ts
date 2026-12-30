@@ -1,4 +1,5 @@
 import type { TelemetryErrorKind } from '@aske/shared/telemetry';
+import { D1TelemetryDetailRepo } from './detailRepo';
 import type {
   TelemetryErrorCause,
   TelemetryErrorDetail,
@@ -57,6 +58,9 @@ export class D1TelemetryExtraRepo {
       this.profileStatement(hash, extra.profile, now),
       ...extra.habits.map((habits) => this.habitsStatement(hash, habits, now)),
       ...this.detailStatements(hash, day, version, extra.errors),
+      ...(extra.detail
+        ? new D1TelemetryDetailRepo(this.db).statements(hash, day, version, extra.detail)
+        : []),
     ]);
   }
 

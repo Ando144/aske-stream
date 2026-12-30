@@ -171,13 +171,15 @@ month against the previous one. Installs appear as «Usuario N»; a number is ne
 panel has five tabs:
 
 - **Resumen:** installs, active and new installs, minutes, plays, versions and platforms.
-- **Usuarios:** system, browser and Android models, and a card per install.
+- **Usuarios:** system, browser and Android models, and a card per install, with its minutes day by
+  day (30 or 90 days).
 - **Música:** top songs and artists, listening hours and days, sessions and library sizes.
 - **Funciones:** uses of radio, podcasts, Jams, study mode and YouTube downloads.
 - **Errores:** failures per day, per version and per cause.
 
 Device, library, habits, feature uses and failure causes come only from people who also accepted
-the extended statistics. The rest show as installs without a profile.
+the extended statistics. The rest show as installs without a profile. The «detail» data only comes
+from people who accepted the privacy policy update of the v0.26.0.
 
 ### What it stores, and for how long
 
@@ -189,6 +191,9 @@ the extended statistics. The rest show as installs without a profile.
 | Extended: device, library size, language, storage, groups   | As long as the install exists |
 | Extended: listening hours, sessions, feature uses per month | 13 months                     |
 | Extended: failure causes per day                            | 90 days                       |
+| Detail: minutes, plays and skips per day                    | 90 days                       |
+| Detail: downloads and saves that end well, per day          | 90 days                       |
+| Detail: songs in each place and settings                    | As long as the install exists |
 
 Turning the statistics off deletes all of it for that install.
 
@@ -201,7 +206,7 @@ A missing or wrong key gives 401; after 10 failures in an hour from the same IP,
 
 To open it in production:
 
-1. Apply the migrations up to `apps/hub/migrations/0007_telemetry_extra.sql` with
+1. Apply the migrations up to `apps/hub/migrations/0010_telemetry_detail.sql` with
    `npm run hub:migrate:remote`, **before** deploying the Hub.
 2. Generate a key with `openssl rand -hex 32` and keep it in your password manager.
 3. Save it as a secret: `npx wrangler secret put ADMIN_KEY --config apps/hub/wrangler.jsonc`.

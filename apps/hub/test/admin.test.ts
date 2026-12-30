@@ -347,7 +347,7 @@ describe('admin stats with extended data', () => {
     expect(result.library.tracks).toEqual({ avg: 0, median: 0, max: 0 });
   });
 
-  it('lists the 6 features, even with no uses', async () => {
+  it('lists every feature, even with no uses', async () => {
     const { repo } = setup();
     await repo.upsertInstall('a', 'web', '0.10.0', NOW);
     await repo.upsertInstall('b', 'web', '0.10.0', NOW);
@@ -367,6 +367,12 @@ describe('admin stats with extended data', () => {
       feature('jam_join', 0, 0, 0),
       feature('study', 1, 0, 1),
       feature('youtube_download', 0, 0, 0),
+      feature('similar', 0, 0, 0),
+      feature('similar_saved', 0, 0, 0),
+      feature('mix', 0, 0, 0),
+      feature('share', 0, 0, 0),
+      feature('widget', 0, 0, 0),
+      feature('android_auto', 0, 0, 0),
     ]);
   });
 });

@@ -11,6 +11,7 @@ import { isNative } from '../native/platform';
 import { resolveCoverDataUrl } from '../storage/media';
 import { useLibrary } from '../stores/library';
 import { usePlayer } from '../stores/player';
+import { countFeature } from '../telemetry/usage';
 import { buildAutoTree, likedTracks, parseMediaId, type AutoTarget } from './tree';
 
 const TREE_DEBOUNCE_MS = 1000;
@@ -168,6 +169,7 @@ export function startAutoSync(deps: Deps = {}): () => void {
   const unAction = bridge.onAction(handleAutoAction);
   const unConnection = bridge.onConnection((connected) => {
     if (!connected) return;
+    countFeature('android_auto');
     pushTree();
     pushNowPlaying();
     pushPlayback();

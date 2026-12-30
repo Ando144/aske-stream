@@ -15,6 +15,7 @@ import {
   type TelemetryHabits,
   type TelemetryProfile,
 } from './telemetryExtra';
+import type { TelemetryDay, TelemetrySetup, TelemetrySuccessKind } from './telemetryDetail';
 
 export const TELEMETRY_LIMITS = {
   bodyMaxBytes: 32 * 1024,
@@ -78,6 +79,8 @@ export interface AdminUser {
   profile: TelemetryProfile | null;
   /** Of the chosen month. */
   habits: TelemetryHabits | null;
+  /** 90 days, oldest first; null = has not accepted the detailed data. */
+  days: TelemetryDay[] | null;
 }
 
 export interface AdminHabits {
@@ -148,6 +151,27 @@ export interface AdminStats {
     byVersion: { kind: TelemetryErrorKind; appVersion: string; count: number }[];
     /** Last 30 days. */
     byCause: { area: TelemetryErrorKind; cause: TelemetryErrorCause; count: number }[];
+  };
+  /** 90 days, zero-filled, only from people who accepted the detailed data. */
+  daily: { day: string; minutes: number; listeners: number }[];
+  /** Last 30 days, newest version first. */
+  success: { kind: TelemetrySuccessKind; appVersion: string; ok: number; failed: number }[];
+  /** People, of the `reporting` ones. */
+  firstSteps: {
+    reporting: number;
+    songs: number;
+    playlists: number;
+    listened: number;
+    cameBack: number;
+  };
+  setup: {
+    reporting: number;
+    songs: TelemetrySetup['songs'];
+    /** People with each of these on. */
+    offline: number;
+    crossfade: number;
+    mixes: number;
+    learning: number;
   };
   /** Ordered by label. */
   users: AdminUser[];

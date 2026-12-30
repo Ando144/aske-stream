@@ -30,6 +30,7 @@ vi.mock('../src/telemetry/usage', async () => {
   };
 });
 
+import { countSuccess, takeSuccesses } from '../src/telemetry/detail';
 import { countError, takeErrorDetails } from '../src/telemetry/errors';
 import { readInstallKey } from '../src/telemetry/installKey';
 import { maybeReport, startTelemetry, waitForTelemetry } from '../src/telemetry/report';
@@ -82,7 +83,7 @@ beforeEach(async () => {
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
   vi.stubGlobal('navigator', { onLine: true });
-  useStats.setState({ consent: 'on', extra: 'ask' });
+  useStats.setState({ consent: 'on', extra: 'ask', detail: 'ask' });
   repo = memoryStatsRepo();
   setStatsRepo(repo);
   startTelemetry();
@@ -231,5 +232,58 @@ describe('usage watch', () => {
     h.stopUsageWatch.mockClear();
     startTelemetry();
     expect(h.stopUsageWatch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('data of the updated policy', () => {
+  const accept = async () => {
+    useStats.getState().acceptUpdate();
+    await waitForTelemetry();
+  };
+
+  it('is absent with the extended yes only', async () => {
+    await setExtra(true);
+    expect(sentExtra(0)).not.toHaveProperty('detail');
+  });
+
+  it('sends days from the yes on, never from before', async () => {
+    await addListen('before', NOW - HOUR);
+    await accept();
+    expect(sentExtra(0)?.detail).toEqual({ days: [], successes: {} });
+    await addListen('after', NOW + HOUR);
+    await addListen('next', NOW + 20 * HOUR);
+    vi.setSystemTime(NOW + 21 * HOUR);
+    await maybeReport();
+    const day = { minutes: 2, plays: 1, skipped: 0, offlineMinutes: 0 };
+    expect(sentExtra(1)?.detail?.days).toEqual([
+      { day: '2026-12-16', ...day },
+      { day: '2026-12-17', ...day },
+    ]);
+  });
+
+  it('sends successes once, and again only if the report failed', async () => {
+    await accept();
+    countSuccess('download');
+    vi.setSystemTime(NOW + 20 * HOUR);
+    h.hubFetch.mockRejectedValueOnce(new Error('network'));
+    await maybeReport();
+    await maybeReport();
+    vi.setSystemTime(NOW + 41 * HOUR);
+    await maybeReport();
+    expect([1, 2, 3].map((n) => sentExtra(n)?.detail?.successes)).toEqual([
+      { download: 1 },
+      { download: 1 },
+      {},
+    ]);
+  });
+
+  it('turning the statistics off forgets what was pending', async () => {
+    await accept();
+    countSuccess('save');
+    await useStats.getState().setEnabled(false, { keepHistory: true });
+    await waitForTelemetry();
+    expect(takeSuccesses()).toEqual({});
+    expect(h.prefs.get('telemetry-detail-since')).toBeNull();
+    expect(calls('DELETE')).toHaveLength(1);
   });
 });

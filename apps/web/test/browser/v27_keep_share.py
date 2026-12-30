@@ -77,7 +77,7 @@ def load_messages(language):
     """The texts of one language, read from the app's own files."""
     suffix = language.capitalize()
     text = open(os.path.join(I18N, f"{language}.ts"), encoding="utf-8").read()
-    for name in ("playback", "recommend", "share"):
+    for name in ("playback", "recommend", "share", "stats"):
         part = open(os.path.join(I18N, f"{name}.ts"), encoding="utf-8").read()
         part = part.split(f"export const {name}{suffix}")[1]
         text += "\n" + part.split("\nexport const ")[0]

@@ -46,7 +46,7 @@ function EnableSetting({ onAsk }: { onAsk: () => void }) {
 
 function ExtraSetting({ onAsk }: { onAsk: () => void }) {
   const t = useT();
-  const pending = useStats((s) => s.consent === 'on' && s.extra !== 'on');
+  const pending = useStats((s) => s.consent === 'on' && s.detail !== 'on');
   if (!pending) return null;
   return (
     <div className="setting">

@@ -15,6 +15,9 @@ All notable changes to Aske Stream are listed here, newest first. The format fol
 - "Share outside Aske": send a song as a YouTube link or a Spotify search.
 - The page of a shared playlist lets people without Aske listen on YouTube or search on Spotify.
 - Study mode can keep what is playing.
+- Anonymous statistics, only after accepting the updated privacy policy: listening per day,
+  downloads and saves that end well, uses of the newer features and how the app is set up. The admin
+  panel shows the minutes of each install day by day. Needs the Hub migration `0010`.
 
 ### Changed
 

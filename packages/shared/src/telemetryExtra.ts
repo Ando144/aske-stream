@@ -1,5 +1,11 @@
 import { isAcceptableMonth } from './groups';
 import type { TelemetryErrorKind } from './telemetry';
+import {
+  sanitizeTelemetryDetail,
+  sanitizeTelemetrySetup,
+  type TelemetryDetail,
+  type TelemetrySetup,
+} from './telemetryDetail';
 
 export const TELEMETRY_EXTRA_LIMITS = {
   maxErrorDetails: 10, // entries per report
@@ -13,7 +19,24 @@ export const TELEMETRY_EXTRA_LIMITS = {
 } as const;
 
 export type TelemetryFeature =
-  'radio' | 'podcast' | 'jam_host' | 'jam_join' | 'study' | 'youtube_download';
+  | 'radio'
+  | 'podcast'
+  | 'jam_host'
+  | 'jam_join'
+  | 'study'
+  | 'youtube_download'
+  | TelemetryDetailFeature;
+/** Only counted after accepting the updated policy. */
+export type TelemetryDetailFeature =
+  'similar' | 'similar_saved' | 'mix' | 'share' | 'widget' | 'android_auto';
+export const TELEMETRY_DETAIL_FEATURES: readonly TelemetryDetailFeature[] = [
+  'similar',
+  'similar_saved',
+  'mix',
+  'share',
+  'widget',
+  'android_auto',
+];
 export const TELEMETRY_FEATURES: readonly TelemetryFeature[] = [
   'radio',
   'podcast',
@@ -21,6 +44,7 @@ export const TELEMETRY_FEATURES: readonly TelemetryFeature[] = [
   'jam_join',
   'study',
   'youtube_download',
+  ...TELEMETRY_DETAIL_FEATURES,
 ];
 export type TelemetryErrorCause =
   | 'offline'
@@ -63,6 +87,8 @@ export interface TelemetryProfile {
   language: TelemetryLanguage;
   groups: number;
   device: TelemetryDevice;
+  /** Only after accepting the updated policy. */
+  setup?: TelemetrySetup;
 }
 
 export interface TelemetryHabits {
@@ -93,6 +119,8 @@ export interface TelemetryExtra {
   habits: TelemetryHabits[];
   /** Since the last report; 0-10 entries, without repeated area+cause. */
   errors: TelemetryErrorDetail[];
+  /** Only after accepting the updated policy. */
+  detail?: TelemetryDetail;
 }
 
 const LIMIT = TELEMETRY_EXTRA_LIMITS;
@@ -177,7 +205,17 @@ function sanitizeProfile(raw: unknown): TelemetryProfile | null {
   const { language } = raw;
   if (tracks === null || playlists === null || groups === null || !homes || !device) return null;
   if (typeof language !== 'string' || !LANGUAGES.includes(language)) return null;
-  return { tracks, playlists, homes, language: language as TelemetryLanguage, groups, device };
+  const profile = {
+    tracks,
+    playlists,
+    homes,
+    language: language as TelemetryLanguage,
+    groups,
+    device,
+  };
+  // A bad set-up or detail must not cost the rest.
+  const setup = sanitizeTelemetrySetup(raw.setup);
+  return setup ? { ...profile, setup } : profile;
 }
 
 function sanitizeFeatures(raw: unknown): TelemetryHabits['features'] | null {
@@ -266,5 +304,6 @@ export function sanitizeTelemetryExtra(raw: unknown, now: number): TelemetryExtr
   const habits = sanitizeHabits(raw.habits, now);
   const errors = sanitizeDetails(raw.errors);
   if (!profile || !habits || !errors) return null;
-  return { profile, habits, errors };
+  const detail = sanitizeTelemetryDetail(raw.detail, now);
+  return { profile, habits, errors, ...(detail && { detail }) };
 }

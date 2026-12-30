@@ -85,6 +85,12 @@ function habits(month) {
       jam_join: int(8),
       study: int(12),
       youtube_download: int(40),
+      similar: int(12),
+      similar_saved: int(9),
+      mix: int(10),
+      share: int(4),
+      widget: int(25),
+      android_auto: int(6),
     },
   };
 }
@@ -98,6 +104,15 @@ function profile(i) {
     language: pick(['es', 'es', 'eu', 'en'], i),
     groups: int(6),
     device: pick(DEVICES, i),
+    ...(i % 5 < 2 && {
+      setup: {
+        songs: { device: int(900), drive: i % 2 ? int(400) : 0, cloudflare: i % 3 ? 0 : int(800) },
+        offlineSongs: int(300),
+        crossfadeSeconds: pick([0, 4, 0, 12], i),
+        mixes: i % 4 !== 0,
+        learning: i % 3 !== 0,
+      },
+    }),
   };
 }
 
@@ -123,7 +138,25 @@ function installSql(i) {
       lines.push(insert('telemetry_habits', [hash, text(month), json(habits(month)), now]));
     }
   }
+  if (i % 5 < 2) lines.push(...detailSql(hash, version, i));
   return [...lines, ...errorSql(hash, version, i, extended)];
+}
+
+function detailSql(hash, version, i) {
+  const lines = [];
+  for (let back = 0; back < 90; back++) {
+    if (int(10) < 2 + (i % 4)) continue;
+    const minutes = 5 + int(150);
+    const values = [minutes, Math.ceil(minutes / 3), int(12), int(minutes)];
+    lines.push(insert('telemetry_days', [hash, text(dayKey(back)), ...values]));
+    if (back % 7 !== 0) continue;
+    for (const kind of ['download', 'save']) {
+      lines.push(
+        insert('telemetry_successes', [hash, text(dayKey(back)), text(kind), version, 5 + int(40)]),
+      );
+    }
+  }
+  return lines;
 }
 
 function errorSql(hash, version, i, extended) {
@@ -141,7 +174,16 @@ function errorSql(hash, version, i, extended) {
   return lines;
 }
 
-const tables = ['installs', 'months', 'errors', 'profiles', 'habits', 'error_details'];
+const tables = [
+  'installs',
+  'months',
+  'errors',
+  'profiles',
+  'habits',
+  'error_details',
+  'days',
+  'successes',
+];
 const sql = [
   ...tables.map((name) => `DELETE FROM telemetry_${name};`),
   ...Array.from({ length: INSTALLS }, (_, i) => installSql(i)).flat(),

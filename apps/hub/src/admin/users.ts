@@ -1,4 +1,5 @@
 import type { AdminUser } from '@aske/shared/telemetry';
+import { buildUserDays } from './detailStats';
 import type { InstallData, Period } from './overview';
 
 function errorsByKind(data: InstallData, days: Set<string>): AdminUser['errors30d'] {
@@ -31,6 +32,7 @@ function toUser(data: InstallData, period: Period, days: Set<string>): AdminUser
     errors30d: errorsByKind(data, days),
     profile: data.profile,
     habits: data.habits.get(period.month) ?? null,
+    days: buildUserDays(data, period.detailDays),
   };
 }
 

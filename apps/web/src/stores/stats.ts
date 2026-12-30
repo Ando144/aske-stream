@@ -16,6 +16,10 @@ interface StatsState {
   /** Permission for the extended data, on top of an 'on' consent. */
   extra: ExtraConsent;
   setExtra(on: boolean): void;
+  /** Permission for the data of the updated policy (day by day, successes, set-up). */
+  detail: ExtraConsent;
+  /** Says yes to the updated policy, which includes the extended data. */
+  acceptUpdate(): void;
   /**
    * On: Recap plus anonymous sending. Off clears the history, unless sharing with groups still
    * needs it or keepHistory is passed (a legacy "no"); false if clearing failed.
@@ -57,14 +61,15 @@ function loadConsent(): StatsConsent {
 }
 
 const EXTRA_KEY = 'stats-extra-consent';
+const DETAIL_KEY = 'stats-detail-consent';
 const EXTRAS: readonly string[] = ['ask', 'on', 'off'];
 
-/** An 'on' given before the extended data existed did not cover it, so it is asked for. */
-function loadExtra(consent: StatsConsent): ExtraConsent {
-  const saved = loadValue<string | null>(EXTRA_KEY, null);
+/** An 'on' given before that data existed did not cover it, so it is asked for. */
+function loadLevel(key: string, consent: StatsConsent): ExtraConsent {
+  const saved = loadValue<string | null>(key, null);
   if (saved !== null && EXTRAS.includes(saved)) return saved as ExtraConsent;
   const derived: ExtraConsent = consent === 'on' ? 'ask' : 'off';
-  savePref(EXTRA_KEY, derived);
+  savePref(key, derived);
   return derived;
 }
 
@@ -72,8 +77,10 @@ export function maySendExtra(c: StatsConsent, e: ExtraConsent): boolean {
   return c === 'on' && e === 'on';
 }
 
-export function needsExtraAnswer(c: StatsConsent, e: ExtraConsent): boolean {
-  return c === 'on' && e === 'ask';
+/** Whether the data of the updated policy may be collected and sent now. */
+export function detailAllowed(): boolean {
+  const { consent, extra, detail } = useStats.getState();
+  return maySendExtra(consent, extra) && detail === 'on';
 }
 
 export function recapVisible(c: StatsConsent): boolean {
@@ -99,7 +106,8 @@ const initialConsent = loadConsent();
 
 export const useStats = create<StatsState>()((set, get) => ({
   consent: initialConsent,
-  extra: loadExtra(initialConsent),
+  extra: loadLevel(EXTRA_KEY, initialConsent),
+  detail: loadLevel(DETAIL_KEY, initialConsent),
 
   setExtra(on) {
     if (get().consent !== 'on') return;
@@ -108,14 +116,22 @@ export const useStats = create<StatsState>()((set, get) => ({
     set({ extra });
   },
 
+  acceptUpdate() {
+    if (get().consent !== 'on') return;
+    savePref(EXTRA_KEY, 'on');
+    savePref(DETAIL_KEY, 'on');
+    set({ extra: 'on', detail: 'on' });
+  },
+
   async setEnabled(on, opts) {
     const keep = !on && opts?.keepHistory === true;
     const consent: StatsConsent = on ? 'on' : 'off';
     const extra: ExtraConsent = on ? 'on' : 'off';
     savePref(CONSENT_KEY, consent);
     savePref(EXTRA_KEY, extra);
+    savePref(DETAIL_KEY, extra);
     savePref(HISTORY_KEPT_KEY, keep);
-    set({ consent, extra });
+    set({ consent, extra, detail: extra });
     if (on || keep || useGroups.getState().consent === 'on') return true;
     return get().clearHistory();
   },

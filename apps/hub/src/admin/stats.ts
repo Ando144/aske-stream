@@ -1,7 +1,9 @@
 import { shiftMonthKey, type MonthStats } from '@aske/shared/groups';
 import type { AdminStats } from '@aske/shared/telemetry';
+import { TELEMETRY_DETAIL_LIMITS } from '@aske/shared/telemetryDetail';
 import { buildGroupRanking } from '../groups/ranking';
 import type { TelemetryRepo } from '../telemetry/repo';
+import { buildDaily, buildFirstSteps, buildSetup, buildSuccess } from './detailStats';
 import {
   buildDevices,
   buildErrors,
@@ -33,6 +35,7 @@ function periodOf(month: string, now: number): Period {
     ),
     days: days.slice(ERROR_DAYS),
     previousDays: new Set(days.slice(0, ERROR_DAYS)),
+    detailDays: daysEndingAt(now, TELEMETRY_DETAIL_LIMITS.keepDays),
     now,
   };
 }
@@ -44,13 +47,15 @@ function periodOf(month: string, now: number): Period {
 async function loadInstalls(repo: TelemetryRepo, period: Period): Promise<InstallData[]> {
   const firstMonth = period.historyMonths[0]!;
   const [firstDay] = period.previousDays;
-  const [installs, months, habits, profiles, errors, details] = await Promise.all([
+  const [installs, months, habits, profiles, errors, details, days, successes] = await Promise.all([
     repo.listInstalls(),
     repo.monthsSince(firstMonth),
     repo.habitsSince(firstMonth),
     repo.listProfiles(),
     repo.errorRowsSince(firstDay!),
     repo.errorDetailsSince(firstDay!),
+    repo.daysSince(period.detailDays[0]!),
+    repo.successesSince(period.days[0]!),
   ]);
   const byHash = new Map<string, InstallData>(
     installs.map((install) => [
@@ -62,6 +67,8 @@ async function loadInstalls(repo: TelemetryRepo, period: Period): Promise<Instal
         profile: null,
         errors: [],
         errorDetails: [],
+        days: [],
+        successes: [],
       },
     ]),
   );
@@ -75,6 +82,8 @@ async function loadInstalls(repo: TelemetryRepo, period: Period): Promise<Instal
   }
   for (const row of errors) byHash.get(row.hash)?.errors.push(row);
   for (const row of details) byHash.get(row.hash)?.errorDetails.push(row);
+  for (const row of days) byHash.get(row.hash)?.days.push(row);
+  for (const row of successes) byHash.get(row.hash)?.successes.push(row);
   return [...byHash.values()];
 }
 
@@ -110,6 +119,10 @@ export async function buildAdminStats(
     devices: buildDevices(data),
     features: buildFeatures(data, period),
     errors: buildErrors(data, period),
+    daily: buildDaily(data, period.detailDays),
+    success: buildSuccess(data, new Set(period.days)),
+    firstSteps: buildFirstSteps(data),
+    setup: buildSetup(data),
     users: buildUsers(data, period),
   };
 }

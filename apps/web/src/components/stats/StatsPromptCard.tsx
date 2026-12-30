@@ -14,9 +14,9 @@ export function StatsPromptCard() {
   const [now] = useState(() => Date.now());
   const [snoozeUntil, setSnoozeUntil] = useState(() => loadValue<number>(SNOOZE_KEY, 0));
   const consent = useStats((s) => s.consent);
-  const extra = useStats((s) => s.extra);
+  const detail = useStats((s) => s.detail);
   const hasSongs = useLibrary((s) => s.loaded && s.order.length > 0);
-  if (!shouldPrompt({ consent, extra, snoozeUntil, now, hasSongs, path })) return null;
+  if (!shouldPrompt({ consent, detail, snoozeUntil, now, hasSongs, path })) return null;
 
   const close = () => {
     const closedAt = Date.now();

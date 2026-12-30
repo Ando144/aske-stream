@@ -17,6 +17,7 @@ function makeDeps(over: { currentId?: string | null; ids?: string[] }): WidgetLa
 }
 
 // Only the pure logic is tested: the store wiring needs a browser (window).
+vi.mock('../src/telemetry/usage', () => ({ countFeature: vi.fn() }));
 vi.mock('../src/stores/library', () => ({ useLibrary: {} }));
 vi.mock('../src/stores/player', () => ({ usePlayer: {} }));
 vi.mock('../src/stores/ui', () => ({ toast: vi.fn() }));

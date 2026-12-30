@@ -13,6 +13,7 @@ import { useSharedLists, type MyShare } from '../stores/sharedLists';
 import { toast } from '../stores/ui';
 import { QrCode } from './QrCode';
 import { Sheet } from './Sheet';
+import { countFeature } from '../telemetry/usage';
 
 /** Creates (or reuses) the link of a playlist; `error` is already translated. */
 function useShare(playlist: Playlist, songs: ReturnType<typeof songsFromPlaylist>['songs']) {
@@ -65,6 +66,7 @@ function LinkBlock({ share, name, skipped }: { share: MyShare; name: string; ski
   const send = async () => {
     try {
       const outcome = await shareOut({ text: t('share.shareText', { name }), url: link });
+      if (outcome !== 'dismissed') countFeature('share');
       if (outcome === 'copied') toast(t('share.copied'));
     } catch (err) {
       console.error('Could not share the playlist link', err);

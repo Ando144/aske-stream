@@ -1,6 +1,7 @@
 import type { MonthStats } from '@aske/shared/groups';
 import type { AdminCompare, AdminCount, AdminStats } from '@aske/shared/telemetry';
 import type { TelemetryHabits, TelemetryProfile } from '@aske/shared/telemetryExtra';
+import type { DayRow, SuccessRow } from '../telemetry/detailRepo';
 import type { TelemetryRepo } from '../telemetry/repo';
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -18,6 +19,8 @@ export interface InstallData {
   profile: TelemetryProfile | null;
   errors: ErrorRow[];
   errorDetails: ErrorDetailRow[];
+  days: DayRow[];
+  successes: SuccessRow[];
 }
 
 export interface Period {
@@ -28,6 +31,8 @@ export interface Period {
   /** 30 UTC days, oldest first; the last one is today. */
   days: string[];
   previousDays: Set<string>;
+  /** 90 UTC days, oldest first; the last one is today. */
+  detailDays: string[];
   now: number;
 }
 

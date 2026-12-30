@@ -10,6 +10,7 @@ import type {
   TelemetryHabits,
   TelemetryProfile,
 } from '@aske/shared/telemetryExtra';
+import { D1TelemetryDetailRepo } from './detailRepo';
 import { D1TelemetryExtraRepo } from './extraRepo';
 
 export interface TelemetryRepo {
@@ -57,13 +58,17 @@ export interface TelemetryRepo {
   ): Promise<void>;
   listProfiles: D1TelemetryExtraRepo['listProfiles'];
   habitsSince: D1TelemetryExtraRepo['habitsSince'];
+  daysSince: D1TelemetryDetailRepo['daysSince'];
+  successesSince: D1TelemetryDetailRepo['successesSince'];
 }
 
 export class D1TelemetryRepo implements TelemetryRepo {
   private readonly extra: D1TelemetryExtraRepo;
+  private readonly detail: D1TelemetryDetailRepo;
 
   constructor(private readonly db: D1Database) {
     this.extra = new D1TelemetryExtraRepo(db);
+    this.detail = new D1TelemetryDetailRepo(db);
   }
 
   async upsertInstall(hash: string, platform: TelemetryPlatform, version: string, now: number) {
@@ -155,6 +160,8 @@ export class D1TelemetryRepo implements TelemetryRepo {
         'telemetry_months',
         'telemetry_habits',
         'telemetry_profiles',
+        'telemetry_days',
+        'telemetry_successes',
         'telemetry_installs',
       ].map((table) => this.db.prepare(`DELETE FROM ${table} WHERE install_hash = ?`).bind(hash)),
     );
@@ -233,5 +240,13 @@ export class D1TelemetryRepo implements TelemetryRepo {
 
   habitsSince(fromMonth: string) {
     return this.extra.habitsSince(fromMonth);
+  }
+
+  daysSince(fromDay: string) {
+    return this.detail.daysSince(fromDay);
+  }
+
+  successesSince(fromDay: string) {
+    return this.detail.successesSince(fromDay);
   }
 }

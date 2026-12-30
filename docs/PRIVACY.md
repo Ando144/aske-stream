@@ -223,23 +223,34 @@ on your device and an anonymous report sent to the Aske Stream Hub.
   - _Failures:_ what failed (playing, downloading or saving) and a general cause (offline,
     network, permission, not found, storage full, format or other), with a count per day. Never
     the error message or the song.
+- **Data added by the policy update of 2026-12-30, sent and stored on the Hub only if you accept it:**
+  - _Day by day:_ for each day (your local date), minutes, number of plays and of skipped songs, and
+    minutes listened offline. Never which songs or at what time.
+  - _What goes well:_ how many downloads and saves end well, per day and app version.
+  - _More features:_ how many times per month you turn on similar songs, save a suggestion, play a
+    mix, share outside Aske, use a widget and connect Android Auto.
+  - _Set-up:_ how many songs you keep in each place (this device, Google Drive, Cloudflare) and
+    offline, the length of the crossfade, and whether the mixes and "learn what I like" are on.
 - Never your name, your email or your location.
 - **Only after you say yes:** only what you listen to and do after accepting is sent. Any history
   saved before that (from an older Recap or for your friend groups) is not included, and the
-  extended data only counts from the moment you accept the extended data.
-- **If you had already accepted the basic statistics:** the app asks you once whether you also
-  want to send the extended data. Until you accept, and if you decline, only the basic data is
-  sent; you can accept later in Settings → Statistics. (If you close the question without
-  answering, it comes back after 3 days.)
+  extended data and the data of the update only count from the moment you accept them.
+- **If you had already accepted the statistics before this update:** the app tells you that this
+  policy has changed. Until you accept, only what you had already accepted is sent. If you choose
+  "Turn off the Recap", statistics are turned off, what you sent is deleted from the Hub and your
+  history stays only on your device. If you close the notice without answering, nothing changes and
+  it comes back after 3 days.
 - **Pseudonymous:** the app creates a random key on your device and the Hub stores only a hash of
   it, together with the date of the first and last report.
-- **Retention:** monthly figures, listening habits and feature counts for 13 months; failure
-  counts and failure causes for 90 days; library, settings and device data until you withdraw your
+- **What it is for:** only to see how the app is used, find what fails and decide what to improve.
+- **Retention:** monthly figures, listening habits and feature counts for 13 months; day by day
+  figures, successful downloads and saves, failure counts and failure causes for 90 days; library, settings and device data until you withdraw your
   permission or for 13 months without use.
 - **Legal basis:** your consent (GDPR art. 6.1.a).
 - **How to withdraw it and delete what was sent:** turn off Settings → Statistics. The app asks the
   Hub to delete what that device sent (if you are offline, as soon as you are back online). The
-  history on your device is deleted too, unless you share your listening with your groups. You can
+  history on your device is deleted too, unless you share your listening with your groups or turn
+  it off from the notice about this update. You can
   also delete the history from Settings at any time.
 - **Sharing with friend groups is a separate permission** (above) and does not turn on this sending.
 - **If you had the older Recap on:** it keeps working on your device and nothing is sent until you
@@ -399,23 +410,38 @@ aceptas, estadísticas de uso anónimas.**
     - _Fallos:_ qué ha fallado (reproducir, descargar o guardar) y una causa general (sin
       conexión, red, permiso, no encontrado, almacenamiento lleno, formato u otra), con un
       contador por día. Nunca el mensaje de error ni la canción.
+  - **Datos que añade la actualización del 2026-12-30, que se envían y se guardan en el Hub solo si la
+    aceptas:**
+    - _Día a día:_ de cada día (tu fecha local), minutos, número de reproducciones y de canciones
+      saltadas, y minutos escuchados sin conexión. Nunca qué canciones ni a qué hora.
+    - _Lo que sale bien:_ cuántas descargas y guardados terminan bien, por día y versión de la app.
+    - _Más funciones:_ cuántas veces al mes enciendes las parecidas, guardas una recomendada, pones
+      un mix, compartes fuera de Aske, usas un widget y conectas Android Auto.
+    - _Configuración:_ cuántas canciones guardas en cada sitio (este dispositivo, Google Drive,
+      Cloudflare) y sin conexión, los segundos de transición, y si tienes encendidos los mixes y
+      «aprender lo que te gusta».
   - Nunca tu nombre, tu correo ni tu ubicación.
   - **Solo lo posterior al sí:** solo se envía lo que escuches y hagas después de aceptar. El
     historial guardado antes (de un Recap antiguo o para tus grupos de amigos) no se incluye, y
-    los datos ampliados solo cuentan desde que aceptas los datos ampliados.
-  - **Si ya habías aceptado las estadísticas básicas:** la app te pregunta una vez si quieres
-    enviar también los datos ampliados. Mientras no aceptes, y si dices que no, solo se envía lo
-    básico; puedes aceptarlos más tarde en Ajustes → Estadísticas. (Si cierras la pregunta sin
-    responder, vuelve a los 3 días.)
+    los datos ampliados y los de la actualización solo cuentan desde que los aceptas.
+  - **Si ya habías aceptado las estadísticas antes de esta actualización:** la app te avisa de que
+    esta política ha cambiado. Mientras no aceptes, solo se envía lo que ya habías aceptado. Si
+    eliges «Apagar el Recap», se apagan las estadísticas, se borra del Hub lo que enviaste y tu
+    historial se queda solo en tu dispositivo. Si cierras el aviso sin responder, nada cambia y
+    vuelve a los 3 días.
   - **Con seudónimo:** la app crea una clave aleatoria en tu dispositivo y el Hub guarda solo un
     hash de esa clave, con la fecha del primer y del último envío.
+  - **Para qué sirven:** solo para ver cómo se usa la app, encontrar lo que falla y decidir qué
+    mejorar.
   - **Plazos:** las cifras mensuales, los hábitos de escucha y los contadores de funciones, 13
-    meses; los contadores y las causas de fallos, 90 días; la biblioteca, los ajustes y el
+    meses; las cifras por día, las descargas y guardados que salen bien y los contadores y causas
+    de fallos, 90 días; la biblioteca, los ajustes y el
     dispositivo, hasta que retires el permiso o pasen 13 meses sin uso.
   - **Base legal:** tu consentimiento (RGPD art. 6.1.a).
   - **Cómo retirarlo y borrar lo enviado:** apaga Ajustes → Estadísticas. La app le pide al Hub que
     borre lo que envió ese dispositivo (sin conexión, en cuanto vuelva). También se borra el
-    historial de tu dispositivo, salvo que compartas tus escuchas con tus grupos. Puedes borrar el
+    historial de tu dispositivo, salvo que compartas tus escuchas con tus grupos o lo apagues desde
+    el aviso de esta actualización. Puedes borrar el
     historial desde Ajustes cuando quieras.
   - **Compartir con grupos es un permiso aparte** y no activa este envío.
   - **Si tenías el Recap antiguo encendido:** sigue funcionando en tu dispositivo y no se envía nada

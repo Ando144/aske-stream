@@ -127,12 +127,36 @@ describe('extended consent', () => {
     expect(app.maySendExtra('off', 'on')).toBe(false);
     expect(app.maySendExtra('legacy', 'on')).toBe(false);
   });
+});
 
-  it('only on + ask needs an answer', async () => {
+describe('updated policy', () => {
+  it.each(['ask', 'on', 'off'])(
+    'asks someone already in, whatever they said before (%s)',
+    async (e) => {
+      h.prefs.set('stats-consent-v2', 'on');
+      h.prefs.set('stats-extra-consent', e);
+      const app = await boot();
+      expect(app.useStats.getState()).toMatchObject({ extra: e, detail: 'ask' });
+      expect(app.detailAllowed()).toBe(false);
+    },
+  );
+
+  it('accepting it allows everything, also after a restart', async () => {
+    h.prefs.set('stats-consent-v2', 'on');
+    (await boot()).useStats.getState().acceptUpdate();
     const app = await boot();
-    expect(app.needsExtraAnswer('on', 'ask')).toBe(true);
-    expect(app.needsExtraAnswer('on', 'off')).toBe(false);
-    expect(app.needsExtraAnswer('legacy', 'ask')).toBe(false);
+    expect(app.useStats.getState()).toMatchObject({ extra: 'on', detail: 'on' });
+    expect(app.detailAllowed()).toBe(true);
+  });
+
+  it('turning the statistics off withdraws it', async () => {
+    const app = await boot();
+    await app.useStats.getState().setEnabled(true);
+    expect(app.detailAllowed()).toBe(true);
+    await app.useStats.getState().setEnabled(false);
+    expect(app.useStats.getState().detail).toBe('off');
+    app.useStats.getState().acceptUpdate();
+    expect(app.detailAllowed()).toBe(false);
   });
 });
 
