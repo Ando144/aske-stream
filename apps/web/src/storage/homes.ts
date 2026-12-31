@@ -1,4 +1,5 @@
 import {
+  isStationImage,
   LIMITS,
   nextFolderPosition,
   nextPlaylistPosition,
@@ -322,7 +323,7 @@ export const deviceHome: LibraryHome & {
       name: input.name,
       streamUrl: input.streamUrl,
       homepage: input.homepage ?? '',
-      favicon: input.favicon ?? '',
+      favicon: isStationImage(input.favicon ?? '') ? (input.favicon ?? '') : '',
       countryCode: (input.countryCode ?? '').toUpperCase(),
       tags: input.tags ?? [],
       codec: input.codec ?? '',
@@ -340,9 +341,11 @@ export const deviceHome: LibraryHome & {
   async updateStation(id, patch) {
     const db = await getDb();
     const st = (await db.get('stations', id)) ?? notFound('Station');
+    if (!isStationImage(patch.favicon ?? '')) throw new Error('Invalid station image');
     const updated: Station = {
       ...st,
       name: patch.name ?? st.name,
+      favicon: patch.favicon ?? st.favicon,
       likedAt:
         patch.liked === undefined ? st.likedAt : patch.liked ? (st.likedAt ?? Date.now()) : null,
     };

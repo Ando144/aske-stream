@@ -41,7 +41,11 @@ Hortik aurrera eguneraketak aplikaziotik bertatik egiten dira.`,
     section: 'android',
     title: { es: 'Actualizar la app', en: 'Updating the app', eu: 'Aplikazioa eguneratu' },
     body: {
-      es: `La app mira sola cada día si hay una versión nueva y te avisa. También puedes ir a **Ajustes → Aplicación → Buscar actualizaciones**.
+      es: `La app mira si hay una versión nueva al abrirla. Cuando la hay, sale una tarjeta en la pantalla de inicio y en **Ajustes**. Con **Más tarde**, la de inicio se esconde 3 días.
+
+Además, puede **avisarte con una notificación** aunque la app esté cerrada: lo mira una vez al día. Hace falta dar el permiso de notificaciones y tener encendido **Avisarme de versiones nuevas** en **Ajustes → Aplicación**. La hora la decide Android y por la noche llega sin sonido. Si tu móvil restringe mucho la batería, puede no llegar: mira [[background|cómo evitarlo]].
+
+También puedes ir a **Ajustes → Aplicación → Buscar actualizaciones**.
 
 1. Pulsa **Actualizar ahora**: se descarga la versión nueva.
 2. La primera vez, Android pide un permiso: pulsa **Dar permiso**, activa **Permitir de esta fuente** y vuelve con el botón Atrás.
@@ -50,7 +54,11 @@ Hortik aurrera eguneraketak aplikaziotik bertatik egiten dira.`,
 Tu música, tus playlists y tus ajustes se mantienen.
 
 La versión 0.22 y las siguientes necesitan **Android 8 o posterior**. Si tu móvil tiene Android 7, la app te lo dirá y podrás seguir usando la que tienes.`,
-      en: `The app checks for a new version every day and tells you. You can also go to **Settings → App → Check for updates**.
+      en: `The app looks for a new version when you open it. When there is one, a card shows on the home screen and in **Settings**. With **Later**, the home one hides for 3 days.
+
+It can also **send you a notification** even with the app closed: it looks once a day. You need to allow notifications and keep **Tell me about new versions** on in **Settings → App**. Android chooses the time and at night it arrives without sound. If your phone restricts the battery a lot, it may not arrive: see [[background|how to avoid it]].
+
+You can also go to **Settings → App → Check for updates**.
 
 1. Tap **Update now**: the new version downloads.
 2. The first time, Android asks for a permission: tap **Give permission**, turn on **Allow from this source** and come back with the Back button.
@@ -59,7 +67,9 @@ La versión 0.22 y las siguientes necesitan **Android 8 o posterior**. Si tu mó
 Your music, playlists and settings are kept.
 
 Version 0.22 and later need **Android 8 or later**. If your phone has Android 7, the app will tell you and you can keep using the one you have.`,
-      eu: `Aplikazioak egunero begiratzen du bertsio berririk dagoen eta abisatzen dizu. **Ezarpenak → Aplikazioa → Bilatu eguneraketak** atalera ere joan zaitezke.
+      eu: `Aplikazioa irekitzean begiratzen du bertsio berririk dagoen. Dagoenean, txartel bat agertzen da hasierako pantailan eta **Ezarpenetan**. **Geroago** sakatuta, hasierakoa 3 egunez ezkutatzen da.
+
+Gainera, **jakinarazpen bat bidal diezazuke** aplikazioa itxita egonda ere: egunean behin begiratzen du. Jakinarazpenen baimena eman behar duzu eta **Abisatu bertsio berriez** piztuta izan **Ezarpenak → Aplikazioa** atalean. Ordua Androidek erabakitzen du eta gauez soinurik gabe iristen da. Zure mugikorrak bateria asko mugatzen badu, baliteke ez iristea: ikusi [[background|nola saihestu]]. **Ezarpenak → Aplikazioa → Bilatu eguneraketak** atalera ere joan zaitezke.
 
 1. Sakatu **Eguneratu orain**: bertsio berria deskargatzen da.
 2. Lehen aldian, Androidek baimen bat eskatzen du: sakatu **Eman baimena**, aktibatu **Baimendu iturburu honetatik** eta itzuli Atzera botoiarekin.
@@ -79,17 +89,17 @@ Zure musika, zerrendak eta ezarpenak mantentzen dira.
       eu: 'Zein baimen eskatzen dituen aplikazioak eta zertarako',
     },
     body: {
-      es: `- **Notificaciones**: para ver cómo van las descargas. Los controles de la música salen igualmente.
+      es: `- **Notificaciones**: para ver cómo van las descargas y para avisarte de una versión nueva o de que tu Recap está listo. Los controles de la música salen igualmente.
 - **Instalar apps de esta fuente**: solo para instalar las actualizaciones de la propia app. Android pregunta siempre antes de instalar.
 - **Funcionar en segundo plano sin restricciones de batería** (opcional): para que las descargas sigan con la pantalla apagada en móviles que ahorran batería de forma agresiva.
 
 La app **no** pide acceso a tus contactos, ubicación, micrófono, cámara ni a tus fotos.`,
-      en: `- **Notifications**: to see how downloads are going. Music controls appear anyway.
+      en: `- **Notifications**: to see how downloads are going and to tell you about a new version or that your Recap is ready. Music controls appear anyway.
 - **Install apps from this source**: only to install the app’s own updates. Android always asks before installing.
 - **Run in the background without battery restrictions** (optional): so downloads go on with the screen off on phones that save battery aggressively.
 
 The app does **not** ask for your contacts, location, microphone, camera or photos.`,
-      eu: `- **Jakinarazpenak**: deskargak nola doazen ikusteko. Musikaren kontrolak hala ere agertzen dira.
+      eu: `- **Jakinarazpenak**: deskargak nola doazen ikusteko eta bertsio berri bat dagoela edo zure Recap-a prest dagoela abisatzeko. Musikaren kontrolak hala ere agertzen dira.
 - **Iturburu honetako aplikazioak instalatu**: aplikazioaren beraren eguneraketak instalatzeko bakarrik. Androidek beti galdetzen du instalatu aurretik.
 - **Atzeko planoan bateria-murrizketarik gabe funtzionatu** (aukerakoa): bateria modu oldarkorrean aurrezten duten mugikorretan pantaila itzalita deskargek jarrai dezaten.
 
@@ -159,9 +169,9 @@ iPhonean ezin da YouTubetik deskargatu, baina zure liburutegia, zerrendak eta ir
 2. Android Auto esconde las apps que no vienen de Google Play. Para verla: en el móvil abre los ajustes de Android Auto, toca muchas veces **Versión** hasta activar el modo desarrollador, pulsa el menú ⋮ → **Ajustes para desarrolladores** y activa **Fuentes desconocidas**.
 3. En el coche, abre el menú de apps y elige **Aske Stream**.
 
-**Qué puedes hacer:** ver **Ahora suena**, pausar, pasar a la siguiente, **Seguir escuchando**, **Me gusta** y tus 5 primeras playlists fijadas (fíjalas con **Fijar arriba**).
+**Qué puedes hacer:** ver **Ahora suena**, pausar, pasar a la siguiente, **Seguir escuchando**, **Me gusta**, **Radio** con tus emisoras favoritas (anterior y siguiente pasan de una a otra) y tus 5 primeras playlists fijadas (fíjalas con **Fijar arriba**).
 
-**Qué no:** buscar, radio, podcasts ni control por voz.
+**Qué no:** buscar, podcasts ni control por voz.
 
 Si sale «Abre Aske Stream en el móvil», ábrela y vuelve a mirar. Si el móvil cierra la app sola, mira [[background|cómo evitarlo]].`,
       en: `Aske Stream works with Android Auto. Only in the Android app.
@@ -170,9 +180,9 @@ Si sale «Abre Aske Stream en el móvil», ábrela y vuelve a mirar. Si el móvi
 2. Android Auto hides apps that do not come from Google Play. To see it: on the phone open the Android Auto settings, tap **Version** many times until developer mode turns on, tap the ⋮ menu → **Developer settings** and turn on **Unknown sources**.
 3. In the car, open the app menu and choose **Aske Stream**.
 
-**What you can do:** see **Now playing**, pause, skip to the next song, **Keep listening**, **Liked** and your first 5 pinned playlists (pin them with **Pin to top**).
+**What you can do:** see **Now playing**, pause, skip to the next song, **Keep listening**, **Liked**, **Radio** with your favourite stations (previous and next move between them) and your first 5 pinned playlists (pin them with **Pin to top**).
 
-**What you cannot:** search, radio, podcasts or voice control.
+**What you cannot:** search, podcasts or voice control.
 
 If it says “Open Aske Stream on your phone”, open it and look again. If the phone closes the app by itself, see [[background|how to avoid it]].`,
       eu: `Aske Streamek Android Autorekin funtzionatzen du. Android aplikazioan bakarrik.
@@ -181,9 +191,9 @@ If it says “Open Aske Stream on your phone”, open it and look again. If the 
 2. Android Autok Google Playtik ez datozen aplikazioak ezkutatzen ditu. Ikusteko: mugikorrean ireki Android Autoren ezarpenak, sakatu askotan **Bertsioa** garatzaile modua aktibatu arte, sakatu ⋮ menua → **Garatzaileen ezarpenak** eta aktibatu **Iturburu ezezagunak**.
 3. Autoan, ireki aplikazioen menua eta aukeratu **Aske Stream**.
 
-**Zer egin dezakezun:** **Orain entzuten** ikusi, pausatu, hurrengora pasatu, **Entzuten jarraitu**, **Gogokoak** eta finkatutako lehen 5 zerrendak (finkatzeko erabili **Finkatu goian**).
+**Zer egin dezakezun:** **Orain entzuten** ikusi, pausatu, hurrengora pasatu, **Entzuten jarraitu**, **Gogokoak**, **Irratia** zure irrati gogokoekin (aurrekoa eta hurrengoa botoiek batetik bestera pasatzen dute) eta finkatutako lehen 5 zerrendak (finkatzeko erabili **Finkatu goian**).
 
-**Zer ez:** bilatu, irratia, podcastak edo ahots bidezko kontrola.
+**Zer ez:** bilatu, podcastak edo ahots bidezko kontrola.
 
 «Ireki Aske Stream mugikorrean» ateratzen bada, ireki eta begiratu berriro. Mugikorrak aplikazioa bere kabuz ixten badu, ikusi [[background|nola saihestu]].`,
     },

@@ -11,6 +11,59 @@ import { useT } from '../i18n';
 import { formatBytes } from '../lib/format';
 import { isNative } from '../native/platform';
 import { useUpdater } from '../stores/updater';
+import '../homeCards.css';
+
+/** What is left to do with the new version: install, wait, or give Android its permission. */
+export function UpdateSteps() {
+  const t = useT();
+  const u = useUpdater();
+  if (!u.latest) return null;
+
+  if (u.status === 'downloading') {
+    return (
+      <div className="update-box">
+        <div className="meter" aria-hidden>
+          <div className="auto" style={{ width: `${Math.round((u.progress ?? 0) * 100)}%` }} />
+        </div>
+        <span className="small muted">
+          {t('update.downloading', {
+            percent: u.progress === null ? '' : `${Math.round(u.progress * 100)} %`,
+          })}
+        </span>
+      </div>
+    );
+  }
+  if (u.status === 'needsPermission') {
+    return (
+      <div className="update-box">
+        <p className="small" style={{ margin: 0 }}>
+          <ShieldCheck size={16} color="var(--accent)" style={{ verticalAlign: -3 }} />{' '}
+          {t('update.permissionText')}
+        </p>
+        <div className="row wrap">
+          <button className="btn primary small" onClick={() => void u.openPermission()}>
+            {t('update.permissionButton')}
+          </button>
+          <button className="btn small" onClick={() => void u.update()}>
+            {t('update.retry')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="update-box">
+      <p className="small muted" style={{ margin: 0 }}>
+        {t('update.explain', {
+          size: u.latest.apkBytes ? formatBytes(u.latest.apkBytes) : '≈ 10 MB',
+        })}
+      </p>
+      <button className="btn primary small" onClick={() => void u.update()}>
+        <Download size={16} /> {t('update.install')}
+      </button>
+    </div>
+  );
+}
 
 /**
  * Settings → App. In the Android app: version and in-app updates, explained
@@ -86,48 +139,7 @@ export function AppUpdatePanel() {
               <p className="small muted update-notes">{u.latest.notes}</p>
             </details>
           )}
-
-          {u.status === 'downloading' ? (
-            <>
-              <div className="meter" aria-hidden>
-                <div
-                  className="auto"
-                  style={{ width: `${Math.round((u.progress ?? 0) * 100)}%` }}
-                />
-              </div>
-              <span className="small muted">
-                {t('update.downloading', {
-                  percent: u.progress === null ? '' : `${Math.round(u.progress * 100)} %`,
-                })}
-              </span>
-            </>
-          ) : u.status === 'needsPermission' ? (
-            <>
-              <p className="small" style={{ margin: 0 }}>
-                <ShieldCheck size={16} color="var(--accent)" style={{ verticalAlign: -3 }} />{' '}
-                {t('update.permissionText')}
-              </p>
-              <div className="row wrap">
-                <button className="btn primary small" onClick={() => void u.openPermission()}>
-                  {t('update.permissionButton')}
-                </button>
-                <button className="btn small" onClick={() => void u.update()}>
-                  {t('update.retry')}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="small muted" style={{ margin: 0 }}>
-                {t('update.explain', {
-                  size: u.latest.apkBytes ? formatBytes(u.latest.apkBytes) : '≈ 10 MB',
-                })}
-              </p>
-              <button className="btn primary small" onClick={() => void u.update()}>
-                <Download size={16} /> {t('update.install')}
-              </button>
-            </>
-          )}
+          <UpdateSteps />
         </div>
       )}
     </div>

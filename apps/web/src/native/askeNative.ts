@@ -31,6 +31,8 @@ export interface AskeNativePlugin {
   }): Promise<{ where: 'downloads' | 'shared'; fileName: string }>;
   /** Opens Android's share menu with a text of up to 2,000 characters. */
   shareText(options: { text: string }): Promise<void>;
+  /** PNG, without the data: prefix. */
+  shareImage(options: { base64: string; fileName: string }): Promise<void>;
   addListener(
     event: 'updateProgress',
     listener: (p: { received: number; total: number }) => void,

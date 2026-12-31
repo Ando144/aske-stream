@@ -112,4 +112,24 @@ describe('stats store', () => {
     const summary = await useStats.getState().loadRecap({ kind: 'year', year: now.getFullYear() });
     expect(summary.plays).toBe(1);
   });
+
+  it('loadInsights includes the history before the period', async () => {
+    await repo.put({ ...record, id: 'old', startedAt: new Date(2020, 0, 5).getTime() });
+    const year = new Date().getFullYear();
+    const insights = await useStats.getState().loadInsights({ kind: 'year', year });
+    expect(insights.recap.plays).toBe(1);
+    expect(insights.firstRecordAt).toBe(new Date(2020, 0, 5).getTime());
+    expect(insights.partial).toBe(false);
+  });
+
+  it('loadPlayMonths lists the months with a listen that was not skipped', async () => {
+    const on = (y: number, m: number) => new Date(y, m, 15).getTime();
+    await repo.put({ ...record, id: 'a', startedAt: on(2021, 2) });
+    await repo.put({ ...record, id: 'b', startedAt: on(2021, 2) });
+    await repo.put({ ...record, id: 'c', startedAt: on(2020, 10) });
+    await repo.put({ ...record, id: 'd', startedAt: on(2022, 0), skipped: true });
+    const now = new Date(record.startedAt);
+    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    expect(await useStats.getState().loadPlayMonths()).toEqual(['2020-11', '2021-03', current]);
+  });
 });

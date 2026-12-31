@@ -81,6 +81,7 @@ export {
   reorderPlaylists,
   type PlaylistReorder,
 } from './playlistOrder';
+export { isStationImage } from './stationImage';
 
 /** Full snapshot returned by `GET /api/library`. Small enough for one user. */
 export interface Library {
@@ -190,6 +191,8 @@ export const LIMITS = {
   coverMaxBytes: 2 * 1024 * 1024,
   playlistCoverPx: 300,
   urlMax: 2048,
+  /** Longest `data:` JPEG kept as the image of a station. */
+  stationImageMax: 40_000,
   sessionNameMax: 60,
 } as const;
 

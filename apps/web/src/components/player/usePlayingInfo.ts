@@ -2,6 +2,7 @@ import { useT } from '../../i18n';
 import { useTrackById } from '../../lib/trackLookup';
 import { isSuggestionId } from '../../similar/types';
 import { useCurrentTrackId, usePlayer } from '../../stores/player';
+import { liveText, useRadioLive } from '../../stores/radioLive';
 
 export interface PlayingInfo {
   kind: 'track' | 'radio' | 'none';
@@ -25,12 +26,13 @@ export function usePlayingInfo(): CurrentInfo {
   const station = usePlayer((s) => s.station);
   const trackId = useCurrentTrackId();
   const track = useTrackById(trackId);
+  const live = useRadioLive();
 
   if (mode === 'radio' && station) {
     return {
       kind: 'radio',
       title: station.name,
-      subtitle: station.subtitle || t('player.radio'),
+      subtitle: liveText(live, station.key) ?? (station.subtitle || t('player.radio')),
       trackId: null,
       hasCover: false,
       favicon: station.favicon,

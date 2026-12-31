@@ -1,4 +1,4 @@
-import { LIMITS, sortPlaylists } from '@aske/shared';
+import { isStationImage, LIMITS, sortPlaylists } from '@aske/shared';
 import type { Folder, Playlist, Station } from '@aske/shared';
 import { isVideoId } from '@aske/shared/hub';
 import type { LocalTrack } from '../storage/types';
@@ -132,10 +132,11 @@ function cleanStation(v: unknown): BackupStation | null {
   if (!name || !streamUrl) return null;
   const out: BackupStation = { name, streamUrl, liked: v.liked === true };
   const homepage = httpUrl(v.homepage);
-  const favicon = httpUrl(v.favicon);
+  // Not cut to length like other texts: a truncated photo would be a broken one.
+  const favicon = typeof v.favicon === 'string' ? v.favicon.trim() : '';
   const country = text(v.countryCode, 8);
   if (homepage) out.homepage = homepage;
-  if (favicon) out.favicon = favicon;
+  if (favicon && isStationImage(favicon)) out.favicon = favicon;
   if (country) out.countryCode = country;
   if (Array.isArray(v.tags)) {
     const tags = v.tags.map((t) => text(t, LIMITS.nameMax)).filter(Boolean);

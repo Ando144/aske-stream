@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { LIMITS } from '@aske/shared';
+import { isStationImage, LIMITS } from '@aske/shared';
 import type { AppEnv } from '../env';
 import { toStation, type StationRow } from '../lib/db';
 import { newId } from '../lib/ids';
@@ -33,12 +33,19 @@ function toHttpUrlOrEmpty(value: string): string {
  */
 export const optionalHttpUrl = z.string().trim().transform(toHttpUrlOrEmpty).default('');
 
+/** Like the homepage, an image that is not allowed is dropped when saving. */
+const savedImage = z
+  .string()
+  .trim()
+  .transform((v) => (isStationImage(v) ? v : ''))
+  .default('');
+
 export const SaveStation = z.object({
   rbUuid: z.string().regex(RB_UUID_PATTERN).nullable().default(null),
   name: z.string().trim().min(1).max(LIMITS.nameMax),
   streamUrl,
   homepage: optionalHttpUrl,
-  favicon: optionalHttpUrl,
+  favicon: savedImage,
   countryCode: z.string().trim().max(8).default(''),
   tags: z.array(z.string().trim().max(60)).max(20).default([]),
   codec: z.string().trim().max(30).default(''),
@@ -47,8 +54,12 @@ export const SaveStation = z.object({
   liked: z.boolean().default(true),
 });
 
-const PatchStation = z
-  .object({ liked: z.boolean(), name: z.string().trim().min(1).max(LIMITS.nameMax) })
+export const PatchStation = z
+  .object({
+    liked: z.boolean(),
+    name: z.string().trim().min(1).max(LIMITS.nameMax),
+    favicon: z.string().trim().refine(isStationImage, 'Not a valid station image'),
+  })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 
@@ -108,6 +119,10 @@ export const stationRoutes = new Hono<AppEnv>()
     if (body.name !== undefined) {
       sets.push('name = ?');
       args.push(body.name);
+    }
+    if (body.favicon !== undefined) {
+      sets.push('favicon = ?');
+      args.push(body.favicon);
     }
     if (body.liked !== undefined) {
       sets.push(body.liked ? 'liked_at = COALESCE(liked_at, ?)' : 'liked_at = NULL');

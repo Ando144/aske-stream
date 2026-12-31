@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     print("tip:", p.locator(".screen-tip").count(), "steps:", p.locator(".first-steps").inner_text().replace("\n"," | "))
     p.locator(".screen-tip .btn", has_text="Entendido").click(); print("tip after dismiss:", p.locator(".screen-tip").count())
     # help centre
-    p.goto(BASE+"/settings"); p.wait_for_selector(".setting-link")
+    p.goto(BASE+"/settings/help"); p.wait_for_selector(".setting-link")
     p.get_by_text("Centro de ayuda").click(); p.wait_for_selector(".help-list"); shot(p,"07-help-home")
     p.fill(".help-page input","radio"); time.sleep(0.2); print("search radio:", p.locator(".help-item").all_inner_texts()[:4])
     p.locator(".help-item").first.click(); p.wait_for_selector(".help-article"); time.sleep(0.2); shot(p,"08-article")
@@ -41,10 +41,10 @@ with sync_playwright() as pw:
     if links.count(): links.first.click(); time.sleep(0.2); print("internal link ->", p.url)
     p.goto(BASE+"/"); p.wait_for_selector(".first-steps"); print("steps after help:", p.locator(".first-steps li.done").count())
     # replay intro
-    p.goto(BASE+"/settings"); p.get_by_text("Ver la introducción otra vez").click(); p.wait_for_selector(".welcome-card")
+    p.goto(BASE+"/settings/help"); p.get_by_text("Ver la introducción otra vez").click(); p.wait_for_selector(".welcome-card")
     p.get_by_role("button", name="Saltar").click(); time.sleep(0.3); print("after replay:", p.url)
     # reset tips
-    p.goto(BASE+"/settings"); p.get_by_text("Volver a mostrar los consejos").click(); time.sleep(0.3)
+    p.goto(BASE+"/settings/help"); p.get_by_text("Volver a mostrar los consejos").click(); time.sleep(0.3)
     p.goto(BASE+"/radio"); p.wait_for_selector(".screen-tip"); print("radio tip ok"); shot(p,"09-radio-tip")
     # english + basque welcome
     ctx2=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,locale="eu-ES"); q=ctx2.new_page()

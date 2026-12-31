@@ -33,6 +33,8 @@ npm run db:migrate:local
 | `v26_study.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v27_keep_share.py`                     | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v28_stats_update.py`                   | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v29_settings_notices.py`               | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v29_settings_notices.py --web`         | `npm run build -w @aske/web` (no `media/` copy)                                             |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -95,6 +97,11 @@ languages at 360 px with large text, and saves screenshots to `shots/shots27/`.
 statistics: nothing new is sent before the answer, closing it changes nothing, accepting starts the new
 data and turning the Recap off deletes what was sent but keeps the history. It saves screenshots to
 `shots/shots28/`.
+
+`v29_settings_notices.py` checks Settings by category (each setting found with the search, going back and
+old addresses), the home screen cards, the notification permission and a tapped notification. It looks for
+cut texts in the three languages and saves screenshots to `shots/shots29/`. The checks can run on their
+own (`python v29_settings_notices.py settings taps`), at most two processes per server.
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

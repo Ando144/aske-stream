@@ -36,6 +36,14 @@ import { spotifyAccessEn } from './spotifyAccess';
 import { spotifyViewEn } from './spotifyView';
 import { sessionsEn } from './sessions';
 import { recommendEn } from './recommend';
+import { settingsMenuEn } from './settingsMenu';
+import { radioLiveEn } from './radioLive';
+import { posterEn } from './poster';
+import { noticesEn } from './notices';
+import { insightsEn } from './insights';
+import { radioEditEn } from './radioEdit';
+import { radioHomeEn } from './radioHome';
+import { storiesEn } from './stories';
 /** English is the source of truth: the other languages must define every key. */
 export const en = {
   'app.name': 'Aske Stream',
@@ -149,7 +157,6 @@ export const en = {
 
   'radio.title': 'Radio',
   'radio.myStations': 'Your stations',
-  'radio.myStationsEmpty': 'Tap the heart on a station to keep it here.',
   'radio.catalog': 'Explore stations',
   'radio.search': 'Search stations',
   'radio.allCountries': 'All countries',
@@ -233,8 +240,6 @@ export const en = {
   'update.retry': 'Try again',
   'update.error': 'Could not check or download: {error}',
   'update.noReleases': 'no version has been published yet',
-  'update.toast':
-    'A new version of the app is available ({version}). You can update it in Settings → App.',
   'nav.download': 'Download',
   'settings.offline': 'Offline music',
   'settings.offlineHint': 'How much music is kept on this phone to listen without internet',
@@ -387,7 +392,7 @@ export const en = {
   'storage.browserFree': 'Space the browser allows the app',
   'storage.fitsSongs': 'About {count} songs fit',
   'dl.err.cloudFull':
-    'Your Cloudflare is full (10 GB free). Delete songs to make room; see Settings → Storage.',
+    'Your Cloudflare is full (10 GB free). Delete songs to make room; see Settings → My music and devices → Storage.',
   'dl.err.phoneFull': 'There is no space left on the phone. Free some space and try again.',
   'dl.cloudUsed': 'Used in your Cloudflare: {used} of {limit} free',
   'storage.freeOf': '{free} free of {total}',
@@ -410,7 +415,7 @@ export const en = {
   'tips.podcasts':
     'Talks and interviews go here, apart from your music. The app remembers where you were in each episode.',
   'tips.radio':
-    'Find stations by name, country or genre. Tap the heart to keep them at the top, in “Your stations”.',
+    'Find stations by name, country or genre. Tap the heart to keep them at the top, in “Your favourites”.',
   'tips.offline':
     'Here you choose how much music the phone keeps for when you have no internet. The app refreshes it by itself.',
   'firstSteps.title': 'First steps',
@@ -796,6 +801,14 @@ export const en = {
   ...exportOutEn,
   ...spotifyViewEn,
   ...recommendEn,
+  ...settingsMenuEn,
+  ...radioLiveEn,
+  ...posterEn,
+  ...noticesEn,
+  ...insightsEn,
+  ...radioEditEn,
+  ...radioHomeEn,
+  ...storiesEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

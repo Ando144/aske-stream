@@ -10,7 +10,7 @@ export const deviceArticles: HelpArticle[] = [
       eu: 'Zure musika beste gailu batean',
     },
     body: {
-      es: `Para tener tu música en un móvil u ordenador nuevo, abre **Ajustes** y pulsa **Música en otro dispositivo**. También sale en la primera pantalla. Hay dos caminos.
+      es: `Para tener tu música en un móvil u ordenador nuevo, abre **Ajustes → Mi música y dispositivos** y pulsa **Música en otro dispositivo**. También sale en la primera pantalla. Hay dos caminos.
 
 **Todo sincronizado**
 Tu música y tus listas están en la nube y se ven en los dos dispositivos.
@@ -24,7 +24,7 @@ Guardas un archivo con tus listas, tus me gusta y tus emisoras, y lo abres en el
 
 **Cuál elegir**
 Si ya usas Drive o Cloudflare, elige **Todo sincronizado**. Si solo quieres llevarte tus listas, elige **Solo pasar mis listas**.`,
-      en: `To have your music on a new phone or computer, open **Settings** and tap **Music on another device**. It also shows on the first screen. There are two ways.
+      en: `To have your music on a new phone or computer, open **Settings → My music and devices** and tap **Music on another device**. It also shows on the first screen. There are two ways.
 
 **Everything in sync**
 Your music and lists are in the cloud and show up on both devices.
@@ -38,7 +38,7 @@ You save a file with your lists, likes and stations, and open it on the other de
 
 **Which one to pick**
 If you already use Drive or Cloudflare, choose **Everything in sync**. If you only want to take your lists, choose **Just move my lists**.`,
-      eu: `Zure musika telefono edo ordenagailu berri batean izateko, ireki **Ezarpenak** eta sakatu **Musika beste gailu batean**. Lehen pantailan ere agertzen da. Bi bide daude.
+      eu: `Zure musika telefono edo ordenagailu berri batean izateko, ireki **Ezarpenak → Nire musika eta gailuak** eta sakatu **Musika beste gailu batean**. Lehen pantailan ere agertzen da. Bi bide daude.
 
 **Dena sinkronizatuta**
 Zure musika eta zerrendak hodeian daude eta bi gailuetan ikusten dira.
@@ -66,7 +66,7 @@ Drive edo Cloudflare erabiltzen baduzu, aukeratu **Dena sinkronizatuta**. Zerren
       es: `La copia es un archivo pequeño con tus **listas, tus me gusta, tus emisoras y los enlaces** de tus canciones. **Nunca lleva el audio.**
 
 **Cómo guardarla**
-1. Abre **Ajustes**.
+1. Abre **Ajustes → Mi música y dispositivos**.
 2. Busca la copia de tus listas y pulsa **Guardar copia**.
 3. En Android queda en la carpeta **Descargas**. En el ordenador, con el resto de descargas del navegador.
 
@@ -82,7 +82,7 @@ Cuando la tengas en el otro dispositivo, mira [[backup-restore|cómo abrir la co
       en: `The copy is a small file with your **lists, likes, stations and the links** of your songs. **It never contains the audio.**
 
 **How to save it**
-1. Open **Settings**.
+1. Open **Settings → My music and devices**.
 2. Find the copy of your lists and tap **Save copy**.
 3. On Android it ends up in the **Downloads** folder. On a computer, with your browser's other downloads.
 
@@ -98,7 +98,7 @@ Once you have it on the other device, see [[backup-restore|how to open the copy]
       eu: `Kopia fitxategi txiki bat da, zure **zerrendak, gogokoak, irratiak eta abesti-estekak** dituena. **Ez du inoiz audiorik.**
 
 **Nola gorde**
-1. Ireki **Ezarpenak**.
+1. Ireki **Ezarpenak → Nire musika eta gailuak**.
 2. Bilatu zure zerrenden kopia eta sakatu **Kopia gorde**.
 3. Android-en **Deskargak** karpetan geratzen da. Ordenagailuan, nabigatzailearen gainerako deskargekin.
 
@@ -122,7 +122,7 @@ Beste gailuan dagoenean, ikusi [[backup-restore|kopia nola ireki]]. Ikuspegi oso
       eu: 'Zure zerrenden kopia bat ireki',
     },
     body: {
-      es: `En el dispositivo nuevo, abre **Ajustes** y pulsa **Abrir copia**. Elige el archivo que guardaste (mira [[backup-file|cómo guardarlo]]). Antes de cambiar nada, la app te enseña un resumen.
+      es: `En el dispositivo nuevo, abre **Ajustes → Mi música y dispositivos** y pulsa **Abrir copia**. Elige el archivo que guardaste (mira [[backup-file|cómo guardarlo]]). Antes de cambiar nada, la app te enseña un resumen.
 
 **Restaurar junta y nunca borra**
 Lo que ya tienes se queda tal cual. Las listas con el mismo nombre se juntan, y las que faltan se crean.
@@ -140,7 +140,7 @@ Las canciones que importaste desde archivos no se pueden bajar otra vez. Salen e
 Se restaura lo que ya está en la biblioteca. Las canciones que faltan se bajan abriendo la copia en la app del móvil.
 
 Si todo tu contenido está en Drive o Cloudflare, mira [[other-device|tu música en otro dispositivo]]: quizá no necesites la copia.`,
-      en: `On the new device, open **Settings** and tap **Open copy**. Choose the file you saved (see [[backup-file|how to save it]]). Before anything changes, the app shows you a summary.
+      en: `On the new device, open **Settings → My music and devices** and tap **Open copy**. Choose the file you saved (see [[backup-file|how to save it]]). Before anything changes, the app shows you a summary.
 
 **Restoring merges and never deletes**
 What you already have stays as it is. Lists with the same name are merged, and missing ones are created.
@@ -158,7 +158,7 @@ Songs you imported from files cannot be downloaded again. They appear in a list 
 What is already in the library is restored. Missing songs are downloaded by opening the copy in the phone app.
 
 If all your content is in Drive or Cloudflare, see [[other-device|your music on another device]]: you may not need the copy.`,
-      eu: `Gailu berrian, ireki **Ezarpenak** eta sakatu **Kopia ireki**. Aukeratu gorde zenuen fitxategia (ikusi [[backup-file|nola gorde]]). Ezer aldatu baino lehen, aplikazioak laburpen bat erakusten dizu.
+      eu: `Gailu berrian, ireki **Ezarpenak → Nire musika eta gailuak** eta sakatu **Kopia ireki**. Aukeratu gorde zenuen fitxategia (ikusi [[backup-file|nola gorde]]). Ezer aldatu baino lehen, aplikazioak laburpen bat erakusten dizu.
 
 **Berrezartzeak batzen du eta ez du inoiz ezabatzen**
 Dagoeneko duzuna bere horretan geratzen da. Izen bera duten zerrendak batu egiten dira, eta falta direnak sortu.

@@ -65,7 +65,7 @@ with sync_playwright() as pw:
     A.get_by_role("button", name="Añadir a Me gusta").first.click(); pump(0.3)
 
     # ---------- switch to Google Drive ----------
-    A.goto(BASE+"/settings"); A.wait_for_selector(".storage-panel")
+    A.goto(BASE+"/settings/library"); A.wait_for_selector(".storage-panel")
     A.locator(".setting button", has_text="Cambiar").click(); A.wait_for_selector(".setup-option")
     A.evaluate("() => { window.__fakeGoogle = { deny: 'canceled', calls: [] } }")
     A.locator(".setup-option").nth(1).locator("button.btn").click(); A.wait_for_selector(".setup-option .banner")
@@ -117,7 +117,7 @@ with sync_playwright() as pw:
     pump(4); print("drive tracks:", before, "->", len(drive.library()["tracks"]))
 
     # storage panel
-    A.goto(BASE+"/settings"); A.wait_for_selector(".storage-panel"); pump(0.8)
+    A.goto(BASE+"/settings/library"); A.wait_for_selector(".storage-panel"); pump(0.8)
     print("storage:", A.locator(".storage-panel").inner_text().replace("\n"," | ")[:260]); shot(A,"05-storage")
 
     # ---------- B: a second device with the same Google account ----------
@@ -148,7 +148,7 @@ with sync_playwright() as pw:
     A.goto(BASE+"/help/drive-what"); A.wait_for_selector("h1"); shot(A,"07-help")
     print("help:", A.locator("h1").first.inner_text())
     # disconnect
-    A.goto(BASE+"/settings"); A.wait_for_selector(".storage-panel")
+    A.goto(BASE+"/settings/library"); A.wait_for_selector(".storage-panel")
     A.locator("button", has_text="Desconectar de Google Drive").click(); pump(0.3)
     shot(A,"06-disconnect-confirm")
     A.locator(".dialog .btn.danger, [role=dialog] .btn.danger").first.click(); A.wait_for_selector(".setup-option")

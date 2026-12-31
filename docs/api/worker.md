@@ -367,24 +367,29 @@ Returns `Station[]`: liked stations first (latest like on top), then the rest by
 
 Saves a station. A station with a known `rbUuid` is updated instead of duplicated.
 
-| Field                 | Rules                                                       |
-| --------------------- | ----------------------------------------------------------- |
-| `name`                | Required, 1 to 120                                          |
-| `streamUrl`           | Required URL starting with `http://` or `https://`          |
-| `rbUuid`              | Radio Browser UUID or `null` (default `null`: custom entry) |
-| `homepage`, `favicon` | Up to 2048, default empty                                   |
-| `countryCode`         | Up to 8, default empty                                      |
-| `tags`                | Up to 20 strings of up to 60, default empty                 |
-| `codec`               | Up to 30, default empty                                     |
-| `bitrate`             | Integer 0 to 10000, default 0                               |
-| `hls`                 | Boolean, default `false`                                    |
-| `liked`               | Boolean, default `true`                                     |
+| Field         | Rules                                                       |
+| ------------- | ----------------------------------------------------------- |
+| `name`        | Required, 1 to 120                                          |
+| `streamUrl`   | Required URL starting with `http://` or `https://`          |
+| `rbUuid`      | Radio Browser UUID or `null` (default `null`: custom entry) |
+| `homepage`    | Up to 2048, default empty                                   |
+| `favicon`     | Station image (see below), default empty                    |
+| `countryCode` | Up to 8, default empty                                      |
+| `tags`        | Up to 20 strings of up to 60, default empty                 |
+| `codec`       | Up to 30, default empty                                     |
+| `bitrate`     | Integer 0 to 10000, default 0                               |
+| `hls`         | Boolean, default `false`                                    |
+| `liked`       | Boolean, default `true`                                     |
+
+A station image is empty, an `http(s)` address of up to 2048 characters or a
+`data:image/jpeg;base64,…` URL of up to 40000. When saving, anything else is dropped.
 
 - 201: the `Station`. Errors: 400.
 
 ### `PATCH /api/stations/:id`
 
-- Body, at least one field: `liked` (boolean), `name` (1 to 120).
+- Body, at least one field: `liked` (boolean), `name` (1 to 120), `favicon` (station image; empty
+  removes it, anything else is a 400). `favicon` needs a Worker 0.27.0 or later.
 - 200: the `Station`. Errors: 400, 404.
 
 ### `DELETE /api/stations/:id`

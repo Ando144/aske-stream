@@ -17,7 +17,7 @@ export const driveArticles: HelpArticle[] = [
 - Si abres la app en otro móvil o en el ordenador con la misma cuenta de Google, ves la misma biblioteca.
 - El móvil guarda una selección de canciones para escuchar sin internet, igual que con Cloudflare. Mira [[offline-how|cómo funciona sin conexión]].
 
-**Cuánto cabe:** Google regala 15 GB, compartidos con Gmail y Google Fotos. Si no usas mucho esos servicios, caben unas 3.000 canciones. Lo ves en **Ajustes → Almacenamiento**.
+**Cuánto cabe:** Google regala 15 GB, compartidos con Gmail y Google Fotos. Si no usas mucho esos servicios, caben unas 3.000 canciones. Lo ves en **Ajustes → Mi música y dispositivos → Almacenamiento**.
 
 **Qué hace falta:** solo tu cuenta de Google. Mira [[drive-connect|cómo conectarla]].`,
       en: `Google Drive is the "hard drive on the internet" that comes with every Google account (your Gmail or Android phone account). If you choose to keep your music there:
@@ -27,7 +27,7 @@ export const driveArticles: HelpArticle[] = [
 - If you open the app on another phone or on your computer with the same Google account, you see the same library.
 - The phone keeps a selection of songs to play without internet, just like with Cloudflare. See [[offline-how|how offline works]].
 
-**How much fits:** Google gives you 15 GB free, shared with Gmail and Google Photos. If you do not use those much, about 3,000 songs fit. You can see it in **Settings → Storage**.
+**How much fits:** Google gives you 15 GB free, shared with Gmail and Google Photos. If you do not use those much, about 3,000 songs fit. You can see it in **Settings → My music and devices → Storage**.
 
 **What you need:** just your Google account. See [[drive-connect|how to connect it]].`,
       eu: `Google Drive edozein Google konturekin (Gmail-ekoa edo Android mugikorrekoa) datorren «Interneteko disko gogorra» da. Zure musika bertan gordetzea aukeratzen baduzu:
@@ -37,7 +37,7 @@ export const driveArticles: HelpArticle[] = [
 - Aplikazioa beste mugikor batean edo ordenagailuan Google kontu berarekin irekitzen baduzu, liburutegi bera ikusten duzu.
 - Mugikorrak abesti-hautaketa bat gordetzen du Internetik gabe entzuteko, Cloudflarerekin bezala. Ikusi [[offline-how|nola dabilen konexiorik gabe]].
 
-**Zenbat sartzen da:** Google-k 15 GB oparitzen ditu, Gmail eta Google Argazkiak-ekin partekatuak. Zerbitzu horiek asko erabiltzen ez badituzu, 3.000 abesti inguru sartzen dira. **Ezarpenak → Biltegiratzea** atalean ikusten da.
+**Zenbat sartzen da:** Google-k 15 GB oparitzen ditu, Gmail eta Google Argazkiak-ekin partekatuak. Zerbitzu horiek asko erabiltzen ez badituzu, 3.000 abesti inguru sartzen dira. **Ezarpenak → Nire musika eta gailuak → Biltegiratzea** atalean ikusten da.
 
 **Zer behar da:** zure Google kontua besterik ez. Ikusi [[drive-connect|nola konektatu]].`,
     },
@@ -51,7 +51,7 @@ export const driveArticles: HelpArticle[] = [
       eu: 'Zure Google Drive konektatu',
     },
     body: {
-      es: `1. En la pantalla **¿Dónde guardamos tu música?** (o en **Ajustes → Dónde se guarda tu música → Cambiar**), pulsa **Conectar con Google** en la opción Google Drive.
+      es: `1. En la pantalla **¿Dónde guardamos tu música?** (o en **Ajustes → Mi música y dispositivos → Dónde se guarda tu música → Cambiar**), pulsa **Conectar con Google** en la opción Google Drive.
 2. Se abre una ventana de Google. Elige tu cuenta (o escribe tu correo y contraseña si no aparece).
 3. Google te dice que Aske Stream quiere **ver, editar, crear y eliminar solo los archivos de Google Drive que use con esta app**. Pulsa **Continuar** o **Permitir**.
 4. Listo: vuelves a la app y ya puedes descargar o importar música.
@@ -66,7 +66,7 @@ export const driveArticles: HelpArticle[] = [
 - Google dice que la app no está verificada: es normal, mira [[drive-warning|qué hacer con el aviso de Google]].
 
 Si ya tenías música guardada en este dispositivo, mira [[storage-copy|cómo copiarla a Drive]].`,
-      en: `1. On the **Where shall we keep your music?** screen (or in **Settings → Where your music is stored → Change**), tap **Connect with Google** on the Google Drive option.
+      en: `1. On the **Where shall we keep your music?** screen (or in **Settings → My music and devices → Where your music is stored → Change**), tap **Connect with Google** on the Google Drive option.
 2. A Google window opens. Pick your account (or type your email and password if it is not listed).
 3. Google tells you Aske Stream wants to **see, edit, create and delete only the specific Google Drive files you use with this app**. Tap **Continue** or **Allow**.
 4. Done: you are back in the app and can download or import music.
@@ -81,7 +81,7 @@ Si ya tenías música guardada en este dispositivo, mira [[storage-copy|cómo co
 - Google says the app is not verified: this is normal, see [[drive-warning|what to do about Google's warning]].
 
 If you already had music saved on this device, see [[storage-copy|how to copy it to Drive]].`,
-      eu: `1. **Non gordeko dugu zure musika?** pantailan (edo **Ezarpenak → Non gordetzen den zure musika → Aldatu** atalean), sakatu **Google-ekin konektatu** Google Drive aukeran.
+      eu: `1. **Non gordeko dugu zure musika?** pantailan (edo **Ezarpenak → Nire musika eta gailuak → Non gordetzen den zure musika → Aldatu** atalean), sakatu **Google-ekin konektatu** Google Drive aukeran.
 2. Google-ren leiho bat irekiko da. Aukeratu zure kontua (edo idatzi zure posta eta pasahitza agertzen ez bada).
 3. Google-k esango dizu Aske Streamek **aplikazio honekin erabiltzen dituzun Google Drive-ko fitxategiak bakarrik ikusi, editatu, sortu eta ezabatu** nahi dituela. Sakatu **Jarraitu** edo **Baimendu**.
 4. Eginda: aplikaziora itzultzen zara eta musika deskargatu edo inportatu dezakezu.
@@ -202,7 +202,7 @@ Musika askoz gehiago nahi baduzu, Google-k leku gehiago saltzen du (Google One),
 - No muevas ni cambies el nombre de los archivos de la carpeta a mano: la app podría dejar de encontrarlos. Si borras la carpeta entera, la app empieza con una biblioteca vacía.
 
 **Quitar el permiso:**
-1. En la app: **Ajustes → Desconectar de Google Drive** (en ese dispositivo).
+1. En la app: **Ajustes → Mi música y dispositivos → Desconectar de Google Drive** (en ese dispositivo).
 2. Para todos los dispositivos: entra en [Aplicaciones con acceso a tu cuenta](https://myaccount.google.com/connections), elige Aske Stream y pulsa **Eliminar todas las conexiones**.
 
 Quitar el permiso no borra tu música. Si quieres borrarla, borra la carpeta **Aske Stream** de tu Drive.`,
@@ -213,7 +213,7 @@ Quitar el permiso no borra tu música. Si quieres borrarla, borra la carpeta **A
 - Do not move or rename the files in the folder by hand: the app might stop finding them. If you delete the whole folder, the app starts with an empty library.
 
 **Removing the permission:**
-1. In the app: **Settings → Disconnect Google Drive** (on that device).
+1. In the app: **Settings → My music and devices → Disconnect Google Drive** (on that device).
 2. For every device: go to [Apps with access to your account](https://myaccount.google.com/connections), pick Aske Stream and tap **Delete all connections**.
 
 Removing the permission does not delete your music. If you want to delete it, delete the **Aske Stream** folder from your Drive.`,
@@ -224,7 +224,7 @@ Removing the permission does not delete your music. If you want to delete it, de
 - Ez mugitu edo berrizendatu karpetako fitxategiak eskuz: aplikazioak aurkitzeari utz liezaieke. Karpeta osoa ezabatzen baduzu, aplikazioa liburutegi huts batekin hasten da.
 
 **Baimena kentzeko:**
-1. Aplikazioan: **Ezarpenak → Google Drive-tik deskonektatu** (gailu horretan).
+1. Aplikazioan: **Ezarpenak → Nire musika eta gailuak → Google Drive-tik deskonektatu** (gailu horretan).
 2. Gailu guztietarako: sartu [Zure kontura sarbidea duten aplikazioak](https://myaccount.google.com/connections) orrian, aukeratu Aske Stream eta sakatu **Ezabatu konexio guztiak**.
 
 Baimena kentzeak ez du zure musika ezabatzen. Ezabatu nahi baduzu, ezabatu **Aske Stream** karpeta zure Drive-tik.`,

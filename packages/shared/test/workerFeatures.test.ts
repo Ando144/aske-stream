@@ -18,17 +18,22 @@ describe('workerHas', () => {
 
 describe('missingWorkerFeatures', () => {
   it('lists what a 0.16.0 Worker lacks', () => {
-    expect(missingWorkerFeatures('0.16.0')).toEqual(['audioSites', 'sessions']);
+    expect(missingWorkerFeatures('0.16.0')).toEqual(['audioSites', 'sessions', 'stationImage']);
   });
 
   it('is empty for current and unknown versions', () => {
-    expect(missingWorkerFeatures('0.21.0')).toEqual([]);
+    expect(missingWorkerFeatures('0.27.0')).toEqual([]);
     expect(missingWorkerFeatures(null)).toEqual([]);
   });
 
   it('asks for 0.21.0 to manage sessions', () => {
     expect(workerHas('0.20.1', 'sessions')).toBe(false);
     expect(workerHas('0.21.0', 'sessions')).toBe(true);
+  });
+
+  it('asks for 0.27.0 to keep a photo on a station', () => {
+    expect(workerHas('0.26.0', 'stationImage')).toBe(false);
+    expect(workerHas('0.27.0', 'stationImage')).toBe(true);
   });
 
   it('keeps the display order', () => {

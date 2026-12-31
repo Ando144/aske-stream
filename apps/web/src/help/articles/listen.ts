@@ -24,7 +24,7 @@ Arrastra el asa **⠿** para cambiar el orden y pulsa la **X** para quitar una c
 - Toda tu biblioteca es una sola vuelta, aunque busques o filtres. Cada playlist recuerda la suya.
 - Las canciones nuevas que añadas entran en el aleatorio. Al empezar otra vuelta se mezcla de nuevo, y la primera nunca es la última que sonó.
 - Es un interruptor junto al botón de reproducir (y el mismo en el reproductor): en ámbar está activado y la app se acuerda aunque la cierres. Apagarlo y encenderlo **no vuelve a mezclar**. Apagado, la lista suena en su orden normal.
-- ¿Quieres un orden nuevo? Ve a **Ajustes → Reproducción** y pulsa **Barajar de nuevo**. Lo que ya has oído sigue esperando al final.
+- ¿Quieres un orden nuevo? Ve a **Ajustes → Música** y pulsa **Barajar de nuevo**. Lo que ya has oído sigue esperando al final.
 
 En la biblioteca, el botón **Ordenar** cambia el orden de la lista (recientes, título o artista).
 
@@ -47,7 +47,7 @@ Drag the **⠿** handle to reorder and tap **X** to remove a song.
 - Your whole library is a single round, even if you search or filter. Each playlist remembers its own.
 - New songs you add join the shuffle. When a new round starts it is mixed again, and the first song is never the last one that played.
 - It is a switch next to the play button (and the same one in the player): amber means on, and the app remembers it even if you close it. Turning it off and on **does not mix again**. When off, the list plays in its normal order.
-- Want a new order? Go to **Settings → Playback** and tap **Shuffle again**. What you have already heard still waits at the end.
+- Want a new order? Go to **Settings → Music** and tap **Shuffle again**. What you have already heard still waits at the end.
 
 In the library, the **Sort** button changes the order of the list (recent, title or artist).
 
@@ -70,7 +70,7 @@ Arrastatu **⠿** heldulekua ordena aldatzeko eta sakatu **X** abesti bat kentze
 - Zure liburutegi osoa itzuli bakarra da, bilatu edo iragazi arren. Zerrenda bakoitzak berea gogoratzen du.
 - Gehitzen dituzun abesti berriak ausazkoan sartzen dira. Itzuli berri bat hastean berriro nahasten da, eta lehena ez da inoiz entzundako azkena.
 - Erreproduzitzeko botoiaren ondoko etengailua da (eta erreproduzigailuan bera): anbarra aktibo dagoela esan nahi du, eta aplikazioak gogoratzen du itxi arren. Itzali eta piztu arren, **ez da berriro nahasten**. Itzalita, zerrenda bere ohiko ordenan entzuten da.
-- Ordena berri bat nahi duzu? Joan **Ezarpenak → Erreprodukzioa** atalera eta sakatu **Nahastu berriro**. Entzun dituzunak amaieran zain jarraituko dute.
+- Ordena berri bat nahi duzu? Joan **Ezarpenak → Musika** atalera eta sakatu **Nahastu berriro**. Entzun dituzunak amaieran zain jarraituko dute.
 
 Liburutegian, **Ordenatu** botoiak zerrendaren ordena aldatzen du (berrienak, izenburua edo artista).
 
@@ -274,24 +274,60 @@ Azken 20 segundoetan musika apurka-apurka jaisten da eta gelditu egiten da. Ilar
       eu: 'Irratia: bilatu, gorde eta gehitu irratiak',
     },
     body: {
-      es: `En **Radio** tienes decenas de miles de emisoras de todo el mundo. Filtra por país o género, o búscalas por nombre (por ejemplo «Gaztea» o «EITB»).
+      es: `En **Radio** tienes decenas de miles de emisoras de todo el mundo.
 
-- Pulsa el **corazón** para guardarla en **Tus emisoras**, siempre arriba.
-- Si una emisora no aparece, pulsa **Añadir una emisora con su enlace** y pega el enlace de su web.
+**La portada**
+- **Buscar**: toca **Busca entre miles de emisoras** para abrir el catálogo. Busca por nombre (por ejemplo «Gaztea» o «EITB») o filtra por país y género.
+- **Tus favoritas**: las que tienen el **corazón**, arriba del todo. **Ver todas** abre todas las que tienes guardadas.
+- **Recientes**: las que has oído hace poco. Solo se guardan en este aparato y puedes borrarlas.
+- **Populares** y **Géneros**: para descubrir otras.
+- Si una emisora no aparece, pulsa **+** y pega el enlace de su sonido.
 
-La radio necesita internet. Algunas emisoras antiguas (enlaces que empiezan por http://) solo suenan en la app de Android: mira [[radio-no-sound|si una emisora no suena]].`,
-      en: `**Radio** has tens of thousands of stations from all over the world. Filter by country or genre, or search by name (for example “Gaztea” or “EITB”).
+**Editar una emisora que añadiste tú**: en **Ver todas**, pulsa el **lápiz** para cambiar el nombre o la foto. Para poner foto con tu propio Cloudflare, el servidor tiene que estar actualizado: mira [[cloudflare-old|las novedades del servidor]].
 
-- Tap the **heart** to save it in **Your stations**, always at the top.
-- If a station is missing, tap **Add a station by its link** and paste the link from its website.
+**Qué canción suena**: en la app de Android, muchas emisoras muestran la canción en el reproductor, la notificación, la pantalla de bloqueo y el coche. Puede tardar unos segundos en cambiar. A veces no sale porque la emisora no la manda o usa un formato que no se puede leer, porque tienes **Ahorro de datos** activado o porque usas la web. Para saberlo, la app pregunta a la emisora cada poco, y eso gasta unos pocos MB por hora.
 
-Radio needs internet. Some old stations (links starting with http://) only play in the Android app: see [[radio-no-sound|if a station does not play]].`,
-      eu: `**Irratia** atalean mundu osoko hamarnaka mila irrati dituzu. Iragazi herrialdearen edo generoaren arabera, edo bilatu izenez (adibidez «Gaztea» edo «EITB»).
+**Si se corta**, la app lo vuelve a intentar sola. Si no lo consigue, te dice por qué. Mira [[radio-no-sound|si una emisora no suena]].
 
-- Sakatu **bihotza** **Zure irratiak** atalean gordetzeko, beti goian.
-- Irrati bat agertzen ez bada, sakatu **Gehitu irrati bat bere estekarekin** eta itsatsi bere webguneko esteka.
+**En el coche**: con Android Auto, en **Radio** tienes tus favoritas. Mira [[android-auto|usar Aske Stream en el coche]].
 
-Irratiak Internet behar du. Irrati zahar batzuk (http:// hasten diren estekak) Android aplikazioan bakarrik entzuten dira: ikusi [[radio-no-sound|irrati bat entzuten ez bada]].`,
+La radio necesita internet.`,
+      en: `**Radio** has tens of thousands of stations from all over the world.
+
+**The first screen**
+- **Search**: tap **Search thousands of stations** to open the catalogue. Search by name (for example “Gaztea” or “EITB”) or filter by country and genre.
+- **Your favourites**: the ones with the **heart**, at the top. **See all** opens every station you have saved.
+- **Recent**: the ones you heard lately. They are kept only on this device and you can clear them.
+- **Popular** and **Genres**: to discover others.
+- If a station is missing, tap **+** and paste the link to its audio.
+
+**Editing a station you added**: in **See all**, tap the **pencil** to change the name or the photo. To add a photo with your own Cloudflare, the server has to be up to date: see [[cloudflare-old|what is new on the server]].
+
+**What is playing**: in the Android app, many stations show the song in the player, the notification, the lock screen and the car. It may take a few seconds to change. Sometimes it does not show because the station does not send it or uses a format that cannot be read, because **Data saver** is on, or because you are on the web. To find out, the app asks the station every so often, which uses a few MB per hour.
+
+**If it stops**, the app tries again by itself. If it cannot, it tells you why. See [[radio-no-sound|if a station does not play]].
+
+**In the car**: with Android Auto, **Radio** has your favourites. See [[android-auto|using Aske Stream in the car]].
+
+Radio needs internet.`,
+      eu: `**Irratia** atalean mundu osoko hamarnaka mila irrati dituzu.
+
+**Lehen pantaila**
+- **Bilatu**: ukitu **Bilatu milaka irratiren artean** katalogoa irekitzeko. Bilatu izenez (adibidez «Gaztea» edo «EITB») edo iragazi herrialdearen eta generoaren arabera.
+- **Zure gogokoak**: **bihotza** dutenak, goian. **Ikusi denak** botoiak gordeta dituzun guztiak irekitzen ditu.
+- **Azkenak**: duela gutxi entzundakoak. Gailu honetan bakarrik gordetzen dira eta garbi ditzakezu.
+- **Ezagunenak** eta **Generoak**: beste batzuk aurkitzeko.
+- Irrati bat agertzen ez bada, sakatu **+** eta itsatsi bere soinuaren esteka.
+
+**Zuk gehitutako irrati bat editatzea**: **Ikusi denak** atalean, sakatu **arkatza** izena edo argazkia aldatzeko. Zure Cloudflarerekin argazkia jartzeko, zerbitzariak eguneratuta egon behar du: ikusi [[cloudflare-old|zerbitzariaren berrikuntzak]].
+
+**Zer abesti entzuten den**: Android aplikazioan, irrati askok abestia erakusten dute erreproduzigailuan, jakinarazpenean, blokeo-pantailan eta autoan. Segundo batzuk behar ditzake aldatzeko. Batzuetan ez da agertzen irratiak ez duelako bidaltzen edo irakurri ezin den formatua erabiltzen duelako, **Datu-aurrezpena** aktibatuta duzulako, edo weba erabiltzen ari zarelako. Jakiteko, aplikazioak irratiari galdetzen dio noizean behin, eta horrek MB gutxi batzuk gastatzen ditu orduko.
+
+**Eteten bada**, aplikazioa berez saiatzen da berriro. Lortzen ez badu, zergatia esaten dizu. Ikusi [[radio-no-sound|irrati bat entzuten ez bada]].
+
+**Autoan**: Android Autorekin, **Irratia** atalean zure gogokoak dituzu. Ikusi [[android-auto|Aske Stream autoan erabili]].
+
+Irratiak Internet behar du.`,
     },
   },
   {
@@ -299,13 +335,13 @@ Irratiak Internet behar du. Irrati zahar batzuk (http:// hasten diren estekak) A
     section: 'listen',
     title: { es: 'Ahorro de datos', en: 'Data saver', eu: 'Datu-aurrezpena' },
     body: {
-      es: `Con **Ajustes → Ahorro de datos** activado, cuando pulsas **Reproducir** en una lista suenan primero las canciones que ya están guardadas en el móvil y después las que necesitan internet. Así gastas menos datos móviles.
+      es: `Con **Ajustes → Música → Ahorro de datos** activado, cuando pulsas **Reproducir** en una lista suenan primero las canciones que ya están guardadas en el móvil y después las que necesitan internet. Así gastas menos datos móviles.
 
 Si tocas una canción concreta, suena esa, esté donde esté.`,
-      en: `With **Settings → Data saver** on, when you tap **Play** on a list, songs already stored on the phone play first and the ones needing internet come after. You use less mobile data.
+      en: `With **Settings → Music → Data saver** on, when you tap **Play** on a list, songs already stored on the phone play first and the ones needing internet come after. You use less mobile data.
 
 If you tap a specific song, that one plays wherever it is.`,
-      eu: `**Ezarpenak → Datu-aurrezpena** aktibatuta, zerrenda batean **Erreproduzitu** sakatzean, mugikorrean gordeta dauden abestiak entzuten dira lehenik eta Internet behar dutenak gero. Horrela datu mugikor gutxiago gastatzen dituzu.
+      eu: `**Ezarpenak → Musika → Datu-aurrezpena** aktibatuta, zerrenda batean **Erreproduzitu** sakatzean, mugikorrean gordeta dauden abestiak entzuten dira lehenik eta Internet behar dutenak gero. Horrela datu mugikor gutxiago gastatzen dituzu.
 
 Abesti zehatz bat ukitzen baduzu, hori entzuten da, dagoen tokian dagoela.`,
     },
@@ -325,7 +361,7 @@ Abesti zehatz bat ukitzen baduzu, hori entzuten da, dagoen tokian dagoela.`,
 - Las letras vienen de LRCLIB, un servicio gratuito. Solo se envía el título, el artista, el álbum y la duración de la canción.
 - Se guardan en el móvil para no pedirlas otra vez.
 - No hay letras para podcasts ni para la radio.
-- Para apagarlas: **Ajustes → Reproducción → Mostrar letras**.
+- Para apagarlas: **Ajustes → Música → Mostrar letras**.
 
 Si una canción no muestra la caja de letra, puede que LRCLIB no la tenga. Sin internet tampoco se puede buscar.`,
       en: `In the big player, below the buttons, you see the lyrics of the song. The line that is playing is highlighted and moves by itself.
@@ -334,7 +370,7 @@ Si una canción no muestra la caja de letra, puede que LRCLIB no la tenga. Sin i
 - Lyrics come from LRCLIB, a free service. Only the song title, artist, album and length are sent.
 - They are saved on the phone so they are not asked for again.
 - There are no lyrics for podcasts or radio.
-- To turn them off: **Settings → Playback → Show lyrics**.
+- To turn them off: **Settings → Music → Show lyrics**.
 
 If a song shows no lyrics box, LRCLIB may not have them. Without internet they cannot be looked up either.`,
       eu: `Erreproduzigailu handian, botoien azpian, abestiaren letra ikusten da. Entzuten ari den lerroa nabarmenduta dago eta bere kabuz mugitzen da.
@@ -343,7 +379,7 @@ If a song shows no lyrics box, LRCLIB may not have them. Without internet they c
 - Letrak LRCLIBetik datoz, doako zerbitzu batetik. Abestiaren izenburua, artista, albuma eta iraupena bakarrik bidaltzen dira.
 - Mugikorrean gordetzen dira, berriro ez eskatzeko.
 - Podcastentzat eta irratiarentzat ez dago letrarik.
-- Itzaltzeko: **Ezarpenak → Erreprodukzioa → Erakutsi letrak**.
+- Itzaltzeko: **Ezarpenak → Musika → Erakutsi letrak**.
 
 Letra agertzen ez bada, litekeena da LRCLIBek ez izatea. Internetik gabe ere ezin da bilatu.`,
     },
@@ -357,19 +393,19 @@ Letra agertzen ez bada, litekeena da LRCLIBek ez izatea. Internetik gabe ere ezi
       eu: 'Abestien arteko trantsizioa',
     },
     body: {
-      es: `En **Ajustes → Reproducción**, **Transición entre canciones** hace que la siguiente empiece mientras se apaga la actual. Con 0 s, una canción detrás de otra como siempre.
+      es: `En **Ajustes → Música**, **Transición entre canciones** hace que la siguiente empiece mientras se apaga la actual. Con 0 s, una canción detrás de otra como siempre.
 
 Cosas que conviene saber:
 
 - La app prepara la mezcla unos segundos antes. Si no le da tiempo a prepararla, la canción acaba normal y empieza la siguiente, sin mezcla.
 - No se aplica a podcasts ni a la radio, ni con **Repetir canción** puesto.`,
-      en: `In **Settings → Playback**, **Transition between songs** makes the next song start while the current one fades out. At 0 s, one song after another as usual.
+      en: `In **Settings → Music**, **Transition between songs** makes the next song start while the current one fades out. At 0 s, one song after another as usual.
 
 Good to know:
 
 - The app gets the mix ready a few seconds before. If there is not enough time, the song ends as usual and the next one starts, with no mix.
 - It does not apply to podcasts or radio, or while **Repeat song** is on.`,
-      eu: `**Ezarpenak → Erreprodukzioa** atalean, **Abestien arteko trantsizioa** ezarpenarekin hurrengo abestia hasten da oraingoa itzaltzen ari den bitartean. 0 s-rekin, ohi bezala, bata bestearen atzetik.
+      eu: `**Ezarpenak → Musika** atalean, **Abestien arteko trantsizioa** ezarpenarekin hurrengo abestia hasten da oraingoa itzaltzen ari den bitartean. 0 s-rekin, ohi bezala, bata bestearen atzetik.
 
 Jakitea komeni da:
 
@@ -388,7 +424,7 @@ Jakitea komeni da:
     body: {
       es: `Toca la **chispa**, junto al corazón en el reproductor grande, y la app mezcla entre tus canciones otras que van bien con lo que escuchas. Un toque la enciende; otro la apaga y quita las sugeridas que aún no han sonado. Solo está en la app de Android; en la web no aparece.
 
-- Por defecto trae **solo canciones nuevas** de YouTube, que aún no tienes. Si quieres que también mezcle canciones tuyas, actívalo en **Ajustes** («Parecidas: incluir también tus canciones»).
+- Por defecto trae **solo canciones nuevas** de YouTube, que aún no tienes. Si quieres que también mezcle canciones tuyas, actívalo en **Ajustes → Música** («Parecidas: incluir también tus canciones»).
 - Se parte de la canción que suena y las 3 siguientes tuyas. Se intercala una sugerida cada 2 o 3 de tus canciones, hasta 10 pendientes a la vez.
 - **No se acaban**: mientras la chispa está encendida y quedan pocas por sonar, la app añade otras nuevas sola, sin avisos.
 - Con **Cambiar parecidas**, en la cola, cambia las sugeridas por otras.
@@ -409,12 +445,12 @@ Jakitea komeni da:
 
 **Aprender de lo que escuchas.** La primera vez que enciendes la chispa, la app te pregunta si puede aprender. Si dices que sí, apunta qué parte de cada canción escuchas, también si la dejas a medias, y cuáles guardas con el marcapáginas. Escucharla casi entera cuenta a favor y saltarla casi al empezar, en contra. Lo de esta semana pesa más que lo de antes, y un salto suelto casi no cuenta. Todo se queda en este móvil. Si dices que no, las parecidas funcionan igual, pero sin aprender.
 
-En **Ajustes → Recomendaciones** puedes encender o apagar **Aprender de lo que escucho** (al apagarlo se borra lo aprendido), o pulsar **Empezar de cero** para borrarlo y seguir aprendiendo. Con o sin permiso, el móvil recuerda las sugeridas que ya han sonado (hasta 500) para no repetirlas; esa lista no se usa para aprender.
+En **Ajustes → Música** puedes encender o apagar **Aprender de lo que escucho** (al apagarlo se borra lo aprendido), o pulsar **Empezar de cero** para borrarlo y seguir aprendiendo. Con o sin permiso, el móvil recuerda las sugeridas que ya han sonado (hasta 500) para no repetirlas; esa lista no se usa para aprender.
 
 ¿Sale un aviso? Si dice que no hay internet, conéctate y prueba otra vez. Si dice que YouTube no responde, no se ha añadido nada: espera un rato y vuelve a pulsar.`,
       en: `Tap the **spark**, next to the heart in the big player, and the app mixes in songs that go well with what you are listening to. One tap turns it on; another turns it off and removes the suggested songs that have not played yet. It is only in the Android app; it does not show on the web.
 
-- By default it brings **only new songs** from YouTube that you do not have yet. If you also want it to mix in your own songs, turn it on in **Settings** (“Similar songs: also include your songs”).
+- By default it brings **only new songs** from YouTube that you do not have yet. If you also want it to mix in your own songs, turn it on in **Settings → Music** (“Similar songs: also include your songs”).
 - It starts from the song playing and your next 3. One suggested song is mixed in every 2 or 3 of your songs, up to 10 waiting at a time.
 - **They do not run out**: while the spark is on and only a few are left to play, the app adds new ones by itself, with no warnings.
 - **Change similar songs**, in the queue, swaps the suggested songs for others.
@@ -435,12 +471,12 @@ En **Ajustes → Recomendaciones** puedes encender o apagar **Aprender de lo que
 
 **Learning from what you listen to.** The first time you turn the spark on, the app asks whether it may learn. If you say yes, it notes how much of each song you listen to, also when you leave it halfway, and which ones you keep with the bookmark. Listening to almost all of it counts in favour and skipping it near the start counts against. This week counts more than earlier ones, and a single skip hardly counts. It all stays on this phone. If you say no, similar songs work just the same, but without learning.
 
-In **Settings → Recommendations** you can turn **Learn from what I listen to** on or off (turning it off deletes what was learnt), or tap **Start from scratch** to delete it and keep learning. With or without permission, the phone remembers the suggested songs that have already played (up to 500) so they are not repeated; that list is not used to learn.
+In **Settings → Music** you can turn **Learn from what I listen to** on or off (turning it off deletes what was learnt), or tap **Start from scratch** to delete it and keep learning. With or without permission, the phone remembers the suggested songs that have already played (up to 500) so they are not repeated; that list is not used to learn.
 
 Got a warning? If it says there is no internet, connect and try again. If it says YouTube is not responding, nothing was added: wait a while and tap again.`,
       eu: `Sakatu **txinparta**, erreproduzigailu handian bihotzaren ondoan, eta aplikazioak zure abestien artean entzuten ari zarenarekin ondo doazen beste batzuk sartzen ditu. Sakaldi batek piztu egiten du; beste batek itzali eta oraindik entzun ez diren iradokitakoak kentzen ditu. Androideko aplikazioan bakarrik dago; webean ez da agertzen.
 
-- Berez, YouTubeko **abesti berriak bakarrik** ekartzen ditu, oraindik ez dituzunak. Zure abestiak ere sartzea nahi baduzu, aktibatu **Ezarpenetan** («Antzekoak: sartu zure abestiak ere»).
+- Berez, YouTubeko **abesti berriak bakarrik** ekartzen ditu, oraindik ez dituzunak. Zure abestiak ere sartzea nahi baduzu, aktibatu **Ezarpenak → Musika** atalean («Antzekoak: sartu zure abestiak ere»).
 - Entzuten ari zaren abestitik eta zure hurrengo 3etatik abiatzen da. Zure 2 edo 3 abestiro iradokitako bat sartzen da, aldi berean 10 zain arte.
 - **Ez dira amaitzen**: txinparta piztuta dagoela entzuteko gutxi geratzen direnean, aplikazioak beste berri batzuk gehitzen ditu berez, oharrik gabe.
 - Ilarako **Aldatu antzekoak** botoiak iradokitakoak beste batzuekin ordezkatzen ditu.
@@ -461,7 +497,7 @@ Got a warning? If it says there is no internet, connect and try again. If it say
 
 **Entzuten duzunetik ikastea.** Txinparta pizten duzun lehen aldian, aplikazioak ikas dezakeen galdetzen dizu. Baietz esaten baduzu, apuntatzen du abesti bakoitzaren zer zati entzuten duzun, erdizka uzten duzunean ere bai, eta zein gordetzen dituzun orri-markarekin. Ia osorik entzutea aldekoa da eta hasi berritan saltatzea kontrakoa. Aste honetakoak lehengoak baino gehiago balio du, eta salto bakar batek ia ez du kontatzen. Dena mugikor honetan geratzen da. Ezetz esaten baduzu, antzekoak berdin dabiltza, baina ikasi gabe.
 
-**Ezarpenak → Gomendioak** atalean **Entzuten dudanetik ikasi** piztu edo itzal dezakezu (itzaltzean ikasitakoa ezabatzen da), edo **Hutsetik hasi** sakatu, ikasitakoa ezabatu eta ikasten jarraitzeko. Baimenarekin edo gabe, mugikorrak entzun diren iradokitako abestiak gogoratzen ditu (500 arte), ez errepikatzeko; zerrenda hori ez da ikasteko erabiltzen.
+**Ezarpenak → Musika** atalean **Entzuten dudanetik ikasi** piztu edo itzal dezakezu (itzaltzean ikasitakoa ezabatzen da), edo **Hutsetik hasi** sakatu, ikasitakoa ezabatu eta ikasten jarraitzeko. Baimenarekin edo gabe, mugikorrak entzun diren iradokitako abestiak gogoratzen ditu (500 arte), ez errepikatzeko; zerrenda hori ez da ikasteko erabiltzen.
 
 Oharrik agertu da? Internet ez dagoela esaten badu, konektatu eta saiatu berriro. YouTube ez dela erantzuten esaten badu, ez da ezer gehitu: itxaron pixka bat eta sakatu berriro.`,
     },
@@ -491,7 +527,7 @@ Hacen falta **al menos 5 canciones** en tu música. Si has dejado que la app [[s
 - Si una canción no se puede descargar, se quita del mix, que puede salir con menos.
 
 **Wifi, datos y sitio**
-- Se descargan **con wifi**. Para usar también los datos, ve a **Ajustes → Recomendaciones → Descargar los mixes con datos móviles**.
+- Se descargan **con wifi**. Para usar también los datos, ve a **Ajustes → Música → Descargar los mixes con datos móviles**.
 - Si te quedas sin wifi con la app cerrada, la canción que se estaba descargando puede terminar con tus datos móviles.
 - Las nuevas gastan unos 400 MB a la semana y ocupan unos 200 MB; si tu música está en la nube, algo más.
 - Con menos de 500 MB libres en el móvil no se descarga nada y sigue el anterior.
@@ -501,7 +537,7 @@ Hacen falta **al menos 5 canciones** en tu música. Si has dejado que la app [[s
 - Para quedarte una canción, ponla y toca el **marcapáginas** del reproductor: puedes elegir playlist, y funciona como en las [[similar-songs|canciones parecidas]] (también sin internet, si falla o si cierras la app).
 - Para quedarte la lista entera, pulsa **Guardar como playlist**. Las canciones nuevas se descargan en ese momento, también si no hay wifi.
 
-Para apagarlos, ve a **Ajustes → Recomendaciones → Mixes diario y semanal**. Se quitan las dos listas y sus canciones descargadas; las que has guardado se quedan.`,
+Para apagarlos, ve a **Ajustes → Música → Mixes diario y semanal**. Se quitan las dos listas y sus canciones descargadas; las que has guardado se quedan.`,
       en: `In **Playlists** there are two lists the app gets ready by itself. They are only in the Android app; they do not show on the web.
 
 - **Today’s mix**: half your songs and half new ones, up to 15 and 15. With few songs, you get fewer. It changes every day.
@@ -518,7 +554,7 @@ You need **at least 5 songs** in your music. If you have let the app [[similar-s
 - If a song cannot be downloaded, it is removed from the mix, which may have fewer songs.
 
 **Wi-Fi, data and space**
-- They download **on Wi-Fi**. To use mobile data too, go to **Settings → Recommendations → Download mixes on mobile data**.
+- They download **on Wi-Fi**. To use mobile data too, go to **Settings → Music → Download mixes on mobile data**.
 - If you lose Wi-Fi with the app closed, the song that was downloading may finish on your mobile data.
 - The new songs use about 400 MB a week and take about 200 MB; if your music is in the cloud, a bit more.
 - With less than 500 MB free on the phone nothing downloads and the last one stays.
@@ -528,7 +564,7 @@ You need **at least 5 songs** in your music. If you have let the app [[similar-s
 - To keep a song, play it and tap the **bookmark** in the player: you can choose a playlist, and it works as in [[similar-songs|similar songs]] (also without internet, if it fails or if you close the app).
 - To keep the whole list, tap **Save as playlist**. The new songs download right then, even without Wi-Fi.
 
-To turn them off, go to **Settings → Recommendations → Daily and weekly mixes**. Both lists and their downloaded songs are removed; the ones you have saved stay.`,
+To turn them off, go to **Settings → Music → Daily and weekly mixes**. Both lists and their downloaded songs are removed; the ones you have saved stay.`,
       eu: `**Zerrendak** atalean aplikazioak bere kabuz prestatzen dituen bi zerrenda dituzu. Androideko aplikazioan bakarrik daude; webean ez dira agertzen.
 
 - **Gaurko nahasketa**: erdiak zure abestiak eta erdiak berriak, 15 eta 15 arte. Abesti gutxi badituzu, gutxiago ateratzen dira. Egunero aldatzen da.
@@ -545,7 +581,7 @@ Zure musikan **gutxienez 5 abesti** behar dira. Aplikazioari [[similar-songs|ent
 - Abesti bat ezin bada deskargatu, nahasketatik kentzen da, eta gutxiagorekin atera daiteke.
 
 **Wifia, datuak eta lekua**
-- **Wifiarekin** deskargatzen dira. Datuak ere erabiltzeko, joan **Ezarpenak → Gomendioak → Deskargatu nahasketak datu mugikorrekin** atalera.
+- **Wifiarekin** deskargatzen dira. Datuak ere erabiltzeko, joan **Ezarpenak → Musika → Deskargatu nahasketak datu mugikorrekin** atalera.
 - Aplikazioa itxita dagoela wifia galtzen baduzu, deskargatzen ari zen abestia zure datu mugikorrekin amai daiteke.
 - Berriek 400 MB inguru gastatzen dituzte astean eta 200 MB inguru hartzen dute; zure musika hodeian badago, zerbait gehiago.
 - Mugikorrean 500 MB baino gutxiago libre badaude, ez da ezer deskargatzen eta aurrekoak jarraitzen du.
@@ -555,7 +591,7 @@ Zure musikan **gutxienez 5 abesti** behar dira. Aplikazioari [[similar-songs|ent
 - Abesti bat gordetzeko, jarri eta sakatu erreproduzigailuko **orri-marka**: zerrenda aukera dezakezu, eta [[similar-songs|antzeko abestietan]] bezala dabil (Internetik gabe, huts egiten badu edo aplikazioa ixten baduzu ere bai).
 - Zerrenda osoa gordetzeko, sakatu **Gorde playlist gisa**. Abesti berriak une horretan deskargatzen dira, wifirik gabe ere.
 
-Itzaltzeko, joan **Ezarpenak → Gomendioak → Eguneko eta asteko nahasketak** atalera. Bi zerrendak eta deskargatutako abestiak kentzen dira; gorde dituzunak geratzen dira.`,
+Itzaltzeko, joan **Ezarpenak → Musika → Eguneko eta asteko nahasketak** atalera. Bi zerrendak eta deskargatutako abestiak kentzen dira; gorde dituzunak geratzen dira.`,
     },
   },
 ];

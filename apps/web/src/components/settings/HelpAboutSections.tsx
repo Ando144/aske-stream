@@ -10,9 +10,8 @@ export function HelpSection() {
 
   return (
     <>
-      <h2 className="section-title">{t('help.title')}</h2>
       <div className="panel">
-        <Link href="/help" className="setting setting-link">
+        <Link href="/help" id="setting-help-center" className="setting setting-link">
           <CircleHelp size={20} className="muted" />
           <div className="grow">
             <div>{t('settings.helpCenter')}</div>
@@ -20,12 +19,13 @@ export function HelpSection() {
           </div>
           <ChevronRight size={20} className="faint" />
         </Link>
-        <Link href="/welcome" className="setting setting-link">
+        <Link href="/welcome" id="setting-replay-intro" className="setting setting-link">
           <Sparkles size={20} className="muted" />
           <div className="grow">{t('settings.replayIntro')}</div>
           <ChevronRight size={20} className="faint" />
         </Link>
         <button
+          id="setting-tips-reset"
           className="setting setting-link link-btn"
           style={{ width: '100%', textAlign: 'left' }}
           onClick={() => {
@@ -47,7 +47,7 @@ export function AboutSection() {
   return (
     <>
       <h2 className="section-title">{t('settings.about')}</h2>
-      <div className="panel">
+      <div className="panel" id="setting-about">
         <p style={{ marginTop: 0 }}>{t('settings.aboutText')}</p>
         <p className="about-author">
           {t('settings.madeBy')}{' '}
@@ -67,6 +67,7 @@ export function AboutSection() {
         >
           <ExternalLink size={16} /> {t('settings.authorGithub')}
         </a>
+        <p className="faint small">{t('settingsMenu.antonCredit')}</p>
         <p className="faint small" style={{ marginBottom: 0 }}>
           v{__APP_VERSION__} · © {new Date().getFullYear()} {AUTHOR.name} · MIT
         </p>

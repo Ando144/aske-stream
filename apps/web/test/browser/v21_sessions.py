@@ -176,7 +176,7 @@ def first_screen(page):
 
 
 def change_storage(page, index):
-    page.goto(BASE + "/settings")
+    page.goto(BASE + "/settings/library")
     button(page, msg("settings.storageChange")).click()
     choose_storage(page, index)
 
@@ -233,7 +233,7 @@ def panel_of(page):
 
 
 def open_panel(page):
-    page.goto(BASE + "/settings")
+    page.goto(BASE + "/settings/library")
     panel = panel_of(page)
     expect(panel.locator("li").first).to_be_visible()
     panel.scroll_into_view_if_needed()
@@ -301,7 +301,7 @@ def check_legacy_listed_and_renamed(a, b_name):
 def check_panel_states(a):
     held = []
     a.route("**/api/auth/sessions", held.append)
-    a.goto(BASE + "/settings")
+    a.goto(BASE + "/settings/library")
     panel = panel_of(a)
     expect(panel).to_contain_text(msg("common.loading"))
     panel.scroll_into_view_if_needed()
@@ -438,7 +438,7 @@ def check_toast_on_this_device(a, b, track_id, device_files):
 def check_old_server(a, title):
     body = {"error": "not_found", "message": "Unknown endpoint"}
     a.route("**/api/auth/sessions", lambda r: r.fulfill(status=404, json=body))
-    a.goto(BASE + "/settings")
+    a.goto(BASE + "/settings/library")
     panel = panel_of(a)
     expect(panel).to_contain_text(msg("sessions.outdated"))
     expect(panel.locator(".help-link")).to_have_count(1)

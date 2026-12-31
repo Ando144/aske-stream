@@ -97,7 +97,7 @@ export const cloudflareSetupEn = {
   'cfsetup.subdomain.submit': 'Create my server',
   'cfsetup.existing.title': 'You already have a server',
   'cfsetup.existing.text':
-    'There is already an Aske Stream server in this account. We can set it up again with this version. Your music is not deleted, but you will get a new access key, so your other devices (phone, tablet, computer) will have to be linked again. If you only want to update it, go back and use the "Update" button in Settings → "Your server".',
+    'There is already an Aske Stream server in this account. We can set it up again with this version. Your music is not deleted, but you will get a new access key, so your other devices (phone, tablet, computer) will have to be linked again. If you only want to update it, go back and use the "Update" button in Settings → My music and devices → "Your server".',
   'cfsetup.existing.confirm': 'Set it up again',
   'cfsetup.running.title': 'Setting up your server',
   'cfsetup.running.updateTitle': 'Updating your server',
@@ -153,7 +153,7 @@ export const cloudflareSetupEn = {
   'serverUpdate.bannerOpen': 'Open Settings',
   'serverUpdate.dismiss': 'Close',
   'toast.serverOutdated':
-    'Your server has an old version and does not support this yet. Your music is fine. Update it in Settings > Your server.',
+    'Your server has an old version and does not support this yet. Your music is fine. Update it in Settings > My music and devices > Your server.',
 } as const;
 
 export const cloudflareSetupEs: Record<keyof typeof cloudflareSetupEn, string> = {
@@ -254,7 +254,7 @@ export const cloudflareSetupEs: Record<keyof typeof cloudflareSetupEn, string> =
   'cfsetup.subdomain.submit': 'Crear mi servidor',
   'cfsetup.existing.title': 'Ya tienes un servidor',
   'cfsetup.existing.text':
-    'En esta cuenta ya hay un servidor de Aske Stream. Podemos montarlo de nuevo con esta versión. Tu música no se borra, pero tendrá una clave de acceso nueva, así que tus otros dispositivos (móvil, tablet, ordenador) tendrán que volver a vincularse. Si solo quieres actualizarlo, vuelve atrás y usa el botón «Actualizar» de Ajustes → «Tu servidor».',
+    'En esta cuenta ya hay un servidor de Aske Stream. Podemos montarlo de nuevo con esta versión. Tu música no se borra, pero tendrá una clave de acceso nueva, así que tus otros dispositivos (móvil, tablet, ordenador) tendrán que volver a vincularse. Si solo quieres actualizarlo, vuelve atrás y usa el botón «Actualizar» de Ajustes → Mi música y dispositivos → «Tu servidor».',
   'cfsetup.existing.confirm': 'Montarlo de nuevo',
   'cfsetup.running.title': 'Montando tu servidor',
   'cfsetup.running.updateTitle': 'Actualizando tu servidor',
@@ -309,7 +309,7 @@ export const cloudflareSetupEs: Record<keyof typeof cloudflareSetupEn, string> =
   'serverUpdate.bannerOpen': 'Abrir Ajustes',
   'serverUpdate.dismiss': 'Cerrar',
   'toast.serverOutdated':
-    'Tu servidor tiene una versión antigua y todavía no admite esto. Tu música está bien. Actualízalo en Ajustes > Tu servidor.',
+    'Tu servidor tiene una versión antigua y todavía no admite esto. Tu música está bien. Actualízalo en Ajustes > Mi música y dispositivos > Tu servidor.',
 };
 
 export const cloudflareSetupEu: Record<keyof typeof cloudflareSetupEn, string> = {
@@ -412,7 +412,7 @@ export const cloudflareSetupEu: Record<keyof typeof cloudflareSetupEn, string> =
   'cfsetup.subdomain.submit': 'Sortu nire zerbitzaria',
   'cfsetup.existing.title': 'Badaukazu zerbitzari bat',
   'cfsetup.existing.text':
-    'Kontu honetan Aske Stream zerbitzari bat dago jada. Bertsio honekin berriro ezar dezakegu. Zure musika ez da ezabatzen, baina sarbide-gako berri bat izango du, beraz zure beste gailuak (telefonoa, tableta, ordenagailua) berriro lotu beharko dituzu. Eguneratu besterik ez baduzu nahi, itzuli atzera eta erabili «Eguneratu» botoia Ezarpenak → «Zure zerbitzaria» atalean.',
+    'Kontu honetan Aske Stream zerbitzari bat dago jada. Bertsio honekin berriro ezar dezakegu. Zure musika ez da ezabatzen, baina sarbide-gako berri bat izango du, beraz zure beste gailuak (telefonoa, tableta, ordenagailua) berriro lotu beharko dituzu. Eguneratu besterik ez baduzu nahi, itzuli atzera eta erabili «Eguneratu» botoia Ezarpenak → Nire musika eta gailuak → «Zure zerbitzaria» atalean.',
   'cfsetup.existing.confirm': 'Berriro ezarri',
   'cfsetup.running.title': 'Zure zerbitzaria ezartzen',
   'cfsetup.running.updateTitle': 'Zure zerbitzaria eguneratzen',
@@ -468,5 +468,5 @@ export const cloudflareSetupEu: Record<keyof typeof cloudflareSetupEn, string> =
   'serverUpdate.bannerOpen': 'Ireki Ezarpenak',
   'serverUpdate.dismiss': 'Itxi',
   'toast.serverOutdated':
-    'Zure zerbitzariak bertsio zaharra du eta oraindik ez du hau onartzen. Zure musika ondo dago. Eguneratu Ezarpenak > Zure zerbitzaria atalean.',
+    'Zure zerbitzariak bertsio zaharra du eta oraindik ez du hau onartzen. Zure musika ondo dago. Eguneratu Ezarpenak > Nire musika eta gailuak > Zure zerbitzaria atalean.',
 };

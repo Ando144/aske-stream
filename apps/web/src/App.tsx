@@ -29,6 +29,7 @@ import { LibraryView } from './views/LibraryView';
 import { OfflineView } from './views/OfflineView';
 import { PairView } from './views/PairView';
 import { RecapView } from './views/RecapView';
+import { StoriesView } from './views/StoriesView';
 import { GroupsView, takePendingGroupCode } from './views/GroupsView';
 import { GroupView } from './views/GroupView';
 import { syncGroupStats } from './groups/sync';
@@ -43,6 +44,8 @@ import { MixView } from './views/MixView';
 import { startMixWatch } from './mixes/watch';
 import { useMixes } from './stores/mixes';
 import { RadioView } from './views/RadioView';
+import { RadioExploreView } from './views/RadioExploreView';
+import { RadioMineView } from './views/RadioMineView';
 import { SettingsView } from './views/SettingsView';
 import { PodcastsView } from './views/PodcastsView';
 import { DownloadView } from './views/DownloadView';
@@ -71,6 +74,9 @@ import { useImportHelp } from './stores/importHelp';
 import { StatsPromptCard } from './components/stats/StatsPromptCard';
 import { startShareIn } from './stores/shareIn';
 import { startWidgetLaunch } from './widget/launch';
+import { startNoticeLaunch } from './notices/launch';
+import { startNoticesSync } from './notices/sync';
+import { useNotices } from './stores/notices';
 import { useParcel } from './stores/parcel';
 import { startAutoSync } from './auto/sync';
 import { isNative } from './native/platform';
@@ -79,6 +85,7 @@ import { toast, useUi } from './stores/ui';
 import { t } from './i18n';
 import { mayDoBackgroundWork, mayRotateOfflineNow } from './lib/power';
 import { ConnectionBanner } from './components/ConnectionBanner';
+import { RadioFaultBanner } from './components/radio/RadioFaultBanner';
 import { BOOT_GRACE_MS, BOOT_MAX_WAIT_MS, bootReady } from './lib/boot';
 import { attachBootSplash, leaveBootSplash, settleBootSplash } from './lib/bootSplash';
 import { BOOT_TIMEOUT_MS, isTimeout, withTimeout } from './lib/timeout';
@@ -353,6 +360,8 @@ function Shell() {
   useEffect(() => startAutoSync(), []);
   // Rebuilds the mixes when the day changes or the network comes back.
   useEffect(() => startMixWatch(), []);
+  // Android app: keeps the phone's notification jobs up to date.
+  useEffect(() => startNoticesSync(), []);
   const playerActive = usePlayer((s) => s.mode !== 'idle');
   const jamBarShown = useJamBarVisible();
   const hasPlayer = playerActive || jamBarShown;
@@ -362,6 +371,8 @@ function Shell() {
 
   // Android app: a widget button can open the app with something to do.
   useEffect(() => (isNative ? startWidgetLaunch(navigate) : undefined), [navigate]);
+  // Android app: a tapped notification says where to go.
+  useEffect(() => (isNative ? startNoticeLaunch(navigate) : undefined), [navigate]);
 
   useEffect(() => {
     const pending = sessionStorage.getItem(PENDING_LINK_KEY);
@@ -416,6 +427,7 @@ function Shell() {
     // already started: child effects run before this one).
     if (!useUi.getState().selectionTarget) useUi.getState().endSelection();
     useUi.getState().endPlaylistSelection();
+    useNotices.getState().screenOpened(location);
   }, [location]);
 
   // Focus mode: while a session is on, nothing but the study screen is shown.
@@ -455,6 +467,9 @@ function Shell() {
           </Route>
           <Route path="/jam">{() => <JamView />}</Route>
           <Route path="/recap" component={RecapView} />
+          <Route path="/recap/:year">
+            {(params) => <StoriesView key={params.year} year={params.year} />}
+          </Route>
           <Route path="/study" component={StudyView} />
           <Route path="/groups" component={GroupsView} />
           <Route path="/groups/:id">
@@ -462,15 +477,22 @@ function Shell() {
           </Route>
           <Route path="/podcasts" component={PodcastsView} />
           <Route path="/radio" component={RadioView} />
+          <Route path="/radio/explore" component={RadioExploreView} />
+          <Route path="/radio/mine" component={RadioMineView} />
           <Route path="/download" component={DownloadView} />
           <Route path="/spotify" component={SpotifyImportView} />
           <Route path="/help">{() => <HelpPage />}</Route>
           <Route path="/help/:id">{(params) => <HelpPage key={params.id} id={params.id} />}</Route>
           <Route path="/welcome">{() => <Replay />}</Route>
           <Route path="/offline" component={OfflineView} />
-          <Route path="/settings" component={SettingsView} />
+          <Route path="/settings">{() => <SettingsView />}</Route>
+          <Route path="/settings/:section">
+            {(params) => <SettingsView key={params.section} section={params.section} />}
+          </Route>
           <Route path="/server-update">
-            {() => <CloudflareSetupView mode="update" onExit={() => navigate('/settings')} />}
+            {() => (
+              <CloudflareSetupView mode="update" onExit={() => navigate('/settings/library')} />
+            )}
           </Route>
           <Route>
             <Redirect to="/" />
@@ -493,6 +515,7 @@ function Shell() {
       <ShareInSheet />
       <ImportHelpSheet />
       <StatsPromptCard />
+      <RadioFaultBanner />
       <OtherDeviceResume />
       <RestoreSheet />
       <Toasts />

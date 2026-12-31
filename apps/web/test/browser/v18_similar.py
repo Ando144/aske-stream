@@ -634,6 +634,7 @@ def check_refill(page):
 def open_settings(page):
     close_player(page)
     page.locator(".icon-btn[aria-label='Ajustes']").first.click()
+    page.locator(".settings-row[href='/settings/music']").click()
     page.locator("#similar-include-own").scroll_into_view_if_needed()
 
 

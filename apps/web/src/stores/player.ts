@@ -34,6 +34,7 @@ import {
 } from '../player/radioEngine';
 import { audio, pauseAudio, resetSource, rt, userPause } from '../player/runtime';
 import { createRetryingPlay } from '../player/resume';
+import { attachRadio } from '../player/radioRecovery';
 import { waitForLibrary } from '../player/libraryWait';
 import { attachInterruption, playingKey } from '../player/interruption';
 import { attachStallRecovery } from '../player/stallRecovery';
@@ -163,6 +164,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   const playWithRetry = createRetryingPlay(() => {
+    radio.cancel();
     set({ isPlaying: false, buffering: false });
     setPlaybackState('paused');
   });
@@ -343,6 +345,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     opts: LoadOptions = {},
   ): Promise<void> {
     cancelWait();
+    radio.cancel();
     const seq = ++rt.loadSeq;
     const pauseSeq = rt.userPauseSeq;
     const loading = waitForLibrary(LIBRARY_WAIT_MS);
@@ -446,6 +449,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
   const startRadio = (item: RadioItem, forceUrl?: string) => {
     cancelWait();
+    // A forced address is the http:// fallback of the same start.
+    if (!forceUrl && navigator.onLine) radio.begin(item.key);
     return startRadioEngine(item, radioDeps, forceUrl);
   };
 
@@ -584,15 +589,16 @@ export const usePlayer = create<PlayerState>((set, get) => {
     togglePlay() {
       const s = get();
       if (s.preparingId) return togglePrepared();
+      if (radio.active()) return s.pause();
       if (radioConnecting()) return s.isPlaying ? s.pause() : s.resume();
       const dead = s.mode === 'radio' ? !s.isPlaying : !audio.src || rt.broken;
-      if (!dead && !audio.error && !audio.paused && s.mode !== 'idle') return userPause();
+      if (!dead && !audio.error && !audio.paused && s.mode !== 'idle') return s.pause();
       s.resume();
     },
 
     resume() {
       const s = get();
-      if (s.mode === 'idle') return;
+      if (s.mode === 'idle' || radio.active()) return;
       if (s.preparingId) return togglePrepared(true);
       if (s.mode === 'track' && (!audio.src || rt.broken || audio.error)) {
         void loadCurrent(true, s.position, { asked: true });
@@ -609,6 +615,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     pause() {
       if (get().preparingId) return togglePrepared(false);
       userPause();
+      radio.stop();
       if (radioConnecting()) togglePrepared(false);
     },
     next: () => advance(false),
@@ -698,6 +705,14 @@ const {
   setRetryHandler,
 } = createMediaSession(audio, () => usePlayer.getState());
 
+/* ---------- Live radio: reconnection and what is playing ---------- */
+
+const radio = attachRadio({
+  store: usePlayer,
+  setPlaybackState,
+  tryHttp: () => engine.retryRadio(),
+});
+
 /* ---------- Stall recovery (silent retries; gives up by pausing) ---------- */
 
 const stallWatchdog = attachStallRecovery(audio, {
@@ -737,7 +752,7 @@ attachAudioEvents({
   isPodcast,
   advance: (auto) => engine.advance(auto),
   persist: () => engine.persist(),
-  retryRadio: () => engine.retryRadio(),
+  radioFailed: radio.error,
   retryStalledNow: () => stallWatchdog.retryNow(),
   keepAwake,
   setPlaybackState,

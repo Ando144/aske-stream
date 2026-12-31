@@ -1,374 +1,222 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, LoaderCircle, Plus, Radio as RadioIcon, Search, Trash2 } from 'lucide-react';
-import type { CatalogCountry, CatalogStation, CatalogTag, Station } from '@aske/shared';
-import { useT } from '../i18n';
-import { loadValue, savePref } from '../lib/storage';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { LoaderCircle, Plus, Search } from 'lucide-react';
+import { Link } from 'wouter';
+import { useI18n, useT } from '../i18n';
+import { countryName, defaultCountry } from '../lib/radioGenres';
 import { usePlayer, type RadioItem } from '../stores/player';
 import { catalog, catalogToItem, stationToItem, useRadio } from '../stores/radio';
+import { useRadioRecents } from '../stores/radioRecents';
 import { confirmDialog, useUi } from '../stores/ui';
-import { Sheet } from '../components/Sheet';
-import { SettingsLink } from '../components/SettingsLink';
+import { AddStationSheet } from '../components/radio/AddStationSheet';
+import { GenreCards } from '../components/radio/GenreCards';
+import { StationCard } from '../components/radio/StationCard';
+import { StationCircle } from '../components/radio/StationCircle';
 import { ScreenTip } from '../components/ScreenTip';
+import { SettingsLink } from '../components/SettingsLink';
+import '../radioHome.css';
 
-type Order = 'votes' | 'trend' | 'clickcount' | 'name';
-const PAGE = 30;
+const RECENTS_SHOWN = 4;
+const POPULAR_SHOWN = 6;
 
-function defaultCountry(): string {
-  const saved = loadValue<string | null>('radio-country', null);
-  if (saved !== null) return saved;
-  const region = navigator.language.split('-')[1];
-  return region && region.length === 2 ? region.toUpperCase() : '';
+interface ListProps {
+  playingKey: string | undefined;
 }
 
-function StationLogo({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
+const play = (item: RadioItem, list: RadioItem[]) => usePlayer.getState().playStation(item, list);
+
+function Block({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className="station-logo">
-      {src && !failed ? (
-        <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
-      ) : (
-        <RadioIcon size={22} />
+    <section className="radio-block">
+      <div className="radio-block-head">
+        <h2>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Favorites({ playingKey }: ListProps) {
+  const t = useT();
+  const stations = useRadio((s) => s.stations);
+  const loaded = useRadio((s) => s.loaded);
+  const items = useMemo(
+    () => stations.filter((s) => s.likedAt !== null).map(stationToItem),
+    [stations],
+  );
+  // Also without favourites: stations of your own stay reachable after unliking them.
+  const seeAll = stations.length > 0 && (
+    <Link href="/radio/mine" className="radio-link">
+      {t('radioHome.seeAll')}
+    </Link>
+  );
+  return (
+    <Block title={t('radioHome.favorites')} action={seeAll}>
+      {loaded && items.length === 0 && (
+        <p className="muted small">{t('radioHome.favoritesEmpty')}</p>
       )}
+      {items.length > 0 && (
+        <div className="radio-circles">
+          {items.map((item) => (
+            <StationCircle
+              key={item.key}
+              item={item}
+              playing={playingKey === item.key}
+              onPlay={() => play(item, items)}
+            />
+          ))}
+        </div>
+      )}
+    </Block>
+  );
+}
+
+function Cards({ items, playingKey }: ListProps & { items: RadioItem[] }) {
+  return (
+    <div className="radio-grid">
+      {items.map((item) => (
+        <StationCard
+          key={item.key}
+          item={item}
+          playing={playingKey === item.key}
+          onPlay={() => play(item, items)}
+        />
+      ))}
     </div>
+  );
+}
+
+function Recents({ playingKey }: ListProps) {
+  const t = useT();
+  const recents = useRadioRecents((s) => s.items);
+  if (recents.length === 0) return null;
+  const clear = async () => {
+    const sure = await confirmDialog(t('radioHome.clearConfirm'), t('radioHome.clear'), true);
+    if (sure) useRadioRecents.getState().clear();
+  };
+  return (
+    <Block
+      title={t('radioHome.recents')}
+      action={
+        <button className="radio-link" onClick={() => void clear()}>
+          {t('radioHome.clear')}
+        </button>
+      }
+    >
+      <Cards items={recents.slice(0, RECENTS_SHOWN)} playingKey={playingKey} />
+    </Block>
+  );
+}
+
+function usePopular(country: string, online: boolean) {
+  const [items, setItems] = useState<RadioItem[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!online) return;
+    const controller = new AbortController();
+    setStatus('loading');
+    catalog
+      .search(
+        { country, order: 'clickcount', offset: 0, limit: POPULAR_SHOWN * 2 },
+        controller.signal,
+      )
+      .then((page) => {
+        if (controller.signal.aborted) return;
+        setItems(page.slice(0, POPULAR_SHOWN).map(catalogToItem));
+        setStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (controller.signal.aborted) return;
+        console.warn('Popular stations unavailable', err);
+        setStatus('error');
+      });
+    return () => controller.abort();
+  }, [country, online, attempt]);
+
+  return { items, status, retry: () => setAttempt((n) => n + 1) };
+}
+
+function Popular({ playingKey }: ListProps) {
+  const t = useT();
+  const language = useI18n((s) => s.language);
+  const online = useUi((s) => s.online);
+  const [country] = useState(defaultCountry);
+  const { items, status, retry } = usePopular(country, online);
+  const title = country
+    ? t('radioHome.popularIn', { country: countryName(country, language) })
+    : t('radioHome.popularWorld');
+  return (
+    <Block title={title}>
+      {!online ? (
+        <p className="muted small">{t('radioHome.popularOffline')}</p>
+      ) : status === 'loading' ? (
+        <div className="radio-wait">
+          <LoaderCircle className="spin" />
+        </div>
+      ) : status === 'error' ? (
+        <div className="radio-wait">
+          <p className="muted small">{t('radio.catalogError')}</p>
+          <button className="btn" onClick={retry}>
+            {t('common.retry')}
+          </button>
+        </div>
+      ) : items.length === 0 ? (
+        <p className="muted small">{t('radio.noResults')}</p>
+      ) : (
+        <Cards items={items} playingKey={playingKey} />
+      )}
+    </Block>
   );
 }
 
 export function RadioView() {
   const t = useT();
-  const stations = useRadio((s) => s.stations);
-  const loaded = useRadio((s) => s.loaded);
+  const online = useUi((s) => s.online);
   const playingKey = usePlayer((s) => (s.mode === 'radio' ? s.station?.key : undefined));
   const [addOpen, setAddOpen] = useState(false);
-  const myItems = useMemo(() => stations.map(stationToItem), [stations]);
 
   useEffect(() => {
     void useRadio.getState().load();
   }, []);
 
-  const playMine = (station: Station) =>
-    usePlayer.getState().playStation(stationToItem(station), myItems);
-
   return (
-    <div className="page">
+    <div className="page radio-page">
       <header className="page-header">
         <h1>{t('radio.title')}</h1>
         <div className="header-actions">
           <button
-            className="btn primary small"
+            className="radio-add"
             onClick={() => setAddOpen(true)}
             aria-label={t('radio.addCustom')}
             title={t('radio.addCustom')}
           >
-            <Plus size={16} />
+            <Plus size={22} />
           </button>
           <SettingsLink />
         </div>
       </header>
       <ScreenTip id="radio" text="tips.radio" helpId="radio" />
-
-      <h2 className="section-title" style={{ marginTop: 0 }}>
-        {t('radio.myStations')}
-      </h2>
-      {loaded && stations.length === 0 && (
-        <p className="muted small">{t('radio.myStationsEmpty')}</p>
-      )}
-      <div className="card-list">
-        {stations.map((st) => {
-          const key = st.rbUuid ?? st.id;
-          return (
-            <div key={st.id} className={`card-row${playingKey === key ? ' playing' : ''}`}>
-              <button
-                className="row grow"
-                style={{ textAlign: 'left', gap: 12 }}
-                onClick={() => playMine(st)}
-              >
-                <StationLogo src={st.favicon} />
-                <div className="grow">
-                  <div className="card-title ellipsis">{st.name}</div>
-                  <div className="muted small ellipsis">{stationToItem(st).subtitle}</div>
-                </div>
-              </button>
-              <button
-                className={`icon-btn${st.likedAt !== null ? ' on' : ''}`}
-                onClick={() => void useRadio.getState().toggleLike(st)}
-                aria-label={st.likedAt !== null ? t('radio.unlike') : t('radio.like')}
-                aria-pressed={st.likedAt !== null}
-              >
-                <Heart size={18} fill={st.likedAt !== null ? 'currentColor' : 'none'} />
-              </button>
-              {st.isCustom && (
-                <button
-                  className="icon-btn"
-                  aria-label={t('radio.remove')}
-                  onClick={async () => {
-                    if (
-                      await confirmDialog(
-                        t('radio.removeConfirm', { name: st.name }),
-                        t('common.delete'),
-                        true,
-                      )
-                    ) {
-                      await useRadio.getState().remove(st.id);
-                    }
-                  }}
-                >
-                  <Trash2 size={18} />
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <Catalog playingKey={playingKey} />
+      <Link href="/radio/explore?focus=search" className="radio-search">
+        <Search size={18} />
+        <span className="ellipsis">{t('radioHome.searchHint')}</span>
+      </Link>
+      <Favorites playingKey={playingKey} />
+      <Recents playingKey={playingKey} />
+      <Popular playingKey={playingKey} />
+      <Block title={t('radioHome.genres')}>
+        {online ? <GenreCards /> : <p className="muted small">{t('radioHome.genresOffline')}</p>}
+      </Block>
       {addOpen && <AddStationSheet onClose={() => setAddOpen(false)} />}
     </div>
-  );
-}
-
-function Catalog({ playingKey }: { playingKey?: string }) {
-  const t = useT();
-  const online = useUi((s) => s.online);
-  const saved = useRadio((s) => s.stations);
-  const [query, setQuery] = useState('');
-  const [country, setCountry] = useState(defaultCountry);
-  const [tag, setTag] = useState('');
-  const [order, setOrder] = useState<Order>('votes');
-  const [results, setResults] = useState<CatalogStation[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-  const [tags, setTags] = useState<CatalogTag[]>([]);
-  const [countries, setCountries] = useState<CatalogCountry[]>([]);
-  const abortRef = useRef<AbortController | null>(null);
-
-  const likedUuids = useMemo(() => new Set(saved.map((s) => s.rbUuid).filter(Boolean)), [saved]);
-
-  useEffect(() => {
-    if (!online) return;
-    catalog
-      .tags()
-      .then(setTags)
-      .catch(() => undefined);
-    catalog
-      .countries()
-      .then(setCountries)
-      .catch(() => undefined);
-  }, [online]);
-
-  const fetchPage = (nextOffset: number) => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setLoading(true);
-    setError(false);
-    catalog
-      .search(
-        { q: query.trim(), country, tag, order, offset: nextOffset, limit: PAGE },
-        controller.signal,
-      )
-      .then((page) => {
-        setResults((prev) => (nextOffset === 0 ? page : [...prev, ...page]));
-        setOffset(nextOffset);
-        setHasMore(page.length >= PAGE - 5);
-      })
-      .catch((err: Error) => {
-        if (err.name !== 'AbortError') setError(true);
-      })
-      .finally(() => {
-        if (abortRef.current === controller) setLoading(false);
-      });
-  };
-
-  // Debounced search whenever a filter changes.
-  useEffect(() => {
-    if (!online) return;
-    const timer = setTimeout(() => fetchPage(0), query ? 350 : 0);
-    return () => clearTimeout(timer);
-  }, [query, country, tag, order, online]);
-
-  const items = useMemo(() => results.map(catalogToItem), [results]);
-  const play = (item: RadioItem) => usePlayer.getState().playStation(item, items);
-
-  return (
-    <section>
-      <h2 className="section-title">{t('radio.catalog')}</h2>
-      {!online ? (
-        <p className="muted">{t('radio.offline')}</p>
-      ) : (
-        <>
-          <div className="search">
-            <Search size={18} />
-            <input
-              className="input"
-              type="search"
-              value={query}
-              placeholder={t('radio.search')}
-              aria-label={t('radio.search')}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <div className="row wrap" style={{ margin: '10px 0' }}>
-            <select
-              className="select grow"
-              value={country}
-              aria-label="country"
-              onChange={(e) => {
-                setCountry(e.target.value);
-                savePref('radio-country', e.target.value);
-              }}
-            >
-              <option value="">{t('radio.allCountries')}</option>
-              {countries.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name} ({c.stationCount})
-                </option>
-              ))}
-              {country && !countries.some((c) => c.code === country) && (
-                <option value={country}>{country}</option>
-              )}
-            </select>
-            <select
-              className="select"
-              value={order}
-              aria-label="order"
-              onChange={(e) => setOrder(e.target.value as Order)}
-            >
-              <option value="votes">{t('radio.orderVotes')}</option>
-              <option value="trend">{t('radio.orderTrend')}</option>
-              <option value="clickcount">{t('radio.orderClicks')}</option>
-              <option value="name">{t('radio.orderName')}</option>
-            </select>
-          </div>
-          <div className="chips">
-            <button className={`chip${tag === '' ? ' active' : ''}`} onClick={() => setTag('')}>
-              {t('radio.allGenres')}
-            </button>
-            {tags.map((tg) => (
-              <button
-                key={tg.name}
-                className={`chip${tag === tg.name ? ' active' : ''}`}
-                onClick={() => setTag(tag === tg.name ? '' : tg.name)}
-              >
-                {tg.name}
-              </button>
-            ))}
-          </div>
-
-          <div className="card-list" style={{ marginTop: 8 }}>
-            {results.map((st, i) => {
-              const liked = likedUuids.has(st.rbUuid);
-              return (
-                <div
-                  key={st.rbUuid}
-                  className={`card-row${playingKey === st.rbUuid ? ' playing' : ''}`}
-                >
-                  <button
-                    className="row grow"
-                    style={{ textAlign: 'left', gap: 12 }}
-                    onClick={() => play(items[i]!)}
-                  >
-                    <StationLogo src={st.favicon} />
-                    <div className="grow">
-                      <div className="card-title ellipsis">{st.name}</div>
-                      <div className="muted small ellipsis">{items[i]!.subtitle}</div>
-                    </div>
-                  </button>
-                  <button
-                    className={`icon-btn${liked ? ' on' : ''}`}
-                    onClick={() => void useRadio.getState().toggleCatalogLike(st)}
-                    aria-label={liked ? t('radio.unlike') : t('radio.like')}
-                    aria-pressed={liked}
-                  >
-                    <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {loading && (
-            <div className="empty">
-              <LoaderCircle className="spin" />
-            </div>
-          )}
-          {error && (
-            <div className="empty">
-              <p>{t('radio.catalogError')}</p>
-              <button className="btn small" onClick={() => fetchPage(0)}>
-                {t('common.retry')}
-              </button>
-            </div>
-          )}
-          {!loading && !error && results.length === 0 && (
-            <p className="empty">{t('radio.noResults')}</p>
-          )}
-          {!loading && hasMore && (
-            <div className="row" style={{ justifyContent: 'center', marginTop: 10 }}>
-              <button className="btn small" onClick={() => fetchPage(offset + PAGE)}>
-                {t('radio.loadMore')}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-function AddStationSheet({ onClose }: { onClose: () => void }) {
-  const t = useT();
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState(false);
-  const valid = name.trim() && /^https?:\/\/\S+$/.test(url.trim());
-
-  return (
-    <Sheet className="dialog" label={t('radio.addCustom')} onClose={onClose}>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!valid) return;
-          setBusy(true);
-          const ok = await useRadio.getState().addCustom(name.trim(), url.trim());
-          setBusy(false);
-          if (ok) onClose();
-        }}
-      >
-        <h2>{t('radio.addCustom')}</h2>
-        <label className="small muted" htmlFor="st-name">
-          {t('radio.customName')}
-        </label>
-        <input
-          id="st-name"
-          className="input"
-          value={name}
-          maxLength={120}
-          onChange={(e) => setName(e.target.value)}
-          autoFocus
-        />
-        <label className="small muted" htmlFor="st-url" style={{ display: 'block', marginTop: 12 }}>
-          {t('radio.customUrl')}
-        </label>
-        <input
-          id="st-url"
-          className="input"
-          value={url}
-          inputMode="url"
-          placeholder="https://"
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <p className="faint small">{t('radio.customUrlHint')}</p>
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button type="submit" className="btn primary" disabled={!valid || busy}>
-            {t('common.save')}
-          </button>
-        </div>
-      </form>
-    </Sheet>
   );
 }

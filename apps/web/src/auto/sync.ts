@@ -11,8 +11,11 @@ import { isNative } from '../native/platform';
 import { resolveCoverDataUrl } from '../storage/media';
 import { useLibrary } from '../stores/library';
 import { usePlayer } from '../stores/player';
+import { stationToItem, useRadio } from '../stores/radio';
+import { liveText, useRadioLive } from '../stores/radioLive';
+import { watchRadioRecents } from '../stores/radioRecents';
 import { countFeature } from '../telemetry/usage';
-import { buildAutoTree, likedTracks, parseMediaId, type AutoTarget } from './tree';
+import { buildAutoTree, likedStations, likedTracks, parseMediaId, type AutoTarget } from './tree';
 
 const TREE_DEBOUNCE_MS = 1000;
 const TICK_MS = 5000;
@@ -27,7 +30,7 @@ function currentNowPlaying(): AutoNowPlaying | null {
   if (p.mode === 'radio' && p.station) {
     return {
       title: p.station.name,
-      artist: t('player.live'),
+      artist: liveText(useRadioLive.getState(), p.station.key) ?? t('player.live'),
       album: t('player.radio'),
       durationMs: 0,
       kind: 'radio',
@@ -54,6 +57,15 @@ function currentPlayback(): AutoPlayback {
   };
 }
 
+/** Previous and next in the car walk the favourite stations. */
+async function playStationById(stationId: string): Promise<void> {
+  // The car can ask before the app has read its stations.
+  if (!useRadio.getState().loaded) await useRadio.getState().load();
+  const list = likedStations(useRadio.getState().stations);
+  const station = list.find((s) => s.id === stationId);
+  if (station) usePlayer.getState().playStation(stationToItem(station), list.map(stationToItem));
+}
+
 function playTarget(target: AutoTarget): void {
   const player = usePlayer.getState();
   const lib = useLibrary.getState();
@@ -69,6 +81,10 @@ function playTarget(target: AutoTarget): void {
   if (target.kind === 'liked') {
     const ids = likedTracks(lib.tracks).map((tr) => tr.id);
     player.playTracks(ids, target.trackId, { context: { label: t('auto.liked') } });
+    return;
+  }
+  if (target.kind === 'radio') {
+    void playStationById(target.stationId);
     return;
   }
   const pl = lib.playlists.find((p) => p.id === target.playlistId);
@@ -106,16 +122,20 @@ export function handleAutoAction(a: AutoAction): void {
   }
 }
 
-/** Mirrors library and player into Android Auto and applies what the car asks for. */
+/**
+ * Mirrors library, stations and player into Android Auto and applies what the car asks for.
+ * It also starts the list of recently heard stations, which the web keeps too.
+ */
 export function startAutoSync(deps: Deps = {}): () => void {
-  if (!deps.bridge && !isNative) return () => {};
+  const unRecents = watchRadioRecents();
+  if (!deps.bridge && !isNative) return unRecents;
   const bridge = deps.bridge ?? autoBridge;
 
   const pushTree = () => {
     const { tracks, playlists } = useLibrary.getState();
-    void bridge.setTree(
-      buildAutoTree({ tracks, playlists }, { resume: t('auto.resume'), liked: t('auto.liked') }),
-    );
+    const { stations } = useRadio.getState();
+    const labels = { resume: t('auto.resume'), liked: t('auto.liked'), radio: t('auto.radio') };
+    void bridge.setTree(buildAutoTree({ tracks, playlists, stations }, labels));
   };
   const pushPlayback = () => void bridge.setPlayback(currentPlayback());
   const pushNowPlaying = () => {
@@ -155,10 +175,18 @@ export function startAutoSync(deps: Deps = {}): () => void {
     lastPos = s.position;
   });
 
+  const unLive = useRadioLive.subscribe(() => {
+    if (usePlayer.getState().mode === 'radio') pushNowPlaying();
+  });
+
   let lib = useLibrary.getState();
   const unLibrary = useLibrary.subscribe((s) => {
     if (s.tracks !== lib.tracks || s.playlists !== lib.playlists) scheduleTree();
     lib = s;
+  });
+
+  const unRadio = useRadio.subscribe((s, prev) => {
+    if (s.stations !== prev.stations) scheduleTree();
   });
 
   const ticker = setInterval(() => {
@@ -182,7 +210,10 @@ export function startAutoSync(deps: Deps = {}): () => void {
     clearTimeout(treeTimer);
     clearInterval(ticker);
     unPlayer();
+    unLive();
     unLibrary();
+    unRadio();
+    unRecents();
     unAction();
     unConnection();
   };

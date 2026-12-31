@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LIMITS } from '@aske/shared';
-import { optionalHttpUrl, SaveStation } from '../src/routes/stations';
+import { optionalHttpUrl, PatchStation, SaveStation } from '../src/routes/stations';
 
 describe('optionalHttpUrl', () => {
   it('keeps an empty string and defaults when absent', () => {
@@ -34,5 +34,30 @@ describe('SaveStation', () => {
     });
     expect(parsed.success).toBe(true);
     if (parsed.success) expect(parsed.data.favicon).toBe('');
+  });
+});
+
+describe('station image', () => {
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  const save = (favicon: string) =>
+    SaveStation.parse({ name: 'Radio', streamUrl: 'https://a.com/s', favicon }).favicon;
+  const patch = (favicon: string) => PatchStation.safeParse({ favicon });
+
+  it.each(['https://a.com/logo.png', jpeg, ''])('keeps "%s" when saving and editing', (value) => {
+    expect(save(value)).toBe(value);
+    expect(patch(value)).toEqual({ success: true, data: { favicon: value } });
+  });
+
+  it.each([
+    'data:text/html;base64,PGI+',
+    'data:image/svg+xml;base64,PHN2Zz4=',
+    'data:image/jpeg;base64,' + 'A'.repeat(LIMITS.stationImageMax),
+  ])('drops it when saving and rejects it when editing (%#)', (value) => {
+    expect(save(value)).toBe('');
+    expect(patch(value).success).toBe(false);
+  });
+
+  it('still refuses an edit with nothing to change', () => {
+    expect(PatchStation.safeParse({}).success).toBe(false);
   });
 });

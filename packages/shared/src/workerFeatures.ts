@@ -8,7 +8,8 @@ export type WorkerFeature =
   | 'redownload'
   | 'audioSites'
   | 'pairing'
-  | 'sessions';
+  | 'sessions'
+  | 'stationImage';
 
 /** Display order in the notice. */
 export const WORKER_FEATURES: readonly WorkerFeature[] = [
@@ -19,6 +20,7 @@ export const WORKER_FEATURES: readonly WorkerFeature[] = [
   'audioSites',
   'pairing',
   'sessions',
+  'stationImage',
 ];
 
 /** Minimum Worker version per feature (confirmed against migrations and git tags). */
@@ -30,6 +32,7 @@ export const WORKER_FEATURE_MIN: Readonly<Record<WorkerFeature, string>> = {
   redownload: '0.16.0',
   audioSites: AUDIO_SITES_MIN_SERVER,
   sessions: '0.21.0',
+  stationImage: '0.27.0',
 };
 
 /** `null` means the version is not known yet, so nothing is considered missing. */

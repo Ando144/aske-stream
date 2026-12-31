@@ -67,6 +67,23 @@ describe('backup format', () => {
     });
   });
 
+  it('keeps the photo of a station there and back', () => {
+    const favicon = `data:image/jpeg;base64,${'A'.repeat(5000)}`;
+    const file = buildBackup({ ...input(), stations: [station({ favicon })] });
+    expect(parseBackup(serializeBackup(file))).toEqual({ ok: true, file });
+    expect(file.stations[0]?.favicon).toBe(favicon);
+  });
+
+  it('drops a station image that is not allowed, and keeps the station', () => {
+    const bad = ['data:text/html;base64,PGI+', `data:image/jpeg;base64,${'A'.repeat(40_000)}`];
+    for (const favicon of bad) {
+      const file = buildBackup({ ...input(), stations: [station({ favicon })] });
+      const parsed = parseBackup(serializeBackup(file));
+      expect(parsed.ok && parsed.file.stations[0]).toMatchObject({ name: 'Radio' });
+      expect(parsed.ok && parsed.file.stations[0]?.favicon).toBeUndefined();
+    }
+  });
+
   it('rejects bad files with a reason', () => {
     const good = buildBackup(input());
     expect(parseBackup('{nope')).toEqual({ ok: false, reason: 'not_json' });

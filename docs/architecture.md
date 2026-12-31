@@ -115,7 +115,10 @@ flowchart TD
 - **Long lists.** Song lists and playlist reordering draw only the rows near the screen from 60 songs
   on (`lib/windowing.ts`, `components/useWindowedRows.ts`).
 - **Radio.** Plain `<audio>` for MP3/AAC streams, `hls.js` (loaded on demand) where the browser
-  has no native HLS.
+  has no native HLS. A live station that stops is retried by its own module
+  (`player/radioReconnect.ts`), and on Android the song title is asked to the station.
+- **Recap pictures.** The monthly poster and the yearly stories are drawn on `<canvas>`
+  ([ADR 0016](adr/0016-local-notices-and-canvas-recap.md)).
 - **Native bridges.** `vite build --mode fakenative` swaps the files in `src/native/` for fakes, so
   browser tests can drive the Android flows.
 - **Languages.** English, Spanish and Basque (`i18n/`, `help/articles/`), with tests that keep
@@ -382,7 +385,7 @@ The Android app wraps the same web build and plays through the WebView's `<audio
 
 | Plugin          | Job                                                        |
 | --------------- | ---------------------------------------------------------- |
-| `AskeNative`    | Wake and Wi-Fi locks, in-app updates, storage and battery  |
+| `AskeNative`    | Wake locks, updates, storage, battery and image sharing    |
 | `Downloader`    | yt-dlp queue in a foreground service                       |
 | `GoogleDrive`   | Drive tokens from Google Play services                     |
 | `CloudflareApi` | Calls to the Cloudflare API for the guided setup (no CORS) |
@@ -392,6 +395,8 @@ The Android app wraps the same web build and plays through the WebView's `<audio
 | `ShareTarget`   | Receives "Share -> Aske Stream"                            |
 | `AskeAuto`      | Android Auto: what is playing and the list to choose from  |
 | `AskeWidget`    | The three home-screen widgets                              |
+| `AskeNotices`   | Daily new-version and Recap notifications                  |
+| `AskeIcy`       | What a radio station is playing                            |
 
 The APK also carries a `cf-bundle` (Worker, web files and D1 migrations) so the app can create or
 update the user's Cloudflare server. Permissions, updates and releases are described in

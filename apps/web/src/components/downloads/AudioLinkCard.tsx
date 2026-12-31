@@ -94,7 +94,7 @@ export function AudioLinkCard({
         {isNative && !workerReady && !inLibrary && (
           <div className="muted small">
             {t('oldWorker.linkNeedsUpdate')}{' '}
-            <Link href="/settings">{t('oldWorker.linkOpenSettings')}</Link>
+            <Link href="/settings/library">{t('oldWorker.linkOpenSettings')}</Link>
           </div>
         )}
         {inLibrary && <span className="pill auto">{t('dl.inLibrary')}</span>}

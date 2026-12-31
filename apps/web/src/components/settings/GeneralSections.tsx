@@ -58,7 +58,7 @@ export function AppearanceSection() {
   return (
     <>
       <h2 className="section-title">{t('settings.appearance')}</h2>
-      <div className="panel">
+      <div className="panel" id="setting-theme">
         <div className="setting theme-setting">
           <SunMoon size={20} className="muted" />
           <span className="grow">{t('settings.theme')}</span>
@@ -91,7 +91,7 @@ export function PlaybackSection() {
     <>
       <h2 className="section-title">{t('settings.playback')}</h2>
       <div className="panel">
-        <Link href="/offline" className="setting setting-link">
+        <Link href="/offline" id="setting-offline" className="setting setting-link">
           <WifiOff size={20} className="muted" />
           <div className="grow">
             <div>{t('settings.offline')}</div>
@@ -99,7 +99,7 @@ export function PlaybackSection() {
           </div>
           <ChevronRight size={20} className="faint" />
         </Link>
-        <div className="setting">
+        <div className="setting" id="setting-reshuffle">
           <Shuffle size={20} className="muted" />
           <div className="grow faint small" id="reshuffle-hint">
             {t('settings.reshuffleHint')}

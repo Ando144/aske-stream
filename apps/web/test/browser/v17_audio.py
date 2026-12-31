@@ -147,10 +147,11 @@ def download_songs(page):
 
 
 def open_playback_settings(page):
-    # After a reload the app is already on /settings, where the link does not exist.
+    # After a reload the app is already on /settings/music, where the link does not exist.
     link = page.locator(".icon-btn[aria-label='Ajustes']")
     if link.count():
         link.first.click()
+        page.locator(".settings-row[href='/settings/music']").click()
     page.locator("#crossfade-seconds").scroll_into_view_if_needed()
 
 

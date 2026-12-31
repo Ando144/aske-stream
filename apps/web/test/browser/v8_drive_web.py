@@ -26,6 +26,8 @@ with sync_playwright() as pw:
     ctx=b.new_context(viewport={"width":1280,"height":800},locale="es-ES")
     ctx.route("https://www.googleapis.com/**", drive.handle)
     ctx.route("https://accounts.google.com/gsi/client", lambda r: r.fulfill(status=200, body=FAKE_GIS, content_type="text/javascript"))
+    # The consent sheet would otherwise open by itself and cover the screen.
+    ctx.add_init_script("localStorage.setItem('aske:stats-consent-v2', JSON.stringify('off'));")
     p=ctx.new_page(); p.on("pageerror",lambda e: errors.append(str(e)))
     p.on("console", lambda m: m.type=="error" and errors.append("console: "+m.text))
     p.goto(BASE+"/"); p.wait_for_selector(".welcome-card"); p.get_by_role("button", name="Saltar").click(); p.wait_for_selector(".setup-option")
@@ -51,7 +53,7 @@ with sync_playwright() as pw:
     p.locator(".drive-reconnect button").click(); p.wait_for_timeout(800)
     print("bar after tap:", p.locator(".drive-reconnect").count(), "prompts:", [r["prompt"] for r in p.evaluate("() => window.__gis.requests")])
     # disconnect
-    p.goto(BASE+"/settings"); p.wait_for_selector(".storage-panel"); p.wait_for_timeout(600)
+    p.goto(BASE+"/settings/library"); p.wait_for_selector(".storage-panel"); p.wait_for_timeout(600)
     p.screenshot(path=f"{OUT}/03-settings.png", full_page=True)
     print("settings storage:", p.locator(".storage-panel").inner_text().replace("\n"," | ")[:200])
     ctx.close()

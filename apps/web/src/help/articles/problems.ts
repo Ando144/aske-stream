@@ -46,17 +46,17 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
 - Si alguna falla, sale un aviso en **Descargar** con **Bajar otra vez**.
 - Las de YouTube se bajan de nuevo y se quedan en sus listas y con su me gusta.
 - Las de archivos que importaste hay que importarlas otra vez desde Biblioteca.
-- Si usas Cloudflare, puede pedirte que actualices el servidor desde Ajustes.`,
+- Si usas Cloudflare, puede pedirte que actualices el servidor desde **Ajustes → Mi música y dispositivos → Tu servidor**.`,
       en: `Once a week, on wifi, the app checks that your songs can be opened.
 - If any fails, a notice appears in **Download** with **Download again**.
 - YouTube songs are downloaded again and stay in their playlists and keep their like.
 - Songs from files you imported must be imported again from Library.
-- If you use Cloudflare, it may ask you to update the server from Settings.`,
+- If you use Cloudflare, it may ask you to update the server from **Settings → My music and devices → Your server**.`,
       eu: `Astean behin, wifiarekin, aplikazioak zure abestiak ireki daitezkeela egiaztatzen du.
 - Batek huts egiten badu, **Deskargatu** atalean abisu bat agertzen da, **Deskargatu berriro** botoiarekin.
 - YouTubeko abestiak berriro deskargatzen dira, eta euren zerretan eta gogokoetan jarraitzen dute.
 - Inportatutako fitxategietatik zetozenak berriro inportatu behar dira Liburutegitik.
-- Cloudflare erabiltzen baduzu, zerbitzaria Ezarpenetatik eguneratzeko eska diezazuke.`,
+- Cloudflare erabiltzen baduzu, zerbitzaria **Ezarpenak → Nire musika eta gailuak → Zure zerbitzaria** ataletik eguneratzeko eska diezazuke.`,
     },
   },
   {
@@ -98,14 +98,20 @@ Ikusi baita ere [[cloudflare-connect|non aurkitu helbidea eta gakoa]].`,
     },
     body: {
       es: `- La radio necesita internet.
+- Si se corta, la app la **vuelve a intentar sola** durante unos minutos y pone **«Reconectando…»**. Sin internet, espera hasta 10 minutos a que vuelva. Si pulsas pausa, deja de intentarlo.
+- Si no lo consigue, sale un aviso con el motivo y el botón **Reintentar**.
 - Algunas emisoras dejan de emitir o cambian de dirección: prueba otra con el mismo nombre en la lista.
 - Las emisoras con conexión antigua (http://) **no suenan en el navegador**, pero sí en la app de Android.
 - Si la añadiste tú con un enlace, comprueba que es el enlace del sonido y no el de la página web de la emisora.`,
       en: `- Radio needs internet.
+- If it stops, the app **tries again by itself** for a few minutes and shows **“Reconnecting…”**. With no internet, it waits up to 10 minutes for it to come back. If you tap pause, it stops trying.
+- If it cannot, a message says why, with a **Try again** button.
 - Some stations stop broadcasting or change address: try another one with the same name in the list.
 - Stations with an old kind of connection (http://) **do not play in the browser**, but they do in the Android app.
 - If you added it yourself with a link, check it is the audio link and not the station’s web page.`,
       eu: `- Irratiak Internet behar du.
+- Eteten bada, aplikazioa **berez saiatzen da berriro** minutu batzuez eta **«Berriro konektatzen…»** jartzen du. Internetik gabe, 10 minutu arte itxaroten du itzultzeko. Pausa sakatzen baduzu, saiatzeari uzten dio.
+- Lortzen ez badu, abisu bat agertzen da zergatiarekin eta **Saiatu berriro** botoiarekin.
 - Irrati batzuek emititzeari uzten diote edo helbidez aldatzen dira: probatu zerrendako izen bereko beste bat.
 - Konexio zaharra duten irratiak (http://) **ez dira nabigatzailean entzuten**, baina Android aplikazioan bai.
 - Zuk gehitu bazenuen esteka batekin, egiaztatu soinuaren esteka dela eta ez irratiaren webgunearena.`,
@@ -190,7 +196,7 @@ Ez du beti asmatzen: bi bideoren artean une batez itzul daiteke, eta beste aplik
       es: `Qué hacer depende de dónde guardas tu música.
 
 **Cloudflare**
-1. Desde otro dispositivo conectado, ve a **Ajustes → Dispositivos conectados** y en el móvil perdido toca **Cerrar sesión**. No hace falta cambiar la clave y los demás siguen conectados. Mira [[cloudflare-sessions|Dispositivos conectados]].
+1. Desde otro dispositivo conectado, ve a **Ajustes → Mi música y dispositivos → Dispositivos conectados** y en el móvil perdido toca **Cerrar sesión**. No hace falta cambiar la clave y los demás siguen conectados. Mira [[cloudflare-sessions|Dispositivos conectados]].
 2. Si ahí pone que hay que actualizar el servidor, [[cloudflare-update|actualízalo]] primero. El móvil perdido aparecerá en la lista cuando se use; si no quieres esperar, toca **Cerrar todas las demás**.
 3. Cambia la clave solo si no tienes otro dispositivo conectado, si no puedes actualizar el servidor o si alguien puede tener la clave. Cambiarla desconecta **todos** los dispositivos, y después hay que volver a conectar los tuyos con la clave nueva ([[cloudflare-connect|cómo conectar Cloudflare]]).
    - Si montaste tú el Cloudflare, en el ordenador y dentro de la carpeta del proyecto: escribe \`npm run gen-key\` para crear una clave nueva. Luego, en la carpeta \`apps/api\`, escribe \`npx wrangler secret put ACCESS_KEY\` y pega la clave. Por último, cambia **ASKE_ACCESS_KEY** en el archivo **.env**. Tienes los pasos completos en la [guía](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
@@ -206,7 +212,7 @@ Ez du beti asmatzen: bi bideoren artean une batez itzul daiteke, eta beste aplik
       en: `What to do depends on where you keep your music.
 
 **Cloudflare**
-1. On another connected device, go to **Settings → Connected devices** and tap **Sign out** on the lost phone. You do not need to change the key and the others stay connected. See [[cloudflare-sessions|Connected devices]].
+1. On another connected device, go to **Settings → My music and devices → Connected devices** and tap **Sign out** on the lost phone. You do not need to change the key and the others stay connected. See [[cloudflare-sessions|Connected devices]].
 2. If it says the server needs an update, [[cloudflare-update|update it]] first. The lost phone will appear in the list when it is used; if you do not want to wait, tap **Sign out all the others**.
 3. Change the key only if you have no other connected device, if you cannot update the server or if someone may have the key. Changing it disconnects **all** devices, and then you connect yours again with the new key ([[cloudflare-connect|how to connect Cloudflare]]).
    - If you set up the Cloudflare yourself, on the computer and inside the project folder: type \`npm run gen-key\` to create a new key. Then, in the \`apps/api\` folder, type \`npx wrangler secret put ACCESS_KEY\` and paste the key. Finally, change **ASKE_ACCESS_KEY** in the **.env** file. The full steps are in the [guide](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md).
@@ -222,7 +228,7 @@ Ez du beti asmatzen: bi bideoren artean une batez itzul daiteke, eta beste aplik
       eu: `Zer egin, zure musika non gordetzen duzunaren araberakoa da.
 
 **Cloudflare**
-1. Konektatutako beste gailu batetik, joan **Ezarpenak → Konektatutako gailuak** atalera eta sakatu **Itxi saioa** galdutako mugikorrean. Ez da gakoa aldatu behar eta besteak konektatuta geratzen dira. Ikusi [[cloudflare-sessions|Konektatutako gailuak]].
+1. Konektatutako beste gailu batetik, joan **Ezarpenak → Nire musika eta gailuak → Konektatutako gailuak** atalera eta sakatu **Itxi saioa** galdutako mugikorrean. Ez da gakoa aldatu behar eta besteak konektatuta geratzen dira. Ikusi [[cloudflare-sessions|Konektatutako gailuak]].
 2. Han zerbitzaria eguneratu behar dela jartzen badu, [[cloudflare-update|eguneratu]] lehenik. Galdutako mugikorra erabiltzen dutenean agertuko da zerrendan; itxaron nahi ez baduzu, sakatu **Itxi beste saio guztiak**.
 3. Aldatu gakoa soilik beste gailu konektaturik ez baduzu, zerbitzaria eguneratu ezin baduzu edo norbaitek gakoa izan badezake. Gakoa aldatzean gailu **guztiak** deskonektatzen dira, eta gero zureak gako berriarekin konektatu behar dituzu berriro ([[cloudflare-connect|Cloudflare nola konektatu]]).
    - Cloudflare zuk prestatu bazenuen, ordenagailuan eta proiektuaren karpetaren barruan: idatzi \`npm run gen-key\` gako berri bat sortzeko. Gero, \`apps/api\` karpetan, idatzi \`npx wrangler secret put ACCESS_KEY\` eta itsatsi gakoa. Azkenik, aldatu **ASKE_ACCESS_KEY** **.env** fitxategian. Urrats guztiak [gidan](https://github.com/Ando144/aske-stream/blob/main/docs/deployment.md) daude.

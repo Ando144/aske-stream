@@ -1,9 +1,12 @@
-import type { Playlist } from '@aske/shared';
+import type { Playlist, Station } from '@aske/shared';
 import { describe, expect, it } from 'vitest';
 import { AUTO_MAX_ITEMS, buildAutoTree, parseMediaId } from '../src/auto/tree';
 import type { LocalTrack } from '../src/storage/types';
 
-const labels = { resume: 'Resume', liked: 'Liked' };
+const labels = { resume: 'Resume', liked: 'Liked', radio: 'Radio' };
+
+const station = (id: string, likedAt: number | null): Station =>
+  ({ id, name: `S${id}`, likedAt, countryCode: 'ES' }) as Station;
 
 function track(id: string, over: Partial<LocalTrack> = {}): LocalTrack {
   return {
@@ -60,7 +63,41 @@ describe('buildAutoTree', () => {
   });
 });
 
+describe('buildAutoTree radio folder', () => {
+  const stations = [station('old', 1), station('plain', null), station('new', 2)];
+
+  it('goes right after the liked songs, favourites only, newest first', () => {
+    const tracks = byId([track('a', { likedAt: 1 })]);
+    const playlists = [playlist('p1', ['a'])];
+    const tree = buildAutoTree({ tracks, playlists, stations }, labels);
+    expect(tree.root.map((i) => i.id)).toEqual(['resume', 'liked', 'radio', 'pl:p1']);
+    expect(tree.root[2]).toEqual({ id: 'radio', title: 'Radio', playable: false });
+    expect(tree.children.radio?.map((i) => i.id)).toEqual(['radio:new', 'radio:old']);
+    expect(tree.children.radio?.[0]).toMatchObject({ title: 'Snew', playable: true });
+  });
+
+  it('shows up without any song', () => {
+    const tree = buildAutoTree({ tracks: {}, playlists: [], stations }, labels);
+    expect(tree.root.map((i) => i.id)).toEqual(['radio']);
+  });
+
+  it('is left out once the last favourite is gone', () => {
+    const tree = buildAutoTree(
+      { tracks: {}, playlists: [], stations: [station('plain', null)] },
+      labels,
+    );
+    expect(tree.root).toEqual([]);
+    expect(tree.children.radio).toBeUndefined();
+  });
+});
+
 describe('parseMediaId', () => {
+  it('parses a station', () => {
+    expect(parseMediaId('radio:abc')).toEqual({ kind: 'radio', stationId: 'abc' });
+    expect(parseMediaId('radio:')).toBeNull();
+    expect(parseMediaId('radio')).toBeNull();
+  });
+
   it('parses the three kinds', () => {
     expect(parseMediaId('resume')).toEqual({ kind: 'resume' });
     expect(parseMediaId('liked:x')).toEqual({ kind: 'liked', trackId: 'x' });

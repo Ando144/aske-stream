@@ -17,11 +17,48 @@ import { SettingsLink } from '../components/SettingsLink';
 import { ScreenTip } from '../components/ScreenTip';
 import { FirstSteps } from '../components/FirstSteps';
 import { CopyPanel } from '../components/CopyPanel';
+import { NoticesAskCard } from '../components/home/NoticesAskCard';
+import { RecapReadyCard } from '../components/home/RecapReadyCard';
+import { UpdateCard } from '../components/home/UpdateCard';
+import { chooseHomeCard, pendingVersion, shouldAskNotices } from '../notices/homeCard';
+import { readyRecap } from '../stats/ready';
+import { useNotices } from '../stores/notices';
+import { recapVisible, useStats } from '../stores/stats';
+import { useUpdater } from '../stores/updater';
 import { ShuffleToggle } from '../components/ShuffleToggle';
 import { SortMenu } from '../components/SortMenu';
 
 type Filter = 'all' | 'liked' | 'downloaded';
 type Sort = 'recent' | 'title' | 'artist';
+
+/** At most one card on the home screen; nothing at all when there is nothing to say. */
+function HomeCardSlot({ picking }: { picking: boolean }) {
+  const version = useUpdater(pendingVersion);
+  const notices = useNotices();
+  const recapOn = useStats((s) => recapVisible(s.consent));
+
+  useEffect(() => {
+    void useNotices.getState().refreshGranted();
+    void useNotices.getState().refreshPlayMonths();
+  }, []);
+
+  const now = Date.now();
+  const recaps = notices.recaps && recapOn;
+  const card = chooseHomeCard({
+    picking,
+    version,
+    postponed: notices.postponed,
+    recap: recaps ? readyRecap(notices.playMonths ?? [], now) : null,
+    dismissed: notices.dismissed,
+    ask: shouldAskNotices({ ...notices, native: isNative, wanted: notices.updates || recaps }),
+    now,
+  });
+
+  if (!card) return null;
+  if (card.kind === 'update') return <UpdateCard version={card.version} />;
+  if (card.kind === 'recap') return <RecapReadyCard recap={card.recap} />;
+  return <NoticesAskCard />;
+}
 
 export function LibraryView() {
   const t = useT();
@@ -107,6 +144,7 @@ export function LibraryView() {
           <SettingsLink />
         </div>
       </header>
+      <HomeCardSlot picking={target !== null} />
       <ScreenTip id="library" text="tips.library" helpId="queue" />
 
       {target && <div className="banner accent">{t('select.pickHint', { name: target.name })}</div>}

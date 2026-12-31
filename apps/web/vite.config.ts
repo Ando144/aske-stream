@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => ({
             { find: /^.*\/native\/auto$/, replacement: fake('auto.ts') },
             { find: /^.*\/native\/spotify$/, replacement: fake('spotify.ts') },
             { find: /^.*\/native\/widget$/, replacement: fake('widget.ts') },
+            { find: /^.*\/native\/notices$/, replacement: fake('notices.ts') },
+            { find: /^.*\/native\/icy$/, replacement: fake('icy.ts') },
           ],
         }
       : undefined,

@@ -311,7 +311,7 @@ function createApi(
     saveStation: (
       station: Partial<Station> & { name: string; streamUrl: string; liked?: boolean },
     ) => json<Station>('/api/stations', { method: 'POST', json: station }),
-    updateStation: (id: string, patch: { liked?: boolean; name?: string }) =>
+    updateStation: (id: string, patch: { liked?: boolean; name?: string; favicon?: string }) =>
       json<Station>(`/api/stations/${id}`, { method: 'PATCH', json: patch }),
     deleteStation: (id: string) => json<void>(`/api/stations/${id}`, { method: 'DELETE' }),
 

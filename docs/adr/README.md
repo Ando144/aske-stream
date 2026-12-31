@@ -20,5 +20,6 @@ overall picture see [architecture.md](../architecture.md).
 | [0013](0013-opt-in-listening-stats.md)           | Opt-in listening statistics and a local Recap                  | v0.8.0        |
 | [0014](0014-on-device-taste.md)                  | Taste is learnt on the device, with its own permission         | phase 19      |
 | [0015](0015-study-guard.md)                      | Allowed apps in study mode are watched with usage access       | phase 21      |
+| [0016](0016-local-notices-and-canvas-recap.md)   | Notifications scheduled on the phone and Recap drawn on canvas | phase 23      |
 
 The first release notes in [`docs/releases/`](../releases/v0.2.0.md) are those of v0.2.0.

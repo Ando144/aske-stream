@@ -34,6 +34,8 @@ export type TrackPatch = Partial<Pick<Track, 'title' | 'artist' | 'album' | 'kin
   liked?: boolean;
 };
 export type StationInput = Partial<Station> & { name: string; streamUrl: string; liked?: boolean };
+/** `favicon`: whatever `isStationImage` accepts; '' removes the image. */
+export type StationPatch = { liked?: boolean; name?: string; favicon?: string };
 
 /**
  * The *home* holds the library metadata (songs, playlists, likes, stations).
@@ -70,6 +72,6 @@ export interface LibraryHome {
   // deletePlaylist(id) must also remove the custom cover, if any.
   listStations(): Promise<Station[]>;
   saveStation(station: StationInput): Promise<Station>;
-  updateStation(id: string, patch: { liked?: boolean; name?: string }): Promise<Station>;
+  updateStation(id: string, patch: StationPatch): Promise<Station>;
   deleteStation(id: string): Promise<void>;
 }

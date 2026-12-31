@@ -10,7 +10,6 @@ vi.mock('../src/native/askeNative', () => ({
 }));
 vi.mock('../src/stores/ui', () => ({ toast: vi.fn() }));
 
-import { toast } from '../src/stores/ui';
 import { useUpdater } from '../src/stores/updater';
 
 const release = {
@@ -26,7 +25,6 @@ async function checkOn(androidVersion: string) {
 }
 
 beforeEach(() => {
-  vi.mocked(toast).mockClear();
   const saved = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => saved.get(k) ?? null,
@@ -42,15 +40,44 @@ beforeEach(() => {
 });
 
 describe('updates on an old Android', () => {
-  it('explains it instead of offering or announcing the update', async () => {
+  it('explains it instead of offering the update', async () => {
     const state = await checkOn('7.1.2');
     expect(state.status).toBe('unsupported');
     expect(state.android).toEqual({ min: 8, current: '7.1.2' });
-    expect(toast).not.toHaveBeenCalled();
   });
 
-  it('offers and announces it on Android 8', async () => {
+  it('offers it on Android 8', async () => {
     expect((await checkOn('8.0.0')).status).toBe('available');
-    expect(toast).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the version found earlier', () => {
+  /** What a new start of the app looks like: the store is empty, storage is not. */
+  async function restart(installed: string) {
+    useUpdater.setState({ status: 'idle', latest: null, lastCheck: Date.now() });
+    appInfo.mockResolvedValue({ version: installed, androidVersion: '14', abis: ['arm64-v8a'] });
+    await useUpdater.getState().init();
+    return useUpdater.getState();
+  }
+
+  it('is still offered after a restart before the next check', async () => {
+    await checkOn('14');
+    const state = await restart('0.21.1');
+    expect(state.status).toBe('available');
+    expect(state.latest?.version).toBe('0.22.0');
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('is forgotten once installed', async () => {
+    await checkOn('14');
+    expect((await restart('0.22.0')).latest).toBeNull();
+    expect((await restart('0.21.1')).latest).toBeNull();
+  });
+
+  it('survives a silent check without connection', async () => {
+    await checkOn('14');
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+    await useUpdater.getState().check(false);
+    expect(useUpdater.getState().status).toBe('available');
   });
 });

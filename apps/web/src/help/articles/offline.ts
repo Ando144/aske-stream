@@ -12,7 +12,7 @@ export const offlineArticles: HelpArticle[] = [
     body: {
       es: `**Si guardas la música en este dispositivo**, toda suena sin internet. No hay que hacer nada.
 
-**Si usas Google Drive o tu Cloudflare**, el móvil guarda una copia de una parte de tu música para cuando no tengas internet (en el metro, de viaje…). Lo ajustas en **Ajustes → Música sin conexión**:
+**Si usas Google Drive o tu Cloudflare**, el móvil guarda una copia de una parte de tu música para cuando no tengas internet (en el metro, de viaje…). Lo ajustas en **Ajustes → Música → Música sin conexión**:
 - **Cuánta música** guardar, en minutos u horas.
 - **Rellenar automáticamente**: la app elige canciones al azar hasta llegar al límite.
 - **Cambiar las ya escuchadas**: pasado un tiempo, las que ya has escuchado se cambian por otras, para que siempre tengas música «nueva» sin conexión.
@@ -22,7 +22,7 @@ export const offlineArticles: HelpArticle[] = [
 Si la cobertura es mala (por ejemplo, en el tren), la app espera unos segundos y abre con tu música descargada. Verás un aviso arriba; cuando vuelva la conexión desaparece solo y vuelve toda tu música.`,
       en: `**If you keep music on this device**, all of it plays without internet. Nothing to do.
 
-**If you use Google Drive or your Cloudflare**, the phone keeps a copy of part of your music for when you have no internet (underground, travelling…). Set it in **Settings → Offline music**:
+**If you use Google Drive or your Cloudflare**, the phone keeps a copy of part of your music for when you have no internet (underground, travelling…). Set it in **Settings → Music → Offline music**:
 - **How much music** to keep, in minutes or hours.
 - **Fill automatically**: the app picks random songs up to the limit.
 - **Swap songs you have heard**: after a while, songs you have already heard are swapped for others, so you always have “new” music offline.
@@ -32,7 +32,7 @@ Si la cobertura es mala (por ejemplo, en el tren), la app espera unos segundos y
 If the signal is bad (on a train, for example), the app waits a few seconds and opens with your downloaded music. You will see a notice at the top; when the connection is back it disappears by itself and all your music returns.`,
       eu: `**Musika gailu honetan gordetzen baduzu**, guztia entzuten da Internetik gabe. Ez dago ezer egin beharrik.
 
-**Google Drive edo zure Cloudflare erabiltzen badituzu**, mugikorrak zure musikaren zati baten kopia gordetzen du Internetik ez duzunerako (metroan, bidaian…). **Ezarpenak → Konexiorik gabeko musika** atalean doitzen da:
+**Google Drive edo zure Cloudflare erabiltzen badituzu**, mugikorrak zure musikaren zati baten kopia gordetzen du Internetik ez duzunerako (metroan, bidaian…). **Ezarpenak → Musika → Konexiorik gabeko musika** atalean doitzen da:
 - **Zenbat musika** gorde, minututan edo ordutan.
 - **Automatikoki bete**: aplikazioak ausaz aukeratzen ditu abestiak mugara iritsi arte.
 - **Aldatu entzundakoak**: denbora pixka bat igarotakoan, entzun dituzunak beste batzuengatik aldatzen dira, konexiorik gabe beti musika «berria» izateko.
@@ -51,7 +51,7 @@ Estaldura txarra bada (adibidez, trenean), aplikazioak segundo batzuk itxaroten 
       eu: 'Zenbat leku hartzen duen eta nola ikusi',
     },
     body: {
-      es: `En **Ajustes → Almacenamiento** ves:
+      es: `En **Ajustes → Mi música y dispositivos → Almacenamiento** ves:
 - Lo que ocupan las canciones guardadas en el móvil.
 - Lo que ocupan las copias para escuchar sin conexión.
 - El espacio libre del móvil y cuántas canciones caben más.
@@ -60,7 +60,7 @@ Estaldura txarra bada (adibidez, trenean), aplikazioak segundo batzuk itxaroten 
 En **Biblioteca**, encima de la lista, aparece el total: canciones, horas y espacio.
 
 Para hacer sitio: borra canciones (menú ⋮ → «Eliminar de la biblioteca») o baja la cantidad de música sin conexión.`,
-      en: `**Settings → Storage** shows:
+      en: `**Settings → My music and devices → Storage** shows:
 - The space used by songs stored on the phone.
 - The space used by copies for offline listening.
 - The phone’s free space and how many more songs fit.
@@ -69,7 +69,7 @@ Para hacer sitio: borra canciones (menú ⋮ → «Eliminar de la biblioteca») 
 In **Library**, above the list, you see the total: songs, hours and space.
 
 To make room: delete songs (⋮ menu → “Delete from library”) or lower the amount of offline music.`,
-      eu: `**Ezarpenak → Biltegiratzea** atalean ikusten duzu:
+      eu: `**Ezarpenak → Nire musika eta gailuak → Biltegiratzea** atalean ikusten duzu:
 - Mugikorrean gordetako abestiek hartzen dutena.
 - Konexiorik gabe entzuteko kopiek hartzen dutena.
 - Mugikorreko leku librea eta zenbat abesti gehiago sartzen diren.

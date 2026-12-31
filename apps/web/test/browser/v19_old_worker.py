@@ -110,7 +110,7 @@ def link_cloudflare(page):
 
 
 def open_settings_panel(page):
-    page.goto(BASE + "/settings")
+    page.goto(BASE + "/settings/library")
     panel = page.locator(".panel", has_text=msg("serverUpdate.title"))
     expect(panel.first).to_be_visible()
     return panel.first

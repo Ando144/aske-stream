@@ -16,8 +16,8 @@ export interface AudioEventDeps {
   isPodcast: (id: string | null) => boolean;
   advance: (auto: boolean) => void;
   persist: () => void;
-  /** Retries the original http:// stream after the https:// variant failed. */
-  retryRadio: () => boolean;
+  /** The live station failed or ended: it is retried (see player/radioRecovery.ts). */
+  radioFailed: () => void;
   retryStalledNow: () => void;
   keepAwake: (on: boolean) => void;
   setPlaybackState: (state: 'playing' | 'paused') => void;
@@ -109,6 +109,7 @@ function attachPlayState(deps: AudioEventDeps): void {
 function attachEnded(deps: AudioEventDeps): void {
   audio.addEventListener('ended', () => {
     const s = deps.store.getState();
+    if (s.mode === 'radio') return deps.radioFailed(); // live radio never ends: it was cut
     if (s.mode !== 'track' || isCrossfadeHandoverPending()) return;
     if (deps.isPodcast(s.currentId)) {
       usePodcasts.getState().save(s.currentId!, audio.duration, audio.duration);
@@ -141,14 +142,7 @@ function attachError(deps: AudioEventDeps): void {
       deps.retryStalledNow();
       return;
     }
-    if (s.mode === 'radio') {
-      // The https:// variant of an http:// stream failed: try the original once.
-      if (deps.retryRadio()) return;
-      store.setState({ isPlaying: false, buffering: false });
-      const httpOnly = s.station?.streamUrl.startsWith('http://');
-      toast(httpOnly ? t('radio.httpOnly') : t('radio.streamError'), 'error');
-      return;
-    }
+    if (s.mode === 'radio') return deps.radioFailed();
     store.setState({ isPlaying: false, buffering: false });
     countError('play', audio.error);
     if (s.mode === 'track' && s.currentId) markSuspect(s.currentId);

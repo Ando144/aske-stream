@@ -46,6 +46,8 @@ SEEN = {
         "firstStepsDone": True,
     },
     "aske:dl-intro-seen": True,
+    # Answered, so the question does not cover the screen.
+    "aske:stats-consent-v2": "off",
 }
 PROBLEMS = ".toast.error, .error-text, .connection-banner, .server-banner, .drive-reconnect"
 IMAGES_READY = """() => [...document.images].every((img) => {
@@ -203,8 +205,8 @@ def offline(page):
 
 
 def radio(page):
-    open_path(page, "/radio", ".card-row")
-    expect(page.locator(".card-row", has_text="Pocket Sunrise")).to_have_count(1)
+    open_path(page, "/radio", ".radio-card")
+    expect(page.locator(".radio-card", has_text="Pocket Sunrise")).to_have_count(1)
     shot(page, "mobile-radio")
 
 

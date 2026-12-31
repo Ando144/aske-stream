@@ -22,7 +22,7 @@ export const pairingEn = {
   'pairing.otherWays': 'Other ways to enter',
   'pairing.invalidCode': 'The code is not correct or has expired. Ask for a new one.',
   'pairing.notAskeQr':
-    'That QR is not from Aske Stream. Scan the one in Settings > Link another device.',
+    'That QR is not from Aske Stream. Scan the one in Settings → My music and devices → Music on another device.',
   'pairing.scannerUnavailable': 'The scanner cannot open on this phone. Type the code instead.',
 } as const;
 
@@ -51,7 +51,7 @@ export const pairingEs: Record<keyof typeof pairingEn, string> = {
   'pairing.otherWays': 'Otras formas de entrar',
   'pairing.invalidCode': 'El código no es correcto o ha caducado. Pide uno nuevo.',
   'pairing.notAskeQr':
-    'Ese QR no es de Aske Stream. Escanea el de Ajustes > Vincular otro dispositivo.',
+    'Ese QR no es de Aske Stream. Escanea el de Ajustes → Mi música y dispositivos → Música en otro dispositivo.',
   'pairing.scannerUnavailable': 'El escáner no se puede abrir en este móvil. Escribe el código.',
 };
 
@@ -79,6 +79,6 @@ export const pairingEu: Record<keyof typeof pairingEn, string> = {
   'pairing.otherWays': 'Sartzeko beste moduak',
   'pairing.invalidCode': 'Kodea ez da zuzena edo iraungi da. Eskatu beste bat.',
   'pairing.notAskeQr':
-    'QR hori ez da Aske Stream-ena. Eskaneatu Ezarpenak > Lotu beste gailu bat atalekoa.',
+    'QR hori ez da Aske Stream-ena. Eskaneatu Ezarpenak → Nire musika eta gailuak → Musika beste gailu batean atalekoa.',
   'pairing.scannerUnavailable': 'Eskanerra ezin da ireki telefono honetan. Idatzi kodea.',
 };

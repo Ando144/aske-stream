@@ -27,7 +27,7 @@ function CopyFromOther({ home }: { home: Destination }) {
   }
 
   return (
-    <div className="setting">
+    <div className="setting" id="setting-copy-other">
       <div className="grow">
         <button className="btn small" onClick={begin}>
           {t('copy.fromOther')}
@@ -58,7 +58,7 @@ function PersistentStorageRow() {
   }, []);
 
   return (
-    <div className="setting">
+    <div className="setting" id="setting-persistent">
       <HardDrive size={20} className="muted" />
       <div className="grow">
         <div>{t('settings.persistent')}</div>
@@ -85,7 +85,7 @@ function StorageRow({ home, driveEmail }: { home: Destination | undefined; drive
   }
 
   return (
-    <div className="setting">
+    <div className="setting" id="setting-storage-home">
       <HomeIcon home={home} />
       <div className="grow">
         <div>{t('settings.storage')}</div>
@@ -113,7 +113,7 @@ function DriveDisconnectRow() {
   }
 
   return (
-    <div className="setting">
+    <div className="setting" id="setting-drive-disconnect">
       <button className="btn danger" onClick={disconnect}>
         <LogOut size={18} /> {t('settings.driveDisconnect')}
       </button>
@@ -131,7 +131,7 @@ function UnpairRow() {
   }
 
   return (
-    <div className="setting">
+    <div className="setting" id="setting-unpair">
       <button className="btn danger" onClick={unpair}>
         <LogOut size={18} /> {t('settings.unpair')}
       </button>

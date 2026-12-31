@@ -1,492 +1,739 @@
-# PLAN: Guardar bien lo recomendado, mezcla sin tirón y compartir hacia fuera (fase 22, v0.26.0)
+# PLAN: Ajustes por categorías, avisos, estadísticas, Recap para compartir y radio nueva (fase 23, v0.27.0)
 
-Fecha: 2026-12-30 · Estado: COMPLETADO
+Fecha: 2026-12-30 · Estado: EN CURSO
 
 ## Objetivo
 
-Arreglar lo que falla al guardar una canción recomendada y preguntar en qué playlist va. Quitar el tirón de la mezcla y
-la función de igualar el volumen. Que el modo estudio no corte la canción que suena. Poder pasar canciones y playlists a
-gente sin Aske, con YouTube y Spotify. Queda lista la v0.26.0, **sin publicar ni desplegar**.
+Que la gente actualice y encuentre los ajustes, que activar el Recap compense (gráficos, póster mensual e historias
+anuales) y que la radio se vea bien y no se corte. Queda lista la v0.27.0 en **una sola versión, sin publicar ni
+desplegar**: commit, push, tag y despliegue los decide el usuario después.
 
-- **Parte 1, código:** grupo A (T1, T2, T3) y grupo B (T4, T5, T6).
-- **Parte 2, comprobación y entrega:** grupo C (T7, T8).
+- **Base:** grupo A (T1).
+- **Piezas:** grupos B (T2, T3, T4) y C (T5, T6, T7).
+- **Pantallas:** grupos D (T8, T9, T10), E (T11, T12) y F (T13, T14).
+- **Comprobación en navegador:** grupos G (T15) y H (T16), uno detrás de otro porque comparten `apps/web/dist`.
 
-Cada grupo depende del anterior. Commits, push, tag y despliegue los decide el usuario después.
+Cada grupo depende del anterior. Nunca hay más de 3 tareas a la vez.
 
-## Diagnóstico
+## Reglas para todas las tareas
 
-**Demostrado leyendo el código:**
-
-- **El marcapáginas se apaga.** Al guardar, `KeepButton` (`MiniPlayer.tsx`) se pone `disabled`, y
-  `styles.css:109` deja todo botón desactivado al 45 % de opacidad. El ámbar encendido se ve apagado.
-- **Tarda en reaccionar.** `keep()` marca la canción después de `await enqueue(...)`, que pide el permiso de avisos y puede
-  arrancar el motor de descargas.
-- **Los tres puntos no hacen nada.** El reproductor abre el menú con el id temporal (`sg-…`), pero `TrackMenu` solo busca en
-  la biblioteca, no la encuentra y no dibuja nada. Pasa con toda recomendada, guardada o no. Además `ui.trackMenu` queda
-  puesto y se come una pulsación de Atrás.
-- **No se arregla al acabar la descarga.** Guardar baja la canción otra vez y la guarda con otro id. La que suena sigue con
-  `sg-…`, y nada une los dos ids hasta que se vuelve a poner desde la biblioteca.
-- **A los 15 minutos de sonar se borra la copia temporal**, aunque esté guardada. Volver a ella la salta.
-- **Si la descarga falla, el botón queda desactivado para siempre**: `keptAt` ya está puesto y no se puede reintentar.
-- **Canción repetida:** si suena toda la biblioteca, la recién guardada entra también en «A continuación» con su id nuevo.
-- **El corte de la mezcla.** `begin()` (`crossfadeTail.ts`) crea un segundo reproductor para la canción que acaba, llama a
-  `play()` sin esperar y en el mismo instante pone a 0 el principal. Hasta que el segundo carga el archivo, salta al punto y
-  suena, no se oye la canción. Además arranca en la posición de antes de cargar, así que repite un trocito.
-- **El estudio cambia de canción** porque `start()` y `changeSource()` llaman siempre a `playTracks()`.
-- **Compartir en la app de Android solo copia el enlace**: su navegador interno no tiene `navigator.share`.
-
-**Supuesto, sin demostrar:**
-
-- Que ese hueco sea exactamente el tirón que oye el usuario. Encaja en momento y síntoma, pero su duración no está medida.
-- Que contribuya la medida del volumen, que descodifica la canción entera al empezar por primera vez. T1 la elimina.
-- Que en la WebView de Android el segundo reproductor se pueda alinear a menos de 30 ms. Hay que oírlo en un móvil.
+- Leer antes `CLAUDE.md` y, de este plan, «Contratos» y la tarea propia. No hacer commits.
+- Textos en es, en y eu, en el módulo de i18n propio de la tarea (los crea T1). No añadir claves a `es.ts`, `en.ts` ni
+  `eu.ts`: rondan el límite de 800 líneas.
+- CSS en un archivo propio importado desde el componente. No tocar `styles.css`. Usar sus variables (`--bg`,
+  `--bg-elevated`, `--text`, `--accent`…) para que valgan el modo claro y el oscuro.
+- Los tests comparan con `t('clave')`, nunca con texto literal. `npx vitest run <archivo> --root apps/web`, sin watch.
+- `stores/player.ts` tiene 776 líneas: cualquier cambio ahí es mínimo y la lógica va en otro archivo.
+- No tocar archivos de otra tarea. Si hace falta, parar y decirlo al orquestador.
 
 ## Decisiones de arquitectura
 
-- **Unir los dos ids al buscar, no cambiarlos en el reproductor** — `findTrack('sg-X')` devuelve la copia guardada si existe.
-  Cambiar `currentId` a mitad de canción partiría estadísticas y gusto y dispararía el temporizador de dormir.
-- **El estado del marcapáginas se calcula** de la biblioteca y de la cola de descargas, no de `keptAt`. Vale tras reiniciar
-  y tras un fallo.
-- **Mientras suena esa recomendada, el marcapáginas queda relleno y encendido**, sin pasar a corazón: un corazón vacío
-  parecería que se ha apagado otra vez. «Me gusta» está en los tres puntos.
-- **Playlist elegida antes de acabar la descarga: lista propia de pendientes** (`localStorage`). No se reutiliza
-  `rememberImport`, porque coloca las canciones al principio y reordena la playlist del usuario.
-- **Se sigue descargando de nuevo al guardar** — así pasa por la vía normal, igual en dispositivo, Drive y Cloudflare.
-- **Mezcla: el segundo reproductor se prepara antes, en silencio, y se alinea.** Solo se baja el principal cuando el otro ya
-  suena. Si no llega a tiempo, no hay mezcla y la canción acaba normal: nunca un corte.
-- **Igualar el volumen: fuera sin migración.** El ajuste guardado se ignora. El almacén `loudness` de IndexedDB se queda
-  vacío de uso y la base sigue en la versión 9. Las copias de seguridad y el servidor no guardan nada de esto. El fundido y
-  la bajada del estudio usan `setFadeGain` y `setVolume`, que se quedan.
-- **Estudio: `playTracks` gana `keepCurrent`** — cambia lo que viene detrás sin cargar nada. La cola del usuario ya suena
-  antes que la lista.
-- **«Música puesta» quiere decir que hay una canción cargada, sonando o en pausa** (decisión del usuario, 2026-12-30). Si está
-  en pausa, al empezar se reanuda y la fuente elegida se encadena detrás de ella y de la cola, igual que si sonara.
-- **Radio puesta:** «Seguir» la mantiene. Otra fuente la sustituye, porque una emisora no acaba nunca.
-- **Compartir canción: enlaces normales, sin claves ni Hub.** Spotify es una búsqueda por título y artista y se dice así.
-- **Botón de compartir de Android con un método propio** (`AskeNative.shareText`), sin dependencia nueva.
-- **Hub: sin cambios de código ni migraciones.** Pero el Worker del Hub sirve la web de `apps/web/dist`: la página de lista
-  compartida solo cambia para la gente **cuando se ejecute `npm run deploy:hub`**.
-- **Canciones sin origen de YouTube:** siguen fuera del enlace de playlist (`HubSong` exige `videoId`) y se avisa de
-  cuántas. Una a una sí se comparten, con una búsqueda en YouTube y en Spotify.
+- **Radio y podcasts siguen fuera de las estadísticas** (decidido por el usuario el 2026-12-30). No se registran ni se
+  enseñan, y la ayuda sigue diciendo que no cuentan. IndexedDB se queda en la versión 9.
+- **No se envía nada nuevo al Hub ni a los grupos.** El contador anónimo de usos de radio y podcasts ya existía
+  (`telemetry/usage.ts`) y no se toca.
+- **El permiso de notificaciones se pide con una tarjeta en inicio** que explica para qué, y después la pregunta de Android
+  (decidido por el usuario).
+- **Avisos en Android con `JobScheduler`, no WorkManager.** Es del sistema (Android 8 o posterior), sin dependencia
+  nueva. Dos trabajos diarios: versión nueva (con red) y Recap listo (sin red).
+- **El móvil no lee IndexedDB desde Java.** La web le deja preparada una configuración con interruptores, meses con
+  música y textos ya traducidos al idioma de la app.
+- **Póster e historias se dibujan en `<canvas>` con las mismas funciones** para la pantalla y para la imagen: lo que se
+  comparte es exactamente lo que se ve. En historias, la función recibe el progreso de la animación; compartir es dibujar
+  con progreso 1.
+- **Sin librería de gráficos:** barras en SVG propias.
+- **Anton se guarda en el repo** (`woff2` latin y latin-ext) con su `OFL.txt`. Así no hay que tocar dependencias.
+- **La música de las historias suena en otro `<audio>`.** No pasa por `usePlayer`, así que no cuenta como escucha, no
+  enseña a las recomendaciones, no cambia la cola y no marca canciones como escuchadas.
+- **La reconexión de radio es un módulo propio**, no una ampliación del vigilante de canciones: en directo no hay segundo
+  al que volver ni canción siguiente a la que saltar.
+- **Qué canción suena:** el `<audio>` no da esos datos. Un plugin abre una segunda conexión corta cada 30 s, lee el primer
+  bloque ICY y cierra. Encendido por defecto y apagado con «Ahorro de datos» (decidido por el usuario).
+- **Imagen de una emisora propia:** JPEG de 192 px como `data:` en el campo `favicon` que ya existe. Sin migraciones ni
+  subida de archivos. El Worker de cada uno tiene que aceptarla (función `stationImage`, desde 0.27.0).
+- **Recientes de radio en `localStorage`**, solo en el dispositivo, con botón para borrarlas.
+- **La versión sube a 0.27.0 en T1** para que la comprobación de funciones del Worker sea coherente durante el desarrollo.
 
 ## Contratos (interfaces compartidas)
 
+### Módulos de i18n (los crea y registra T1)
+
+Cada uno exporta `<nombre>En`, `<nombre>Es` y `<nombre>Eu`, como `i18n/stats.ts`.
+
+| Archivo                | Prefijo de claves | Lo rellena |
+| ---------------------- | ----------------- | ---------- |
+| `i18n/settingsMenu.ts` | `settingsMenu.`   | T3         |
+| `i18n/radioLive.ts`    | `radioLive.`      | T6         |
+| `i18n/poster.ts`       | `poster.`         | T7         |
+| `i18n/notices.ts`      | `notices.`        | T8         |
+| `i18n/insights.ts`     | `insights.`       | T9         |
+| `i18n/radioEdit.ts`    | `radioEdit.`      | T10        |
+| `i18n/radioHome.ts`    | `radioHome.`      | T11        |
+| `i18n/stories.ts`      | `stories.`        | T12 y T13  |
+
+### Estadísticas calculadas (`stats/insights.ts`, `stats/ready.ts`)
+
 ```ts
-// lib/savedCopy.ts (T2). Pure; index by sourceRef cached in a WeakMap per `tracks` object.
-export function savedCopyOf(
-  id: string | null | undefined,
-  tracks: Record<string, LocalTrack>,
-): LocalTrack | undefined; // only for 'sg-' ids: library song with source 'youtube' and that video
-
-// similar/keepStatus.ts (T2). Pure.
-export type KeepStatus = 'none' | 'saving' | 'saved';
-export function keepStatusOf(o: {
-  videoId: string;
-  saved: boolean;
-  sending: boolean;
-  jobs: readonly { videoId: string; status: JobStatus }[];
-}): KeepStatus;
-export function playingPlaylistId(
-  context: PlayContext | null,
-  playlists: readonly { id: string }[],
-): string | null; // from path '/playlist/<id>', only if it still exists
-
-// stores/similar.ts (T2)
-keep(id: string): Promise<boolean>; // false: unknown song. No toast any more.
-
-// stores/keep.ts (T2)
-export interface PendingAdd { videoId: string; playlistId: string; at: number }
-interface KeepState {
-  sheet: { suggestionId: string } | null;
-  sending: Record<string, true>; // by videoId, while keep() runs
-  pending: PendingAdd[];
-  init(): void;
-  /** Bookmark: saves if needed and opens the sheet at once. */
-  open(suggestionId: string): void;
-  close(): void;
-  /** Adds now if saved; otherwise when its download ends. */
-  addTo(suggestionId: string, playlistId: string): Promise<void>;
-  createAndAdd(suggestionId: string, name: string): Promise<void>;
+export interface TopAlbum {
+  album: string;
+  artist: string;
+  plays: number;
+  minutes: number;
 }
-export const useKeep; // zustand store
-export function useKeepStatus(suggestionId: string | null): KeepStatus;
+export interface Insights {
+  recap: RecapSummary; // tops of 25
+  hours: number[]; // 24, minutes, local time
+  weekdays: number[]; // 7, minutes, Monday first
+  /** Days of the month, or the 12 months of the year. `key`: '2026-12-05' | '2026-12'. */
+  series: { key: string; minutes: number }[];
+  topAlbums: TopAlbum[]; // up to 25, records without album left out
+  /** Per calendar day that counts: from the first record (or the start) to now (or the end). */
+  averageMinutes: number;
+  countedDays: number;
+  /** Same number of days of the previous period; null if there is no history covering it. */
+  previous: { minutes: number; changePct: number } | null;
+  /** First listen ever inside the period; null without at least 30 days of earlier history. */
+  discoveries: { tracks: number; artists: number; topArtist: string | null } | null;
+  /** First record ever kept; null if there is none. */
+  firstRecordAt: number | null;
+  /** The history begins after the period does, so part of it is missing. */
+  partial: boolean;
+}
+/** `records`: everything up to the end of the period, older ones included. */
+export function buildInsights(records: PlayRecord[], period: RecapPeriod, now: number): Insights;
 
-// components/player/usePlayingInfo.ts (T6): PlayingInfo gains
-suggestionId: string | null; // the 'sg-' id in the player, even when trackId is the saved copy
-
-// share/outLinks.ts (T3). Pure.
-export interface SongToShare { title: string; artist: string; videoId?: string | null }
-export interface OutLinks { youtube: string; youtubeIsSearch: boolean; spotify: string }
-export function songOutLinks(song: SongToShare): OutLinks;
-// share/shareOut.ts (T3)
-export function shareOut(o: { text: string; url: string }): Promise<'shared' | 'copied' | 'dismissed'>;
-// native/askeNative.ts (T3)
-shareText(options: { text: string }): Promise<void>; // rejects 'invalid' or 'share_failed'
-// stores/ui.ts (T3)
-songShare: SongToShare | null; openSongShare(song: SongToShare): void; closeSongShare(): void;
-// export/youtubeWatch.ts (T3)
-export function watchLinksForIds(videoIds: readonly string[]): WatchLinks['links'];
-
-// player/gain.ts after T1
-effectiveVolume(userVol, fadeGain); initVolume; setUserVolume; setFadeGain; userVolume;
-
-// player/types.ts (T5): playTracks options gain
-keepCurrent?: boolean; // the loaded song goes on; `ids` come after it and after the queue
-// study/session.ts (T5)
-export type StudySource = { kind: 'keep' } | { kind: 'library' } | { kind: 'calm' } | { kind: 'playlist'; id: string };
+// ready.ts
+export type ReadyRecap =
+  | { kind: 'month'; key: string; year: number; month: number } // key 'm:2026-12'
+  | { kind: 'year'; key: string; year: number }; // key 'y:2026'
+/** The year (all January) wins over the month (days 1 to 10); null if nothing or no plays. */
+export function readyRecap(playMonths: string[], now: number): ReadyRecap | null;
+/** The year is over and has plays. No limit on how old it is. */
+export function yearAvailable(year: number, playMonths: string[], now: number): boolean;
 ```
+
+`useStats` gana `loadInsights(period): Promise<Insights>` y `loadPlayMonths(): Promise<string[]>` (meses `'2026-12'`
+con alguna escucha no saltada, de todo el historial). `useStats.loadRecap` se queda como está.
+
+### Plugins nativos (`apps/web/src/native/`)
+
+```ts
+// notices.ts, plugin 'AskeNotices'
+export type NoticeTarget = 'update' | 'recap-month' | 'recap-year';
+export interface NoticesConfig {
+  updates: boolean;
+  recaps: boolean; // switch on AND recapVisible(consent)
+  playMonths: string[]; // last 13 months with music
+  texts: {
+    updatesChannel: string;
+    recapsChannel: string;
+    updateTitle: string; // with {version}
+    updateText: string;
+    monthTitle: string;
+    monthText: string;
+    yearTitle: string;
+    yearText: string;
+  };
+}
+export interface AskeNoticesPlugin {
+  configure(options: { config: NoticesConfig }): Promise<void>;
+  status(): Promise<{ granted: boolean }>;
+  request(): Promise<{ granted: boolean }>;
+  /** Already shown inside the app: never notify it. Keys: 'v:0.28.0', 'm:2026-12', 'y:2026'. */
+  markSeen(options: { key: string }): Promise<void>;
+  takePending(): Promise<{ target: NoticeTarget | null }>;
+  addListener(
+    event: 'open',
+    listener: (p: { target: NoticeTarget }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+// icy.ts, plugin 'AskeIcy'
+export interface AskeIcyPlugin {
+  /** One short connection. `title: null` when the station does not say what is playing. */
+  read(options: { url: string }): Promise<{ supported: boolean; title: string | null }>;
+}
+// askeNative.ts: the existing interface gains
+export interface AskeNativePlugin {
+  /** PNG, without the data: prefix. */
+  shareImage(options: { base64: string; fileName: string }): Promise<void>;
+}
+```
+
+### Radio en directo (`stores/radioLive.ts`)
+
+```ts
+export type RadioFault = 'offline' | 'interrupted' | 'unreachable' | 'httpOnly';
+export interface RadioLiveState {
+  key: string | null; // station these values belong to
+  status: 'ok' | 'reconnecting' | 'waitingNetwork' | 'failed';
+  fault: RadioFault | null; // only with 'failed'
+  nowTitle: string | null; // as the station sends it
+}
+```
+
+### Dibujo y compartir
+
+```ts
+// apps/web/src/draw/canvas.ts — logical size 540 × 960, exported at scale 2 (1080 × 1920)
+export const W = 540;
+export const H = 960;
+export const INK = '#2a1702',
+  AMBER = '#f2a93b',
+  RAY = '#f7bd62',
+  CREAM = '#fff0d2',
+  RUST = '#c4650f';
+export function loadPosterFonts(): Promise<void>;
+/** Largest size between min and max that fits `text` in the box, in 1 to `maxLines` lines. */
+export function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  box: { width: number; height: number; max: number; min: number; maxLines: number },
+): { lines: string[]; size: number };
+export function drawSunburst(ctx: CanvasRenderingContext2D, angle?: number): void;
+export function drawSun(ctx: CanvasRenderingContext2D, y?: number): void;
+export function drawHills(ctx: CanvasRenderingContext2D): void;
+export function toPng(draw: (ctx: CanvasRenderingContext2D) => void): Promise<Blob>;
+// apps/web/src/share/shareImage.ts
+export function shareImage(
+  blob: Blob,
+  fileName: string,
+): Promise<'shared' | 'downloaded' | 'dismissed'>;
+// apps/web/src/components/stats/PosterSheet.tsx
+export function PosterSheet(props: { year: number; month: number; onClose: () => void }): ReactNode;
+```
+
+### Historias (`apps/web/src/stories/`)
+
+```ts
+// model.ts (T12)
+export type SceneId =
+  | 'intro'
+  | 'minutes'
+  | 'artist'
+  | 'songs'
+  | 'clock'
+  | 'streak'
+  | 'discoveries'
+  | 'personality'
+  | 'summary';
+export interface Scene {
+  id: SceneId;
+  /** Whole content as text: aria-label and tests. */
+  label: string;
+  /** Songs whose music fits this scene, best first. */
+  music: { title: string; artist: string }[];
+}
+export interface StoryDeck {
+  year: number;
+  scenes: Scene[];
+  data: StoryData;
+}
+export function buildDeck(year: number, insights: Insights): StoryDeck;
+// scenes/index.ts (T12). progress 0..1 is the entrance; timeMs moves the background. Share = (1, 0).
+export function drawScene(
+  ctx: CanvasRenderingContext2D,
+  deck: StoryDeck,
+  index: number,
+  progress: number,
+  timeMs: number,
+): void;
+/** Covers and fonts, ready before the first frame. */
+export function prepareDeck(deck: StoryDeck): Promise<void>;
+```
+
+### Emisoras
+
+`updateStation(id, patch: { liked?: boolean; name?: string; favicon?: string })` en los tres almacenamientos, la API y
+`storage/types.ts`. `favicon` admite `''`, una dirección `http(s)` de hasta `LIMITS.urlMax` o
+`data:image/jpeg;base64,…` de hasta `LIMITS.stationImageMax` (40 000 caracteres). Lo decide
+`isStationImage(value: string): boolean`, en `packages/shared/src/stationImage.ts`.
+
+### Rutas
+
+- `/settings`, `/settings/:section` con `music`, `library`, `recap`, `groups`, `app`, `help`; `?item=<id>` lleva a un ajuste.
+- `/radio`, `/radio/explore` (`?tag=`, `?focus=search`) y `/radio/mine`.
+- `/recap` y `/recap/:year` (historias).
 
 ## Tareas
 
-### T1 · Quitar «Igualar el volumen» · Grupo A · Estado: HECHA
+### T1 · Cimientos · Grupo A · Estado: HECHA
 
-- Archivos (exclusivos), en `apps/web/`: `src/player/{normalizer,gain,crossfadeTail,radioEngine}.ts`, `src/stores/player.ts`,
-  `src/audio/{analyze,loudness}.ts`, `src/stores/prefs.ts`, `src/offline/db.ts`,
-  `src/components/settings/GeneralSections.tsx`, `src/i18n/{es,en,eu}.ts`,
-  `test/{normalizer,loudness,gain,crossfadeTail,radioEngine,offlineDb}.test.ts`, `test/prefs.test.ts` (nuevo)
+- Archivos (exclusivos): los 7 `package.json` y `package-lock.json` (solo versión); `apps/web/src/i18n/{en,es,eu}.ts`; los 8
+  módulos de i18n de «Contratos»; `apps/web/src/native/{notices,icy,askeNative}.ts`;
+  `apps/web/test/fake-native/{notices,icy,askeNative}.ts`; `apps/web/vite.config.ts`; `apps/web/src/fonts.css`;
+  `apps/web/src/assets/fonts/anton/*`
+- Leer como contexto: `apps/web/src/i18n/stats.ts`, `apps/web/src/native/widget.ts`,
+  `apps/web/test/fake-native/widget.ts`
 - Qué hacer:
-  - Borrar `normalizer.ts`, `analyze.ts`, `loudness.ts` y sus dos tests.
-  - `gain.ts`: quitar `norm`, `setNormGain`, `currentNormGain` y la rampa. Dejar la firma del contrato.
-  - `stores/player.ts`: quitar los imports, `watchNormalizePref()`, `normalizeFor(...)` y corregir el comentario de cabecera.
-  - `radioEngine.ts`: quitar `resetNormalizer`. `crossfadeTail.ts`: quitar solo `oldNorm`; el resto lo cambia T4.
-  - `prefs.ts`: quitar `normalizeVolume` del tipo y de los valores por defecto. Al cargar, descartar esa clave si viene
-    guardada, para que no se reescriba.
-  - `GeneralSections.tsx`: quitar el interruptor. i18n: quitar `settings.normalizeVolume` y `settings.normalizeVolumeHint`.
-  - `db.ts`: **no** subir la versión ni borrar el almacén. Dejar el tipo y un comentario: ya no se usa y se conserva para no
-    migrar.
-  - No tocar la ayuda ni `docs/` (T8), ni `test/browser` (T7).
-- TDD: no, salvo el test de `prefs`.
+  - Subir la versión a 0.27.0 con un script de `node`, no con `sed`: raíz, `apps/{web,api,mobile,hub}`, `packages/shared` y
+    `tools/ingest`, más sus entradas en `package-lock.json`. No ejecutar `npm install`.
+  - Crear los 8 módulos de i18n con al menos una clave real cada uno (el título de su pantalla) y registrarlos en los tres idiomas.
+  - Puentes de los dos plugins nuevos y `shareImage`, con ayudantes que en web no hagan nada y registren los fallos. Falsos
+    para pruebas: guardan lo recibido en `window.__notices`, `window.__icyTitle` y `window.__sharedImages`, y dejan simular
+    un aviso tocado. Añadir los alias en `vite.config.ts`.
+  - Anton: bajar el paquete `@fontsource/anton` con `npm pack` en una carpeta temporal **fuera del repo** y copiar solo
+    `anton-latin-400-normal.woff2`, `anton-latin-ext-400-normal.woff2` y su licencia como `OFL.txt`. Comprobar que es la
+    SIL OFL 1.1. Declarar `@font-face` con `font-display: swap` y los `unicode-range` de Manrope.
+- TDD: no
 - Criterios de aceptación:
-  - [ ] Con `prefs` guardadas que incluyen `normalizeVolume: true`, la app carga el resto igual y no vuelve a escribir la clave.
-  - [ ] Una base en versión 9 con filas en `loudness` se abre sin error y sigue en la 9.
-  - [ ] `audio.volume` es siempre volumen del usuario × fundido.
-  - [ ] No queda ninguna mención a `normalizeVolume`, `normalizer` ni `NormGain` en `apps/web/src`, salvo el descarte en `prefs.ts`.
-- Verificación: `npx vitest run test/gain.test.ts test/crossfadeTail.test.ts test/radioEngine.test.ts test/offlineDb.test.ts test/prefs.test.ts test/i18n.test.ts --root apps/web`
+  - [ ] Test de paridad de idiomas en verde y proyecto web sin errores de tipos.
+  - [ ] Los 7 paquetes y el lock dicen 0.27.0.
+- Verificación: `npx vitest run test/i18n.test.ts --root apps/web && npm run typecheck -w @aske/web`
 
-### T2 · Guardar una recomendada: lógica · Grupo A · Estado: HECHA
+### T2 · Avisos nativos de versión nueva y de Recap · Grupo B · Estado: HECHA
 
-- Archivos (exclusivos), en `apps/web/`: `src/lib/{savedCopy,trackLookup}.ts`, `src/similar/keepStatus.ts`,
-  `src/stores/{similar,keep}.ts`, `src/player/{target,libraryLinks,mediaSession}.ts`, `src/i18n/recommend.ts`,
-  `test/{savedCopy,keepStatus,keepStore}.test.ts` (nuevos), `test/{trackLookup,similarStore,similarStoreModes,mediaSession,libraryLinksHidden,playerOffline}.test.ts`,
-  `test/{similarStoreMocks,similarStoreSetup}.ts`
-- Leer como contexto: `src/downloads/{jobsStore,imports,types}.ts`, `src/stores/{downloads,libraryPlaylistActions}.ts`,
-  `src/storage/localExtras.ts`, `src/similar/types.ts`, `src/player/suggestionGate.ts`
+- Archivos (exclusivos): en `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/`: `NoticesPlugin.java`,
+  `NoticeJobService.java`, `NoticeStore.java`, `NoticeRules.java`, `ReleaseCheck.java`, `MainActivity.java`;
+  `res/drawable/ic_stat_aske.xml`; `AndroidManifest.xml`; en `src/test`: `NoticeRulesTest.java`
+- Leer como contexto: `WidgetPlugin.java` (orden pendiente e intención repetida), `AskeAutoService.java` (canal y permiso),
+  `DownloaderPlugin.java` (`requestNotifications`), `apps/web/src/native/{notices,releases}.ts`
 - Qué hacer:
-  - **Unir ids.** `findTrack` y `useTrackById`: biblioteca, después `savedCopyOf`, después la sugerencia. Ojo: el `id` de la
-    canción devuelta puede no ser el pedido. Por eso:
-    - `target.ts`: mirar `useOffline.entries` con el `id` de la canción encontrada, no con el pedido.
-    - `mediaSession.ts`: comparar con el `currentId` guardado antes de cargar la portada, no con `track.id`.
-    - `libraryLinks.ts`, canciones protegidas: añadir también el `id` de la copia guardada.
-  - **`similar.ts`:** con copia guardada, `gateStatus` devuelve `'none'` y `needsDownload` es falso, aunque la temporal ya no
-    exista. `keep()`: si ya hay copia guardada, no descarga; si su último trabajo está en `error`, `retry(jobId)`; si no,
-    `enqueue` como ahora con `quiet`. Marcar `keptAt` y llamar a `recordKeep` **antes** de esperar y solo la primera vez.
-  - **`libraryLinks.ts`:** en `addNewSongs`, no añadir una canción cuyo `sg-<videoId>` ya esté en la lista, en la cola o
-    sonando. En `watchRemovals`, tratar como quitados los `sg-` cuya copia guardada se ha borrado y que ya no tienen
-    sugerencia.
-  - **`stores/keep.ts`:**
-    - `open()` abre la hoja en el acto. Con estado `none`, borra los pendientes viejos de ese vídeo y llama a `similar.keep`,
-      con `sending` puesto mientras dura. Si `keep` lanza, registrar y avisar con `similar.keepFailed`.
-    - `addTo()`: si hay copia guardada, `addToPlaylist`. Si no, guardar el pendiente en `localStorage` (`keep-pending-v1`) en
-      el acto, y avisar con `similar.keepQueued`. No duplicar pendientes. Cerrar la hoja en ambos casos.
-      Si la playlist está llena (`LIMITS.playlistMaxTracks`), usar el aviso que ya da `addToPlaylist` y no dejar pendiente.
-    - `createAndAdd()`: con copia guardada, crear la playlist con la canción; si no, crearla vacía y dejar el pendiente.
-    - `init()` (una sola vez): carga los pendientes, descarta los de más de 30 días y se suscribe a la biblioteca y a
-      `online`. Por cada pendiente cuya canción ya esté: `addToPlaylist(playlistId, [id], true)`, de una en una.
-      `addToPlaylist` no lanza: comprobar después que la playlist la contiene; si no, conservar el pendiente para otro intento.
-      Descartar el pendiente si la playlist ya no existe, si está llena o si la canción quedó solo en el móvil
-      (`isOnlyOnDevice`), en estos dos últimos casos con aviso (llamada no silenciosa).
-      Con la biblioteca aún sin cargar, no descartar nada.
-    - Si una canción guardada en esta sesión pasa a `error`, avisar una vez con `similar.keepFailed`.
-  - **Textos** en `recommend.ts` (es / en / eu):
-    - `similar.keepFailed`: «No se ha podido guardar “{title}”. Toca el marcapáginas para probar otra vez.» / «“{title}” could
-      not be saved. Tap the bookmark to try again.» / «Ezin izan da “{title}” gorde. Sakatu orri-marka berriro saiatzeko.»
-    - `similar.keepQueued`: «Se añadirá a “{name}” cuando acabe de descargarse.» / «It will be added to “{name}” when it
-      finishes downloading.» / «“{name}” zerrendara gehituko da deskarga amaitzean.»
+  - `NoticesPlugin` cumple el contrato. `configure` guarda la configuración en `SharedPreferences` y programa o cancela los
+    trabajos. **No reprogramar uno que ya está pendiente** (`getPendingJob`): se reiniciaría su plazo cada vez.
+  - Dos trabajos periódicos de 24 h, con `setPersisted(true)`: versión (`NETWORK_TYPE_ANY`) y Recap (sin red). Permiso
+    `RECEIVE_BOOT_COMPLETED` y servicio con `BIND_JOB_SERVICE`, los dos comentados en el manifiesto como el resto.
+  - Versión: pedir `releases/latest` a la API de GitHub en otro hilo, con tiempos de espera y tamaño máximo. Avisar si es
+    más nueva que la instalada, no es borrador ni prelanzamiento, tiene APK para el procesador y esa clave no está ya
+    avisada o vista. Mismas reglas que `releases.ts`. Un fallo se registra y se reintenta al día siguiente.
+  - Recap: misma regla que `readyRecap` (año durante todo enero, mes del 1 al 10, gana el año), con los `playMonths`
+    guardados. Una vez por clave.
+  - Notificaciones con dos canales propios y textos de la configuración. Entre las 22:00 y las 9:00, sin sonido. Tocarla
+    abre `MainActivity` con el destino; se entrega con `takePending` o con el evento `open` retenido. Reabrir desde
+    recientes no repite la orden. Sin permiso, no hacer nada ni marcarla como avisada.
+  - La lógica pura vive en `NoticeRules`, sin `android.*`.
+- TDD: sí (`NoticeRules`)
+- Criterios de aceptación:
+  - [ ] Tests: comparación de versiones, borrador, sin APK válido, ya avisada, ya vista, 1 de enero, 11 del mes, mes sin
+        música, y diciembre más año (sale solo el año).
+  - [ ] Con los dos interruptores apagados no queda ningún trabajo programado.
+  - [ ] Compila sin Firebase ni dependencias nuevas.
+- Verificación: `cd apps/mobile/android && ANDROID_HOME=~/Android/Sdk ./gradlew :app:testReleaseUnitTest`
+
+### T3 · Ajustes por categorías con buscador · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/views/SettingsView.tsx`, `apps/web/src/App.tsx`, `apps/web/src/settings/{registry,search}.ts`,
+  `apps/web/src/components/settings/*`, `apps/web/src/settingsMenu.css`, `apps/web/src/i18n/settingsMenu.ts`,
+  `apps/web/src/stats/prompt.ts`, `apps/web/src/components/ServerUpdateBanner.tsx`,
+  `apps/web/src/components/downloads/AudioLinkCard.tsx`, `apps/web/src/views/GroupsView.tsx` (solo el enlace),
+  `apps/web/test/{settingsRegistry,statsPrompt}.test.ts`
+- Leer como contexto: `apps/web/src/help/search.ts`, `apps/web/src/components/SettingsLink.tsx`, `apps/web/src/native/shell.ts`,
+  los paneles que importa hoy `SettingsView`
+- Qué hacer:
+  - `/settings`: título, buscador y 6 filas grandes con icono, nombre y una frase. Cada fila abre `/settings/:section`, con
+    flecha de volver y su título. Una sección desconocida lleva a `/settings`.
+  - Reparto completo de lo que hay hoy; **no puede faltar nada**:
+
+    | Categoría                  | Contenido                                                                                                                                                                                                                                                                               |
+    | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `music` Música             | `PlaybackSection` (sin conexión, barajar de nuevo, ahorro de datos, letras, incluir tus canciones, transición) y `RecommendationsSection` (aprender, empezar de cero, mixes, mixes con datos)                                                                                           |
+    | `library` Mi música…       | `StoragePanel`, `CopyPanel`, `DeviceSection` (proteger canciones, dónde se guarda, copiar de otro sitio, desconectar Drive, desconectar Cloudflare), `SessionsPanel` y `ServerUpdatePanel` (solo Cloudflare), «Música en otro dispositivo» con su `LazyOtherDeviceSheet`, `BackupPanel` |
+    | `recap` Recap y privacidad | `StatsSettingsPanel` entero, con sus avisos de respuesta y borrado pendientes                                                                                                                                                                                                           |
+    | `groups` Grupos            | `GroupsSection`; la fila no sale si `!hubAvailable()`                                                                                                                                                                                                                                   |
+    | `app` App                  | Idioma, apariencia y `AppUpdatePanel`                                                                                                                                                                                                                                                   |
+    | `help` Ayuda               | `HelpSection` y `AboutSection` (añadir «Fuente Anton, licencia OFL»)                                                                                                                                                                                                                    |
+
+  - `registry.ts`: un elemento por ajuste con id, sección, claves de etiqueta y pista, id del elemento en pantalla y si se
+    ve ahora (Android, Cloudflare, Drive…). El buscador ignora tildes y mayúsculas, busca en etiqueta y pista, enseña
+    también la categoría y dice qué hacer si no hay resultados.
+  - Tocar un resultado abre la sección con `?item=<id>`, se desplaza hasta el ajuste y lo resalta 2 s (sin animación con
+    `prefers-reduced-motion`). `App.tsx` pone el desplazamiento a 0 **después** de los efectos de los hijos: hacerlo en
+    `requestAnimationFrame`.
+  - Enlaces: `ServerUpdateBanner`, `AudioLinkCard` y la salida de `/server-update` van a `/settings/library`; `GroupsView` a
+    `/settings/groups`; `SettingsLink` y el menú lateral siguen en `/settings`. En `stats/prompt.ts`, `/settings` vale
+    también para sus secciones.
+  - Atrás de Android ya usa `history.back()`: comprobar sección → menú → pantalla anterior.
+- TDD: sí (registro, buscador y `prompt.ts`); no en lo visual
+- Criterios de aceptación:
+  - [ ] Test: ids únicos, claves existentes, las 6 secciones con elementos y todos los ajustes del reparto en el registro.
+  - [ ] Buscar «canción», «cancion» o «CANCION» da lo mismo.
+  - [ ] El aviso de estadísticas no sale en ninguna sección de Ajustes.
+  - [ ] A 360 px, con letra grande y en los tres idiomas, nada cortado.
+- Verificación: `npx vitest run test/settingsRegistry.test.ts test/statsPrompt.test.ts test/i18n.test.ts --root apps/web`
+
+### T4 · Cálculo de estadísticas · Grupo B · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stats/{insights,ready}.ts`, `apps/web/src/stores/stats.ts`,
+  `apps/web/test/{insights,ready,statsStore}.test.ts`
+- Leer como contexto: `apps/web/src/stats/{recap,repo}.ts`, `apps/web/src/telemetry/{habits,detail}.ts`
+- Qué hacer:
+  - `insights.ts` y `ready.ts` según los contratos, puros. Reutilizar `buildRecap`. Días de calendario y no de 24 h, por el
+    cambio de hora. En un periodo en curso, comparar con los mismos días del anterior.
+  - `stores/stats.ts`: `loadInsights` y `loadPlayMonths`, que leen solo `plays`. No cambiar qué se registra (`tracker.ts`) ni
+    los permisos.
 - TDD: sí
-- Criterios de aceptación (con tests):
-  - [ ] `findTrack('sg-X')` devuelve la guardada si existe, también si la temporal se borró; si no, la temporal.
-  - [ ] Con la temporal borrada y la copia guardada (en el móvil, en caché o en la nube), la canción se puede volver a poner.
-  - [ ] Estados: sin nada `none`; en cola, bajando, descargada o guardándose `saving`; en biblioteca `saved`; en error o
-        cancelada `none`, y `open()` reintenta.
-  - [ ] `open()` pone la hoja y el estado `saving` antes de que resuelva `enqueue`.
-  - [ ] Elegir playlist a mitad de descarga la añade al final de la playlist, sin mover las demás, también tras reiniciar.
-  - [ ] Sin conexión el pendiente se conserva y entra al volver internet. Vale con biblioteca en dispositivo, Drive y Cloudflare.
-  - [ ] Guardar mientras suena la biblioteca no repite la canción en «A continuación».
-  - [ ] El `currentId` del reproductor no cambia al guardar.
-  - [ ] La notificación conserva la portada de una recomendada ya guardada.
-- Verificación: `npx vitest run test/savedCopy.test.ts test/keepStatus.test.ts test/keepStore.test.ts test/trackLookup.test.ts test/similarStore.test.ts test/similarStoreModes.test.ts test/mediaSession.test.ts test/libraryLinksHidden.test.ts test/playerOffline.test.ts --root apps/web`
-
-### T3 · Compartir canciones y playlists hacia fuera · Grupo A · Estado: HECHA
-
-- Archivos (exclusivos): en `apps/web/`: `src/share/{outLinks,shareOut}.ts`, `src/components/share/ShareSongSheet.tsx`,
-  `src/components/{TrackMenu,SharePlaylistSheet}.tsx`, `src/components/send/ParcelSheet.tsx`,
-  `src/components/export/YoutubeWatchOption.tsx`, `src/export/youtubeWatch.ts`, `src/views/SharedListView.tsx`,
-  `src/stores/ui.ts`, `src/native/{askeNative,shell}.ts`, `src/App.tsx`, `src/i18n/share.ts`, `src/socialCovers.css`,
-  `test/fake-native/askeNative.ts`, `test/{outLinks,shareOut}.test.ts` (nuevos), `test/youtubeWatch.test.ts`;
-  en `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/`: `AskeNativePlugin.java`
-- Leer como contexto: `src/components/art/AppLogos.tsx`, `src/hub/sharedList.ts`, `TextFileSaver.java` (método `share`)
-- Qué hacer:
-  - **`outLinks.ts`:** con `videoId` válido (`isVideoId`), `https://www.youtube.com/watch?v=<id>`; si no,
-    `https://www.youtube.com/results?search_query=<título artista>`. Spotify: `https://open.spotify.com/search/<título artista>`.
-    Juntar espacios y codificar con `encodeURIComponent`. Sin artista, solo el título.
-  - **`shareOut.ts`:** en Android `AskeNative.shareText({ text: texto + ' ' + url })`; en web `navigator.share`; si no existe o
-    falla (menos `AbortError`, que es `dismissed`), copiar el enlace. Si copiar falla, lanzar: quien llama avisa.
-  - **Java `shareText`:** texto obligatorio, máximo 2.000 caracteres (si no, rechazar con `invalid`). `ACTION_SEND` con
-    `text/plain`, `createChooser`, excluir la propia app con `EXTRA_EXCLUDE_COMPONENTS` y rechazar con `share_failed` si no abre.
-  - **`ShareSongSheet`**, montada en `App.tsx` y movida por `ui.songShare`: portada (`SongThumb` con `videoId`, dibujo ámbar si
-    no hay), título, artista y dos botones con logo: YouTube y Spotify. Debajo, la nota de Spotify y, si YouTube es una
-    búsqueda, la suya. Atrás la cierra (`shell.ts`, antes que `trackMenu`).
-  - **`TrackMenu`:** opción «Compartir fuera de Aske», con `videoId` solo si `source === 'youtube'`. No en podcasts.
-    No cambiar nada más: T6 vuelve sobre este archivo.
-  - **`SharePlaylistSheet`:** el botón usa `shareOut`, así en Android sale el menú de compartir. Cambiar `share.intro`.
-  - **`SharedListView`:** cada canción lleva dos enlaces con logo, a YouTube y a Spotify (`target="_blank"`, `rel="noreferrer"`,
-    al menos 44 px de zona táctil, nombre accesible con el título). `SongRows` gana una prop opcional
-    `actions?: (song: HubSong) => ReactNode`; sin ella no cambia. Encima de la lista, la frase `shared.openHint` y los botones de
-    escuchar en YouTube por tandas de 50. Debe funcionar igual en `readOnly`, antes de configurar nada.
-  - **No duplicar:** sacar de `watchVideosLinks` la función `watchLinksForIds` y de `YoutubeWatchOption` la parte que pinta los
-    botones, y usarlas en los dos sitios.
-  - **Textos** en `share.ts` (es / en / eu):
-    - `shareOut.menu`: «Compartir fuera de Aske» / «Share outside Aske» / «Partekatu Asketik kanpo»
-    - `shareOut.title`: «Compartir esta canción» / «Share this song» / «Partekatu abesti hau»
-    - `shareOut.youtube`: «Enlace de YouTube» / «YouTube link» / «YouTubeko esteka»
-    - `shareOut.youtubeSearch`: «Buscarla en YouTube» / «Search on YouTube» / «Bilatu YouTuben»
-    - `shareOut.spotify`: «Buscarla en Spotify» / «Search on Spotify» / «Bilatu Spotifyn»
-    - `shareOut.spotifyHint`: «En Spotify se abre una búsqueda con el nombre de la canción. Puede salir otra versión.» / «Spotify
-      opens a search with the song name. Another version may come up.» / «Spotifyn abestiaren izenarekin bilaketa bat irekitzen da.
-      Beste bertsio bat ager daiteke.»
-    - `shareOut.searchHint`: «Esta canción no viene de YouTube, así que se manda una búsqueda.» / «This song does not come from
-      YouTube, so a search is sent.» / «Abesti hau ez dator YouTubetik, beraz bilaketa bat bidaltzen da.»
-    - `shareOut.text`: «Escucha “{title}”, de {artist}» / «Listen to “{title}” by {artist}» / «Entzun “{title}” ({artist})»; y
-      `shareOut.textNoArtist` sin el artista.
-    - `shareOut.failed`: «No se ha podido compartir. Prueba otra vez.» / «It could not be shared. Try again.» / «Ezin izan da
-      partekatu. Saiatu berriro.»
-    - `share.intro`: «Quien abra el enlace verá la lista y podrá escuchar cada canción en YouTube o Spotify. Si tiene Aske, también
-      puede descargarla.» / «Anyone who opens the link sees the list and can listen to each song on YouTube or Spotify. With Aske,
-      they can download it too.» / «Esteka irekitzen duenak zerrenda ikusiko du eta abesti bakoitza YouTuben edo Spotifyn entzun
-      ahal izango du. Aske badu, deskargatu ere bai.»
-    - `shared.openHint`: «¿No tienes Aske Stream? Toca YouTube o Spotify junto a una canción para escucharla allí. En Spotify se
-      abre una búsqueda.» / «No Aske Stream? Tap YouTube or Spotify next to a song to listen there. Spotify opens a search.» /
-      «Ez duzu Aske Stream? Sakatu YouTube edo Spotify abesti baten ondoan, han entzuteko. Spotifyn bilaketa bat irekitzen da.»
-    - `shared.openYoutube` / `shared.openSpotify`: «Abrir “{title}” en YouTube» / «Buscar “{title}” en Spotify», y en en/eu igual.
-- TDD: sí en `outLinks`, `shareOut` y `watchLinksForIds`; no en pantallas ni Java.
 - Criterios de aceptación:
-  - [ ] Títulos con `&`, `/`, `#`, tildes o emojis dan enlaces válidos.
-  - [ ] Una canción de archivo, SoundCloud o Bandcamp se comparte como búsqueda y lo dice.
-  - [ ] En Android sale el menú de compartir, y Aske no está en él. Cancelar no da error.
-  - [ ] La lista compartida se abre sin cuenta ni ajustes y cada canción se abre en YouTube y en Spotify.
-  - [ ] El Hub y `packages/shared` no cambian. El envío por QR (`ParcelSheet`) se ve igual que antes.
-- Verificación: `npx vitest run test/outLinks.test.ts test/shareOut.test.ts test/youtubeWatch.test.ts test/sharedList.test.ts test/i18n.test.ts --root apps/web`
-  y, para el Java, `ANDROID_HOME=~/Android/Sdk ./gradlew :app:compileReleaseJavaWithJavac` en `apps/mobile/android`
+  - [ ] Tests con mes vacío, un solo día, año parcial, cambio de hora, periodo en curso y sin historial anterior
+        (`previous` y `discoveries` nulos, nunca «+100 %» inventado).
+  - [ ] `yearAvailable(2026)` es falso el 31-12-2026 a las 23:59 y verdadero el 1-1-2027 a las 00:00, hora local.
+- Verificación: `npx vitest run test/insights.test.ts test/ready.test.ts test/statsStore.test.ts --root apps/web`
 
-### T4 · Mezcla sin tirón · Grupo B · Estado: HECHA
+### T5 · Nativo: qué canción suena y compartir imagen · Grupo C · Estado: HECHA
 
-- Archivos (exclusivos), en `apps/web/`: `src/player/{crossfadeTail,fadeTail}.ts` (el segundo, nuevo), `src/audio/handover.ts` (nuevo),
-  `test/crossfadeTail.test.ts`, `test/handover.test.ts` (nuevo)
-- Leer como contexto: `src/audio/crossfade.ts`, `src/player/{gain,runtime,audioEvents,interruption}.ts`, y en `stores/player.ts`
-  `advance`, `loadCurrent`, `startSource`, `prepareSuggestion` y `resetSource`
-- Qué hacer. **Regla principal: el reproductor principal no baja hasta que el segundo está sonando y alineado.** Fases:
-  1. **Preparar**, cuando quedan `fundido + 6 s`: crear el segundo reproductor con el mismo `src`, `preload='auto'` y volumen 0, y
-     colocarlo en `inicio del fundido − 1,5 s` al llegar los metadatos. El blob sigue siendo de `rt.objectUrl`.
-  2. **Arrancar en silencio** al llegar el principal a ese punto, si `readyState >= 3` y no está buscando.
-  3. **Alinear** cada 50 ms, cuando `currentTime` del segundo ya avanza: diferencia = segundo − principal, leídas juntas. Hasta
-     0,5 s, corregir con `playbackRate` (como mucho ±25 % sobre el del principal); más, un solo salto. Al bajar de 30 ms, volver a
-     la velocidad del principal. La regla de corrección es una función pura en `handover.ts`.
-  4. **Relevo de unos 120 ms**, en el inicio del fundido y solo si está alineado: el segundo sube y el principal baja en línea recta
-     (es la misma señal: la suma debe quedar constante). Después pasar el blob al segundo (`rt.objectUrl = null`), `advance(true)` y
-     el fundido como ahora.
-  5. **Si no está listo**, seguir intentándolo y hacer un fundido más corto con lo que quede. Con menos de 1 s, tirar el segundo y
-     dejar que la canción acabe con `ended`.
-  - **Cancelar antes del relevo**, sin tocar el volumen ni revocar el blob: cambia `loadedId`, `loadSeq` o `userPauseSeq`; el
-    principal se pausa; se retrocede fuera de la zona; se pone repetir una, se vacía lo siguiente, se apaga el ajuste o cambia el
-    `src`. Tras un retroceso, la mezcla debe poder volver a empezar.
-  - **Cancelar durante el relevo:** devolver el principal a su volumen. Después del relevo, como ahora; además, si el segundo se
-    pausa solo (otra app corta el audio), terminar.
-  - `isCrossfadeHandoverPending()` es cierto desde el principio del relevo hasta que `loadedId` cambia.
-  - Silencio y volumen del usuario se aplican a los dos en cada paso. Ajuste a 0 s: no se crea ningún segundo reproductor.
-  - Nunca más de un segundo reproductor vivo, y soltarlo siempre (`pause`, quitar `src`, `load`).
-  - Funciones de menos de 50 líneas; no tocar `stores/player.ts`.
-- TDD: sí. Primero, un test que falle con el código actual: `play()` del segundo tarda 400 ms y el principal no baja mientras.
-- Criterios de aceptación (con tests):
-  - [ ] Con arranque lento, rechazado o que nunca llega, el principal sigue a su volumen y la canción acaba normal.
-  - [ ] En todo el relevo, la suma de los dos volúmenes queda entre el 95 % y el 105 % del volumen del usuario.
-  - [ ] No hay relevo con más de 30 ms de diferencia.
-  - [ ] Saltar, pausar o retroceder durante la preparación no cambia el volumen, no revoca el blob y no avanza la canción.
-  - [ ] `advance` se llama una sola vez. El blob se revoca una sola vez, al final.
-  - [ ] Siguen pasando los casos actuales: podcast, repetir una, sin siguiente, silencio y 0 s.
-- Verificación: `npx vitest run test/crossfadeTail.test.ts test/handover.test.ts test/crossfade.test.ts test/gain.test.ts --root apps/web`
-
-### T5 · Estudio sin cambiar de canción · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos), en `apps/web/`: `src/stores/{study,player}.ts`, `src/player/types.ts`, `src/study/session.ts`,
-  `src/components/study/{StudySetup,SourcePicker,SoundSheet,StudyDone}.tsx`, `src/studySetup.css`, `src/i18n/study.ts`,
-  `test/{studyStore,studyStoreEdge,studySession}.test.ts`, `test/playerKeepCurrent.test.ts` (nuevo)
-- Leer como contexto: `src/player/{queue,reorder,shuffleCycle}.ts`, `src/components/player/{Artwork.tsx,usePlayingInfo.ts}`,
-  `test/playerShuffle.test.ts`
+- Archivos (exclusivos): en `apps/mobile/android/app/src/main/java/io/github/ando144/askestream/`: `IcyPlugin.java`,
+  `IcyReader.java`, `IcyParser.java`, `ImageSharer.java`, `AskeNativePlugin.java`, `MainActivity.java`;
+  `res/xml/file_paths.xml`; en `src/test`: `IcyParserTest.java`
+- Leer como contexto: `TextFileSaver.java`, `apps/web/src/native/{icy,askeNative}.ts`
 - Qué hacer:
-  - **`playTracks` con `keepCurrent`:** solo si `mode === 'track'` y hay `currentId`; si no, como ahora. Pone la canción actual la
-    primera, seguida de `ids` sin ella: `context`, `original`, `index: 0` y `contextInfo`. Baraja igual que ahora con
-    esa canción como primera. No cambia `currentId`, `position`, `queue`, `mode` ni `preparingId`, y no llama a `loadCurrent`.
-    Termina con `persist()`. `stores/player.ts` debe quedar por debajo de 800 líneas.
-  - **`session.ts`:** añadir `keep` a `StudySource` y a `isSource`.
-  - **`study.ts`:**
-    - `start` con `keep`: no toca lista ni cola; si está en pausa, `resume()`. Si no hay nada cargado, usa la última fuente
-      elegida. Es válido aunque la biblioteca esté vacía (radio o recomendada).
-    - Con otra fuente y una canción cargada (`mode === 'track'` y `currentId`), suene o esté en pausa:
-      `playTracks(..., { keepCurrent: true })` y, si está en pausa, `resume()` (sigue por donde iba). Sin nada cargado o con
-      radio, como ahora. Lo mismo en `changeSource`.
-    - `changeSource({ kind: 'keep' })` no toca el reproductor.
-    - No guardar `keep` en `lastChoice`: conservar la fuente anterior y cambiar solo los minutos.
-    - Con fuente playlist, añadir `path: /playlist/<id>` al contexto (sin quitar `cycleKey`), para que al guardar una recomendada
-      se sepa qué playlist suena.
-  - **Pantallas:** `SourcePicker` gana `keepAvailable`. «Seguir con lo que suena» sale la primera si hay algo cargado; durante la
-    sesión, solo si es la fuente actual. En `StudySetup`, sin elección hecha en esta visita, la fuente es `keep` si hay
-    algo cargado (suene o esté en pausa) y la última elegida si no; se recalcula si eso cambia. La fila de música enseña la portada de lo que
-    suena (`Artwork`). Al elegir otra fuente con una canción cargada, enseñar `study.source.afterHint`.
-  - **`StudyDone`, «Estudiar otra vez»:** `keep` si hay algo cargado; si no, la última fuente.
-  - **Textos** en `study.ts` (es / en / eu):
-    - `study.source.keep`: «Seguir con lo que suena» / «Keep what is playing» / «Jarraitu entzuten ari zarenarekin»
-    - `study.source.keepHint`: «No cambia ni la canción ni lo que viene después.» / «Neither the song nor what comes next changes.»
-      / «Ez da aldatzen ez abestia ez ondoren datorrena.»
-    - `study.source.afterHint`: «Empezará cuando acaben la canción que suena y las de tu cola.» / «It will start after the song
-      playing and your queue.» / «Entzuten ari zaren abestia eta zure ilarakoak amaitzean hasiko da.»
-- TDD: sí en `playTracks`, `study.ts` y `session.ts`; no en pantallas.
-- Criterios de aceptación (con tests):
-  - [ ] Con `keep`, `currentId`, `context`, `index` y `queue` no cambian y no se recarga el audio.
-  - [ ] Con otra fuente y música puesta: no se recarga el audio, suenan primero la actual y la cola, y después la fuente.
-  - [ ] La canción actual no sale repetida justo después. Aleatorio, anterior y siguiente funcionan tras encadenar.
-  - [ ] Con la canción en pausa: se reanuda en su posición, sin recargar, y la fuente elegida va detrás de ella y de la cola.
-  - [ ] Sin nada cargado, empezar hace lo mismo que en la v0.25.
-  - [ ] Una sesión con `keep` se guarda y se recupera tras reiniciar; las guardadas por la v0.25 también.
-  - [ ] Cambiar de fuente a mitad de sesión tampoco corta la canción.
-- Verificación: `npx vitest run test/playerKeepCurrent.test.ts test/studyStore.test.ts test/studyStoreEdge.test.ts test/studySession.test.ts test/playerShuffle.test.ts test/playerSuggested.test.ts test/i18n.test.ts --root apps/web`
-
-### T6 · Guardar una recomendada: pantallas · Grupo B · Estado: HECHA
-
-- Archivos (exclusivos), en `apps/web/`: `src/components/player/{MiniPlayer,NowPlaying,KeepSheet}.tsx` (la última, nueva),
-  `src/components/player/{usePlayingInfo.ts}`, `src/components/{TrackMenu,SuggestionMenu}.tsx` (la segunda, nueva), `src/App.tsx`,
-  `src/native/shell.ts`, `src/i18n/{recommend,es,en,eu}.ts`, `src/keepSheet.css` (nuevo)
-- Leer como contexto: `src/stores/keep.ts`, `src/similar/keepStatus.ts`, `src/components/{AddToPlaylistSheet,PlaylistArt,SongThumb}.tsx`,
-  `src/stores/ui.ts` (`openSongShare`)
-- Qué hacer:
-  - **`usePlayingInfo`:** añadir `suggestionId`.
-  - **`LikeButton`/`KeepButton`:** con `suggestionId`, siempre marcapáginas; sin él, corazón. `none`: contorno. `saving` y `saved`:
-    relleno y clase `on`. **Nunca `disabled`.** Etiqueta según estado y `aria-pressed`. Al tocar, `useKeep.open()`. Pasar
-    `suggestionId` desde mini reproductor, barra de escritorio y reproductor grande.
-  - **`KeepSheet`**, montada en `App.tsx` después de `NowPlaying` y movida por `useKeep.sheet`:
-    - Cabecera con miniatura, título y una línea: guardándose, guardada, o «se guardará cuando vuelva internet» sin conexión.
-    - Primero, si suena una playlist, «Añadir a [nombre]» destacada, con su imagen. Después «Nueva playlist» y las demás, con
-      imagen. Las que ya la contienen o la tienen pendiente llevan una marca y no hacen nada al tocarlas.
-    - Abajo, siempre visible aunque la lista sea larga, «Solo en la biblioteca», que cierra. Fondo, Atrás y Escape hacen lo mismo.
-  - **`TrackMenu`:** buscar con `useTrackById`. Si es una canción de la biblioteca (también al abrir con un `sg-` ya guardado), el
-    menú de siempre y todas las acciones con `track.id`. Si es una sugerencia sin guardar, `SuggestionMenu`: guardar o
-    «Guardándose…», reproducir a continuación, añadir a la cola, añadir a una playlist (abre `KeepSheet`) y compartir fuera. Si la
-    descarga acaba con el menú abierto, pasa solo al normal. Si el id ya no existe, cerrar el menú en vez de dejarlo puesto.
-  - **`App.tsx`:** llamar a `useKeep.getState().init()` después de `useSimilar.init()`. **`shell.ts`:** Atrás cierra antes `KeepSheet`.
-  - **Textos** en `recommend.ts` (es / en / eu); quitar `similar.kept` de `es/en/eu.ts`:
-    - `similar.keepSaving`: «Guardándose en tu música…» / «Saving to your music…» / «Zure musikan gordetzen…»
-    - `similar.keepSaved`: «Guardada en tu música» / «Saved to your music» / «Zure musikan gordeta»
-    - `similar.keepOffline`: «Se guardará cuando vuelva internet.» / «It will be saved when internet is back.» / «Internet
-      itzultzean gordeko da.»
-    - `similar.keepAddTo`: «Añadir a “{name}”» / «Add to “{name}”» / «Gehitu “{name}” zerrendara»
-    - `similar.keepPlaying`: «Es la que está sonando» / «It is the one playing» / «Entzuten ari zarena da»
-    - `similar.keepOthers`: «Otras playlists» / «Other playlists» / «Beste zerrendak»
-    - `similar.keepOnlyLibrary`: «Solo en la biblioteca» / «Only in the library» / «Liburutegian bakarrik»
-- TDD: no (la lógica está probada en T2)
+  - `IcyReader`: petición con `Icy-MetaData: 1`, solo `http(s)`, hasta 5 redirecciones, 8 s de espera, una lectura a la vez.
+    Sin `icy-metaint` válido (1 a 1 000 000) → `supported: false`. Leer hasta el primer bloque, **cerrar la conexión** y
+    no pasar de 1 MB. Un bloque vacío es `title: null`.
+  - `IcyParser` (sin `android.*`): saca `StreamTitle` también con comillas dentro; UTF-8 y, si no es válido, ISO-8859-1; quita
+    caracteres de control, recorta a 200. Vacío, un guion o una dirección web → `null`. No separa artista y título.
+  - `shareImage`: escribe el PNG en `cache/shared/` (vaciándola antes; 8 MB como mucho; nombre saneado) y abre el menú con
+    `ACTION_SEND` `image/png` por `FileProvider` y permiso de lectura, sin Aske en la lista. Lógica en `ImageSharer`.
+- TDD: sí (`IcyParser`)
 - Criterios de aceptación:
-  - [ ] Al tocar el marcapáginas se rellena y se enciende en el acto, y sigue encendido al acabar la descarga.
-  - [ ] Un toque basta para añadirla a una playlist. Cerrar equivale a «Solo en la biblioteca».
-  - [ ] Los tres puntos abren un menú útil en una recomendada sin guardar, guardándose y guardada.
-  - [ ] Si falla, el marcapáginas vuelve al contorno y se puede tocar otra vez.
-  - [ ] La hoja se usa bien en 360 px de ancho, con letra grande y con 100 playlists.
-- Verificación: `npm run typecheck -w @aske/web` (si falla por archivos de T4 o T5, comprobar que ninguno de los tuyos sale) y
-  `npx vitest run test/i18n.test.ts test/keepStore.test.ts --root apps/web`
+  - [ ] Tests: título normal, con apóstrofo, con acentos en las dos codificaciones, vacío, sin `StreamTitle` y bloque cortado.
+  - [ ] Todos los caminos cierran la conexión.
+  - [ ] El proyecto compila entero.
+- Verificación: `cd apps/mobile/android && ANDROID_HOME=~/Android/Sdk ./gradlew :app:testReleaseUnitTest`
 
-### T7 · Pruebas en el navegador · Grupo C · Estado: HECHA
+### T6 · Motor de radio: reconexión, causas y canción actual · Grupo C · Estado: HECHA
 
-- Archivos (exclusivos), en `apps/web/test/browser/`: `v17_audio.py`, `v18_similar.py`, `v26_study.py`, `v14_export.py`,
-  `v27_keep_share.py` (nuevo), `README.md`
-- Leer como contexto: los componentes de T3, T5 y T6; `test/fake-native/*`
+- Archivos (exclusivos): `apps/web/src/player/{radioReconnect,radioRecovery,radioNow,radioEngine,audioEvents,mediaSession}.ts`,
+  `apps/web/src/stores/{player,radioLive}.ts`, `apps/web/src/auto/sync.ts`, `apps/web/src/components/player/usePlayingInfo.ts`,
+  `apps/web/src/components/radio/RadioFaultBanner.tsx`, `apps/web/src/radioLive.css`, `apps/web/src/App.tsx` (montar el
+  aviso), `apps/web/src/i18n/radioLive.ts`, `apps/web/test/{radioReconnect,radioRecovery,radioNow,radioEngine}.test.ts`
+- Leer como contexto: `apps/web/src/player/{resume,runtime,stallRecovery,interruption}.ts`, `apps/web/src/stores/connectivity.ts`
 - Qué hacer:
-  - `v17_audio.py`: quitar lo del volumen parejo. Nuevo control del relevo: cada ~10 ms, mirar los reproductores que llevan la
-    canción saliente y comprobar que siempre hay uno sonando de verdad (`!paused`, sin buscar, `currentTime` avanzando,
-    volumen > 0) y que no se separan más de 40 ms al relevarse. Hueco máximo admitido: 60 ms, por el ruido de la medida.
-    Repetir con el archivo del segundo reproductor retrasado 2 s.
-  - `v18_similar.py`: la hoja nueva tras tocar el marcapáginas y que sigue encendido.
-  - `v26_study.py`: empezar con música puesta: misma canción y sin salto; y encadenar una playlist con cola.
-  - `v27_keep_share.py`: guardar sonando una playlist y sin ella, elegir playlist antes de acabar, fallo y reintento, menú ⋮ en los
-    tres estados, compartir canción y lista compartida sin configurar. Tres idiomas, y 360 px con letra grande.
-  - Fijar siempre `aske:stats-consent-v2` = `"off"`. Reconstruir el `dist` normal al terminar.
-  - Si algo de la app falla, no arreglarlo aquí: devolver el fallo con los pasos.
+  - `radioReconnect.ts`, puro. Si ya había sonado: esperas de 1, 2, 5, 10, 20 y 30 s (la última se repite) hasta 5 minutos;
+    después, fallo `interrupted`. Si nunca sonó: a los 2 y 5 s, y fallo `unreachable`. 30 s seguidos sonando ponen la cuenta
+    a cero. Sin internet no gasta intentos: espera a que vuelva, 10 minutos como mucho, y fallo `offline`.
+  - `radioRecovery.ts` lo conecta: error del `<audio>`, `ended` (en directo es un corte), error fatal de `hls.js` (hoy no se
+    escucha) y 12 s sin avanzar (20 s en la primera conexión). Seguir probando `https` antes que `http`; en la web, si solo hay
+    `http`, fallo `httpOnly` sin reintentos.
+  - Pausar, cambiar de emisora o poner una canción cancela los reintentos. Un corte de otra app sigue siendo cosa de
+    `interruption.ts`. No duplicar los reintentos de `createRetryingPlay`.
+  - Mientras reconecta: `isPlaying` sigue en verdadero, `buffering` activo, bloqueos nativos mantenidos y el texto dice
+    «Reconectando…». Los fallos salen en un aviso con la causa en lenguaje sencillo y «Reintentar», no en un toast fugaz.
+  - `radioNow.ts` (solo Android, sin HLS): consulta al sonar y cada 30 s, o 60 s con la app oculta. No consulta con ahorro de
+    datos activado. Sin soporte o con 3 fallos seguidos deja de preguntar a esa emisora hasta volver a ponerla. Al cambiar
+    de emisora o parar, borra el título.
+  - Enseñar el título en `usePlayingInfo` («En directo: …»), notificación y pantalla de bloqueo, y Android Auto (los widgets lo
+    leen de ahí). Sin título, el texto de siempre.
+- TDD: sí (el aviso visual, no)
+- Criterios de aceptación:
+  - [ ] Tests con reloj falso de cada causa, vuelta de internet, pausa durante la espera, cambio de emisora y `hls.js` fatal.
+  - [ ] Una respuesta ICY que llega tarde no pone el título en otra emisora.
+  - [ ] Los tests del reproductor que ya existen siguen en verde y `stores/player.ts` no llega a 800 líneas.
+- Verificación: `npx vitest run test/radioReconnect.test.ts test/radioRecovery.test.ts test/radioNow.test.ts test/radioEngine.test.ts test/playerResume.test.ts test/playerPauseDuringLoad.test.ts test/interruption.test.ts test/stallWatchdog.test.ts --root apps/web`
+
+### T7 · Póster mensual y compartir como imagen · Grupo C · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/draw/{canvas,fitText,monthPoster}.ts`, `apps/web/src/share/shareImage.ts`,
+  `apps/web/src/components/stats/PosterSheet.tsx`, `apps/web/src/poster.css`, `apps/web/src/i18n/poster.ts`,
+  `apps/web/test/{fitText,monthPoster,shareImage}.test.ts`
+- Leer como contexto: `apps/web/src/components/Sheet.tsx`, `apps/web/src/share/shareOut.ts`, `apps/web/src/stats/recap.ts`
+- Qué hacer: el cartel de festival, dibujado en canvas con estas medidas (lienzo lógico 540 × 960, se exporta a 1080 × 1920):
+  - **Fondo** `#f2a93b`. **Rayos** `#f7bd62`: 15 triángulos con vértice en (270, 690) y radio 900, de 6° de ancho y 12° de
+    paso, el primero de 0° a -6°. **Sol** `#fff0d2`: círculo en (270, 705) de radio 128.
+  - **Colina de atrás** `#c4650f`: `M0 700 C90 640 170 655 260 700 C350 745 440 660 540 690 L540 960 L0 960 Z`.
+    **Colina de delante** `#2a1702`: `M0 765 C120 715 210 780 320 760 C420 742 480 720 540 745 L540 960 L0 960 Z`.
+  - **Cabecera** a 40 de arriba y 32 de los lados: «Aske Stream» a la izquierda y el mes con el año a la derecha, Manrope 800 de
+    18, tinta `#2a1702`.
+  - **Artista principal** centrado, Anton en mayúsculas, hasta 142 px con interlineado 1,08, ancho 476. Debajo, «Tu cabeza de
+    cartel, con N escuchas» en Manrope 700 de 18.
+  - **Resto de artistas** en Anton: fila de 2 a 42 px (separación 28), fila de 2 a 31 px (separación 26) y, si cabe, fila de 3 a
+    24 px. Interlineado 1,2 y 14 px entre bloques. Nada de texto por debajo de y = 570, donde empieza el sol.
+  - **Pie** a 36 de abajo y 32 de los lados: minutos en Anton 84 `#f2a93b` con «minutos de música» debajo; a la derecha,
+    canciones distintas y días con música en Manrope 700 de 18 con interlineado 1,5, `#fff0d2`.
+  - **Casos difíciles:** nombre largo en 1 a 3 líneas, reduciendo hasta 56 px y después con «…»; una fila que no cabe baja hasta
+    22 px, luego pierde nombres; un solo artista, sin filas; ninguno conocido, el título de la canción más escuchada con «Tu
+    canción del mes» y su portada o dibujo ámbar de 96 px; mes sin escuchas, no hay póster. Con pocos minutos, las mismas cifras
+    sin adornos. Singulares bien puestos y miles según el idioma. Letras que Anton no tiene usan la fuente del sistema.
+  - `PosterSheet`: vista previa con la misma imagen, texto alternativo con todo el contenido, «Compartir» y «Cerrar». Si el
+    mes no ha acabado, avisar de que el póster aún puede cambiar.
+  - `shareImage`: plugin en Android; en web, `navigator.share` con archivos si `canShare`; si no, descarga. Cancelar no es un
+    error. Esperar a que carguen las fuentes antes de dibujar.
+- TDD: sí (ajuste de texto, elección de contenido y compartir); el dibujo se mira
+- Criterios de aceptación:
+  - [ ] Tests de `fitText` con nombre corto, de 60 letras, de una sola palabra enorme y vacío: nunca se sale de la caja.
+  - [ ] Tests del contenido con 0, 1, 2, 5 y 10 artistas y con mes casi vacío.
+  - [ ] Capturas de 4 casos (normal, nombre largo, un artista, casi vacío) comparadas con las medidas de arriba.
+- Verificación: `npx vitest run test/fitText.test.ts test/monthPoster.test.ts test/shareImage.test.ts --root apps/web`
+
+### T8 · Tarjetas de inicio, avisos y permiso · Grupo D · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stores/{updater,notices}.ts`, `apps/web/src/notices/{homeCard,sync,launch}.ts`,
+  `apps/web/src/components/home/{HomeCard,UpdateCard,RecapReadyCard,NoticesAskCard}.tsx`, `apps/web/src/homeCards.css`,
+  `apps/web/src/components/AppUpdatePanel.tsx`, `apps/web/src/components/settings/NoticeSwitches.tsx`,
+  `apps/web/src/views/{LibraryView,SettingsView}.tsx`, `apps/web/src/settings/registry.ts`, `apps/web/src/App.tsx`,
+  `apps/web/src/i18n/notices.ts`, `apps/web/test/{updater,homeCard,noticesSync,settingsRegistry}.test.ts`
+- Leer como contexto: `apps/web/src/widget/launch.ts`, `apps/web/src/native/notices.ts`, `apps/web/src/stats/ready.ts`,
+  `apps/web/src/components/stats/StatsSettingsPanel.tsx`
+- Qué hacer:
+  - `updater.ts`: guardar la última versión encontrada. Hoy, si se reinicia la app antes de 12 h, se olvida que hay una nueva y
+    la tarjeta desaparecería. Restaurarla solo si sigue siendo más nueva que la instalada. Mirar también al volver a la app si
+    han pasado 12 h. Quitar el toast: lo sustituye la tarjeta.
+  - `homeCard.ts`, puro: elige **una** tarjeta con este orden: actualizar, Recap listo, pedir permiso. Sin nada que decir, no
+    ocupa sitio ni deja hueco. No sale mientras se eligen canciones para una playlist.
+  - Actualizar: «Actualizar» y «Más tarde» (vuelve a los 3 días; una versión nueva sale en el momento). La tarjeta enseña el
+    progreso y el paso del permiso de instalación. La misma va fija arriba en `/settings`, sin «Más tarde». No sale si el móvil
+    no puede instalarla.
+  - Recap listo, web y Android, solo con `recapVisible`: «Ver mi Recap» (`/recap` en ese mes o `/recap/:year`) y «Cerrar», que
+    no vuelve para esa clave. Abrir ese Recap también la quita. Al enseñarla, `markSeen`.
+  - Permiso de notificaciones: solo Android, sin permiso, y no en la primera apertura. Tarjeta «¿Te avisamos?» que explica
+    para qué; «Sí, avisadme» abre la pregunta de Android y «No, gracias» no insiste.
+  - Interruptores: «Avisarme de versiones nuevas» en App y «Avisarme cuando mi Recap esté listo» en Recap y privacidad;
+    encendidos por defecto. El segundo apaga aviso y tarjeta. Si falta el permiso, decirlo con un botón para darlo. En web solo
+    existe el del Recap, y habla de la tarjeta.
+  - `sync.ts`: enviar la configuración nativa al arrancar y al cambiar idioma, interruptores, permiso del Recap o mes con música.
+  - `launch.ts`: destino `update` → `/settings` y buscar versión si no hay ninguna guardada; `recap-month` → `/recap` en el
+    mes pasado (`?month=2026-12`, lo lee T9); `recap-year` → `/recap/<año pasado>`.
+- TDD: sí (orden, aplazamientos, `updater` y `sync`); no en las tarjetas
+- Criterios de aceptación:
+  - [ ] Tests: reinicio antes de 12 h, «Más tarde» y vuelta a los 3 días, versión nueva durante el aplazamiento, y ya instalada.
+  - [ ] Apagar el Recap manda `recaps: false` en el acto.
+  - [ ] Nunca hay dos tarjetas a la vez.
+- Verificación: `npx vitest run test/updater.test.ts test/homeCard.test.ts test/noticesSync.test.ts test/settingsRegistry.test.ts test/i18n.test.ts --root apps/web`
+
+### T9 · Pantalla de estadísticas con gráficos · Grupo D · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/views/RecapView.tsx`, `apps/web/src/components/stats/{RecapCards,PeriodPicker,Insights,BarChart,TopList,ArtistArt}.tsx`,
+  `apps/web/src/stats/chartScale.ts`, `apps/web/src/insights.css`, `apps/web/src/i18n/insights.ts`,
+  `apps/web/test/chartScale.test.ts`
+- Leer como contexto: `apps/web/src/stores/stats.ts`, `apps/web/src/stats/insights.ts`,
+  `apps/web/src/components/art/{StatTrackArt,GeneratedArt}.tsx`, `apps/web/src/components/stats/PosterSheet.tsx`
+- Qué hacer:
+  - Orden: mes o año, botón «Hacer mi póster» (mes con escuchas), cifras, **evolución** (minutos por día o por mes, media
+    diaria en horas y minutos, comparación con el periodo anterior), **cuándo escuchas** (24 horas y 7 días, con una frase como
+    «Sobre todo los viernes, hacia las 18:00») y **qué escuchas** (canciones, artistas y álbumes: 5 a la vista y «Ver más»
+    hasta 25; descubrimientos).
+  - `?month=2026-12` abre ese mes.
+  - Honestidad: sin datos anteriores no hay comparación; sin historial, los descubrimientos explican por qué; si falta parte
+    del periodo, «Contamos desde el {fecha}».
+  - `BarChart`: SVG propio, ámbar, valor al tocar o enfocar, tabla para lectores de pantalla y sin animación con
+    `prefers-reduced-motion`. A 360 px, con 31 barras, sin etiquetas pisadas.
+  - Imagen al lado de cada canción, artista y álbum: portada de una canción suya o dibujo ámbar.
+  - Todo solo con `recapVisible(consent)`. Dividir en componentes pequeños.
+- TDD: sí (`chartScale`: escala, etiquetas y formato de horas); no en el resto
+- Criterios de aceptación:
+  - [ ] Año con 12 meses, mes con 28 y 31 días, y todo a cero, sin divisiones entre cero ni barras fuera.
+  - [ ] Apagado, la pantalla es la de hoy: invitación a activar.
+  - [ ] Capturas a 360 y 1280 px, en claro y oscuro.
+- Verificación: `npx vitest run test/chartScale.test.ts test/i18n.test.ts --root apps/web && npm run typecheck -w @aske/web`
+
+### T10 · Radio: recientes, edición y Android Auto · Grupo D · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stores/{radio,radioRecents}.ts`, `apps/web/src/components/radio/EditStationSheet.tsx`,
+  `apps/web/src/i18n/{radioEdit,auto,oldWorker}.ts`, `apps/web/src/auto/{tree,sync}.ts`, `apps/web/src/storage/{types,homes}.ts`,
+  `apps/web/src/storage/drive/home.ts`, `apps/web/src/api/client.ts`, `apps/web/src/backup/format.ts`,
+  `packages/shared/src/{index,stationImage,workerFeatures}.ts` y su `package.json` si hay que exportar,
+  `apps/api/src/routes/stations.ts`, `docs/api/worker.md`, y los tests `apps/web/test/{radioRecents,radioStore,autoTree,backupFormat}.test.ts`,
+  `packages/shared/test/{stationImage,workerFeatures}.test.ts` y el de emisoras en `apps/api/test/`
+- Leer como contexto: `apps/web/src/lib/cover.ts`, `apps/web/src/stores/workerFeatures.ts`, `apps/api/src/lib/http.ts`
+- Qué hacer:
+  - Recientes: hasta 12, la última primero, sin repetir. Entra al sonar de verdad, no al tocarla. Función para borrarlas.
+  - Edición, solo en emisoras propias: nombre e imagen (elegir foto, vista previa, quitar). La foto pasa por
+    `squareJpeg(file, 192)`; si supera el límite, bajar tamaño, y si no se puede leer, decirlo claro. Cambio optimista que
+    revierte si falla. Si esa emisora suena, actualizar nombre e imagen del reproductor.
+  - Los tres almacenamientos y el Worker aceptan `favicon` en guardar y editar con `isStationImage`; lo demás se rechaza al
+    editar y se descarta al guardar, como hoy. Función `stationImage` desde 0.27.0: con un servidor viejo se puede cambiar el
+    nombre, y la foto explica que hay que actualizarlo. Las copias de seguridad la conservan.
+  - Android Auto: carpeta «Radio» justo detrás de «Me gusta», con las favoritas, `radio:<id>`; anterior y siguiente recorren
+    esa lista. Sale aunque no haya canciones. Actualizar el árbol cuando cambien las emisoras.
+- TDD: sí (la hoja de edición, no)
+- Criterios de aceptación:
+  - [ ] Tests del Worker: dirección válida, JPEG pequeño, `data:text/html`, SVG, demasiado grande y vacía.
+  - [ ] Copia de seguridad de ida y vuelta con foto propia.
+  - [ ] Árbol de Android Auto con y sin canciones, y emisora borrada entre medias.
+- Verificación: `npx vitest run test/radioRecents.test.ts test/radioStore.test.ts test/autoTree.test.ts test/backupFormat.test.ts --root apps/web && npm run test -w @aske/api && npm run test -w @aske/shared`
+
+### T11 · Pantallas de radio · Grupo E · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/views/{RadioView,RadioExploreView,RadioMineView}.tsx`,
+  `apps/web/src/components/radio/{StationArt,StationCircle,StationCard,StationRow,GenreCards,AddStationSheet}.tsx`,
+  `apps/web/src/components/player/Artwork.tsx`, `apps/web/src/lib/{stationArt,radioGenres}.ts`, `apps/web/src/radioHome.css`,
+  `apps/web/src/i18n/radioHome.ts`, `apps/web/src/App.tsx` (rutas), `apps/web/test/{stationArt,radioGenres}.test.ts`
+- Leer como contexto: `apps/web/src/stores/{radio,radioRecents,radioLive}.ts`, `apps/web/src/components/radio/EditStationSheet.tsx`
+- Qué hacer: la portada con filas aprobada, con estas medidas (móvil de 390 px, margen 18, 14 entre bloques):
+  - **Cabecera:** «Radio» en 28/800, botón redondo ámbar de 44 con «+» (tinta `#2a1702`) y el acceso a Ajustes.
+  - **Buscador:** alto 46, radio 12, fondo `--bg-hover`, lupa y «Busca entre miles de emisoras». Al tocarlo abre
+    `/radio/explore?focus=search`, el catálogo completo actual: país, orden, géneros, paginado, corazón y reintento.
+  - **Tus favoritas** (títulos en 18/800): fila que se desliza, círculos de 78 con nombre en 13/600, y «Ver todas» →
+    `/radio/mine` (todas las guardadas, corazón y, en las propias, editar y borrar). Vacía: decir cómo añadir una.
+  - **Recientes** y **Populares en {país}:** rejilla de 2 columnas con separación 10; tarjetas `--bg-elevated`, radio 14, relleno
+    9, imagen de 44 con radio 10, nombre 14/700 y género 13. 4 recientes con opción de borrar y 6 populares.
+  - **Géneros:** tarjetas de 58 de alto, radio 14, texto 17/800, 2 columnas; abren el catálogo filtrado. Noticias
+    `#f2a93b`/`#2a1702`, Pop `#8a3d10`/`#fff0d2`, Rock `#b04f0b`/`#ffffff`, Jazz `#fff0d2`/`#2a1702`, Clásica `#5a3a22`/`#fff0d2`,
+    Electrónica `#e0862a`/`#2a1702`, Deportes `#c4650f`/`#fff0d2`, Latina `#f2a93b`/`#2a1702`. Etiqueta traducida, etiqueta de
+    Radio Browser fija.
+  - `StationArt`: logo de la emisora y, si falta o falla, dos iniciales con un color estable de la misma paleta. También en
+    mini reproductor, reproductor grande y vecinas, en vez del icono genérico.
+  - País de la preferencia o del idioma del móvil, nombre con `Intl.DisplayNames`; sin país, «Populares en el mundo».
+  - La que suena se marca. Sin conexión, favoritas y recientes se ven y las demás filas dicen por qué no están. En ordenador,
+    más columnas. Zonas de toque de 44.
+- TDD: sí (iniciales, color y géneros); no en lo visual
+- Criterios de aceptación:
+  - [ ] No se pierde nada de la pantalla anterior.
+  - [ ] Nombres largos cortados con «…», sin descolocar la rejilla, a 360 px y con letra grande.
+  - [ ] Capturas a 360, 390 y 1280 px, en claro y oscuro, comparadas con estas medidas.
+- Verificación: `npx vitest run test/stationArt.test.ts test/radioGenres.test.ts test/i18n.test.ts --root apps/web && npm run typecheck -w @aske/web`
+
+### T12 · Historias anuales: contenido y dibujos · Grupo E · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/stories/{model,personality,data,prepare}.ts`, `apps/web/src/stories/scenes/*.ts`,
+  `apps/web/src/i18n/stories.ts`, `apps/web/test/{storyModel,personality}.test.ts`
+- Leer como contexto: `apps/web/src/draw/*.ts`, `apps/web/src/stats/insights.ts`, `apps/web/src/lib/{generatedArt,trackLookup}.ts`,
+  `apps/web/src/storage/media.ts`
+- Qué hacer:
+  - Nueve pantallas como mucho, todas de la misma familia que el cartel (Anton, Manrope, ámbar, rayos y colinas) pero cada una
+    con su composición y su entrada animada de 1,2 a 1,8 s:
+
+    | Escena        | Contenido                                                   | Dibujo y movimiento                                  |
+    | ------------- | ----------------------------------------------------------- | ---------------------------------------------------- |
+    | `intro`       | «Tu {año}», y desde cuándo hay datos                        | El sol sale por detrás de las colinas                |
+    | `minutes`     | Minutos, y su equivalente en días u horas                   | Cifra que cuenta hacia arriba, 12 rayos según el mes |
+    | `artist`      | Artista del año, escuchas y minutos                         | Nombre enorme que entra por líneas                   |
+    | `songs`       | Las 5 canciones más escuchadas, con portada                 | Escalan una a una desde la quinta                    |
+    | `clock`       | Hora y día favoritos                                        | Reloj de 24 barras que giran como rayos              |
+    | `streak`      | Racha más larga y mejor mes                                 | Camino de puntos encendidos por las colinas          |
+    | `discoveries` | Artistas y canciones nuevas, y el artista nuevo más oído    | Brotes que crecen                                    |
+    | `personality` | Tu forma de escuchar, con el dato que lo explica            | Emblema propio de cada tipo                          |
+    | `summary`     | Resumen para compartir: minutos, top 3 y tops, personalidad | Cartel completo                                      |
+
+  - Una escena sin datos suficientes se omite, no se rellena: `discoveries` si es nulo, `streak` con menos de 3 días, `songs`
+    con menos de 3 canciones. Con menos de 10 escuchas: `intro`, `minutes`, `artist` y `summary`.
+  - Si `partial`, la introducción y el resumen lo dicen: «Contamos desde el 14 de noviembre: lo anterior no se guardó».
+  - `personality.ts`, reglas fijas y explicables: explorador (muchos artistas nuevos), fiel (un artista con 30 % o más), búho
+    (35 % o más entre las 22 y las 5), madrugador (35 % o más entre las 6 y las 10), de fin de semana (45 % o más), ecléctico (el
+    primer artista por debajo del 8 % y 30 artistas o más) y constante (el resto). Con empate gana la que más supera su
+    umbral. Sin psicología ni juicios.
+  - `prepareDeck` carga fuentes y portadas de la biblioteca como `data:` (nada de imágenes de otro dominio: impedirían exportar)
+    y usa el dibujo ámbar si faltan. `drawScene` no espera a nada ni crea objetos pesados en cada fotograma.
+- TDD: sí (modelo y personalidad); los dibujos se miran
+- Criterios de aceptación:
+  - [ ] Año completo, parcial, casi vacío y sin artistas: escenas correctas y `label` con todo el contenido.
+  - [ ] Cada personalidad tiene un caso que la da y otro que no.
+  - [ ] Capturas de las nueve a progreso 1, en los tres idiomas y con nombres de 60 letras, sin texto cortado.
+- Verificación: `npx vitest run test/storyModel.test.ts test/personality.test.ts test/i18n.test.ts --root apps/web`
+
+### T13 · Historias anuales: pantalla y música · Grupo F · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/views/StoriesView.tsx`, `apps/web/src/components/stories/*.tsx`,
+  `apps/web/src/stories/{timeline,music,useStories}.ts`, `apps/web/src/stories.css`, `apps/web/src/i18n/stories.ts`,
+  `apps/web/src/views/RecapView.tsx`, `apps/web/src/App.tsx` (ruta), `apps/web/test/{storyTimeline,storyMusic}.test.ts`
+- Leer como contexto: `apps/web/src/player/{target,runtime,gain}.ts`, `apps/web/src/stores/{player,jam,prefs}.ts`,
+  `apps/web/src/lib/trackLookup.ts`
+- Qué hacer:
+  - Pantalla completa por encima de menús y mini reproductor, en 9:16 centrada. Barras de progreso arriba. La portada espera a
+    «Empezar»: ese toque permite que el navegador deje sonar la música.
+  - 7 s por escena. Toque a la derecha avanza, a la izquierda vuelve, mantener pulsado pausa. Flechas, espacio y Esc en
+    teclado. Botones visibles de cerrar, silenciar y compartir (pausa y comparte esa pantalla en PNG). Atrás de Android cierra.
+    Al final: «Compartir resumen» y «Verlo otra vez».
+  - Canvas en pantalla a 720 × 1280; al compartir, 1080 × 1920. Con la app oculta, se paran dibujo y música.
+  - Con `prefers-reduced-motion`: sin animaciones ni fondo en movimiento y **sin avance automático**. Con lector de pantalla,
+    cada escena se anuncia con su `label`.
+  - Música en un `<audio>` propio, con el volumen del usuario: trozo desde el 35 % de una canción de la escena, 600 ms de fundido.
+    Prefiere las guardadas; con ahorro de datos, solo esas. Si ninguna puede sonar, sigue en silencio.
+  - **Al entrar:** si algo suena, se pausa como si lo hiciera el usuario. **Al salir**, por cualquier camino: se corta la
+    música y, si estaba sonando, continúa donde iba (la radio reconecta en directo); si estaba en pausa, sigue en pausa. Si
+    durante las historias se pone algo desde la notificación o el coche, manda eso y la música de fondo se calla.
+  - En una Jam activa no se toca el reproductor ni suena música de fondo: la pausa afectaría a los demás.
+  - `RecapView`: en la vista de año, tarjeta grande «Ver mi {año}». Año en curso: «Disponible el 1 de enero». Los pasados con
+    datos, siempre disponibles. `/recap/:year` sin permiso, sin datos o antes de tiempo lleva a `/recap` y explica por qué.
+- TDD: sí (línea de tiempo y música); no en lo visual
+- Criterios de aceptación:
+  - [ ] Tests de entrar y salir con canción sonando, en pausa, radio, nada y Jam; y de poner algo a mitad.
+  - [ ] Verlas enteras no añade nada a `plays` ni a lo aprendido, y no cambia cola ni posición.
+  - [ ] Salir a media carga no deja música sonando.
+- Verificación: `npx vitest run test/storyTimeline.test.ts test/storyMusic.test.ts test/i18n.test.ts --root apps/web`
+
+### T14 · Ayuda, privacidad, notas y documentación · Grupo F · Estado: HECHA
+
+- Archivos (exclusivos): `apps/web/src/help/articles/*.ts`, `docs/PRIVACY.md`, `docs/android.md`, `docs/architecture.md`,
+  `docs/v2/architecture.md`, `docs/adr/0016-local-notices-and-canvas-recap.md`, `docs/adr/README.md`, `docs/ESTADO.md`,
+  `docs/releases/v0.27.0.md`, `CLAUDE.md` (lista de plugins y SDK de Android), y los textos de i18n que digan «Ajustes → …»
+  salvo `i18n/stories.ts`
+- Leer como contexto: este plan y `docs/releases/v0.26.0.md`
+- Qué hacer:
+  - Buscar «Ajustes →», «Settings →» y «Ezarpenak →» en ayuda, i18n y `PRIVACY.md`, y corregir **todas** las rutas a las
+    categorías nuevas, en los tres idiomas. Los ajustes del propio móvil no se tocan.
+  - Ayuda: estadísticas (gráficos, póster e historias), radio (portada, editar, qué canción suena y por qué a veces no sale,
+    reconexión, coche), radio sin sonido, actualizar (tarjeta y aviso) y privacidad. **Se mantiene** «la radio y los podcasts
+    no cuentan» en estadísticas, grupos y recomendaciones.
+  - `PRIVACY.md`, en y es, con fecha nueva: recientes de radio, solo en el dispositivo; consulta diaria a GitHub (ve la
+    IP; no se manda nada más) y cómo apagarla; segunda conexión a la emisora para saber la canción; imágenes que solo salen
+    si se comparten.
+  - `android.md`: permiso y servicio nuevos, y la lista de pruebas en móvil y coche de «Riesgos».
+  - Notas de la versión: sencillas, cortas y honestas con lo no probado. Con Cloudflare propio: actualizar el servidor solo hace
+    falta para poner foto a emisoras propias.
+  - Fase 23 en la tabla de `docs/v2/architecture.md` y `ESTADO.md` al día.
 - TDD: no
 - Criterios de aceptación:
-  - [x] Los cinco archivos acaban en `ALL OK` con la build `fakenative`.
-  - [x] El control de `v17_audio.py` falla con el `crossfadeTail.ts` de `cc2c861` (hueco de 70 ms). Comprobarlo en una copia temporal del repo, sin
-        tocar el árbol de trabajo, y anotar el hueco medido.
-- Verificación: `npm run build -w @aske/web -- --mode fakenative` y después cada `.py` como explica el `README.md` de esa carpeta
+  - [ ] Ninguna ruta antigua de Ajustes en los tres idiomas.
+  - [ ] Test de enlaces de la ayuda y `npm run docs:check` en verde.
+- Verificación: `npx vitest run test/help.test.ts test/i18n.test.ts --root apps/web && npm run docs:check`
 
-### T8 · Ayuda, documentación y versión 0.26.0 · Grupo C · Estado: HECHA
+### T15 · Navegador: arreglar los tests que ya había · Grupo G · Estado: HECHA
 
-- Archivos (exclusivos): `apps/web/src/help/articles/{listen,study,friends,export}.ts`, los 7 `package.json` (raíz, `apps/{api,hub,mobile,web}`,
-  `packages/shared`, `tools/ingest`), `package-lock.json`, `CHANGELOG.md`, `README.md`, `README.es.md`, `docs/releases/v0.26.0.md`,
-  `docs/{ESTADO,architecture,android,hub,PRIVACY}.md`, `docs/v2/architecture.md`
-- Leer como contexto: los textos nuevos de `src/i18n/{recommend,share,study}.ts`, `docs/releases/v0.25.0.md`
-- Qué hacer:
-  - Ayuda en es, en y eu, en lenguaje llano:
-    - `volume-crossfade`: solo la transición, con título nuevo. **Conservar el id**, que puede estar enlazado. Decir que si la
-      mezcla no se puede preparar a tiempo, la canción acaba normal.
-    - `similar-songs` y `mixes`: el marcapáginas, la hoja, qué pasa sin internet, si falla o si se cierra la app.
-    - `study-mode`: «Seguir con lo que suena» y que otra música empieza después de la actual y de la cola.
-    - `share-playlist`: qué ve quien no tiene Aske, compartir una canción y por qué Spotify es una búsqueda. Enlace al
-      artículo de exportar, y desde ese a este.
-  - Versión de 0.25.0 a 0.26.0 con `node`, no con `sed` ni `npm install`; en el lock, solo las entradas del proyecto.
-  - `CHANGELOG.md`, notas de la versión en español sencillo y fase 22 en `docs/v2/architecture.md`.
-  - Quitar el volumen parejo de los README y de `docs/architecture.md`, y explicar allí el relevo de la mezcla y la unión de ids.
-  - `docs/PRIVACY.md`: revisar si hay que decir que esos enlaces abren YouTube o Spotify, que tienen su propia política.
-  - `docs/android.md`: añadir las pruebas a mano de abajo. `docs/hub.md`: la página de lista compartida viaja con `deploy:hub`.
-  - `docs/ESTADO.md`: fase 22 lista y sin publicar, qué falta probar y que el Hub hay que desplegarlo, sin migraciones.
+- Archivos (exclusivos): los `apps/web/test/browser/*.py` que ya existen; `scripts/docs-media/**` si abre Ajustes o Radio
+- Leer como contexto: `apps/web/test/browser/README.md`
+- Qué hacer: adaptar a las rutas nuevas los que abren Ajustes (`v4`, `v5`, `v6`, `v7`, `v8`, `v16`, `v17`, `v18`, `v19`, `v21`,
+  `v22`) o Radio, y pasarlos. Fijar en ellos lo necesario para que las tarjetas nuevas no los tapen. Un fallo de la app no
+  se esconde en el test: se cuenta al orquestador.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] La ayuda no menciona igualar el volumen y todos los enlaces entre artículos existen.
-  - [ ] Las 7 versiones y el lock dicen 0.26.0, y en el lock no cambia nada más.
-  - [ ] No se ha hecho commit, tag, push ni despliegue.
-- Verificación: `npx vitest run test/help.test.ts --root apps/web && npm run docs:check && node -p "require('./package.json').version"`
+  - [ ] Pasan todos los adaptados, y `v20`, `v24`, `v27` y `v28`. Si alguno ya fallaba antes, demostrarlo.
+- Verificación: cada guion con el build que indica el README, como mucho dos a la vez
+
+### T16 · Navegador: tests nuevos · Grupo H · Estado: PENDIENTE
+
+- Archivos (exclusivos): `apps/web/test/browser/{v29_settings_notices,v30_recap,v31_radio}.py`,
+  `apps/web/test/browser/README.md`, `docs/testing.md`
+- Leer como contexto: `v27_keep_share.py`, `v28_stats_update.py`, `apps/web/test/fake-native/{notices,icy}.ts`
+- Qué hacer, con `page.clock` y respondiendo a GitHub y Radio Browser desde el propio test:
+  - `v29`: cada ajuste en su categoría, buscador, atrás hasta el inicio, enlaces antiguos; tarjeta de versión, «Más tarde» y vuelta
+    a los 3 días, también tras recargar; aviso tocado con la app abierta y cerrada; permiso concedido y negado.
+  - `v30`: gráficos con un año de datos sembrado; 4 pósteres; historias completas, parciales y casi vacías; 31 de diciembre
+    frente a 1 de enero; música de antes que sigue al salir; `prefers-reduced-motion`; PNG de 1080 × 1920; y **ninguna
+    petición nueva al Hub**.
+  - `v31`: portada, recientes, editar foto, corte y reconexión, cada causa de fallo con «Reintentar», y título ICY.
+  - Buscar textos cortados en los tres idiomas a 360 px con letra grande. Al acabar, reconstruir el `dist` normal.
+- TDD: no
+- Criterios de aceptación:
+  - [ ] Los tres pasan y sus capturas se han mirado una a una, sobre todo póster, historias y radio.
+- Verificación: `npm run build -w @aske/web -- --mode fakenative` y los tres guiones
 
 ## Verificación final (la ejecuta el revisor)
 
-`npm run check && npm run test:e2e`
+1. `npx prettier --write docs/plan/PLAN.md` (se escribió sin poder ejecutar Prettier) y `npm run check`
+2. Reiniciar `wrangler dev` con el `dist` recién construido y `npm run test:e2e`
+3. `cd apps/mobile/android && ANDROID_HOME=~/Android/Sdk ./gradlew :app:testReleaseUnitTest :app:assembleRelease` (sin firmar;
+   el firmado sale del CI)
+4. Los tres guiones nuevos de navegador y `v28_stats_update.py`
 
-Y además:
-
-- `ANDROID_HOME=~/Android/Sdk ./gradlew :app:testReleaseUnitTest` en `apps/mobile/android` (hay Java nuevo).
-- Las pruebas de T7 con la build `fakenative`, si algo cambió después de ellas; al final, reconstruir el `dist` normal.
-- Límites de tamaño: `stores/player.ts` y `stores/similar.ts` por debajo de 800 líneas y funciones de menos de 50.
-
-### A mano, en un móvil Android
-
-**Mezcla (lo principal):** con la transición en 4 s y en 12 s, y con auriculares.
-
-1. Escuchar cinco cambios seguidos: sin corte, eco ni salto al empezar a entrar la siguiente.
-2. Repetir con la pantalla apagada, por Bluetooth y con una descarga en marcha.
-3. Repetir con música del móvil, de Drive y de Cloudflare sin guardar en el móvil, también con mala cobertura.
-4. Justo antes de la mezcla: pausar, saltar, retroceder y cambiar el volumen.
-5. Que entre una llamada durante la mezcla. Con una recomendada como siguiente, y con un móvil lento si lo hay.
-
-**Guardar:** marcapáginas con y sin playlist sonando; elegir playlist antes de que acabe; ⋮ en cada momento; modo avión; cerrar la
-app a medias y volver; esperar 15 minutos y volver a la canción. En dispositivo, Drive y Cloudflare.
-
-**Estudio:** empezar con canción, con cola, con radio, con la música en pausa y sin nada. Cambiar de música a mitad.
-
-**Compartir:** mandar una canción y una playlist por WhatsApp y abrirlas en otro móvil sin Aske. La página nueva solo se ve
-después de `npm run deploy:hub`.
+Revisar con atención: que nada nuevo sale hacia el Hub, que la cola y las estadísticas quedan intactas tras las historias, que
+no falta ningún ajuste, los límites de tamaño de archivos y funciones, y que no queda código muerto.
 
 ## Riesgos / dudas abiertas
 
-- **La alineación en la WebView no se puede asegurar sin un móvil.** Si se oye eco, ajustar primero la tolerancia y la duración del
-  relevo. Si un móvil no alinea nunca, no habrá mezcla, pero tampoco corte.
-- **Resuelto: música en pausa al empezar a estudiar.** Se reanuda y se encadena detrás (decisión del usuario).
-- **Repetir canción activado:** la fuente elegida para estudiar no llegaría nunca, porque la actual se repite. El plan respeta el
-  ajuste del usuario.
-- **Spotify es una búsqueda**: puede salir otra versión o ninguna. El enlace de YouTube de varias canciones (`watch_videos`) no es
-  oficial y puede dejar de funcionar; los de cada canción, no.
-- **Orden al publicar**, cuando el usuario lo decida: `deploy:hub` (sin `hub:migrate`), después `deploy` y el tag `v0.26.0`. No hay
-  migraciones de D1 en ningún Worker.
+No quedan dudas abiertas.
+
+### Decidido por el usuario (2026-12-30)
+
+1. **Radio y podcasts en las estadísticas:** fuera del alcance. No se registran ni se muestran.
+2. **Permiso de notificaciones:** tarjeta en inicio que lo explica y después la pregunta de Android.
+3. **Qué canción suena:** encendido, y apagado con «Ahorro de datos». Son unos pocos MB por hora, calculados y sin medir.
+
+### Límites que conviene saber
+
+- **Quien tiene la 0.26 o anterior no recibirá la notificación de la 0.27**: ese código aún no está en su móvil. Verá el aviso
+  de siempre al abrir la app. Las notificaciones sirven a partir de la siguiente versión.
+- Los avisos no tienen hora exacta: Android decide cuándo. Algunos móviles (Xiaomi, Huawei, Oppo…) los paran si la batería está
+  restringida, y si se fuerza el cierre no vuelven hasta abrir la app.
+- El Recap de 2026 solo tiene lo escuchado desde que cada uno lo activó. La app lo dice.
+- Muchas emisoras no mandan la canción, y las HLS o los servidores Shoutcast muy antiguos no se podrán leer. Una emisora que
+  admita una sola conexión por persona podría cortar: por eso se deja de preguntar tras 3 fallos.
+- El navegador no dice por qué falla una emisora. Caída y dirección cambiada comparten mensaje.
+- La foto de una emisora propia necesita actualizar el servidor a quien use Cloudflare. Saldrá el cartel de siempre.
+- Android Auto suele enseñar pocas carpetas en la raíz. «Radio» va de las primeras, pero hay que verlo en un coche.
+
+### Solo se puede probar en un móvil o un coche
+
+- Los dos avisos con la app cerrada, tras reiniciar el móvil y con la batería restringida, y a dónde llevan al tocarlos.
+- Compartir la imagen en WhatsApp e Instagram.
+- Historias con música: fluidez en un móvil modesto y vuelta de lo que sonaba, también la radio.
+- Reconexión de la radio con la pantalla apagada, al pasar de wifi a datos y tras una llamada.
+- Título de la canción en la notificación, la pantalla de bloqueo, el widget y el coche.
+- Radio en Android Auto: carpeta, anterior, siguiente y emisora caída.

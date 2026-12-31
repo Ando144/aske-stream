@@ -9,7 +9,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // App-specific native features: keep-awake, in-app updates, YouTube downloads, Google Drive, study mode.
+        // App-specific native features: keep-awake, in-app updates, YouTube downloads, Google Drive, study mode, notifications, radio song titles.
         registerPlugin(ShareTargetPlugin.class);
         registerPlugin(AskeNativePlugin.class);
         registerPlugin(DownloaderPlugin.class);
@@ -20,6 +20,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AskeAutoPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(StudyGuardPlugin.class);
+        registerPlugin(NoticesPlugin.class);
+        registerPlugin(IcyPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         disableZoom();

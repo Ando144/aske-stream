@@ -18,7 +18,11 @@ apps/mobile/
       ├─ StudyLockPlugin.java  study mode: screen pinning, portrait lock, end-of-session chime
       ├─ StudyGuardPlugin.java study mode with allowed apps: app list, permissions, the guard
       ├─ StudyGuardService.java foreground service that watches the app in front during a session
-      └─ DownloadService.java  foreground service + progress notification while downloading
+      ├─ DownloadService.java  foreground service + progress notification while downloading
+      ├─ NoticesPlugin.java    new-version and Recap notifications (settings, permission, taps)
+      ├─ NoticeJobService.java the two daily checks behind those notifications
+      ├─ IcyPlugin.java        what a radio station is playing (IcyReader, IcyParser)
+      └─ ImageSharer.java      shares the Recap pictures (used by AskeNativePlugin)
 ```
 
 ## How playback works in the background
@@ -129,7 +133,7 @@ It needs no extra permission.
 
 Browser tests of these flows run against fake native plugins:
 `vite build --mode fakenative` swaps
-`src/native/{platform,downloader,askeNative,googleDrive,shareTarget}` (among others, see
+`src/native/{platform,downloader,askeNative,googleDrive,shareTarget,notices,icy}` (among others, see
 `vite.config.ts`) for `apps/web/test/fake-native/*`.
 
 ### Downloads in the background
@@ -204,6 +208,34 @@ notification; then repeat after downloading one song. If only the second fails, 
 | Downloads running, tap a suggested song not downloaded yet    | Interrupts below 70 %, else it is the next one                                       |
 | Leave the app on Wi-Fi, open it the next day without internet | Today's mix is there and plays completely                                            |
 
+## Notifications (`AskeNotices`)
+
+`NoticeJobService` is run by Android's `JobScheduler` (no WorkManager, no new dependency), also
+with the app closed. It is not exported and needs `BIND_JOB_SERVICE`.
+
+| Job         | Network | What it does                                                                |
+| ----------- | ------- | --------------------------------------------------------------------------- |
+| New version | Any     | Asks GitHub for the latest release and notifies if it has an APK that fits  |
+| Recap ready | None    | Days 1 to 10: the month before, if it has music. All January: the year wins |
+
+- Both run about once a day; Android chooses when. Between 22:00 and 9:00 they arrive silently.
+- Each version, month or year is announced once, and not if the app already showed it
+  (`markSeen`).
+- Java cannot read the app's data: the web side sends `configure` with the switches, the months
+  with music and the texts, already translated. A switch that is off cancels its job.
+- Without permission to notify nothing is checked or marked, so it can be granted later.
+- A tap opens the update card in Settings, the month's Recap or the year's stories.
+- `NoticeRules` (no `android.*`) holds the rules and has JUnit tests.
+
+## Radio title and picture sharing
+
+`AskeIcy.read` makes one short connection with `Icy-MetaData: 1`, reads up to the first metadata
+block and closes. The web side asks every 30 s (60 s hidden), not with data saver, not for HLS,
+and gives up on a station after three failures. `IcyParser` has JUnit tests.
+
+`AskeNative.shareImage` writes the PNG to the app's cache (up to 8 MB) and opens Android's share
+menu through the `FileProvider`, leaving Aske itself out.
+
 ## Google Drive sign-in
 
 `GoogleDrivePlugin` asks Google Play services for a Drive token with the
@@ -234,7 +266,8 @@ client exists. Setup: [google-drive.md](google-drive.md).
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`    | Keep playing with the screen off, with the playback notification                                                                                                                     |
 | `WAKE_LOCK`                                                  | Keep CPU and Wi-Fi awake while (and only while) music plays                                                                                                                          |
 | `FOREGROUND_SERVICE_DATA_SYNC`                               | Downloads go on after you leave the app                                                                                                                                              |
-| `POST_NOTIFICATIONS`                                         | Show the progress and playback notifications                                                                                                                                         |
+| `POST_NOTIFICATIONS`                                         | Show the progress and playback notifications, and the new-version and Recap ones. From Android 13 a card on the home screen explains it before Android asks                          |
+| `RECEIVE_BOOT_COMPLETED`                                     | So the daily notification checks survive a restart of the phone (`JobScheduler` persisted jobs). The app has no boot receiver of its own                                             |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`                       | Ask to be left out of battery saving, so downloads go on with the screen off                                                                                                         |
 | `REQUEST_INSTALL_PACKAGES`                                   | In-app updates. Android still asks the user to confirm every installation                                                                                                            |
 | `USE_EXACT_ALARM` (`SCHEDULE_EXACT_ALARM` up to Android 12L) | Study mode: ring the end-of-session chime on time, even with the screen off                                                                                                          |
@@ -301,7 +334,7 @@ It must never trap anyone, so it turns itself off:
 | A permission is taken away                                   | Checked every 5 s                                  |
 | Aske is removed from recent apps, or the plugin is destroyed | `onTaskRemoved` / `handleOnDestroy`                |
 | The process dies                                             | `START_NOT_STICKY`: Android does not bring it back |
-| The phone restarts                                           | It does not start on boot (no `BOOT_COMPLETED`)    |
+| The phone restarts                                           | It does not start on boot (no boot receiver)       |
 | Three returns in a row get no answer from the web page       | It gives up instead of opening Aske for ever       |
 
 ### Restricted settings
@@ -381,6 +414,23 @@ Change the music halfway through a session.
 **Sharing:** send a song and a playlist over WhatsApp and open them on another phone without Aske.
 The new shared list page only shows after `npm run deploy:hub`.
 
+## To test by hand in v0.27.0
+
+None of these has been run yet: they need a phone or a car.
+
+| Case                                                            | Expected                                                              |
+| --------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Both notifications with the app closed, and after a restart     | They arrive within about a day, silent at night                       |
+| The same with battery restrictions on                           | Note what happens: some brands stop the jobs                          |
+| Tap each notification, with the app open and closed             | Update card, the month's Recap or the year's stories                  |
+| Share the poster and a story to WhatsApp and Instagram          | The picture arrives whole and sharp                                   |
+| Stories with music on a modest phone, over a song and the radio | Smooth, and what was playing carries on when leaving                  |
+| Radio with the screen off, from Wi-Fi to data, after a call     | It reconnects by itself or says why not                               |
+| A station that sends titles                                     | The title shows in the notification, lock screen and car              |
+| Android Auto                                                    | Radio folder, previous and next between favourites, a station offline |
+
+The home-screen widgets never show the radio: they keep the last song.
+
 ## Send to phone through the Hub
 
 Browsers cannot download from YouTube, so people without Cloudflare (a computer using Drive or
@@ -394,10 +444,11 @@ sending phone shows the QR. Only songs that come from YouTube can be sent. The l
 
 ## In-app updates
 
-1. Once a day (and from **Settings → App → Check for updates**) the app asks
+1. When it is opened or comes back to the front after 12 hours, once a day with the app closed for
+   the notification, and from **Settings → App → Check for updates**, the app asks
    `api.github.com/repos/Ando144/aske-stream/releases/latest`.
 2. If the release is newer than the installed version and has an `.apk`
-   asset, Settings shows it with its notes; a toast announces it once.
+   asset, a card shows on the home screen ("Later" hides it for 3 days) and in Settings.
    If the release needs a newer Android than the phone has (`missingAndroid` in
    `native/releases.ts`), Settings says so instead of offering a download.
 3. **Update now** downloads the APK natively into the app's private cache
@@ -468,5 +519,5 @@ Output: `apps/mobile/android/app/build/outputs/apk/`.
 `GET /api/library/storage` sums the audio sizes (plus ~80 KB per cover) and
 returns the budget, 10 GB by default (`STORAGE_LIMIT_GB` var): Cloudflare R2's
 free allowance. Uploads stop at 95 % of it with `507 storage_full`, so the
-bill stays at zero. Settings → Storage shows it, together with the songs on
+bill stays at zero. Settings → My music and devices → Storage shows it, together with the songs on
 the phone, the offline copies and the phone's free space.

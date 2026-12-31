@@ -39,7 +39,7 @@ import java.util.concurrent.Executors;
  *    by the media-session plugin's foreground service).
  *  - watchInterruption: tell the web app when the app that cut the music stops.
  *  - becomingNoisy: tell the web app that the headphones were unplugged.
- *  - shareText: Android's share menu (the WebView has no navigator.share).
+ *  - shareText, shareImage: Android's share menu (the WebView has no navigator.share).
  *  - in-app updates: download the new APK from GitHub Releases and open
  *    Android's installer. Android always asks the user to confirm, and only
  *    accepts an update signed with the same key as the installed app.
@@ -317,6 +317,12 @@ public class AskeNativePlugin extends Plugin {
                 call.reject("Could not open the share sheet", "share_failed", e);
             }
         });
+    }
+
+    /** Opens the share menu with a PNG (base64). Not on the executor: a download may hold it. */
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        new ImageSharer(getContext()).share(call, call.getString("base64"), call.getString("fileName"));
     }
 
     /* ------------------------------ updates ------------------------------- */

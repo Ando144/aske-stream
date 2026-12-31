@@ -69,6 +69,12 @@
                 android:value="Study session the user starts: returns to the app if an app they did not allow is opened" />
         </service>
 
+        <!-- Daily checks for a new version or a ready Recap: only Android's job scheduler may run them. -->
+        <service
+            android:name=".NoticeJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Home-screen widgets: the launcher must be able to reach them, so they are exported. -->
         <receiver
             android:name=".ComboWidgetProvider"
@@ -135,6 +141,8 @@
     <!-- Downloads keep going if you leave the app, with a progress notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Version and Recap notifications: their daily checks survive a restart of the phone. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Lets you exempt the app from battery saving so downloads go on with the screen off. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- In-app updates: Android still asks you to confirm every update. -->

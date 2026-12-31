@@ -13,14 +13,17 @@ export interface PromptContext {
   path: string;
 }
 
+/** Settings has one path per category, and all of them count. */
+function opensItsOwnSheet(path: string): boolean {
+  return OWN_SHEET_PATHS.includes(path) || path.startsWith('/settings/');
+}
+
 export function shouldPrompt(ctx: PromptContext): boolean {
   const unanswered =
     ctx.consent === 'unset' ||
     ctx.consent === 'legacy' ||
     (ctx.consent === 'on' && ctx.detail === 'ask');
-  return (
-    unanswered && ctx.now >= ctx.snoozeUntil && ctx.hasSongs && !OWN_SHEET_PATHS.includes(ctx.path)
-  );
+  return unanswered && ctx.now >= ctx.snoozeUntil && ctx.hasSongs && !opensItsOwnSheet(ctx.path);
 }
 
 export function snoozeFor(now: number): number {

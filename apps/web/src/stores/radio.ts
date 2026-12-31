@@ -21,6 +21,8 @@ interface RadioState {
   /** Heart on a saved station. Catalog stations are removed when unliked. */
   toggleLike: (station: Station) => Promise<void>;
   addCustom: (name: string, streamUrl: string) => Promise<boolean>;
+  /** Name or image of one of your own stations; shown at once, undone if it cannot be saved. */
+  editStation: (id: string, patch: { name?: string; favicon?: string }) => Promise<boolean>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -89,6 +91,24 @@ export const useRadio = create<RadioState>((set, get) => ({
       toast(t('toast.stationSaved'));
       return true;
     } catch (err) {
+      reportError(err);
+      return false;
+    }
+  },
+
+  async editStation(id, patch) {
+    const before = get().stations.find((s) => s.id === id);
+    if (!before?.isCustom) return false;
+    const change = (next: Partial<Station>) =>
+      set({
+        stations: sortStations(get().stations.map((s) => (s.id === id ? { ...s, ...next } : s))),
+      });
+    change(patch);
+    try {
+      change(await getHome().updateStation(id, patch));
+      return true;
+    } catch (err) {
+      change({ name: before.name, favicon: before.favicon });
       reportError(err);
       return false;
     }

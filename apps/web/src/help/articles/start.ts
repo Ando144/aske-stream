@@ -45,7 +45,7 @@ export const startArticles: HelpArticle[] = [
       eu: 'Non gordetzen da nire musika?',
     },
     body: {
-      es: `La primera vez que abres la app eliges dónde guardarla. Puedes cambiarlo cuando quieras en **Ajustes → Dónde se guarda tu música**, y al cambiar no se borra nada.
+      es: `La primera vez que abres la app eliges dónde guardarla. Puedes cambiarlo cuando quieras en **Ajustes → Mi música y dispositivos → Dónde se guarda tu música**, y al cambiar no se borra nada.
 
 **En este dispositivo** (recomendado para empezar)
 - No hay que configurar nada ni crear cuentas.
@@ -63,7 +63,7 @@ export const startArticles: HelpArticle[] = [
 - Usa el espacio gratis de Google (15 GB, compartidos con Gmail y Google Fotos). Mira [[drive-what|cómo funciona]].
 
 Una canción normal ocupa unos 4 MB: 1.000 canciones son unos 4 GB.`,
-      en: `The first time you open the app you choose where to keep it. You can change it any time in **Settings → Where your music is stored**, and nothing is deleted when you do.
+      en: `The first time you open the app you choose where to keep it. You can change it any time in **Settings → My music and devices → Where your music is stored**, and nothing is deleted when you do.
 
 **On this device** (recommended to start)
 - Nothing to set up and no accounts.
@@ -81,7 +81,7 @@ Una canción normal ocupa unos 4 MB: 1.000 canciones son unos 4 GB.`,
 - It uses Google's free space (15 GB, shared with Gmail and Google Photos). See [[drive-what|how it works]].
 
 A normal song takes about 4 MB: 1,000 songs are about 4 GB.`,
-      eu: `Aplikazioa lehen aldiz irekitzean non gorde aukeratzen duzu. Nahi duzunean alda dezakezu **Ezarpenak → Non gordetzen den zure musika** atalean, eta aldatzean ez da ezer ezabatzen.
+      eu: `Aplikazioa lehen aldiz irekitzean non gorde aukeratzen duzu. Nahi duzunean alda dezakezu **Ezarpenak → Nire musika eta gailuak → Non gordetzen den zure musika** atalean, eta aldatzean ez da ezer ezabatzen.
 
 **Gailu honetan** (hasteko gomendatua)
 - Ez dago ezer konfiguratu beharrik ezta konturik sortu beharrik ere.
@@ -110,7 +110,7 @@ Abesti arrunt batek 4 MB inguru hartzen ditu: 1.000 abesti 4 GB inguru dira.`,
       eu: 'Zure musika beste leku batera kopiatu',
     },
     body: {
-      es: `Cuando cambias de almacenamiento (por ejemplo, de **Este dispositivo** a **Google Drive**) y en el sitio anterior había música, la app te pregunta si quieres copiarla al nuevo. También puedes hacerlo cuando quieras en **Ajustes → Copiar música de otro sitio**.
+      es: `Cuando cambias de almacenamiento (por ejemplo, de **Este dispositivo** a **Google Drive**) y en el sitio anterior había música, la app te pregunta si quieres copiarla al nuevo. También puedes hacerlo cuando quieras en **Ajustes → Mi música y dispositivos → Copiar música de otro sitio**.
 
 **Se puede copiar en las 6 direcciones:** de Este dispositivo a Google Drive o a Cloudflare, de Google Drive a Este dispositivo o a Cloudflare, y de Cloudflare a Este dispositivo o a Google Drive.
 
@@ -128,7 +128,7 @@ Abesti arrunt batek 4 MB inguru hartzen ditu: 1.000 abesti 4 GB inguru dira.`,
 **Cloudflare:** tiene un límite de 10 GB y **solo admite Opus** (el formato de las canciones de YouTube). Las canciones en MP3, M4A, FLAC… no se copian a Cloudflare: siguen donde estaban y al final la app te dice cuántas se han saltado. Si no hay espacio suficiente, te avisa antes de empezar.
 
 Si algo se corta (internet, o Google te pide volver a conectar), la copia se pausa y puedes seguir después. Mira también [[drive-connect|cómo conectar tu Drive]].`,
-      en: `When you switch storage (for example, from **This device** to **Google Drive**) and the previous place had music, the app asks whether you want to copy it to the new one. You can also do it any time in **Settings → Copy music from another place**.
+      en: `When you switch storage (for example, from **This device** to **Google Drive**) and the previous place had music, the app asks whether you want to copy it to the new one. You can also do it any time in **Settings → My music and devices → Copy music from another place**.
 
 **It works in all 6 directions:** from This device to Google Drive or Cloudflare, from Google Drive to This device or Cloudflare, and from Cloudflare to This device or Google Drive.
 
@@ -146,7 +146,7 @@ Si algo se corta (internet, o Google te pide volver a conectar), la copia se pau
 **Cloudflare:** it has a 10 GB limit and **only accepts Opus** (the format of YouTube songs). MP3, M4A, FLAC… songs are not copied to Cloudflare: they stay where they were and at the end the app tells you how many were skipped. If there is not enough space, it warns you before starting.
 
 If something is interrupted (internet, or Google asks you to reconnect), the copy pauses and you can continue later. See also [[drive-connect|how to connect your Drive]].`,
-      eu: `Biltegiratzea aldatzen duzunean (adibidez, **Gailu hau** aukeratik **Google Drive**-ra) eta aurreko lekuan musika bazegoen, aplikazioak galdetzen dizu berrira kopiatu nahi duzun. Nahi duzunean ere egin dezakezu **Ezarpenak → Kopiatu musika beste leku batetik** atalean.
+      eu: `Biltegiratzea aldatzen duzunean (adibidez, **Gailu hau** aukeratik **Google Drive**-ra) eta aurreko lekuan musika bazegoen, aplikazioak galdetzen dizu berrira kopiatu nahi duzun. Nahi duzunean ere egin dezakezu **Ezarpenak → Nire musika eta gailuak → Kopiatu musika beste leku batetik** atalean.
 
 **6 norabidetan kopia daiteke:** Gailu hautik Google Drive-ra edo Cloudflare-ra, Google Drive-tik Gailu hautara edo Cloudflare-ra, eta Cloudflare-tik Gailu hautara edo Google Drive-ra.
 

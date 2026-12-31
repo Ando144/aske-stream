@@ -4,7 +4,7 @@ export const deviceLinkEn = {
   'deviceLink.web.intro':
     'Already use Aske Stream on your phone? Scan a QR from it and this page connects by itself.',
   'deviceLink.web.steps':
-    'On your phone open Aske Stream, go to Settings, "Music on another device", "Everything in sync", "This device already has my music" and tap "Scan a QR from a browser".',
+    'On your phone open Aske Stream, go to Settings, "My music and devices", "Music on another device", "Everything in sync", "This device already has my music" and tap "Scan a QR from a browser".',
   'deviceLink.web.qrLabel': 'QR to connect this browser with your phone',
   'deviceLink.web.waiting': 'Waiting for your phone…',
   'deviceLink.web.expired': 'This QR has expired.',
@@ -29,7 +29,7 @@ export const deviceLinkEs: Record<keyof typeof deviceLinkEn, string> = {
   'deviceLink.web.intro':
     '¿Ya usas Aske Stream en el móvil? Escanea un QR desde él y esta página se conecta sola.',
   'deviceLink.web.steps':
-    'En el móvil abre Aske Stream, ve a Ajustes, «Música en otro dispositivo», «Todo sincronizado», «Este dispositivo ya tiene mi música» y pulsa «Escanear un QR de un navegador».',
+    'En el móvil abre Aske Stream, ve a Ajustes, «Mi música y dispositivos», «Música en otro dispositivo», «Todo sincronizado», «Este dispositivo ya tiene mi música» y pulsa «Escanear un QR de un navegador».',
   'deviceLink.web.qrLabel': 'QR para conectar este navegador con tu móvil',
   'deviceLink.web.waiting': 'Esperando a tu móvil…',
   'deviceLink.web.expired': 'Este QR ha caducado.',
@@ -55,7 +55,7 @@ export const deviceLinkEu: Record<keyof typeof deviceLinkEn, string> = {
   'deviceLink.web.intro':
     'Telefonoan Aske Stream erabiltzen duzu jada? Eskaneatu QR bat bertatik eta orri hau bere kabuz konektatuko da.',
   'deviceLink.web.steps':
-    'Telefonoan ireki Aske Stream, joan Ezarpenak, "Musika beste gailu batean", "Dena sinkronizatuta", "Gailu honek badu nire musika" atalera eta sakatu "Eskaneatu nabigatzaile bateko QR bat".',
+    'Telefonoan ireki Aske Stream, joan Ezarpenak, "Nire musika eta gailuak", "Musika beste gailu batean", "Dena sinkronizatuta", "Gailu honek badu nire musika" atalera eta sakatu "Eskaneatu nabigatzaile bateko QR bat".',
   'deviceLink.web.qrLabel': 'Nabigatzaile hau zure telefonoarekin konektatzeko QRa',
   'deviceLink.web.waiting': 'Zure telefonoaren zain…',
   'deviceLink.web.expired': 'QR hau iraungi da.',

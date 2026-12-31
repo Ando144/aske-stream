@@ -194,7 +194,8 @@ export function GroupsView() {
           <GroupTiles onOpen={setDialog} />
           <GroupList loaded={loaded} />
           <p className="faint small groups-settings-note">
-            {t('groups.settingsNote')} <Link href="/settings">{t('groups.settingsLink')}</Link>
+            {t('groups.settingsNote')}{' '}
+            <Link href="/settings/groups">{t('groups.settingsLink')}</Link>
           </p>
         </>
       )}

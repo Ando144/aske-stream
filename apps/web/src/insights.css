@@ -1,0 +1,133 @@
+/* Detailed statistics of the Recap screen. */
+.recap-page .period-name {
+  /* The label already comes capitalised; "capitalize" would also raise the "de". */
+  text-transform: none;
+}
+
+/* The help link drops to its own line when the title does not fit beside it. */
+.recap-page .page-header {
+  flex-wrap: wrap;
+}
+
+.poster-button {
+  display: block;
+  margin: 0 0 16px;
+}
+
+.insight {
+  padding: 12px 16px 16px;
+  margin-bottom: 16px;
+}
+
+.insight-lead {
+  margin: 4px 0;
+  font-weight: 650;
+}
+
+.insight p.muted {
+  margin: 4px 0;
+}
+
+.insight-tops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  column-gap: 16px;
+}
+
+.top-figures {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.recap-page .insight .section-title,
+.recap-page .stat-top .section-title {
+  margin-top: 4px;
+}
+
+/* Artists are round, to tell them from songs and records. */
+.recap-page .artist-art {
+  border-radius: 50%;
+}
+
+.bar-chart {
+  margin: 12px 0 0;
+}
+
+.bar-chart figcaption {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.bar-readout {
+  min-height: 1.4em;
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.bar-readout.hint {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.bar-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.bar-grid {
+  stroke: var(--border);
+}
+
+.bar-scale,
+.bar-tick {
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.bar-tick.unknown {
+  opacity: 0.45;
+}
+
+.bar {
+  cursor: pointer;
+  outline: none;
+}
+
+.bar-hit {
+  fill: transparent;
+}
+
+.bar-fill {
+  fill: var(--accent);
+}
+
+.bar.zero .bar-fill {
+  fill: var(--text-faint);
+  opacity: 0.6;
+}
+
+.bar.on .bar-fill {
+  fill: var(--text);
+  opacity: 1;
+}
+
+.bar:focus-visible .bar-hit {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar-fill {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: bar-grow 0.35s ease-out;
+  }
+
+  @keyframes bar-grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}

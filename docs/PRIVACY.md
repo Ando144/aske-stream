@@ -43,12 +43,44 @@ If you choose Google Drive, the app asks for a single permission:
 
 ### Other services the app talks to
 
-Only to do what you ask: YouTube (to search and download), the public radio catalogue, GitHub (to
-check for updates), and your own Google Drive or Cloudflare account.
+To do what you ask: YouTube (to search and download), the public radio catalogue, the radio
+stations you play, GitHub (to check for updates), and your own Google Drive or Cloudflare account.
+
+### New versions (Android app only)
+
+The app asks GitHub (`api.github.com`) whether there is a newer version. It does so when you open
+it and, to be able to notify you, once a day with the app closed. GitHub sees your IP address, as
+with any web request; nothing else about you is sent.
+
+The daily check happens only while the app is allowed to send notifications and **Tell me about new
+versions** is on. You can turn it off in Settings → App (before Android 13 the permission is given
+when you install the app, so the check is on unless you turn it off). With it off, the app only
+checks while you use it.
+
+### Radio
+
+- **What is playing (Android app only):** while a station plays, the app opens a second short
+  connection to that station about every 30 seconds (every 60 with the screen off), reads the song
+  title and closes it. The station sees your IP address, as when you listen, and that the request
+  comes from Aske Stream. It does not happen with **Data saver** on.
+- **Recent stations:** the last ones you heard are kept only on your device. **Clear** on the Radio
+  screen deletes them.
+- **Popular stations:** to show them, the app asks the catalogue for the country set in your
+  browser or phone language, or the one you last chose.
+- **Your own stations:** a photo you give them is shrunk on your device and saved with your library,
+  wherever you keep it (and in the copies of your lists). It is not sent to us.
+
+### Recap: notices and pictures
+
+- The Recap notification (Android) is prepared on your phone. For it, the app keeps on the phone
+  which months have music and the texts of the notification. Nothing is sent. You can turn it off
+  in Settings → Recap and privacy.
+- The monthly poster and the yearly stories are drawn on your device. A picture leaves it only if
+  you share it, through the app you choose.
 
 ### Lyrics (LRCLIB)
 
-If "Show lyrics" is on (Settings → Playback), when you open a song in the big player the app asks
+If "Show lyrics" is on (Settings → Music), when you open a song in the big player the app asks
 LRCLIB (lrclib.net), a free lyrics service, for its lyrics. It receives the title, artist, album and
 length of the song, and your IP address, as with any web request. Nothing from your account or
 library is sent. Lyrics are kept in a local cache on your device. You can turn this off at any time
@@ -58,7 +90,7 @@ in Settings.
 
 Off until you say yes. It is its own permission, separate from **Usage statistics**: you can accept
 either one without the other. The app asks the first time you turn on similar songs, and you can
-change your answer in Settings → Recommendations.
+change your answer in Settings → Music.
 
 - **What is saved, only on your phone:** for each listen or saved suggestion, the song's title,
   artist and internal id, the share of it you listened to, whether it was a suggestion, the date and
@@ -77,7 +109,7 @@ never leaves the phone and is not used to learn.
 **What YouTube sees:** to find similar songs and to prepare the mixes, the app asks YouTube for
 songs related to some of yours. For the mixes it does so every day, and it downloads their songs
 ahead of time, before you play them. This also happens if you do not accept learning. YouTube sees
-those songs and your IP address. You can turn the mixes off in Settings → Recommendations.
+those songs and your IP address. You can turn the mixes off in Settings → Music.
 
 ### Carrying on after another app (Android app only)
 
@@ -247,7 +279,7 @@ on your device and an anonymous report sent to the Aske Stream Hub.
   figures, successful downloads and saves, failure counts and failure causes for 90 days; library, settings and device data until you withdraw your
   permission or for 13 months without use.
 - **Legal basis:** your consent (GDPR art. 6.1.a).
-- **How to withdraw it and delete what was sent:** turn off Settings → Statistics. The app asks the
+- **How to withdraw it and delete what was sent:** turn off the statistics in Settings → Recap and privacy. The app asks the
   Hub to delete what that device sent (if you are offline, as soon as you are back online). The
   history on your device is deleted too, unless you share your listening with your groups or turn
   it off from the notice about this update. You can
@@ -283,9 +315,31 @@ aceptas, estadísticas de uso anónimas.**
   Los datos van solo entre tu dispositivo y Google: no se envían a nosotros ni a nadie, no se
   comparten, no se venden, no se usan para publicidad ni para entrenar modelos de IA. Puedes
   quitar el acceso cuando quieras en <https://myaccount.google.com/permissions>.
-- **Otros servicios:** YouTube (para buscar y descargar), el catálogo público de radios, GitHub
-  (para buscar actualizaciones) y tu propio Drive o Cloudflare.
-- **Letras (LRCLIB):** si «Mostrar letras» está activado (Ajustes → Reproducción), al abrir una
+- **Otros servicios:** YouTube (para buscar y descargar), el catálogo público de radios, las
+  emisoras que escuchas, GitHub (para buscar actualizaciones) y tu propio Drive o Cloudflare.
+- **Versiones nuevas (solo en la app de Android):** la app pregunta a GitHub (`api.github.com`) si
+  hay una versión más nueva. Lo hace al abrirla y, para poder avisarte, una vez al día con la app
+  cerrada. GitHub ve tu IP, como en toda petición web; no se manda nada más sobre ti. La consulta
+  diaria solo se hace si la app tiene permiso para enviar notificaciones y «Avisarme de versiones
+  nuevas» está encendido. Puedes apagarlo en Ajustes → Aplicación (antes de Android 13 el permiso
+  se concede al instalar, así que la consulta está activa mientras no la apagues). Apagado, la app
+  solo mira mientras la usas.
+- **Radio:**
+  - **Qué canción suena (solo en la app de Android):** mientras suena una emisora, la app abre una
+    segunda conexión corta con ella cada 30 segundos más o menos (cada 60 con la pantalla apagada),
+    lee el título y la cierra. La emisora ve tu IP, como al escucharla, y que la petición viene de
+    Aske Stream. Con **Ahorro de datos** no se hace.
+  - **Emisoras recientes:** las últimas que has oído se guardan solo en tu aparato. «Borrar», en la
+    pantalla de Radio, las elimina.
+  - **Emisoras populares:** para enseñarlas, la app pide al catálogo las del país del idioma de tu
+    navegador o móvil, o las del último que elegiste.
+  - **Tus emisoras:** la foto que les pongas se reduce en tu aparato y se guarda con tu biblioteca,
+    donde la tengas (y en las copias de tus listas). No se nos envía.
+- **Recap: avisos e imágenes:** la notificación del Recap (Android) se prepara en tu móvil; para
+  ello la app guarda en él qué meses tienen música y los textos del aviso, y no envía nada. Puedes
+  apagarla en Ajustes → Recap y privacidad. El póster del mes y las historias del año se dibujan en
+  tu aparato: una imagen solo sale de él si la compartes, con la app que elijas.
+- **Letras (LRCLIB):** si «Mostrar letras» está activado (Ajustes → Música), al abrir una
   canción en el reproductor grande la app pide la letra a LRCLIB (lrclib.net), un servicio gratuito
   de letras. Recibe el título, el artista, el álbum y la duración, y tu IP, como en toda petición
   web. No se envía nada de tu cuenta ni de tu biblioteca. Las letras se guardan en una caché local
@@ -293,7 +347,7 @@ aceptas, estadísticas de uso anónimas.**
 - **Aprender lo que te gusta (solo en la app de Android):** apagado hasta que digas que sí. Es un
   permiso propio, aparte del de las estadísticas: puedes aceptar uno sin el otro. La app lo pregunta
   la primera vez que enciendes las parecidas y puedes cambiar la respuesta en Ajustes →
-  Recomendaciones.
+  Música.
   - **Qué se guarda, solo en tu móvil:** de cada escucha o sugerida guardada, el título, el artista
     y el identificador interno de la canción, qué porcentaje has escuchado, si era sugerida, la
     fecha y si la guardaste. La radio y los podcasts no cuentan.
@@ -309,7 +363,7 @@ aceptas, estadísticas de uso anónimas.**
 - **Lo que ve YouTube:** para buscar parecidas y preparar los mixes, la app pide a YouTube canciones
   relacionadas con algunas de las tuyas. Para los mixes lo hace cada día, y descarga sus canciones
   por adelantado, antes de que las pongas. Pasa también si no aceptas que aprenda. YouTube ve esas
-  canciones y tu IP. Puedes apagar los mixes en Ajustes → Recomendaciones.
+  canciones y tu IP. Puedes apagar los mixes en Ajustes → Música.
 - **Seguir sola tras otra app (solo en la app de Android):** cuando otra app corta tu música, la app
   mira si el móvil sigue reproduciendo otra cosa, para seguir cuando pare. No sabe qué app es ni qué
   suena, no pide ningún permiso nuevo y no guarda ni envía nada de ello.
@@ -438,7 +492,7 @@ aceptas, estadísticas de uso anónimas.**
     de fallos, 90 días; la biblioteca, los ajustes y el
     dispositivo, hasta que retires el permiso o pasen 13 meses sin uso.
   - **Base legal:** tu consentimiento (RGPD art. 6.1.a).
-  - **Cómo retirarlo y borrar lo enviado:** apaga Ajustes → Estadísticas. La app le pide al Hub que
+  - **Cómo retirarlo y borrar lo enviado:** apaga las estadísticas en Ajustes → Recap y privacidad. La app le pide al Hub que
     borre lo que envió ese dispositivo (sin conexión, en cuanto vuelva). También se borra el
     historial de tu dispositivo, salvo que compartas tus escuchas con tus grupos o lo apagues desde
     el aviso de esta actualización. Puedes borrar el

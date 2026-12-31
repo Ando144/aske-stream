@@ -53,7 +53,7 @@ Más fácil: si ya tienes un dispositivo vinculado, no necesitas la clave. Mira 
 
 Consejo: mándate la clave a ti mismo por un medio privado y cópiala y pégala en el móvil, en vez de escribirla.
 
-Para desconectar un dispositivo: **Ajustes → Desconectar de Cloudflare**. Para echar otro desde este, mira [[cloudflare-sessions|Dispositivos conectados]].
+Para desconectar un dispositivo: **Ajustes → Mi música y dispositivos → Desconectar de Cloudflare**. Para echar otro desde este, mira [[cloudflare-sessions|Dispositivos conectados]].
 
 ¿Perdiste un móvil conectado? Mira [[lost-device|qué hacer]].`,
       en: `You need two things, and they are only asked once on each phone or computer:
@@ -67,7 +67,7 @@ Easier: if you already have a linked device, you do not need the key. See [[link
 
 Tip: send the key to yourself privately and copy-paste it on the phone instead of typing it.
 
-To disconnect a device: **Settings → Disconnect from Cloudflare**. To sign out another one from here, see [[cloudflare-sessions|Connected devices]].
+To disconnect a device: **Settings → My music and devices → Disconnect from Cloudflare**. To sign out another one from here, see [[cloudflare-sessions|Connected devices]].
 
 Lost a connected phone? See [[lost-device|what to do]].`,
       eu: `Bi gauza behar dituzu, eta behin bakarrik eskatzen dira mugikor edo ordenagailu bakoitzean:
@@ -81,7 +81,7 @@ Errazagoa: dagoeneko gailu bat lotuta baduzu, ez duzu gakorik behar. Ikusi [[lin
 
 Aholkua: bidali gakoa zeure buruari bide pribatu batetik eta kopiatu eta itsatsi mugikorrean, idatzi beharrean.
 
-Gailu bat deskonektatzeko: **Ezarpenak → Deskonektatu Cloudflaretik**. Hemendik beste bat kanporatzeko, ikusi [[cloudflare-sessions|Konektatutako gailuak]].
+Gailu bat deskonektatzeko: **Ezarpenak → Nire musika eta gailuak → Deskonektatu Cloudflaretik**. Hemendik beste bat kanporatzeko, ikusi [[cloudflare-sessions|Konektatutako gailuak]].
 
 Konektatutako mugikor bat galdu duzu? Ikusi [[lost-device|zer egin]].`,
     },
@@ -95,7 +95,7 @@ Konektatutako mugikor bat galdu duzu? Ikusi [[lost-device|zer egin]].`,
       eu: 'Konektatutako gailuak: ikusi eta saioak itxi',
     },
     body: {
-      es: `En **Ajustes → Dispositivos conectados** ves los móviles y ordenadores que pueden entrar en tu Cloudflare, con su nombre y cuándo se usaron por última vez. El tuyo lleva la marca **Este dispositivo**.
+      es: `En **Ajustes → Mi música y dispositivos → Dispositivos conectados** ves los móviles y ordenadores que pueden entrar en tu Cloudflare, con su nombre y cuándo se usaron por última vez. El tuyo lleva la marca **Este dispositivo**.
 
 - **Cambiar nombre:** ponle uno que reconozcas, como «Móvil de Ane».
 - **Cerrar sesión:** echa a ese dispositivo. No hace falta cambiar la clave y los demás siguen conectados.
@@ -108,7 +108,7 @@ Cualquier dispositivo conectado puede hacer esto.
 Una sesión se cierra sola tras **400 días sin usarla**.
 
 Un dispositivo conectado antes de actualizar el servidor aparece la próxima vez que lo uses. Si el servidor es antiguo, la lista no aparece: mira [[cloudflare-update|cómo actualizar tu Cloudflare]].`,
-      en: `In **Settings → Connected devices** you see the phones and computers that can get into your Cloudflare, with their name and when they were last used. Yours is marked **This device**.
+      en: `In **Settings → My music and devices → Connected devices** you see the phones and computers that can get into your Cloudflare, with their name and when they were last used. Yours is marked **This device**.
 
 - **Rename:** give it a name you recognise, like “Ane’s phone”.
 - **Sign out:** throws that device out. You do not need to change the key and the others stay connected.
@@ -121,7 +121,7 @@ Any connected device can do this.
 A session ends by itself after **400 days without being used**.
 
 A device connected before the server was updated appears the next time you use it. If the server is old, the list does not appear: see [[cloudflare-update|how to update your Cloudflare]].`,
-      eu: `**Ezarpenak → Konektatutako gailuak** atalean zure Cloudflarera sar daitezkeen mugikorrak eta ordenagailuak ikusten dituzu, beren izenarekin eta azkenekoz noiz erabili ziren. Zureak **Gailu hau** marka du.
+      eu: `**Ezarpenak → Nire musika eta gailuak → Konektatutako gailuak** atalean zure Cloudflarera sar daitezkeen mugikorrak eta ordenagailuak ikusten dituzu, beren izenarekin eta azkenekoz noiz erabili ziren. Zureak **Gailu hau** marka du.
 
 - **Aldatu izena:** jarri ezagutuko duzun bat, adibidez «Aneren mugikorra».
 - **Itxi saioa:** gailu hori kanporatzen du. Ez da gakoa aldatu behar eta besteak konektatuta geratzen dira.
@@ -147,7 +147,7 @@ Zerbitzaria eguneratu aurretik konektatutako gailu bat erabiltzen duzun hurrengo
     body: {
       es: `Si ya tienes tu Aske Stream en un dispositivo, puedes vincular otro sin buscar la clave.
 
-**En el dispositivo que ya funciona:** ve a **Ajustes → Vincular otro dispositivo**. Verás un código QR y un código corto de 8 letras y números.
+**En el dispositivo que ya funciona:** ve a **Ajustes → Mi música y dispositivos → Música en otro dispositivo**, pulsa **Todo sincronizado**, **Este dispositivo ya tiene mi música** y **Vincular otro dispositivo**. Verás un código QR y un código corto de 8 letras y números.
 
 - **Móvil Android:** en la pantalla de entrada pulsa **Escanear código QR** y apunta al QR. También puedes escanearlo con la cámara del móvil: abre la web y se vincula sola.
 - **Ordenador:** escribe el código corto en la pantalla de entrada (da igual si usas mayúsculas, minúsculas o guion).
@@ -159,7 +159,7 @@ El código **caduca a los 10 minutos** y **sirve una sola vez**. Si caduca o fal
 No compartas el QR ni el código con nadie que no quieras que entre en tu música.`,
       en: `If you already have your Aske Stream on one device, you can link another one without looking for the key.
 
-**On the device that already works:** go to **Settings → Link another device**. You will see a QR code and a short code of 8 letters and numbers.
+**On the device that already works:** go to **Settings → My music and devices → Music on another device**, tap **Everything in sync**, **This device already has my music** and **Link another device**. You will see a QR code and a short code of 8 letters and numbers.
 
 - **Android phone:** on the entry screen tap **Scan QR code** and point at the QR. You can also scan it with the phone camera: it opens the web and links by itself.
 - **Computer:** type the short code on the entry screen (capitals, lower case or dashes do not matter).
@@ -171,7 +171,7 @@ The code **expires after 10 minutes** and **works only once**. If it expires or 
 Do not share the QR or the code with anyone you do not want inside your music.`,
       eu: `Zure Aske Stream gailu batean badaukazu, beste bat lot dezakezu gakoa bilatu gabe.
 
-**Dagoeneko dabilen gailuan:** joan **Ezarpenak → Lotu beste gailu bat** atalera. QR kode bat eta 8 letra eta zenbakiko kode labur bat ikusiko dituzu.
+**Dagoeneko dabilen gailuan:** joan **Ezarpenak → Nire musika eta gailuak → Musika beste gailu batean** atalera, eta sakatu **Dena sinkronizatuta**, **Gailu honek badu nire musika** eta **Lotu beste gailu bat**. QR kode bat eta 8 letra eta zenbakiko kode labur bat ikusiko dituzu.
 
 - **Android mugikorra:** sarrera-pantailan sakatu **Eskaneatu QR kodea** eta zuzendu QRra. Mugikorreko kamerarekin ere eskaneatu dezakezu: webgunea irekitzen da eta berez lotzen da.
 - **Ordenagailua:** idatzi kode laburra sarrera-pantailan (berdin dio maiuskulak, minuskulak edo gidoia erabiltzen badituzu).
@@ -192,17 +192,17 @@ Ez partekatu QRa edo kodea zure musikan sartzea nahi ez duzun inorekin.`,
       eu: 'Zure Cloudflare betetzen denean (10 GB)',
     },
     body: {
-      es: `Para que nunca te cobren, la app deja de subir canciones cuando llegas al límite gratis (deja un pequeño margen de seguridad). Lo ves en **Ajustes → Almacenamiento**, que avisa cuando estás cerca.
+      es: `Para que nunca te cobren, la app deja de subir canciones cuando llegas al límite gratis (deja un pequeño margen de seguridad). Lo ves en **Ajustes → Mi música y dispositivos → Almacenamiento**, que avisa cuando estás cerca.
 
 Si se llena, las descargas fallan con el mensaje «Tu Cloudflare está lleno». Para hacer sitio, borra canciones que ya no escuches (menú ⋮ → «Eliminar de la biblioteca»).
 
 Quien sepa lo que hace puede cambiar el límite con la variable STORAGE_LIMIT_GB del servidor, sabiendo que por encima de 10 GB Cloudflare cobra.`,
-      en: `So you are never charged, the app stops uploading songs when you reach the free limit (it keeps a small safety margin). You see it in **Settings → Storage**, which warns you when you are close.
+      en: `So you are never charged, the app stops uploading songs when you reach the free limit (it keeps a small safety margin). You see it in **Settings → My music and devices → Storage**, which warns you when you are close.
 
 When it is full, downloads fail with “Your Cloudflare is full”. To make room, delete songs you no longer listen to (⋮ menu → “Delete from library”).
 
 Someone who knows what they are doing can change the limit with the server’s STORAGE_LIMIT_GB variable, knowing that Cloudflare charges above 10 GB.`,
-      eu: `Inoiz kobra ez diezazuten, aplikazioak abestiak igotzeari uzten dio doako mugara iristean (segurtasun-tarte txiki bat uzten du). **Ezarpenak → Biltegiratzea** atalean ikusten da, eta gertu zaudenean abisatzen dizu.
+      eu: `Inoiz kobra ez diezazuten, aplikazioak abestiak igotzeari uzten dio doako mugara iristean (segurtasun-tarte txiki bat uzten du). **Ezarpenak → Nire musika eta gailuak → Biltegiratzea** atalean ikusten da, eta gertu zaudenean abisatzen dizu.
 
 Betetzen bada, deskargek huts egiten dute «Zure Cloudflare beteta dago» mezuarekin. Lekua egiteko, ezabatu jada entzuten ez dituzun abestiak (⋮ menua → «Ezabatu liburutegitik»).
 

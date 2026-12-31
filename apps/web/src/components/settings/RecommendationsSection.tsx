@@ -64,7 +64,7 @@ function ClearSetting() {
   }
 
   return (
-    <div className="setting">
+    <div className="setting" id="setting-taste-clear">
       <Trash2 size={20} className="muted" />
       <div className="grow">
         <div>{t('taste.clear')}</div>

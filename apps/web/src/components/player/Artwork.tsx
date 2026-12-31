@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Music, Radio } from 'lucide-react';
+import { Music } from 'lucide-react';
 import { Cover } from '../Cover';
+import { StationArt } from '../radio/StationArt';
 import type { PlayingInfo } from './usePlayingInfo';
 
 export function Artwork({
@@ -12,19 +12,16 @@ export function Artwork({
   size: number;
   className?: string;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
   const style = size ? { width: size, height: size } : undefined;
   const iconSize = size ? Math.round(size * 0.42) : 64;
   if (info.kind === 'radio') {
-    const showImg = info.favicon && failed !== info.favicon;
     return (
-      <div className={className ?? 'station-logo'} style={style}>
-        {showImg ? (
-          <img src={info.favicon} alt="" onError={() => setFailed(info.favicon)} />
-        ) : (
-          <Radio size={iconSize} />
-        )}
-      </div>
+      <StationArt
+        name={info.title}
+        favicon={info.favicon}
+        className={className ?? 'station-logo'}
+        size={size}
+      />
     );
   }
   if (info.kind === 'track') {

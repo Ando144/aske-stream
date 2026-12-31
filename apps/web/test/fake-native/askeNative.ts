@@ -4,6 +4,7 @@ declare global {
   interface Window {
     __savedFiles?: { fileName: string; mimeType: string; text: string }[];
     __sharedTexts?: string[];
+    __sharedImages?: { base64: string; fileName: string }[];
     __watchingInterruption?: boolean;
     /** Tests: the app that cut the music has stopped sounding. */
     __endInterruption?: () => void;
@@ -45,6 +46,9 @@ export const AskeNative: AskeNativePlugin = {
   },
   shareText: async ({ text }) => {
     (window.__sharedTexts ??= []).push(text);
+  },
+  shareImage: async ({ base64, fileName }) => {
+    (window.__sharedImages ??= []).push({ base64, fileName });
   },
   watchInterruption: async ({ active }) => {
     window.__watchingInterruption = active;

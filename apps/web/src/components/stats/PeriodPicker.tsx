@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useI18n, useT } from '../../i18n';
+import { posterCopy } from '../../draw/monthPoster';
+import { t as translateNow, useI18n, useT, type Language } from '../../i18n';
 import { currentPeriod, shiftPeriod, type RecapPeriod } from '../../stats/recap';
 
 interface Props {
@@ -7,10 +8,15 @@ interface Props {
   onChange: (period: RecapPeriod) => void;
 }
 
-function periodLabel(language: string, period: RecapPeriod): string {
+/**
+ * The month and year in words, or just the year. Taken from the poster, which already covers the
+ * browsers that have no Basque dates.
+ */
+export function periodLabel(language: Language, period: RecapPeriod): string {
   if (period.kind === 'year') return String(period.year);
-  const date = new Date(period.year, period.month - 1, 1);
-  return new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric' }).format(date);
+  const empty = { headliner: null, others: [], song: null, minutes: 0, tracks: 0, activeDays: 0 };
+  return posterCopy({ ...empty, year: period.year, month: period.month }, translateNow, language)
+    .month;
 }
 
 function isCurrent(period: RecapPeriod): boolean {

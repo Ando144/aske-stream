@@ -40,12 +40,27 @@ function upgradedUrl(url: string, forced: boolean): string {
   return url;
 }
 
+export const isHlsStation = (item: RadioItem, url: string): boolean =>
+  item.hls || /\.m3u8(\?|$)/i.test(url);
+
+let streamFailed: () => void = () => undefined;
+
+/** hls.js reports its fatal errors itself: the <audio> element may stay silent about them. */
+export function onStreamFailure(listener: () => void): void {
+  streamFailed = listener;
+}
+
 async function attachStream(url: string, isHls: boolean, seq: number): Promise<void> {
   if (isHls && !audio.canPlayType('application/vnd.apple.mpegurl')) {
     const { default: HlsLib } = await import('hls.js/light');
     if (seq !== rt.loadSeq) return;
     if (HlsLib.isSupported()) {
       rt.hls = new HlsLib({ enableWorker: true, lowLatencyMode: false });
+      rt.hls.on(HlsLib.Events.ERROR, (_event, data) => {
+        if (!data.fatal || seq !== rt.loadSeq) return;
+        console.warn('[aske-radio] hls stream failed', data);
+        streamFailed();
+      });
       rt.hls.loadSource(url);
       rt.hls.attachMedia(audio);
       return;
@@ -61,6 +76,13 @@ let wantedAt = 0;
 
 export const radioConnecting = (): boolean => attaching === rt.loadSeq;
 
+/** Address of the last station connected. */
+let lastUrl = '';
+export const radioUrl = (): string => lastUrl;
+
+/** No pause has been asked since the station was last asked to play. */
+export const radioWanted = (): boolean => rt.userPauseSeq === wantedAt;
+
 /** Play tapped while connecting: it wins over an earlier pause. */
 export function keepRadioWanted(): void {
   wantedAt = rt.userPauseSeq;
@@ -73,9 +95,10 @@ export function radioNeedsStart(isPlaying: boolean): boolean {
 
 async function connect(url: string, item: RadioItem, seq: number): Promise<void> {
   attaching = seq;
+  lastUrl = url;
   keepRadioWanted();
   try {
-    await attachStream(url, item.hls || /\.m3u8(\?|$)/i.test(url), seq);
+    await attachStream(url, isHlsStation(item, url), seq);
   } finally {
     if (attaching === seq) attaching = -1;
   }
@@ -86,7 +109,13 @@ async function reconnect(url: string, item: RadioItem): Promise<void> {
   const seq = ++rt.loadSeq;
   resetSource();
   await connect(url, item, seq);
-  if (seq === rt.loadSeq && rt.userPauseSeq === wantedAt) await audio.play();
+  if (seq === rt.loadSeq && radioWanted()) await audio.play();
+}
+
+/** A new attempt after a cut: at `url` if given, else https:// first as when it was put on. */
+export function reconnectRadio(item: RadioItem, url?: string): Promise<void> {
+  if (url) rt.triedHttpsUpgrade = false;
+  return reconnect(url ?? upgradedUrl(item.streamUrl, false), item);
 }
 
 export async function startRadio(

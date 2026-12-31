@@ -37,6 +37,14 @@ import { spotifyAccessEs } from './spotifyAccess';
 import { spotifyViewEs } from './spotifyView';
 import { sessionsEs } from './sessions';
 import { recommendEs } from './recommend';
+import { settingsMenuEs } from './settingsMenu';
+import { radioLiveEs } from './radioLive';
+import { posterEs } from './poster';
+import { noticesEs } from './notices';
+import { insightsEs } from './insights';
+import { radioEditEs } from './radioEdit';
+import { radioHomeEs } from './radioHome';
+import { storiesEs } from './stories';
 
 export const es: Messages = {
   'app.name': 'Aske Stream',
@@ -152,7 +160,6 @@ export const es: Messages = {
 
   'radio.title': 'Radio',
   'radio.myStations': 'Tus emisoras',
-  'radio.myStationsEmpty': 'Pulsa el corazón de una emisora para tenerla aquí.',
   'radio.catalog': 'Explorar emisoras',
   'radio.search': 'Buscar emisoras',
   'radio.allCountries': 'Todos los países',
@@ -238,8 +245,6 @@ export const es: Messages = {
   'update.retry': 'Volver a intentarlo',
   'update.error': 'No se pudo comprobar o descargar: {error}',
   'update.noReleases': 'todavía no hay ninguna versión publicada',
-  'update.toast':
-    'Hay una versión nueva de la app ({version}). Puedes actualizarla en Ajustes → Aplicación.',
   'nav.download': 'Descargar',
   'settings.offline': 'Música sin conexión',
   'settings.offlineHint': 'Cuánta música se guarda en este móvil para escucharla sin internet',
@@ -395,7 +400,7 @@ export const es: Messages = {
   'storage.browserFree': 'Espacio que el navegador deja a la app',
   'storage.fitsSongs': 'Caben unas {count} canciones',
   'dl.err.cloudFull':
-    'Tu Cloudflare está lleno (10 GB gratis). Borra canciones para hacer sitio; mira Ajustes → Almacenamiento.',
+    'Tu Cloudflare está lleno (10 GB gratis). Borra canciones para hacer sitio; mira Ajustes → Mi música y dispositivos → Almacenamiento.',
   'dl.err.phoneFull': 'No queda espacio en el móvil. Libera espacio y vuelve a intentarlo.',
   'dl.cloudUsed': 'Usado en tu Cloudflare: {used} de {limit} gratis',
   'storage.freeOf': '{free} libres de {total}',
@@ -418,7 +423,7 @@ export const es: Messages = {
   'tips.podcasts':
     'Aquí van las charlas y entrevistas, separadas de la música. La app recuerda por dónde ibas en cada episodio.',
   'tips.radio':
-    'Busca emisoras por nombre, país o género. Pulsa el corazón para tenerlas siempre arriba, en «Tus emisoras».',
+    'Busca emisoras por nombre, país o género. Pulsa el corazón para tenerlas siempre arriba, en «Tus favoritas».',
   'tips.offline':
     'Aquí decides cuánta música guarda el móvil para cuando no tengas internet. La app la va renovando sola.',
   'firstSteps.title': 'Primeros pasos',
@@ -811,4 +816,12 @@ export const es: Messages = {
   ...exportOutEs,
   ...spotifyViewEs,
   ...recommendEs,
+  ...settingsMenuEs,
+  ...radioLiveEs,
+  ...posterEs,
+  ...noticesEs,
+  ...insightsEs,
+  ...radioEditEs,
+  ...radioHomeEs,
+  ...storiesEs,
 };

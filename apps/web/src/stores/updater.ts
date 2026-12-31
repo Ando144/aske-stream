@@ -10,7 +10,6 @@ import {
   toReleaseInfo,
   type ReleaseInfo,
 } from '../native/releases';
-import { toast } from './ui';
 
 /**
  * In-app updates for the Android app (the web version updates by itself).
@@ -46,10 +45,35 @@ interface UpdaterState {
   openPermission: () => Promise<void>;
 }
 
+const LATEST_KEY = 'update-latest';
 const LATEST_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const AUTO_CHECK_EVERY = 12 * 60 * 60 * 1000;
 
 let downloadedPath: string | null = null;
+let listening = false;
+
+/** What a found release means for this phone. */
+function verdict(latest: ReleaseInfo | null, current: string) {
+  const newer = latest !== null && compareVersions(latest.version, current) > 0;
+  const min = newer ? missingAndroid(latest.version, deviceAndroid) : null;
+  if (min !== null) {
+    return { status: 'unsupported' as const, android: { min, current: deviceAndroid } };
+  }
+  return { status: newer ? ('available' as const) : ('upToDate' as const), android: null };
+}
+
+/** A version found earlier is still offered after restarting, until it is installed. */
+function restored(current: string): Partial<UpdaterState> {
+  const latest = loadValue<ReleaseInfo | null>(LATEST_KEY, null);
+  if (!latest) return {};
+  if (compareVersions(latest.version, current) > 0) return { latest, ...verdict(latest, current) };
+  savePref(LATEST_KEY, null);
+  return {};
+}
+
+function staleSince(lastCheck: number): boolean {
+  return Date.now() - lastCheck > AUTO_CHECK_EVERY;
+}
 
 export const useUpdater = create<UpdaterState>((set, get) => ({
   status: 'idle',
@@ -70,20 +94,29 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
     } catch {
       // keep the bundled version
     }
-    void AskeNative.addListener('updateProgress', ({ received, total }) =>
-      set({ progress: total > 0 ? Math.min(1, received / total) : null }),
-    );
-    // Coming back from Android's "Install unknown apps" screen: carry on.
-    document.addEventListener('visibilitychange', async () => {
-      if (document.visibilityState !== 'visible' || get().status !== 'needsPermission') return;
-      const info = await AskeNative.appInfo().catch(() => null);
-      if (info?.canInstallUpdates) void get().update();
-    });
-    if (Date.now() - get().lastCheck > AUTO_CHECK_EVERY) void get().check(false);
+    if (get().latest === null) set(restored(get().current));
+    if (!listening) {
+      listening = true;
+      void AskeNative.addListener('updateProgress', ({ received, total }) =>
+        set({ progress: total > 0 ? Math.min(1, received / total) : null }),
+      );
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState !== 'visible') return;
+        if (get().status !== 'needsPermission') {
+          if (staleSince(get().lastCheck)) void get().check(false);
+          return;
+        }
+        // Coming back from Android's "Install unknown apps" screen: carry on.
+        const info = await AskeNative.appInfo().catch(() => null);
+        if (info?.canInstallUpdates) void get().update();
+      });
+    }
+    if (staleSince(get().lastCheck)) void get().check(false);
   },
 
   async check(manual = true) {
     if (!isNative || get().status === 'checking' || get().status === 'downloading') return;
+    const before = get().status;
     set({ status: 'checking', error: null });
     try {
       const res = await fetch(LATEST_URL, { headers: { Accept: 'application/vnd.github+json' } });
@@ -93,24 +126,14 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
       const now = Date.now();
       savePref('update-last-check', now);
       if (latest?.version !== get().latest?.version) downloadedPath = null;
-      const newer = latest !== null && compareVersions(latest.version, get().current) > 0;
-      const min = newer ? missingAndroid(latest.version, deviceAndroid) : null;
-      if (min !== null) {
-        const android = { min, current: deviceAndroid };
-        set({ status: 'unsupported', latest, android, lastCheck: now });
-      } else if (newer) {
-        set({ status: 'available', latest, lastCheck: now });
-        const told = loadValue<string | null>('update-announced', null);
-        if (!manual && told !== latest.version) {
-          savePref('update-announced', latest.version);
-          toast(t('update.toast', { version: latest.version }));
-        }
-      } else {
-        set({ status: 'upToDate', latest, lastCheck: now });
-      }
+      const found = verdict(latest, get().current);
+      savePref(LATEST_KEY, found.status === 'upToDate' ? null : latest);
+      set({ ...found, latest, lastCheck: now });
     } catch (err) {
+      console.error('Could not check for updates', err);
       set({
-        status: manual ? 'error' : 'idle',
+        // A silent check that fails leaves what was already known.
+        status: manual ? 'error' : before,
         error: navigator.onLine ? (err as Error).message : t('toast.offline'),
       });
     }

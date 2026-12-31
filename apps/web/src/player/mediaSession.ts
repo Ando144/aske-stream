@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { isStreamingSource } from '../lib/power';
 import { AskeNative } from '../native/askeNative';
 import { mediaControls } from '../native/mediaControls';
+import { liveText, useRadioLive } from '../stores/radioLive';
 import { isNative } from '../native/platform';
 import { resolveCoverDataUrl } from '../storage/media';
 import { rt } from './runtime';
@@ -108,7 +109,7 @@ export function createMediaSession(audio: HTMLAudioElement, player: () => Player
     if (s.mode === 'radio' && s.station) {
       controls.setMetadata({
         title: s.station.name,
-        artist: t('player.live'),
+        artist: liveText(useRadioLive.getState(), s.station.key) ?? t('player.live'),
         album: t('player.radio'),
         artwork: s.station.favicon ? [{ src: s.station.favicon }] : FALLBACK_ART,
       });
@@ -146,6 +147,10 @@ export function createMediaSession(audio: HTMLAudioElement, player: () => Player
     controls.setActionHandler('previoustrack', () => player().previous());
     controls.setActionHandler('nexttrack', () => player().next());
     setSeekHandlers();
+    // Reconnecting, or what the station says is playing.
+    useRadioLive.subscribe(() => {
+      if (player().mode === 'radio') updateMediaSession();
+    });
   }
 
   return {

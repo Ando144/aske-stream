@@ -37,6 +37,14 @@ import { spotifyAccessEu } from './spotifyAccess';
 import { spotifyViewEu } from './spotifyView';
 import { sessionsEu } from './sessions';
 import { recommendEu } from './recommend';
+import { settingsMenuEu } from './settingsMenu';
+import { radioLiveEu } from './radioLive';
+import { posterEu } from './poster';
+import { noticesEu } from './notices';
+import { insightsEu } from './insights';
+import { radioEditEu } from './radioEdit';
+import { radioHomeEu } from './radioHome';
+import { storiesEu } from './stories';
 
 export const eu: Messages = {
   'app.name': 'Aske Stream',
@@ -152,7 +160,6 @@ export const eu: Messages = {
 
   'radio.title': 'Irratia',
   'radio.myStations': 'Zure irratiak',
-  'radio.myStationsEmpty': 'Sakatu irrati baten bihotza hemen izateko.',
   'radio.catalog': 'Arakatu irratiak',
   'radio.search': 'Bilatu irratiak',
   'radio.allCountries': 'Herrialde guztiak',
@@ -239,8 +246,6 @@ export const eu: Messages = {
   'update.retry': 'Saiatu berriro',
   'update.error': 'Ezin izan da egiaztatu edo deskargatu: {error}',
   'update.noReleases': 'oraindik ez dago argitaratutako bertsiorik',
-  'update.toast':
-    'Aplikazioaren bertsio berri bat dago ({version}). Ezarpenak → Aplikazioa atalean egunera dezakezu.',
   'nav.download': 'Deskargatu',
   'settings.offline': 'Konexiorik gabeko musika',
   'settings.offlineHint': 'Zenbat musika gordetzen den mugikor honetan Internetik gabe entzuteko',
@@ -396,7 +401,7 @@ export const eu: Messages = {
   'storage.browserFree': 'Nabigatzaileak aplikazioari uzten dion lekua',
   'storage.fitsSongs': '{count} abesti inguru sartzen dira',
   'dl.err.cloudFull':
-    'Zure Cloudflare beteta dago (10 GB doan). Ezabatu abestiak lekua egiteko; begiratu Ezarpenak → Biltegiratzea.',
+    'Zure Cloudflare beteta dago (10 GB doan). Ezabatu abestiak lekua egiteko; begiratu Ezarpenak → Nire musika eta gailuak → Biltegiratzea.',
   'dl.err.phoneFull': 'Ez dago lekurik mugikorrean. Askatu lekua eta saiatu berriro.',
   'dl.cloudUsed': 'Zure Cloudflaren erabilita: {used} / {limit} doan',
   'storage.freeOf': '{free} libre / {total}',
@@ -419,7 +424,7 @@ export const eu: Messages = {
   'tips.podcasts':
     'Hemen doaz hitzaldiak eta elkarrizketak, musikatik bereizita. Aplikazioak gogoratzen du atal bakoitzean non zinen.',
   'tips.radio':
-    'Bilatu irratiak izenez, herrialdez edo generoz. Sakatu bihotza beti goian edukitzeko, «Zure irratiak» atalean.',
+    'Bilatu irratiak izenez, herrialdez edo generoz. Sakatu bihotza beti goian edukitzeko, «Zure gogokoak» atalean.',
   'tips.offline':
     'Hemen erabakitzen duzu zenbat musika gordetzen duen mugikorrak Internetik ez duzunerako. Aplikazioak bere kabuz berritzen du.',
   'firstSteps.title': 'Lehen urratsak',
@@ -811,4 +816,12 @@ export const eu: Messages = {
   ...exportOutEu,
   ...spotifyViewEu,
   ...recommendEu,
+  ...settingsMenuEu,
+  ...radioLiveEu,
+  ...posterEu,
+  ...noticesEu,
+  ...insightsEu,
+  ...radioEditEu,
+  ...radioHomeEu,
+  ...storiesEu,
 };

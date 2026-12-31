@@ -29,7 +29,17 @@ describe('shouldPrompt', () => {
     expect(shouldPrompt({ ...base, hasSongs: false })).toBe(false);
   });
 
-  it.each(['/recap', '/study', '/settings'])('stays out of %s', (path) => {
+  it.each([
+    '/recap',
+    '/study',
+    '/settings',
+    '/settings/music',
+    '/settings/library',
+    '/settings/recap',
+    '/settings/groups',
+    '/settings/app',
+    '/settings/help',
+  ])('stays out of %s', (path) => {
     expect(shouldPrompt({ ...base, path })).toBe(false);
   });
 

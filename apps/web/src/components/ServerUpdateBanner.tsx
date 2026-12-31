@@ -11,7 +11,7 @@ export function ServerUpdateBanner() {
   return (
     <div className="server-banner" role="status">
       <span className="grow small">{t('oldWorker.banner')}</span>
-      <Link href="/settings" className="btn small">
+      <Link href="/settings/library" className="btn small">
         {t('serverUpdate.bannerOpen')}
       </Link>
       <button

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { loadValue, savePref } from '../lib/storage';
+import { buildInsights, playMonthsOf, type Insights } from '../stats/insights';
 import { buildRecap, periodRange, type RecapPeriod, type RecapSummary } from '../stats/recap';
 import { idbStatsRepo, type StatsRepo } from '../stats/repo';
 import { getStudyRepo } from '../study/repo';
@@ -28,6 +29,9 @@ interface StatsState {
   /** Keeps the consent; true = ok. */
   clearHistory(): Promise<boolean>;
   loadRecap(period: RecapPeriod): Promise<RecapSummary>;
+  loadInsights(period: RecapPeriod): Promise<Insights>;
+  /** Months ('2026-12') of the whole history with some listen that was not skipped. */
+  loadPlayMonths(): Promise<string[]>;
 }
 
 let repo: StatsRepo = idbStatsRepo;
@@ -152,5 +156,14 @@ export const useStats = create<StatsState>()((set, get) => ({
   async loadRecap(period) {
     const { from, to } = periodRange(period);
     return buildRecap(await repo.listBetween(from, to), period);
+  },
+
+  async loadInsights(period) {
+    const { to } = periodRange(period);
+    return buildInsights(await repo.listBetween(0, to), period, Date.now());
+  },
+
+  async loadPlayMonths() {
+    return playMonthsOf(await repo.listBetween(0, Infinity));
   },
 }));

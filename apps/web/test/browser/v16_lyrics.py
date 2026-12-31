@@ -128,6 +128,7 @@ def open_big_player_if_needed(page):
 def check_turn_off(page, lrclib):
     page.get_by_role("button", name="Minimizar").click()
     page.locator(".icon-btn[aria-label='Ajustes']").first.click()
+    page.locator(".settings-row[href='/settings/music']").click()
     page.get_by_role("switch", name="Mostrar letras").uncheck()
     asked = len(lrclib.requests)
     page.locator(".mini-player .open-area").click()

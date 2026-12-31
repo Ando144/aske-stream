@@ -1,0 +1,105 @@
+/* Settings: category menu, search and the highlight of a found setting. */
+
+/* Long category names wrap instead of being cut on narrow screens or with large text. */
+.page-header.settings-header {
+  justify-content: flex-start;
+}
+
+.page-header.settings-header h1 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.settings-search {
+  margin-bottom: 16px;
+}
+
+.settings-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+  padding: 14px 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.settings-row svg {
+  flex-shrink: 0;
+}
+
+.settings-row-icon {
+  color: var(--accent);
+}
+
+.settings-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A button that leaves no room for the text goes under it instead of squeezing it. */
+.settings-page .setting:has(> .btn),
+.settings-page .storage-item.row {
+  flex-wrap: wrap;
+}
+
+.settings-page .setting:has(> .btn) > .grow {
+  flex-basis: 11em;
+}
+
+.settings-page .storage-item.row > .grow {
+  flex-basis: 7em;
+}
+
+.settings-page .setting > .grow ~ .btn,
+.settings-page .storage-item.row > strong {
+  margin-left: auto;
+}
+
+/* Long labels take two lines on narrow screens or with large text. */
+.settings-page .btn {
+  height: auto;
+  min-height: 40px;
+  padding-block: 6px;
+  white-space: normal;
+}
+
+.settings-page .btn.small {
+  min-height: 32px;
+}
+
+.settings-page #setting-backup {
+  margin-top: 16px;
+}
+
+.settings-page [data-flash] {
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-page .setting,
+  .settings-page [id^='setting-'] {
+    transition:
+      background-color 0.3s,
+      outline-color 0.3s;
+  }
+}

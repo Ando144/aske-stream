@@ -325,6 +325,7 @@ def check_new_day_offline(page):
 def toggle_mobile_data(page, on):
     open_tab(page, "Biblioteca")
     page.locator(".icon-btn[aria-label='Ajustes']").first.click()
+    page.locator(".settings-row[href='/settings/music']").click()
     switch = page.locator("#mixes-mobile-data")
     switch.scroll_into_view_if_needed()
     page.locator("label[for='mixes-mobile-data']").click()
@@ -462,6 +463,7 @@ def check_turn_off(page):
     new_ids = {i for mix in slots for i in mix["newIds"]}
     play_from_library(page)
     page.locator(".icon-btn[aria-label='Ajustes']").first.click()
+    page.locator(".settings-row[href='/settings/music']").click()
     switch = page.locator("#mixes-enable")
     switch.scroll_into_view_if_needed()
     expect(switch).to_be_checked()
