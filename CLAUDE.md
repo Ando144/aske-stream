@@ -18,9 +18,15 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   - `GoogleDrive`: Play services Identity, permiso `drive.file`.
   - `StudyLock`: modo estudio (fijar pantalla y campanilla con alarma exacta). Los `.ogg` están en
     `.gitignore` salvo `apps/web/src/study/sounds/`.
+  - `StudyGuard`: modo estudio con apps permitidas (vigilante y sus dos permisos). Reglas puras en `GuardRules`.
+  - `AskeNotices`: avisos de versión nueva y de Recap, con un trabajo diario (`NoticeJobService`). Reglas puras en
+    `NoticeRules`, que repiten las de `native/releases.ts` y `stats/ready.ts`: si cambia una, cambia la otra.
+  - `AskeIcy`: qué canción suena en la radio (`IcyReader`, `IcyParser`).
   - `ShareTarget`: recibe «Compartir → Aske Stream» (`ACTION_SEND` de texto).
   - Widgets (`Widget*`, `*WidgetProvider`, plugin `WidgetPlugin`): tres widgets que leen `AutoHub`. La lógica
-    pura vive en `WidgetDisplay` (sin `android.*`) con JUnit en `src/test`; esos tests solo corren en CI (`android.yml`).
+    pura vive en `WidgetDisplay` (sin `android.*`) con JUnit en `src/test`.
+  - Tests de Java: en CI (`android.yml`) y en el Linux de Andoni, desde `apps/mobile/android`:
+    `ANDROID_HOME=~/Android/Sdk ./gradlew :app:testReleaseUnitTest`.
 - `apps/hub`: Worker aparte (Hono, D1 y Durable Object) para playlists compartidas, Jams, estadísticas
   anónimas (`/hub/v1/telemetry`) y el panel `/admin` (secreto `ADMIN_KEY`; copia local en
   `.secrets/admin-key`). Nunca guarda música. API en `/hub/v1/*`; se despliega con
@@ -52,7 +58,7 @@ radio en directo, podcasts y caché sin conexión que se renueva sola.
   Antes de tagear comprueba con `git ls-remote --tags origin` que el tag no existe: un tag publicado no se mueve, lo nuevo va en la versión siguiente.
   No llames `vX.Y.Z` a una rama: choca con el tag y git rechaza el push.
   Si cambió código Java, antes del tag `gh workflow run android.yml --ref main`: compila y firma el APK sin publicar
-  (el Linux de Andoni no tiene SDK de Android ni keystore). El workflow compila el `main` del remoto: haz `git push` antes.
+  (el Linux de Andoni tiene SDK de Android, pero no keystore: el APK firmado solo sale del CI). El workflow compila el `main` del remoto: haz `git push` antes.
   En Linux git no tiene credenciales para el remoto HTTPS; se usa la sesión de `gh` solo para ese comando:
   `git -c credential.helper= -c credential.helper='!gh auth git-credential' push …`.
   Si el push cambia `.github/workflows/*`, `gh` necesita el permiso `workflow`: `! gh auth refresh -h github.com -s workflow` (interactivo).

@@ -10,14 +10,13 @@ Actualizado: 2026-12-31
 
 ## En curso / siguiente
 
-- **v0.27.0, fase 23:** Ajustes por categorías, avisos de versión y de Recap, gráficos, póster, historias anuales y radio nueva (ADR 0016). Plan completado, tests y capturas revisados y revisión final corregida. **Falta publicar y desplegar.** Pendiente de decidir (de la revisión): explicar qué hacer si Android ya no pregunta por los avisos desde la tarjeta; radio que se queda parada si al acabar una llamada aún no hay datos; funciones de más de 50 líneas (`createRadioRecovery`, 116), `i18n/{es,en,eu}.ts` por encima de 800, `yearAvailable` sin uso; `CLAUDE.md` sin `AskeNotices` ni `AskeIcy`.
+- **v0.27.0, fase 23:** Ajustes por categorías, avisos de versión y de Recap, gráficos, póster, historias anuales y radio nueva (ADR 0016). Plan completado, tests y capturas revisados y revisión final corregida. **Falta publicar y desplegar.** También por probar en el móvil: que la radio espere si al acabar una llamada aún no hay red.
 - **Probar en un móvil y un coche la 0.27.0** (lista en `docs/android.md`): nada de avisos, compartir imagen, historias, reconexión, título ni Android Auto está probado. Quien tenga la 0.26 no recibirá notificación de la 0.27.
 - **Estadísticas nuevas:** mirar en `/admin` que llegan datos por día de quien acepte el aviso (los gráficos empiezan vacíos).
 - **Mezcla:** medida en Chromium (sin silencios, reproductores a menos de 20 ms); falta escucharla en un móvil. El segundo reproductor se prepara a volumen 0,001: con 0 se desplazaba unos 80 ms. Si hay eco, ajustar tolerancia y duración del relevo (`audio/handover.ts`).
 - **Probar en un móvil** (listas en `docs/android.md`): guardar, estudio y compartir de la fase 22; modo estudio y vigilante de la fase 21 (nunca probados; el fallo que vio el amigo tiene causa supuesta).
 - **De antes, sin probar:** fase 20 (seguir sola, play tras 1 h, mix sin internet, auriculares; la causa del fallo del play es una suposición), fase 19 (chispa, mixes, listas largas), widgets con batería restringida, Cloudflare viejo, Android Auto, QR, Drive en dos dispositivos y restaurar copia.
-- **Sin urgencia:** la pantalla de Jam abierta antes de configurar la app parece tener el mismo fallo de margen que se arregló en la lista compartida (sin comprobar); capturas de `docs/media/` antiguas; `StudyGuard` en `CLAUDE.md`; partir `useSimilar`; una descarga a medias con Cloudflare desvinculado puede frenar la previa; `DownloadService.onResult` podría bajar dos veces una canción en un caso rarísimo.
-- El Linux de Andoni tiene SDK de Android (`~/Android/Sdk`), aunque `CLAUDE.md` diga que no: `ANDROID_HOME=~/Android/Sdk ./gradlew :app:testReleaseUnitTest` en `apps/mobile/android`. El APK firmado solo sale del CI.
+- **Sin urgencia:** la pantalla de Jam abierta antes de configurar la app parece tener el mismo fallo de margen que se arregló en la lista compartida (sin comprobar); capturas de `docs/media/` antiguas; partir `useSimilar`; una descarga a medias con Cloudflare desvinculado puede frenar la previa; `DownloadService.onResult` podría bajar dos veces una canción en un caso rarísimo.
 
 ## Decisiones tomadas (y por qué)
 
