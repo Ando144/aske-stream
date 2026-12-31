@@ -13,26 +13,29 @@ import { isNative } from '../native/platform';
 import { useUpdater } from '../stores/updater';
 import '../homeCards.css';
 
+function Downloading({ progress }: { progress: number | null }) {
+  const t = useT();
+  return (
+    <div className="update-box">
+      <div className="meter" aria-hidden>
+        <div className="auto" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
+      </div>
+      <span className="small muted">
+        {t('update.downloading', {
+          percent: progress === null ? '' : `${Math.round(progress * 100)} %`,
+        })}
+      </span>
+    </div>
+  );
+}
+
 /** What is left to do with the new version: install, wait, or give Android its permission. */
 export function UpdateSteps() {
   const t = useT();
   const u = useUpdater();
   if (!u.latest) return null;
 
-  if (u.status === 'downloading') {
-    return (
-      <div className="update-box">
-        <div className="meter" aria-hidden>
-          <div className="auto" style={{ width: `${Math.round((u.progress ?? 0) * 100)}%` }} />
-        </div>
-        <span className="small muted">
-          {t('update.downloading', {
-            percent: u.progress === null ? '' : `${Math.round(u.progress * 100)} %`,
-          })}
-        </span>
-      </div>
-    );
-  }
+  if (u.status === 'downloading') return <Downloading progress={u.progress} />;
   if (u.status === 'needsPermission') {
     return (
       <div className="update-box">

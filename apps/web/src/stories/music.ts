@@ -160,6 +160,23 @@ function createClip(element: ClipElement, volume: () => number) {
   };
 }
 
+/** The first song that can be read, or null. Stops looking once it is no longer `wanted`. */
+async function firstReadable(
+  ids: string[],
+  source: MusicDeps['source'],
+  wanted: () => boolean,
+): Promise<{ id: string; src: string } | null> {
+  for (const id of ids) {
+    const src = await source(id).catch((err) => {
+      console.warn('[aske-stories] a song could not be read', err);
+      return null;
+    });
+    if (src) return { id, src };
+    if (!wanted()) return null;
+  }
+  return null;
+}
+
 export function createStoryMusic({ element, candidates, source, volume }: MusicDeps) {
   const clip = createClip(element, volume);
   /** Every new request makes the ones still loading give up. */
@@ -175,16 +192,10 @@ export function createStoryMusic({ element, candidates, source, volume }: MusicD
       if (mine !== seq) return;
       clip.unload();
     }
-    for (const id of ids) {
-      const src = await source(id).catch((err) => {
-        console.warn('[aske-stories] a song could not be read', err);
-        return null;
-      });
-      if (mine !== seq) return revoke(src ?? '');
-      if (!src) continue;
-      clip.load(id, src);
-      return start();
-    }
+    const found = await firstReadable(ids, source, () => mine === seq);
+    if (mine !== seq || !found) return revoke(found?.src ?? '');
+    clip.load(found.id, found.src);
+    start();
   }
 
   return {
@@ -206,9 +217,7 @@ export function createStoryMusic({ element, candidates, source, volume }: MusicD
       if (next) element.pause();
       else start();
     },
-    setMuted(muted: boolean) {
-      element.muted = muted;
-    },
+    setMuted: (muted: boolean) => void (element.muted = muted),
     /** For good: nothing sounds after this, whatever was still on its way. */
     stop() {
       stopped = true;

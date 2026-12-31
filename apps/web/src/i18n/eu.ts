@@ -22,6 +22,7 @@ import { groupsEu } from './groups';
 import { podcastsEu } from './podcasts';
 import { playbackEu } from './playback';
 import { libraryScopeEu } from './libraryScope';
+import { dlEu } from './dl';
 import { downloadsEu } from './downloads';
 import { jamRemoteEu } from './jamRemote';
 import { groupListEu } from './groupList';
@@ -249,77 +250,6 @@ export const eu: Messages = {
   'nav.download': 'Deskargatu',
   'settings.offline': 'Konexiorik gabeko musika',
   'settings.offlineHint': 'Zenbat musika gordetzen den mugikor honetan Internetik gabe entzuteko',
-  'dl.title': 'Deskargatu',
-  'dl.introTitle': 'Bilatu eta deskargatu musika YouTubetik',
-  'dl.introText':
-    'Idatzi abesti, talde edo zerrenda baten izena, edo itsatsi YouTube edo YouTube Musiceko esteka bat. Sakatu deskargatzeko botoia eta abestia zure liburutegian gordeko da. Deskargatzen ari den bitartean aplikaziotik irten zaitezke: aurrerapena jakinarazpenetan ikusiko duzu. Lehen aldian, Androidek jakinarazpenak erakusteko baimena eskatuko dizu: deskargak nola doazen ikusteko balio du.',
-  'dl.legal':
-    'Deskargatu musika zure erabilera pertsonalerako bakarrik eta errespetatu artisten eskubideak.',
-  'dl.searchPlaceholder': 'Abestia, artista, zerrenda edo esteka',
-  'dl.kind.songs': 'Abestiak',
-  'dl.kind.videos': 'Bideoak',
-  'dl.kind.playlists': 'Zerrendak',
-  'dl.searching': 'Bilatzen…',
-  'dl.searchFailed': 'Ezin izan da bilatu orain. Saiatu berriro edo itsatsi YouTubeko esteka bat.',
-  'dl.noResults': 'Ez dago emaitzarik. Saiatu beste hitz batzuekin.',
-  'dl.songsCount': '{count} abesti',
-  'dl.inLibrary': 'Baduzu',
-  'dl.inQueue': 'Ilaran',
-  'dl.download': 'Deskargatu',
-  'dl.openPlaylist': 'Ikusi zerrenda',
-  'dl.linkSong': 'YouTubeko abestia',
-  'dl.linkPlaylist': 'YouTubeko zerrenda',
-  'dl.linkInvalid': 'Esteka hau ez da abesti edo zerrenda batena.',
-  'dl.linkFailed': 'Ezin izan da esteka hori irakurri. Begiratu zerrenda publikoa dela.',
-  'dl.nothingNew': 'Abesti horiek badituzu edo ilaran daude jada.',
-  'dl.alreadyHad': '{count} bazenituen jada: zerrendan daude, ez dira berriro deskargatzen',
-  'dl.alreadyHad.one': '1 bazenuen jada: zerrendan dago, ez da berriro deskargatzen',
-  'dl.playlistExists': '«{name}» izeneko zerrenda bat baduzu jada. Zer egingo dugu?',
-  'dl.playlistMerge': 'Batu: gehitu abestiak daukazun zerrendari',
-  'dl.playlistNew': 'Sortu beste bat: «{name}»',
-  'dl.playlistFailed': 'Ezin izan da zerrenda irakurri. Pribatua izan daiteke.',
-  'dl.makePlaylist': 'Sortu «{name}» zerrenda ere zure liburutegian',
-  'dl.downloadAll': 'Deskargatu {count} abesti',
-  'dl.whereDevice': 'Abestiak mugikor honetan gordetzen dira. Bakoitzak 4 MB inguru hartzen ditu.',
-  'dl.whereCloud': 'Abestiak zure Cloudflarera igotzen dira, horrela ordenagailuan ere badituzu.',
-  'dl.keepOffline': 'Gorde kopia bat mugikor honetan ere Internetik gabe entzuteko',
-  'dl.queueTitle': 'Deskargatzen · {count} falta dira',
-  'dl.failedTitle': 'Ezin izan dira deskargatu',
-  'dl.finishedTitle': 'Amaituak ({count})',
-  'dl.retry': 'Saiatu berriro',
-  'dl.retryAll': 'Saiatu denak berriro',
-  'dl.cancelAll': 'Utzi dena',
-  'dl.clearList': 'Hustu zerrenda',
-  'dl.queued': '{count} gehituta deskarga-ilarara',
-  'dl.allDone': 'Eginda: {count} abesti berri zure liburutegian',
-  'dl.notifTitle': 'Deskargatzen {done}/{total}',
-  'dl.notifText': '{title} · {count} gehiago ilaran',
-  'dl.st.queued': 'Zain',
-  'dl.st.downloading': 'Deskargatzen… % {percent}',
-  'dl.st.saving': 'Zure liburutegian gordetzen…',
-  'dl.st.done': 'Zure liburutegian',
-  'dl.st.skipped': 'Bazenuen',
-  'dl.st.canceled': 'Utzita',
-  'dl.err.bot':
-    'YouTubek robota ez zarela egiaztatzeko eskatu du. Itxaron pixka bat, eguneratu deskargatzailea (behean) eta saiatu berriro.',
-  'dl.err.unavailable': 'Bideo hau ez dago eskuragarri edo pribatua da.',
-  'dl.err.age':
-    'YouTubek saioa hastea eskatzen du bideo honetarako (adin-murriztapena). Ezin da deskargatu.',
-  'dl.err.blocked': 'Bideo hau blokeatuta dago zure herrialdean edo egile-eskubideengatik.',
-  'dl.err.network':
-    'Ezin izan da deskargatu konexio faltagatik, hainbat saiakeraren ondoren ere. Sakatu «Saiatu berriro» estaldura ona duzunean.',
-  'dl.err.tooBig': 'Fitxategia handiegia da (95 MB baino gehiago).',
-  'dl.err.generic':
-    'Zerbait gaizki atera da deskargatzean. Eguneratu deskargatzailea (behean) eta saiatu berriro.',
-  'dl.engine': 'Deskargatzailea (yt-dlp)',
-  'dl.engineHint':
-    'YouTube maiz aldatzen da. Aplikazioak astero eguneratzen du deskargatzailea bere kabuz; zerbaitek funtzionatzeari uzten badio, eguneratu hemen.',
-  'dl.engineError': 'Deskargatzaileak ezin izan du abiatu. Saiatu eguneratzen Internetekin.',
-  'dl.engineUpdate': 'Eguneratu',
-  'dl.engineUpdating': 'Eguneratzen…',
-  'dl.engineUpdated': 'Deskargatzailea {version} bertsiora eguneratuta',
-  'dl.engineCurrent': 'Deskargatzailea eguneratuta dago jada',
-  'dl.engineUpdateFailed': 'Ezin izan da deskargatzailea eguneratu. Begiratu konexioa.',
   'send.title': 'Bidali mugikorrera',
   'send.introTitle': 'Aukeratu musika hemen eta zure mugikorrak deskargatuko du',
   'send.introText':
@@ -347,41 +277,7 @@ export const eu: Messages = {
   'send.detailPartial': '{ok} deskargatuta, {failed} errorearekin',
   'send.detailAlready': 'Dena bazenuen',
   'send.pickedUp': 'Ordenagailutik bidalitako {count} elementu deskargatzen',
-  'dl.queued.one': 'Abesti 1 gehituta deskarga-ilarara',
-  'dl.allDone.one': 'Eginda: abesti berri 1 zure liburutegian',
-  'dl.songsCount.one': 'Abesti 1',
-  'dl.downloadAll.one': 'Deskargatu abesti 1',
   'send.pickedUp.one': 'Ordenagailutik bidalitako elementu 1 deskargatzen',
-  'dl.st.preparing': 'Deskargatzailea prestatzen… (lehen aldian luzeago)',
-  'dl.notifText.one': '{title} · 1 gehiago ilaran',
-  'dl.notifTextLast': '{title} · azkena',
-  'dl.st.downloaded': 'Deskargatuta · laster gordeko da zure liburutegian',
-  'dl.st.retrying': 'Konexioak huts egin du gordetzean. Berriro saiatuko da bere kabuz laster',
-  'dl.st.waitingNetwork': 'Estaldura zain',
-  'dl.waitingNetwork':
-    'Ez dago konexiorik. Deskargak geldituta daude eta bere kabuz jarraituko dute estaldura itzultzean. Ez duzu ezer egin beharrik.',
-  'dl.resumed': 'Konexioa itzuli da: deskargek aurrera jarraitzen dute',
-  'dl.closeOk':
-    'Aplikazioa itxi dezakezu: abestiek jaisten jarraituko dute. Berriro irekitzean gordeko dira zure liburutegian.',
-  'dl.savedAfterClose':
-    'Aplikazioa itxita zegoela deskargatutako {count} abesti zure liburutegian daude jada',
-  'dl.savedAfterClose.one':
-    'Aplikazioa itxita zegoela deskargatutako abesti 1 zure liburutegian dago jada',
-  'dl.notifWaiting': 'Konexiorik gabe · bere kabuz jarraituko du estaldura itzultzean',
-  'dl.notifOpenToSave': '{count} abesti deskargatuta. Ireki Aske Stream gordetzeko',
-  'dl.notifPaused': 'Deskargak pausan. Ireki Aske Stream jarraitzeko',
-  'dl.notifSavingTitle': 'Gordetzen {done}/{total}',
-  'dl.notifDone': '{count} abesti gorde dira zure liburutegian',
-  'dl.notifDone.one': 'Abesti 1 gorde da zure liburutegian',
-  'dl.notifDoneSomeFailed':
-    'Gordeta: {count}. Ezin izan dira deskargatu: {failed}. Ireki Aske Stream berriro saiatzeko',
-  'dl.notifOpenToSave.one': 'Abesti 1 deskargatuta. Ireki Aske Stream gordetzeko',
-  'dl.batteryText':
-    'Pantaila itzalita deskargek jarraitzeko, Androidek aplikazioari atzeko planoan funtzionatzen utzi behar dio. Sakatu «Baimendu» eta onartu.',
-  'dl.batteryButton': 'Baimendu',
-  'dl.playlistSlow': 'YouTubek gehiegi behar du erantzuteko. Saiatu berriro geroago.',
-  'dl.playlistPartial':
-    'Abesti guztietatik {count} bakarrik irakurri ahal izan ditugu ({total} dira). Hauek orain deskarga ditzakezu eta gainerakoak geroago saiatu.',
   'storage.title': 'Biltegiratzea',
   'storage.cloud': 'Zure Cloudflare',
   'storage.ofLimit': '{used} / {limit}',
@@ -400,10 +296,6 @@ export const eu: Messages = {
   'storage.phoneFree': 'Mugikorreko leku librea',
   'storage.browserFree': 'Nabigatzaileak aplikazioari uzten dion lekua',
   'storage.fitsSongs': '{count} abesti inguru sartzen dira',
-  'dl.err.cloudFull':
-    'Zure Cloudflare beteta dago (10 GB doan). Ezabatu abestiak lekua egiteko; begiratu Ezarpenak → Nire musika eta gailuak → Biltegiratzea.',
-  'dl.err.phoneFull': 'Ez dago lekurik mugikorrean. Askatu lekua eta saiatu berriro.',
-  'dl.cloudUsed': 'Zure Cloudflaren erabilita: {used} / {limit} doan',
   'storage.freeOf': '{free} libre / {total}',
   'help.title': 'Laguntza',
   'help.subtitle': 'Ohiko zalantzei erantzun laburrak. Bilatu edo aukeratu gai bat.',
@@ -700,12 +592,6 @@ export const eu: Messages = {
     'Igo zure Google Drive-ra gailu honetan dituzun abestiak (MP3, M4A, FLAC, OGG…).',
   'library.emptyDrive':
     'Sakatu «Inportatu fitxategiak» dituzun abestiak igotzeko, edo erabili Android aplikazioko «Deskargatu» YouTuben bilatzeko. Dena zure Google Drive-n gordetzen da.',
-  'dl.whereDrive':
-    'Abestiak zure Google Drive-n gordetzen dira («Aske Stream» karpetan), horrela ordenagailuan ere badituzu.',
-  'dl.err.driveFull':
-    'Zure Google Drive beteta dago. Egin lekua Drive-n (edo Gmail-en edo Google Argazkiak-en, 15 GB horiek partekatzen baitituzte) eta saiatu berriro.',
-  'dl.err.driveAuth':
-    'Google-k sarbidea berriro baieztatzeko eskatzen du. Sakatu goiko «Berriro konektatu» eta gero «Saiatu berriro».',
   'drive.reconnectText':
     'Zure Google Drive erabiltzen jarraitzeko, Google-k zu zarela baieztatzeko eskatzen du.',
   'drive.reconnect': 'Berriro konektatu',
@@ -801,6 +687,7 @@ export const eu: Messages = {
   ...podcastsEu,
   ...playbackEu,
   ...libraryScopeEu,
+  ...dlEu,
   ...downloadsEu,
   ...jamRemoteEu,
   ...groupListEu,

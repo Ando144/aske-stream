@@ -46,117 +46,139 @@ const NETWORK_WAIT_MS = 10 * 60_000;
 
 type Phase = 'off' | 'watch' | 'wait' | 'offline' | 'failed';
 
-export function createRadioRecovery(deps: RecoveryDeps) {
-  let key: string | null = null;
-  let phase: Phase = 'off';
-  let outage: Outage = freshOutage;
+/** One station being kept alive. */
+interface Run {
+  key: string | null;
+  phase: Phase;
+  outage: Outage;
   /** Shown as reconnecting. */
-  let holding = false;
+  holding: boolean;
   /** `wait`: when to retry. `offline`: since when. */
-  let mark = 0;
-  let last = { time: 0, at: 0 };
-  let stopTimer: (() => void) | null = null;
+  mark: number;
+  last: { time: number; at: number };
+  stopTimer: (() => void) | null;
+}
 
-  const restartStallClock = () => {
-    last = { time: deps.sample().currentTime, at: deps.now() };
-  };
+function restartStallClock(run: Run, deps: RecoveryDeps) {
+  run.last = { time: deps.sample().currentTime, at: deps.now() };
+}
 
-  function settle(next: Phase, status: RadioLiveState['status'], fault: RadioFault | null = null) {
-    phase = next;
-    holding = status === 'reconnecting' || status === 'waitingNetwork';
-    if (next === 'off' || next === 'failed') {
-      stopTimer?.();
-      stopTimer = null;
-    }
-    deps.report(key, status, fault);
+function settle(
+  run: Run,
+  deps: RecoveryDeps,
+  next: Phase,
+  status: RadioLiveState['status'],
+  fault: RadioFault | null = null,
+) {
+  run.phase = next;
+  run.holding = status === 'reconnecting' || status === 'waitingNetwork';
+  if (next === 'off' || next === 'failed') {
+    run.stopTimer?.();
+    run.stopTimer = null;
   }
+  deps.report(run.key, status, fault);
+}
 
-  function fail(fault: RadioFault) {
-    settle('failed', 'failed', fault);
-    deps.halt();
-  }
+function fail(run: Run, deps: RecoveryDeps, fault: RadioFault) {
+  settle(run, deps, 'failed', 'failed', fault);
+  deps.halt();
+}
 
-  function waitForNetwork() {
-    mark = deps.now();
-    deps.hold();
-    settle('offline', 'waitingNetwork');
-  }
+function waitForNetwork(run: Run, deps: RecoveryDeps) {
+  run.mark = deps.now();
+  deps.hold();
+  settle(run, deps, 'offline', 'waitingNetwork');
+}
 
-  function error() {
-    if (phase !== 'watch' || !deps.wanted()) return;
-    if (!deps.online()) return waitForNetwork();
-    if (deps.tryHttp()) return restartStallClock();
-    if (!outage.heard && deps.httpOnly()) return fail('httpOnly');
-    const result = failed(outage, deps.now());
-    outage = result.outage;
-    if ('fault' in result.step) return fail(result.step.fault);
-    mark = deps.now() + result.step.retryInMs;
-    deps.hold();
-    settle('wait', 'reconnecting');
-  }
+function handleError(run: Run, deps: RecoveryDeps) {
+  if (run.phase !== 'watch' || !deps.wanted()) return;
+  if (!deps.online()) return waitForNetwork(run, deps);
+  if (deps.tryHttp()) return restartStallClock(run, deps);
+  if (!run.outage.heard && deps.httpOnly()) return fail(run, deps, 'httpOnly');
+  const result = failed(run.outage, deps.now());
+  run.outage = result.outage;
+  if ('fault' in result.step) return fail(run, deps, result.step.fault);
+  run.mark = deps.now() + result.step.retryInMs;
+  deps.hold();
+  settle(run, deps, 'wait', 'reconnecting');
+}
 
-  function retry() {
-    if (!deps.online()) return waitForNetwork();
-    phase = 'watch';
-    restartStallClock();
-    deps.reconnect();
-  }
+function retry(run: Run, deps: RecoveryDeps) {
+  if (!deps.online()) return waitForNetwork(run, deps);
+  run.phase = 'watch';
+  restartStallClock(run, deps);
+  deps.reconnect();
+}
 
-  function watchProgress() {
-    const { currentTime, paused } = deps.sample();
-    const now = deps.now();
-    if (currentTime > last.time && !paused) {
-      outage = progressed(outage, now);
-      last = { time: currentTime, at: now };
-    } else if (currentTime < last.time || !deps.wanted()) {
-      last = { time: currentTime, at: now };
-    } else if (now - last.at >= (outage.heard ? STALL_MS : FIRST_STALL_MS)) {
-      error();
-    }
+function watchProgress(run: Run, deps: RecoveryDeps) {
+  const { currentTime, paused } = deps.sample();
+  const now = deps.now();
+  if (currentTime > run.last.time && !paused) {
+    run.outage = progressed(run.outage, now);
+    run.last = { time: currentTime, at: now };
+  } else if (currentTime < run.last.time || !deps.wanted()) {
+    run.last = { time: currentTime, at: now };
+  } else if (now - run.last.at >= (run.outage.heard ? STALL_MS : FIRST_STALL_MS)) {
+    handleError(run, deps);
   }
+}
 
-  function tick() {
-    if (phase === 'watch') return watchProgress();
-    if (phase !== 'wait' && phase !== 'offline') return;
-    if (!deps.wanted() || deps.cutWatched()) return settle('off', 'ok');
-    const now = deps.now();
-    if (phase === 'wait') {
-      if (now >= mark) retry();
-    } else if (deps.online()) {
-      outage = waited(outage, now - mark);
-      mark = now + TICK_MS;
-      settle('wait', 'reconnecting');
-    } else if (now - mark >= NETWORK_WAIT_MS) {
-      fail('offline');
-    }
+function tick(run: Run, deps: RecoveryDeps) {
+  if (run.phase === 'watch') return watchProgress(run, deps);
+  if (run.phase !== 'wait' && run.phase !== 'offline') return;
+  if (!deps.wanted() || deps.cutWatched()) return settle(run, deps, 'off', 'ok');
+  const now = deps.now();
+  if (run.phase === 'wait') {
+    if (now >= run.mark) retry(run, deps);
+  } else if (deps.online()) {
+    run.outage = waited(run.outage, now - run.mark);
+    run.mark = now + TICK_MS;
+    settle(run, deps, 'wait', 'reconnecting');
+  } else if (now - run.mark >= NETWORK_WAIT_MS) {
+    fail(run, deps, 'offline');
   }
+}
+
+const newRun = (): Run => ({
+  key: null,
+  phase: 'off',
+  outage: freshOutage,
+  holding: false,
+  mark: 0,
+  last: { time: 0, at: 0 },
+  stopTimer: null,
+});
+
+export function createRadioRecovery(deps: RecoveryDeps) {
+  const run = newRun();
 
   const cancel = () => {
-    if (phase !== 'off') settle('off', 'ok');
+    if (run.phase !== 'off') settle(run, deps, 'off', 'ok');
+  };
+  /** The user put station `next` on. */
+  const begin = (next: string) => {
+    run.key = next;
+    run.outage = freshOutage;
+    restartStallClock(run, deps);
+    run.stopTimer ??= deps.every(() => tick(run, deps), TICK_MS);
+    settle(run, deps, 'watch', 'ok');
   };
 
   return {
-    error,
+    begin,
     cancel,
+    error: () => handleError(run, deps),
     /** Retrying or waiting for the network. */
-    active: () => holding,
-    /** The user put station `next` on. */
-    begin(next: string) {
-      key = next;
-      outage = freshOutage;
-      restartStallClock();
-      stopTimer ??= deps.every(tick, TICK_MS);
-      settle('watch', 'ok');
-    },
+    active: () => run.holding,
     sounded() {
-      if (phase === 'off' || phase === 'failed') return;
-      outage = progressed(outage, deps.now());
-      restartStallClock();
-      settle('watch', 'ok');
+      if (run.phase === 'off' || run.phase === 'failed') return;
+      run.outage = progressed(run.outage, deps.now());
+      restartStallClock(run, deps);
+      settle(run, deps, 'watch', 'ok');
     },
     /** The user paused: no more retries. */
     stop() {
-      if (!holding) return;
+      if (!run.holding) return;
       cancel();
       deps.halt();
     },

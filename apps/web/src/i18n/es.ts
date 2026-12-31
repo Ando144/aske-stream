@@ -22,6 +22,7 @@ import { groupsEs } from './groups';
 import { podcastsEs } from './podcasts';
 import { playbackEs } from './playback';
 import { libraryScopeEs } from './libraryScope';
+import { dlEs } from './dl';
 import { downloadsEs } from './downloads';
 import { jamRemoteEs } from './jamRemote';
 import { groupListEs } from './groupList';
@@ -248,77 +249,6 @@ export const es: Messages = {
   'nav.download': 'Descargar',
   'settings.offline': 'Música sin conexión',
   'settings.offlineHint': 'Cuánta música se guarda en este móvil para escucharla sin internet',
-  'dl.title': 'Descargar',
-  'dl.introTitle': 'Busca y descarga música de YouTube',
-  'dl.introText':
-    'Escribe el nombre de una canción, un grupo o una playlist, o pega un enlace de YouTube o YouTube Music. Pulsa el botón de descargar y la canción se guarda en tu biblioteca. Puedes salir de la app mientras se descarga: verás el progreso en las notificaciones. La primera vez, Android te pedirá permiso para mostrar notificaciones: sirve para ver cómo van las descargas.',
-  'dl.legal': 'Descarga solo música para tu uso personal y respeta los derechos de los artistas.',
-  'dl.searchPlaceholder': 'Canción, artista, playlist o enlace',
-  'dl.kind.songs': 'Canciones',
-  'dl.kind.videos': 'Vídeos',
-  'dl.kind.playlists': 'Playlists',
-  'dl.searching': 'Buscando…',
-  'dl.searchFailed': 'No se pudo buscar ahora. Prueba otra vez o pega un enlace de YouTube.',
-  'dl.noResults': 'No hay resultados. Prueba con otras palabras.',
-  'dl.songsCount': '{count} canciones',
-  'dl.inLibrary': 'Ya la tienes',
-  'dl.inQueue': 'En cola',
-  'dl.download': 'Descargar',
-  'dl.openPlaylist': 'Ver playlist',
-  'dl.linkSong': 'Canción de YouTube',
-  'dl.linkPlaylist': 'Playlist de YouTube',
-  'dl.linkInvalid': 'Este enlace no es de una canción ni de una playlist.',
-  'dl.linkFailed': 'No se pudo leer ese enlace. Comprueba que la playlist es pública.',
-  'dl.nothingNew': 'Ya tienes todas esas canciones o ya están en la cola.',
-  'dl.alreadyHad': '{count} ya las tenías: están en la playlist, no se descargan otra vez',
-  'dl.alreadyHad.one': '1 ya la tenías: está en la playlist, no se descarga otra vez',
-  'dl.playlistExists': 'Ya tienes una playlist llamada «{name}». ¿Qué hacemos?',
-  'dl.playlistMerge': 'Juntarlas: añadir las canciones a la que ya tienes',
-  'dl.playlistNew': 'Crear otra: «{name}»',
-  'dl.playlistFailed': 'No se pudo leer la playlist. Puede ser privada.',
-  'dl.makePlaylist': 'Crear también la playlist «{name}» en tu biblioteca',
-  'dl.downloadAll': 'Descargar {count} canciones',
-  'dl.whereDevice': 'Las canciones se guardan en este móvil. Ocupan unos 4 MB cada una.',
-  'dl.whereCloud':
-    'Las canciones se suben a tu Cloudflare, así también las tienes en el ordenador.',
-  'dl.keepOffline': 'Guardar también una copia en este móvil para escucharlas sin internet',
-  'dl.queueTitle': 'Descargando · faltan {count}',
-  'dl.failedTitle': 'No se pudieron descargar',
-  'dl.finishedTitle': 'Terminadas ({count})',
-  'dl.retry': 'Reintentar',
-  'dl.retryAll': 'Reintentar todas',
-  'dl.cancelAll': 'Cancelar todo',
-  'dl.clearList': 'Vaciar lista',
-  'dl.queued': '{count} añadidas a la cola de descargas',
-  'dl.allDone': 'Listo: {count} canciones nuevas en tu biblioteca',
-  'dl.notifTitle': 'Descargando {done} de {total}',
-  'dl.notifText': '{title} · quedan {count} en la cola',
-  'dl.st.queued': 'En cola',
-  'dl.st.downloading': 'Descargando… {percent} %',
-  'dl.st.saving': 'Guardando en tu biblioteca…',
-  'dl.st.done': 'En tu biblioteca',
-  'dl.st.skipped': 'Ya la tenías',
-  'dl.st.canceled': 'Cancelada',
-  'dl.err.bot':
-    'YouTube ha pedido comprobar que no eres un robot. Espera un rato, actualiza el descargador (abajo) y vuelve a intentarlo.',
-  'dl.err.unavailable': 'Este vídeo ya no está disponible o es privado.',
-  'dl.err.age':
-    'YouTube pide iniciar sesión para este vídeo (restricción de edad). No se puede descargar.',
-  'dl.err.blocked': 'Este vídeo está bloqueado en tu país o por derechos de autor.',
-  'dl.err.network':
-    'No se pudo descargar por falta de conexión, ni tras varios intentos. Pulsa «Reintentar» cuando tengas buena cobertura.',
-  'dl.err.tooBig': 'El archivo es demasiado grande (más de 95 MB).',
-  'dl.err.generic':
-    'Algo falló al descargar. Actualiza el descargador (abajo) y vuelve a intentarlo.',
-  'dl.engine': 'Descargador (yt-dlp)',
-  'dl.engineHint':
-    'YouTube cambia a menudo. La app actualiza el descargador sola cada semana; si algo deja de funcionar, actualízalo aquí.',
-  'dl.engineError': 'El descargador no ha podido arrancar. Prueba a actualizarlo con internet.',
-  'dl.engineUpdate': 'Actualizar',
-  'dl.engineUpdating': 'Actualizando…',
-  'dl.engineUpdated': 'Descargador actualizado a la versión {version}',
-  'dl.engineCurrent': 'El descargador ya está en la última versión',
-  'dl.engineUpdateFailed': 'No se pudo actualizar el descargador. Comprueba la conexión.',
   'send.title': 'Enviar al móvil',
   'send.introTitle': 'Elige música aquí y la descarga tu móvil',
   'send.introText':
@@ -346,41 +276,7 @@ export const es: Messages = {
   'send.detailPartial': '{ok} descargadas, {failed} con error',
   'send.detailAlready': 'Ya lo tenías todo',
   'send.pickedUp': 'Descargando {count} envíos del ordenador',
-  'dl.queued.one': '1 canción añadida a la cola de descargas',
-  'dl.allDone.one': 'Listo: 1 canción nueva en tu biblioteca',
-  'dl.songsCount.one': '1 canción',
-  'dl.downloadAll.one': 'Descargar 1 canción',
   'send.pickedUp.one': 'Descargando 1 envío del ordenador',
-  'dl.st.preparing': 'Preparando el descargador… (la primera vez tarda un poco)',
-  'dl.notifText.one': '{title} · queda 1 en la cola',
-  'dl.notifTextLast': '{title} · es la última',
-  'dl.st.downloaded': 'Descargada · se guardará en tu biblioteca enseguida',
-  'dl.st.retrying': 'La conexión falló al guardar. Lo intentará de nuevo sola en un momento',
-  'dl.st.waitingNetwork': 'Esperando cobertura',
-  'dl.waitingNetwork':
-    'No hay conexión. Las descargas están en pausa y seguirán solas cuando vuelva la cobertura. No hace falta que hagas nada.',
-  'dl.resumed': 'Ha vuelto la conexión: las descargas siguen',
-  'dl.closeOk':
-    'Puedes cerrar la app: las canciones seguirán bajando. Se guardarán en tu biblioteca cuando vuelvas a abrirla.',
-  'dl.savedAfterClose':
-    '{count} canciones descargadas mientras la app estaba cerrada ya están en tu biblioteca',
-  'dl.savedAfterClose.one':
-    '1 canción descargada mientras la app estaba cerrada ya está en tu biblioteca',
-  'dl.notifWaiting': 'Sin conexión · seguirá sola cuando vuelva la cobertura',
-  'dl.notifOpenToSave': '{count} canciones descargadas. Abre Aske Stream para guardarlas',
-  'dl.notifPaused': 'Descargas en pausa. Abre Aske Stream para seguir',
-  'dl.notifSavingTitle': 'Guardando {done} de {total}',
-  'dl.notifDone': '{count} canciones guardadas en tu biblioteca',
-  'dl.notifDone.one': '1 canción guardada en tu biblioteca',
-  'dl.notifDoneSomeFailed':
-    'Guardadas: {count}. No se pudieron bajar: {failed}. Abre Aske Stream para reintentarlas',
-  'dl.notifOpenToSave.one': '1 canción descargada. Abre Aske Stream para guardarla',
-  'dl.batteryText':
-    'Para que las descargas sigan con la pantalla apagada, Android tiene que dejar a la app funcionar en segundo plano. Pulsa «Permitir» y acepta.',
-  'dl.batteryButton': 'Permitir',
-  'dl.playlistSlow': 'YouTube tarda demasiado en responder. Inténtalo de nuevo en un rato.',
-  'dl.playlistPartial':
-    'Solo hemos podido leer {count} de {total} canciones. Puedes descargar estas ahora y volver a intentarlo luego para el resto.',
   'storage.title': 'Almacenamiento',
   'storage.cloud': 'Tu Cloudflare',
   'storage.ofLimit': '{used} de {limit}',
@@ -399,10 +295,6 @@ export const es: Messages = {
   'storage.phoneFree': 'Espacio libre en el móvil',
   'storage.browserFree': 'Espacio que el navegador deja a la app',
   'storage.fitsSongs': 'Caben unas {count} canciones',
-  'dl.err.cloudFull':
-    'Tu Cloudflare está lleno (10 GB gratis). Borra canciones para hacer sitio; mira Ajustes → Mi música y dispositivos → Almacenamiento.',
-  'dl.err.phoneFull': 'No queda espacio en el móvil. Libera espacio y vuelve a intentarlo.',
-  'dl.cloudUsed': 'Usado en tu Cloudflare: {used} de {limit} gratis',
   'storage.freeOf': '{free} libres de {total}',
   'help.title': 'Ayuda',
   'help.subtitle': 'Respuestas cortas a las dudas más comunes. Busca o elige un tema.',
@@ -698,12 +590,6 @@ export const es: Messages = {
     'Sube a tu Google Drive canciones que ya tengas en este dispositivo (MP3, M4A, FLAC, OGG…).',
   'library.emptyDrive':
     'Pulsa «Importar archivos» para subir canciones que ya tengas, o usa «Descargar» en la app de Android para buscarlas en YouTube. Todo se guarda en tu Google Drive.',
-  'dl.whereDrive':
-    'Las canciones se guardan en tu Google Drive (carpeta «Aske Stream»), así también las tienes en el ordenador.',
-  'dl.err.driveFull':
-    'Tu Google Drive está lleno. Libera espacio en Drive (o en Gmail o Google Fotos, que comparten esos 15 GB) y vuelve a intentarlo.',
-  'dl.err.driveAuth':
-    'Google pide que vuelvas a confirmar el acceso. Pulsa «Volver a conectar» arriba y luego «Reintentar».',
   'drive.reconnectText':
     'Para seguir usando tu Google Drive, Google pide que confirmes que eres tú.',
   'drive.reconnect': 'Volver a conectar',
@@ -801,6 +687,7 @@ export const es: Messages = {
   ...podcastsEs,
   ...playbackEs,
   ...libraryScopeEs,
+  ...dlEs,
   ...downloadsEs,
   ...jamRemoteEs,
   ...groupListEs,

@@ -22,8 +22,3 @@ export function readyRecap(playMonths: string[], now: number): ReadyRecap | null
   if (!playMonths.includes(monthKey)) return null;
   return { kind: 'month', key: `m:${monthKey}`, year, month };
 }
-
-/** The year is over and has plays. No limit on how old it is. */
-export function yearAvailable(year: number, playMonths: string[], now: number): boolean {
-  return new Date(now).getFullYear() > year && hasYear(year, playMonths);
-}

@@ -164,7 +164,23 @@ function TagChips({
   );
 }
 
-function Results({ search }: { search: ReturnType<typeof useCatalogSearch> }) {
+type Search = ReturnType<typeof useCatalogSearch>;
+
+function LikeButton({ station, liked }: { station: Search['results'][number]; liked: boolean }) {
+  const t = useT();
+  return (
+    <button
+      className={`icon-btn${liked ? ' on' : ''}`}
+      onClick={() => void useRadio.getState().toggleCatalogLike(station)}
+      aria-label={liked ? t('radio.unlike') : t('radio.like')}
+      aria-pressed={liked}
+    >
+      <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
+    </button>
+  );
+}
+
+function Results({ search }: { search: Search }) {
   const t = useT();
   const saved = useRadio((s) => s.stations);
   const playingKey = usePlayer((s) => (s.mode === 'radio' ? s.station?.key : undefined));
@@ -174,26 +190,16 @@ function Results({ search }: { search: ReturnType<typeof useCatalogSearch> }) {
   return (
     <>
       <div className="radio-rows">
-        {results.map((st, i) => {
-          const liked = likedUuids.has(st.rbUuid);
-          return (
-            <StationRow
-              key={st.rbUuid}
-              item={items[i]!}
-              playing={playingKey === st.rbUuid}
-              onPlay={() => usePlayer.getState().playStation(items[i]!, items)}
-            >
-              <button
-                className={`icon-btn${liked ? ' on' : ''}`}
-                onClick={() => void useRadio.getState().toggleCatalogLike(st)}
-                aria-label={liked ? t('radio.unlike') : t('radio.like')}
-                aria-pressed={liked}
-              >
-                <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
-              </button>
-            </StationRow>
-          );
-        })}
+        {results.map((st, i) => (
+          <StationRow
+            key={st.rbUuid}
+            item={items[i]!}
+            playing={playingKey === st.rbUuid}
+            onPlay={() => usePlayer.getState().playStation(items[i]!, items)}
+          >
+            <LikeButton station={st} liked={likedUuids.has(st.rbUuid)} />
+          </StationRow>
+        ))}
       </div>
       {loading && (
         <div className="empty">

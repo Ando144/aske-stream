@@ -1,7 +1,21 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useT } from '../../i18n';
 import { useRadio } from '../../stores/radio';
 import { Sheet } from '../Sheet';
+
+function Actions({ disabled, onClose }: { disabled: boolean; onClose: () => void }) {
+  const t = useT();
+  return (
+    <div className="dialog-actions">
+      <button type="button" className="btn" onClick={onClose}>
+        {t('common.cancel')}
+      </button>
+      <button type="submit" className="btn primary" disabled={disabled}>
+        {t('common.save')}
+      </button>
+    </div>
+  );
+}
 
 export function AddStationSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -10,18 +24,18 @@ export function AddStationSheet({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const valid = name.trim() && /^https?:\/\/\S+$/.test(url.trim());
 
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!valid) return;
+    setBusy(true);
+    const ok = await useRadio.getState().addCustom(name.trim(), url.trim());
+    setBusy(false);
+    if (ok) onClose();
+  }
+
   return (
     <Sheet className="dialog" label={t('radio.addCustom')} onClose={onClose}>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!valid) return;
-          setBusy(true);
-          const ok = await useRadio.getState().addCustom(name.trim(), url.trim());
-          setBusy(false);
-          if (ok) onClose();
-        }}
-      >
+      <form onSubmit={(e) => void save(e)}>
         <h2>{t('radio.addCustom')}</h2>
         <label className="small muted" htmlFor="st-name">
           {t('radio.customName')}
@@ -46,14 +60,7 @@ export function AddStationSheet({ onClose }: { onClose: () => void }) {
           onChange={(e) => setUrl(e.target.value)}
         />
         <p className="faint small">{t('radio.customUrlHint')}</p>
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button type="submit" className="btn primary" disabled={!valid || busy}>
-            {t('common.save')}
-          </button>
-        </div>
+        <Actions disabled={!valid || busy} onClose={onClose} />
       </form>
     </Sheet>
   );

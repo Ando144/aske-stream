@@ -12,6 +12,13 @@ const VISIBLE_GAP_MS = 30_000;
 const HIDDEN_GAP_MS = 60_000;
 const MAX_FAILURES = 3;
 
+function readTitle(deps: RadioNowDeps, url: string): ReturnType<RadioNowDeps['read']> {
+  return deps.read(url).catch((err: unknown) => {
+    console.warn('[aske-radio] could not read the title', err);
+    return null;
+  });
+}
+
 export function createRadioNow(deps: RadioNowDeps) {
   let current: { key: string; url: string } | null = null;
   /** Station that does not answer; not asked again until it is put on again. */
@@ -25,17 +32,11 @@ export function createRadioNow(deps: RadioNowDeps) {
     const { key, url } = current!;
     if (deps.dataSaver()) deps.publish(key, null);
     else {
-      const answer = await deps.read(url).catch((err: unknown) => {
-        console.warn('[aske-radio] could not read the title', err);
-        return null;
-      });
+      const answer = await readTitle(deps, url);
       if (mine !== generation) return;
       failures = answer ? 0 : failures + 1;
       if (answer) deps.publish(key, answer.title);
-      if (answer?.supported === false || failures >= MAX_FAILURES) {
-        gaveUp = key;
-        return;
-      }
+      if (answer?.supported === false || failures >= MAX_FAILURES) return void (gaveUp = key);
     }
     timer = setTimeout(() => void poll(mine), deps.hidden() ? HIDDEN_GAP_MS : VISIBLE_GAP_MS);
   }
