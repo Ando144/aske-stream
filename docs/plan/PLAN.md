@@ -1,6 +1,6 @@
 # PLAN: Ajustes por categorías, avisos, estadísticas, Recap para compartir y radio nueva (fase 23, v0.27.0)
 
-Fecha: 2026-12-30 · Estado: EN CURSO
+Fecha: 2026-12-30 · Estado: COMPLETADO
 
 ## Objetivo
 
@@ -677,7 +677,7 @@ export function prepareDeck(deck: StoryDeck): Promise<void>;
   - [ ] Pasan todos los adaptados, y `v20`, `v24`, `v27` y `v28`. Si alguno ya fallaba antes, demostrarlo.
 - Verificación: cada guion con el build que indica el README, como mucho dos a la vez
 
-### T16 · Navegador: tests nuevos · Grupo H · Estado: PENDIENTE
+### T16 · Navegador: tests nuevos · Grupo H · Estado: HECHA
 
 - Archivos (exclusivos): `apps/web/test/browser/{v29_settings_notices,v30_recap,v31_radio}.py`,
   `apps/web/test/browser/README.md`, `docs/testing.md`
@@ -692,7 +692,7 @@ export function prepareDeck(deck: StoryDeck): Promise<void>;
   - Buscar textos cortados en los tres idiomas a 360 px con letra grande. Al acabar, reconstruir el `dist` normal.
 - TDD: no
 - Criterios de aceptación:
-  - [ ] Los tres pasan y sus capturas se han mirado una a una, sobre todo póster, historias y radio.
+  - [x] Los tres pasan y sus capturas se han mirado una a una, sobre todo póster, historias y radio.
 - Verificación: `npm run build -w @aske/web -- --mode fakenative` y los tres guiones
 
 ## Verificación final (la ejecuta el revisor)

@@ -6,9 +6,10 @@ recents, the name and photo of a station of your own, that a cut comes back by i
 why it does not with "Try again", and the title the station sends. The screens are also looked at in
 es, en and eu at 360 px with large text.
 
-Needs the fakenative build and ffmpeg (see README.md); `--web` checks the stations that a browser
-blocks (http:// from an https:// page), with the normal build. Radio Browser is answered by this test:
-nothing leaves the machine. The checks can run on their own: `python v31_radio.py home cuts`.
+Needs the fakenative build and ffmpeg (see README.md). The stations speak http://, as many do, so the
+CSP of the web is off: the APK does not have it either. `--web` keeps it and checks, with the normal
+build, the stations that a browser blocks (http:// from an https:// page). Radio Browser is answered by
+this test: nothing leaves the machine. The checks can run on their own: `python v31_radio.py home cuts`.
 """
 
 import os
@@ -44,10 +45,10 @@ STATIONS = [
 
 
 def tone():
-    """A minute of music that the server repeats for ever."""
-    command = ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=330:duration=60"]
-    command += ["-c:a", "libmp3lame", "-b:a", "64k", "-write_xing", "0", "-id3v2_version", "0"]
-    return subprocess.run([*command, "-f", "mp3", "-"], check=True, capture_output=True).stdout
+    """Ten minutes of music, more than any check listens. Ogg: Chromium does not start this as live MP3."""
+    command = ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=330:duration=600"]
+    command += ["-c:a", "libopus", "-b:a", "64k", "-vbr", "off", "-f", "ogg", "-"]
+    return subprocess.run(command, check=True, capture_output=True).stdout
 
 
 class Stations:
@@ -78,13 +79,12 @@ class Stations:
             return request.send_error(503)
         mine, at = self.generation, 0
         request.send_response(200)
-        request.send_header("content-type", "audio/mpeg")
+        request.send_header("content-type", "audio/ogg")
         request.end_headers()
         piece = BYTES_PER_SECOND // 4
         try:
             while mine == self.generation:
-                start = at % (len(self.music) - piece)
-                request.wfile.write(self.music[start : start + piece])
+                request.wfile.write(self.music[at : at + piece])
                 at += piece
                 # A few seconds at once, as stations do, and then as it sounds.
                 time.sleep(0.25 if at > BYTES_PER_SECOND * 3 else 0)
@@ -104,7 +104,7 @@ def catalog_station(index):
     return {
         "stationuuid": f"uuid-{index}", "name": name, "url": f"http://{SERVER.host}/{index}",
         "url_resolved": "", "homepage": "", "favicon": favicon, "countrycode": "ES", "tags": tags,
-        "codec": "MP3", "bitrate": 64, "hls": 0, "votes": 9, "clickcount": 9, "lastcheckok": 1,
+        "codec": "OGG", "bitrate": 64, "hls": 0, "votes": 9, "clickcount": 9, "lastcheckok": 1,
     }
 
 
@@ -150,7 +150,7 @@ class Air(Web):
 def open_app(browser, extra=""):
     SERVER.refuse = False
     net = Air()
-    context = new_context(browser, net, init_script(extra=extra))
+    context = new_context(browser, net, init_script(extra=extra), bypass_csp=True)
     page, errors = new_page(context)
     onboard(page)
     go(page, "/radio")
@@ -204,6 +204,16 @@ def hurry(page, seconds, until):
     assert until(), f"not after {seconds} s"
 
 
+def comes_back(page):
+    """Slower than `hurry`: a connection that does not sound in 12 s of the clock is given up."""
+    for _ in range(12):
+        page.clock.run_for(5000)
+        page.wait_for_timeout(500)
+        if msg("radioLive.reconnecting") not in subtitle(page).inner_text():
+            return
+    raise AssertionError("it did not come back in a minute")
+
+
 def failed(page):
     return fault(page).count() == 1
 
@@ -216,7 +226,7 @@ def retry(page, index):
     expect(fault(page)).to_have_count(0)
     wait_for(page, lambda: len(SERVER.asked) > asked, "a new connection")
     expect(subtitle(page)).to_contain_text(STATIONS[index][0])
-    expect(subtitle(page).get_by_role("button", name=msg("player.pause"))).to_be_visible()
+    expect(subtitle(page).get_by_role("button", name=msg("common.pause"))).to_be_visible()
 
 
 # ---------------- Checks ----------------
@@ -329,13 +339,13 @@ def run_cuts(browser):
     shot(page, OUT, "reconnecting")
     expect(fault(page)).to_have_count(0)
     SERVER.refuse = False
-    hurry(page, 60, lambda: msg("radioLive.reconnecting") not in subtitle(page).inner_text())
+    comes_back(page)
     assert len(SERVER.asked) > asked, "it did not connect again"
     # A pause while it tries ends the attempts.
     page.wait_for_timeout(1000)
     SERVER.cut()
     reconnecting(page)
-    subtitle(page).get_by_role("button", name=msg("player.pause")).click()
+    subtitle(page).get_by_role("button", name=msg("common.pause")).click()
     asked = len(SERVER.asked)
     page.clock.run_for(60000)
     page.wait_for_timeout(300)
@@ -378,7 +388,7 @@ def run_faults(browser):
     reconnecting(page)
     context.set_offline(False)
     SERVER.refuse = False
-    hurry(page, 60, lambda: msg("radioLive.reconnecting") not in subtitle(page).inner_text())
+    comes_back(page)
     expect(fault(page)).to_have_count(0)
     # The notice can be closed.
     SERVER.cut()
@@ -415,7 +425,7 @@ def run_title(browser):
     saver = "first('prefs', { dataSaver: true }); window.__icyTitle = 'Izaro - Paradisu Zinema';"
     # `first` keeps what is already there: this one goes before the usual preferences.
     script = init_script().replace("first('prefs'", saver + "\nfirst('prefs'")
-    context = new_context(browser, Air(), script)
+    context = new_context(browser, Air(), script, bypass_csp=True)
     page, errors = new_page(context)
     onboard(page)
     go(page, "/radio")

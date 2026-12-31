@@ -35,6 +35,9 @@ npm run db:migrate:local
 | `v28_stats_update.py`                   | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v29_settings_notices.py`               | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
 | `v29_settings_notices.py --web`         | `npm run build -w @aske/web` (no `media/` copy)                                             |
+| `v30_recap.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v31_radio.py`                          | `npm run build -w @aske/web -- --mode fakenative` (no `media/` copy)                        |
+| `v31_radio.py --web`                    | `npm run build -w @aske/web` (no `media/` copy)                                             |
 
 `v9_095.py` makes its own test song with `ffmpeg` when `media/song.webm` is missing, and answers
 the Hub and YouTube thumbnails itself, so it needs no network. `v10_096.py` and `v11_097.py` reuse
@@ -102,6 +105,16 @@ data and turning the Recap off deletes what was sent but keeps the history. It s
 old addresses), the home screen cards, the notification permission and a tapped notification. It looks for
 cut texts in the three languages and saves screenshots to `shots/shots29/`. The checks can run on their
 own (`python v29_settings_notices.py settings taps`), at most two processes per server.
+
+`v30_recap.py` checks the Recap with a year of music put in IndexedDB: the charts, the four posters, the
+yearly stories (complete, partial and almost empty), 31 December against 1 January, the song of before
+going on when they close, reduced motion, the shared PNG (1080 × 1920) and that nothing new is sent to
+the Hub. It saves screenshots to `shots/shots30/`.
+
+`v31_radio.py` checks the radio with real streams from a small server of its own (it needs `ffmpeg`):
+home, recents, name and photo of a station, a cut that comes back by itself, each reason why it does not,
+with "Try again", and the title the station sends. With `--web`, a station that the browser blocks. It
+saves screenshots to `shots/shots31/`. Both can run only some checks (`python v31_radio.py cuts`).
 
 `fakedrive.py` is an in-memory Google Drive v3 answered through Playwright request
 interception: the test must keep calling Playwright (`page.wait_for_timeout`, not

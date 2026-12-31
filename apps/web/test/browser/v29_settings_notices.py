@@ -507,13 +507,19 @@ def run_one_card(browser):
     one_card(page, ask_card(page))
     expect(month_card(page)).to_have_count(0)
     context.close()
-    # "See my Recap" opens that month and the card does not come back.
+    # Looking at December keeps the card of November. "See my Recap" opens that month and the card
+    # does not come back.
     context = new_context(browser, Web(), init_script("on"))
     page, more = new_page(context)
     onboard(page)
     home(page)
     seed_november(page)
     page.reload()
+    one_card(page, month_card(page))
+    go(page, "/recap")
+    expect(page.get_by_text(msg("stats.empty"))).to_be_visible()
+    home(page)
+    one_card(page, month_card(page))
     page.get_by_role("button", name=msg("notices.recapOpen")).click()
     wait_for(page, lambda: path_of(page) == "/recap?month=2026-11", "that month")
     home(page)
@@ -557,7 +563,8 @@ def run_permission(browser):
             page.get_by_role("button", name=msg("notices.permissionButton")).click()
             expect(permission_missing(page)).to_have_count(0)
         assert notices(page)["config"]["updates"] is True
-        switch.click(force=True)
+        # By its text: the switch itself can be behind the tab bar, where a forced click taps a tab.
+        page.locator("label[for=notice-updates]").click()
         wait_for(page, lambda: notices(page)["config"]["updates"] is False, "updates off")
         page.goto(BASE + "/")
         expect(page.locator(".tabbar")).to_be_visible()

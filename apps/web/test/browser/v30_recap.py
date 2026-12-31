@@ -22,8 +22,9 @@ from playwright.sync_api import expect
 
 from v9_095 import HERE, player, wait_downloads, wait_for
 from v29_settings_notices import (
-    ALL, LANGUAGES, NARROW, Look, Web, card, go, home, init_script, msg, new_context,
-    new_page, onboard, path_of, play_record, run_checks, seed, set_language, shot,
+    ALL, ENLARGE, LANGUAGES, LARGE, NARROW, SHRINK, Look, Web, card, go, home,
+    init_script, msg, new_context, new_page, onboard, path_of, play_record, run_checks, seed,
+    set_language, shot,
 )
 
 OUT = os.environ.get("SHOTS") or os.path.join(HERE, "shots", "shots30")
@@ -164,6 +165,20 @@ def check_chart(page, key, expected):
     expect(figure.locator(".bar-readout")).to_contain_text(duration(near))
 
 
+def check_ticks(page):
+    """The names under the bars, with the large text, do not touch each other."""
+    page.set_viewport_size(NARROW)
+    page.evaluate(ENLARGE, LARGE)
+    touching = page.evaluate("""() => [...document.querySelectorAll('.bar-chart')].flatMap((chart) => {
+        const ticks = [...chart.querySelectorAll('.bar-tick')];
+        const box = (tick) => tick.getBoundingClientRect();
+        return ticks.slice(1).filter((tick, i) => box(tick).left < box(ticks[i]).right + 2)
+            .map((tick) => tick.textContent);
+    })""")
+    page.evaluate(SHRINK)
+    assert not touching, f"names that touch the one before: {touching}"
+
+
 def run_charts(browser):
     rows = before_that_year() + year_of_music(2026, NOW)
     context, page, errors, net = open_app(browser, rows)
@@ -202,6 +217,7 @@ def run_charts(browser):
         set_language(page, language, "/recap?year=2026")
         expect(page.locator(".bar-chart")).to_have_count(3)
         look.large(page, f"{language}-charts-year")
+        check_ticks(page)
     net.outside.clear()  # a reload may send what a normal start always sent
     finish(context, errors, net)
     look.check()
@@ -365,10 +381,10 @@ def check_scenes(page, name, words):
 
 
 def settle_and_shoot(page, name):
-    page.keyboard.press("Space")  # paused: every scene is looked at finished
-    page.keyboard.press("Space")
     settle(page)
+    page.keyboard.press("Space")  # paused: a slow screenshot must not reach the next scene
     page.screenshot(path=os.path.join(OUT, f"{name}.png"))
+    page.keyboard.press("Space")
 
 
 def run_stories(browser):
@@ -569,6 +585,7 @@ def run_still(browser):
     assert label(page) == first, "it goes on by itself"
     assert page.evaluate(frame) == before, "something moves"
     step(page)
+    page.clock.run_for(100)  # it is drawn on the next frame
     assert page.evaluate(frame) != before, "the next scene was not drawn"
     finish(context, errors, net)
     print("ok reduced motion: nothing moves and it waits for a tap")

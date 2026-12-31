@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado: 2026-12-30
+Actualizado: 2026-12-31
 
 ## Hecho
 
@@ -10,7 +10,7 @@ Actualizado: 2026-12-30
 
 ## En curso / siguiente
 
-- **v0.27.0, fase 23:** Ajustes por categorías, avisos de versión y de Recap, gráficos, póster, historias anuales y radio nueva (ADR 0016). Programada, **sin commit, publicar ni desplegar**. `v29` (Ajustes y avisos) pasa, también con `--web`, y `npm run test:e2e` pasó antes del último arreglo (ancla del ajuste del tema). Faltan `v30_recap.py` y `v31_radio.py` (T16 del plan, sin empezar), mirar las capturas de `v29`, los tests y el APK de Android, y la revisión final.
+- **v0.27.0, fase 23:** Ajustes por categorías, avisos de versión y de Recap, gráficos, póster, historias anuales y radio nueva (ADR 0016). Plan completado, tests y capturas revisados y revisión final corregida. **Falta publicar y desplegar.** Pendiente de decidir (de la revisión): explicar qué hacer si Android ya no pregunta por los avisos desde la tarjeta; radio que se queda parada si al acabar una llamada aún no hay datos; funciones de más de 50 líneas (`createRadioRecovery`, 116), `i18n/{es,en,eu}.ts` por encima de 800, `yearAvailable` sin uso; `CLAUDE.md` sin `AskeNotices` ni `AskeIcy`.
 - **Probar en un móvil y un coche la 0.27.0** (lista en `docs/android.md`): nada de avisos, compartir imagen, historias, reconexión, título ni Android Auto está probado. Quien tenga la 0.26 no recibirá notificación de la 0.27.
 - **Estadísticas nuevas:** mirar en `/admin` que llegan datos por día de quien acepte el aviso (los gráficos empiezan vacíos).
 - **Mezcla:** medida en Chromium (sin silencios, reproductores a menos de 20 ms); falta escucharla en un móvil. El segundo reproductor se prepara a volumen 0,001: con 0 se desplazaba unos 80 ms. Si hay eco, ajustar tolerancia y duración del relevo (`audio/handover.ts`).
