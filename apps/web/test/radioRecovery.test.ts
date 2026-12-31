@@ -168,6 +168,23 @@ describe('without network', () => {
     expect(s.deps.reconnect).toHaveBeenCalledTimes(1);
   });
 
+  it('waits after another app cut the sound, and connects once there is network', () => {
+    const s = setup();
+    s.recovery.cancel();
+    s.world.online = false;
+    s.recovery.beginOffline('a');
+    expect(s.world).toMatchObject({ key: 'a', status: 'waitingNetwork' });
+    expect(s.recovery.active()).toBe(true);
+    expect(s.deps.halt).not.toHaveBeenCalled();
+    seconds(30);
+    expect(s.deps.reconnect).not.toHaveBeenCalled();
+    s.world.online = true;
+    s.deps.reconnect.mockImplementation(() => s.recovery.error());
+    seconds(60);
+    expect(s.deps.reconnect.mock.calls.length).toBeGreaterThan(2);
+    expect(s.world.status).toBe('reconnecting');
+  });
+
   it('gives up after 10 minutes as offline', () => {
     const s = setup();
     s.world.online = false;

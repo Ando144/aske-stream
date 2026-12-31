@@ -170,6 +170,12 @@ export function createRadioRecovery(deps: RecoveryDeps) {
     error: () => handleError(run, deps),
     /** Retrying or waiting for the network. */
     active: () => run.holding,
+    /** Station `next` has to carry on, but there is no network yet. */
+    beginOffline(next: string) {
+      begin(next);
+      run.outage = { ...freshOutage, heard: true }; // it was sounding: insist as in any cut
+      waitForNetwork(run, deps);
+    },
     sounded() {
       if (run.phase === 'off' || run.phase === 'failed') return;
       run.outage = progressed(run.outage, deps.now());
@@ -319,6 +325,12 @@ export function attachRadio(wiring: RadioWiring) {
       goodUrl = undefined;
       now.forget();
       recovery.begin(key);
+    },
+    /** After another app cut the sound: without network yet, it waits instead of giving up. */
+    resumeAfterCut() {
+      const item = currentStation(wiring.store);
+      if (item && !navigator.onLine) recovery.beginOffline(item.key);
+      else wiring.store.getState().resume();
     },
   };
 }

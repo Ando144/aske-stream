@@ -739,7 +739,7 @@ const cutControls = attachInterruption({
   loadSeq: () => rt.loadSeq,
   userPauseSeq: () => rt.userPauseSeq,
   playingKey: () => playingKey(usePlayer.getState()),
-  resume: () => usePlayer.getState().resume(),
+  resume: radio.resumeAfterCut,
   pause: () => usePlayer.getState().pause(),
   native: AskeNative,
 });

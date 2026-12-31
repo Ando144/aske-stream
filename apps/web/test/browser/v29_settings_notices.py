@@ -548,6 +548,9 @@ def run_permission(browser):
         button = "notices.askNo" if answer is None else "notices.askYes"
         page.get_by_role("button", name=msg(button)).click()
         expect(page.locator(".home-card")).to_have_count(0)
+        expect(page.locator(".toast", has_text=msg("notices.permissionHelp"))).to_have_count(
+            1 if answer is False else 0
+        )
         state = notices(page)
         assert state["requests"] == (0 if answer is None else 1), state
         assert state["granted"] is (answer is True), state
@@ -557,7 +560,7 @@ def run_permission(browser):
         expect(permission_missing(page)).to_have_count(0 if answer else 1)
         if answer is False:
             page.get_by_role("button", name=msg("notices.permissionButton")).click()
-            expect(page.get_by_text(msg("notices.permissionHelp"))).to_be_visible()
+            expect(page.get_by_role("main").get_by_text(msg("notices.permissionHelp"))).to_be_visible()
             shot(page, OUT, "permission-refused", full=True)
         if answer is None:
             page.get_by_role("button", name=msg("notices.permissionButton")).click()
