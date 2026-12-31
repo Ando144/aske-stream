@@ -17,7 +17,7 @@ final class IcyParser {
 
     /** The title ends at the quote followed by the next field, or by nothing: it may hold quotes. */
     private static final Pattern STREAM_TITLE =
-            Pattern.compile("StreamTitle='(.*?)';(?=\\s*$|Stream[A-Za-z]+=)", Pattern.DOTALL);
+            Pattern.compile("StreamTitle='(.*?)';(?=\\s*(?:$|[A-Za-z_][\\w-]*=))", Pattern.DOTALL);
 
     /** Stations without song data often send their website instead. */
     private static final Pattern WEB_ADDRESS = Pattern.compile(

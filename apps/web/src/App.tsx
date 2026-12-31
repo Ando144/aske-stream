@@ -76,7 +76,6 @@ import { startShareIn } from './stores/shareIn';
 import { startWidgetLaunch } from './widget/launch';
 import { startNoticeLaunch } from './notices/launch';
 import { startNoticesSync } from './notices/sync';
-import { useNotices } from './stores/notices';
 import { useParcel } from './stores/parcel';
 import { startAutoSync } from './auto/sync';
 import { isNative } from './native/platform';
@@ -427,7 +426,6 @@ function Shell() {
     // already started: child effects run before this one).
     if (!useUi.getState().selectionTarget) useUi.getState().endSelection();
     useUi.getState().endPlaylistSelection();
-    useNotices.getState().screenOpened(location);
   }, [location]);
 
   // Focus mode: while a session is on, nothing but the study screen is shown.

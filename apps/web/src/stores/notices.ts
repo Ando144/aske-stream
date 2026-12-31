@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { loadValue, savePref } from '../lib/storage';
 import { markNoticeSeen, noticesGranted, requestNotices } from '../native/notices';
-import { recapKeyOpenedBy, UPDATE_LATER_MS, type Postponed } from '../notices/homeCard';
+import { recapKeyShown, UPDATE_LATER_MS, type Postponed } from '../notices/homeCard';
+import type { RecapPeriod } from '../stats/recap';
 import { useStats } from './stats';
 
 /** Notification switches and what the home cards have already been told. */
@@ -35,8 +36,8 @@ interface NoticesState {
   askPermission(): Promise<void>;
   declineAsk(): void;
   dismissRecap(key: string): void;
-  /** The person went to a screen: a Recap opened there needs no card nor notification. */
-  screenOpened(path: string): void;
+  /** The person is looking at this Recap: it needs no card nor notification. */
+  recapShown(period: RecapPeriod): void;
   postpone(version: string): void;
 }
 
@@ -93,8 +94,8 @@ export const useNotices = create<NoticesState>()((set, get) => ({
     set({ dismissed });
   },
 
-  screenOpened(path) {
-    const key = recapKeyOpenedBy(path, Date.now());
+  recapShown(period) {
+    const key = recapKeyShown(period, Date.now());
     if (!key) return;
     get().dismissRecap(key);
     void markNoticeSeen(key);

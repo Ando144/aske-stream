@@ -5,6 +5,7 @@ export type ChartKind = 'day' | 'month' | 'hour' | 'weekday';
 const STEPS = [1, 2, 2.5, 5, 10];
 const DAY_TICK = 5;
 const HOUR_TICK = 6;
+const MONTH_TICK = 2;
 
 /** Top of the scale: a tidy number not below `max`; at least 1, so nothing divides by zero. */
 export function niceMax(max: number): number {
@@ -18,11 +19,12 @@ export function barFraction(value: number, max: number): number {
   return max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
 }
 
-/** Which bars carry a label, few enough not to overlap on a narrow phone. */
+/** Which bars carry a label, few enough not to overlap on a narrow phone with large text. */
 export function tickIndices(kind: ChartKind, count: number): number[] {
   const all = Array.from({ length: count }, (_, i) => i);
   if (kind === 'day') return all.filter((i) => i === 0 || (i + 1) % DAY_TICK === 0);
   if (kind === 'hour') return all.filter((i) => i % HOUR_TICK === 0);
+  if (kind === 'month') return all.filter((i) => i % MONTH_TICK === 0);
   return all;
 }
 

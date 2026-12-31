@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'wouter';
-import { useI18n, useT } from '../../i18n';
+import { useT, type MessageKey } from '../../i18n';
 import { markNoticeSeen } from '../../native/notices';
 import type { ReadyRecap } from '../../stats/ready';
 import { useNotices } from '../../stores/notices';
@@ -8,7 +8,6 @@ import { HomeCard } from './HomeCard';
 
 export function RecapReadyCard({ recap }: { recap: ReadyRecap }) {
   const t = useT();
-  const language = useI18n((s) => s.language);
   const [, navigate] = useLocation();
 
   useEffect(() => {
@@ -19,9 +18,8 @@ export function RecapReadyCard({ recap }: { recap: ReadyRecap }) {
     recap.kind === 'year'
       ? t('notices.recapYear', { year: recap.year })
       : t('notices.recapMonth', {
-          month: new Date(recap.year, recap.month - 1).toLocaleDateString(language, {
-            month: 'long',
-          }),
+          // Not from Intl: Chromium has no Basque.
+          month: t(`stories.month.${recap.month}` as MessageKey),
         });
 
   function open() {

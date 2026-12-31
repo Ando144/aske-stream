@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chooseHomeCard,
   pendingVersion,
-  recapKeyOpenedBy,
+  recapKeyShown,
   shouldAskNotices,
   UPDATE_LATER_MS,
   type HomeCardState,
@@ -76,10 +76,11 @@ describe('shouldAskNotices', () => {
   });
 });
 
-describe('recapKeyOpenedBy', () => {
-  it('knows which Recap a screen shows', () => {
-    expect(recapKeyOpenedBy('/recap', NOW)).toBe('m:2026-12');
-    expect(recapKeyOpenedBy('/recap/2026', NOW)).toBe('y:2026');
-    expect(recapKeyOpenedBy('/settings', NOW)).toBeNull();
+describe('recapKeyShown', () => {
+  it('is the year of the stories, and only the month that has just ended', () => {
+    expect(recapKeyShown({ kind: 'year', year: 2026 }, NOW)).toBe('y:2026');
+    expect(recapKeyShown({ kind: 'month', year: 2026, month: 12 }, NOW)).toBe('m:2026-12');
+    expect(recapKeyShown({ kind: 'month', year: 2027, month: 1 }, NOW)).toBeNull();
+    expect(recapKeyShown({ kind: 'month', year: 2025, month: 12 }, NOW)).toBeNull();
   });
 });

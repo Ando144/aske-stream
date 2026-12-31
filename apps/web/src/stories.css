@@ -121,7 +121,8 @@
   font-size: 13px;
 }
 
-.stories .stories-again {
+.stories .stories-again,
+.stories .stories-again:hover:not(:disabled) {
   background: transparent;
   color: #fff0d2;
   border: 1px solid rgba(255, 240, 210, 0.5);

@@ -37,11 +37,12 @@ export function drawLine(
   text: string,
   at: { x: number; top: number; lineHeight: number; maxWidth?: number },
 ): void {
+  // Before measuring: the box of the font is counted from the baseline.
+  ctx.textBaseline = 'alphabetic';
   const metrics = ctx.measureText(text);
   const ascent = metrics.fontBoundingBoxAscent ?? at.lineHeight * 0.7;
   const descent = metrics.fontBoundingBoxDescent ?? at.lineHeight * 0.2;
   const baseline = at.top + at.lineHeight / 2 + (ascent - descent) / 2;
-  ctx.textBaseline = 'alphabetic';
   ctx.fillText(text, at.x, baseline, at.maxWidth);
 }
 

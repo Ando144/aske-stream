@@ -10,6 +10,7 @@ import { RecapCards } from '../components/stats/RecapCards';
 import { YearCard } from '../components/stories/YearCard';
 import type { Insights } from '../stats/insights';
 import { currentPeriod, periodRange, type RecapPeriod } from '../stats/recap';
+import { useNotices } from '../stores/notices';
 import { recapVisible, useStats } from '../stores/stats';
 import '../insights.css';
 
@@ -38,7 +39,12 @@ function RecapBody({ period }: { period: RecapPeriod }) {
     useStats
       .getState()
       .loadInsights(period)
-      .then((insights) => !stale && setLoaded({ insights }))
+      .then((insights) => {
+        if (stale) return;
+        setLoaded({ insights });
+        // The year counts as seen in its stories, not here.
+        if (period.kind === 'month') useNotices.getState().recapShown(period);
+      })
       .catch((err) => {
         console.error('Could not load the Recap', err);
         if (!stale) setLoaded({ failed: true });

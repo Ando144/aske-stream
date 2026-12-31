@@ -34,8 +34,8 @@ describe('tickIndices', () => {
     expect(tickIndices('day', 31)).toEqual([0, 4, 9, 14, 19, 24, 29]);
   });
 
-  it('labels every month and weekday, and every sixth hour', () => {
-    expect(tickIndices('month', 12)).toHaveLength(12);
+  it('labels every other month, every weekday and every sixth hour', () => {
+    expect(tickIndices('month', 12)).toEqual([0, 2, 4, 6, 8, 10]);
     expect(tickIndices('weekday', 7)).toHaveLength(7);
     expect(tickIndices('hour', 24)).toEqual([0, 6, 12, 18]);
   });

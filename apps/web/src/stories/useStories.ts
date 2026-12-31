@@ -8,6 +8,7 @@ import { availableOffline, canPlayNow, sourceFor } from '../player/target';
 import type { Insights } from '../stats/insights';
 import { useJam } from '../stores/jam';
 import { useLibrary } from '../stores/library';
+import { useNotices } from '../stores/notices';
 import { usePlayer } from '../stores/player';
 import { usePrefs } from '../stores/prefs';
 import { recapVisible, useStats } from '../stores/stats';
@@ -40,8 +41,9 @@ export function useYearInsights(param: string): Insights | null {
       .loadInsights({ kind: 'year', year: gate.year })
       .then((loaded) => {
         if (stale) return;
-        if (loaded.recap.plays === 0) refuse('noData');
-        else setInsights(loaded);
+        if (loaded.recap.plays === 0) return refuse('noData');
+        setInsights(loaded);
+        useNotices.getState().recapShown({ kind: 'year', year: gate.year });
       })
       .catch((err) => {
         console.error('Could not load the yearly Recap', err);

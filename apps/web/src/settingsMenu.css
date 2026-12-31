@@ -81,6 +81,7 @@
 }
 
 .settings-page .btn.small {
+  height: auto;
   min-height: 32px;
 }
 

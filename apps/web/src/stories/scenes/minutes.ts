@@ -74,7 +74,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, data: StoryData, progress: nu
   ctx.font = display(size);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(data.format.format(count), CENTER, 292, 476);
+  ctx.fillText(data.format.format(count), CENTER, 288, 476);
   enter(ctx, step(progress, 0.25, 0.55), { dy: 20 }, () => {
     const end = write(ctx, data, {
       text: t('stories.minutes.label').toLocaleUpperCase(),
@@ -82,7 +82,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, data: StoryData, progress: nu
       max: 36,
       min: 24,
       maxLines: 1,
-      top: 306,
+      top: 318, // clear of the comma of «3,266», which hangs below the line
       color: CREAM,
     });
     if (!data.equivalent) return;

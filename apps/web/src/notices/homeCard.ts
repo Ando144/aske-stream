@@ -1,5 +1,6 @@
 import { compareVersions, type ReleaseInfo } from '../native/releases';
 import type { ReadyRecap } from '../stats/ready';
+import type { RecapPeriod } from '../stats/recap';
 
 /** Which single card the home screen shows (pure). */
 
@@ -59,12 +60,11 @@ export function shouldAskNotices(s: {
   return s.native && s.granted === false && !s.asked && !s.firstOpen && s.wanted;
 }
 
-/** The notification key of the Recap that opening this screen shows, or null. */
-export function recapKeyOpenedBy(path: string, now: number): string | null {
-  const year = /^\/recap\/(\d{4})$/.exec(path)?.[1];
-  if (year) return `y:${year}`;
-  if (path !== '/recap') return null;
+/** The notification key of the Recap on screen, or null if it is a month that has no notice now. */
+export function recapKeyShown(period: RecapPeriod, now: number): string | null {
+  if (period.kind === 'year') return `y:${period.year}`;
   const today = new Date(now);
   const last = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  return `m:${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`;
+  if (period.year !== last.getFullYear() || period.month !== last.getMonth() + 1) return null;
+  return `m:${period.year}-${String(period.month).padStart(2, '0')}`;
 }

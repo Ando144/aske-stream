@@ -33,6 +33,14 @@ public class IcyParserTest {
     }
 
     @Test
+    public void stopsBeforeAnyOtherField() {
+        String ads = "adw_ad='false';durationMilliseconds='0';";
+        assertEquals("Artist - Song", title("StreamTitle='Artist - Song';" + ads));
+        assertEquals("Artist - Song", title("StreamTitle='Artist - Song'; StreamUrl='';"));
+        assertNull(title("StreamTitle='';adw_ad='true';adId='12';"));
+    }
+
+    @Test
     public void readsAccentsInBothEncodings() {
         String text = "StreamTitle='Beñat - Canción';";
         assertEquals("Beñat - Canción", IcyParser.title(block(text, StandardCharsets.UTF_8)));
